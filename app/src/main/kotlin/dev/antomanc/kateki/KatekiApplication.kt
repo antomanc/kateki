@@ -19,6 +19,7 @@ import dev.antomanc.kateki.core.data.RoomDiaryRepository
 import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.data.backup.BackupService
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
@@ -84,7 +85,11 @@ class AppGraph(
             override suspend fun presets(): List<Preset> = presets.presets.first()
         }
     private val photos = ContentPhotoReader(context.contentResolver)
-    val photoStore = MealPhotoStore(File(context.filesDir, "meal_photos"))
+    private val photoDirectory = File(context.filesDir, "meal_photos")
+    val photoStore = MealPhotoStore(photoDirectory)
+
+    /** The whole notebook as one zip, out and back in; keys stay out. */
+    val backup = BackupService(database, settings, photoDirectory, appVersion(context), clock)
 
     /** The provider adapter for a configuration; settings also use it to list models and check the key. */
     fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)

@@ -137,4 +137,22 @@
     <string name="health_on">Attivo</string>
     <string name="health_denied">Permesso non concesso: Health Connect resta spento</string>
     <string name="health_unavailable">Health Connect non è disponibile su questo dispositivo</string>
+    <string name="settings_backup">Backup</string>
+    <string name="backup_body">Un file .zip con pasti, foto, abituali e impostazioni. Le chiavi API restano solo su questo telefono.</string>
+    <string name="backup_export">Esporta un backup</string>
+    <string name="backup_restore">Ripristina da un backup</string>
+    <string name="backup_restore_warning">Sostituisce tutti i pasti, le abituali e le impostazioni di questo telefono con quelli del backup.</string>
+    <string name="backup_restore_choose">Scegli il file di backup</string>
+    <string name="backup_working">Un momento…</string>
+    <plurals name="backup_exported">
+        <item quantity="one">Backup salvato: %d pasto.</item>
+        <item quantity="other">Backup salvato: %d pasti.</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Ripristinato %d pasto.</item>
+        <item quantity="other">Ripristinati %d pasti.</item>
+    </plurals>
+    <string name="backup_failed_export">Non è stato possibile scrivere il file.</string>
+    <string name="backup_failed_restore">Non è stato possibile leggere il file.</string>
+    <string name="backup_not_a_backup">Questo file non è un backup di Kateki, o viene da una versione più recente.</string>
 </resources>

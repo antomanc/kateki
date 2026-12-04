@@ -138,4 +138,22 @@
     <string name="health_on">On</string>
     <string name="health_denied">Permission not granted: Health Connect stays off</string>
     <string name="health_unavailable">Health Connect is not available on this device</string>
+    <string name="settings_backup">Backup</string>
+    <string name="backup_body">One .zip file with your meals, photos, usuals and settings. API keys stay on this phone only.</string>
+    <string name="backup_export">Export a backup</string>
+    <string name="backup_restore">Restore from a backup</string>
+    <string name="backup_restore_warning">This replaces every meal, usual and setting on this phone with the backup’s.</string>
+    <string name="backup_restore_choose">Choose the backup file</string>
+    <string name="backup_working">One moment…</string>
+    <plurals name="backup_exported">
+        <item quantity="one">Backup saved: %d meal.</item>
+        <item quantity="other">Backup saved: %d meals.</item>
+    </plurals>
+    <plurals name="backup_restored">
+        <item quantity="one">Restored %d meal.</item>
+        <item quantity="other">Restored %d meals.</item>
+    </plurals>
+    <string name="backup_failed_export">Couldn’t write the file.</string>
+    <string name="backup_failed_restore">Couldn’t read the file.</string>
+    <string name="backup_not_a_backup">This file isn’t a Kateki backup, or it comes from a newer version.</string>
 </resources>

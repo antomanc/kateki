@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,11 +62,18 @@ import kotlinx.collections.immutable.persistentListOf
 
 private val Gutter = 22.dp
 
+/** Settings sections that own their state: the AI provider first, backup last. */
+@Immutable
+class SettingsSlots(
+    val ai: @Composable () -> Unit,
+    val backup: @Composable () -> Unit,
+)
+
 @Composable
 fun SettingsSheetContent(
     settings: UserSettings,
     actions: SettingsActions,
-    aiSection: @Composable () -> Unit,
+    slots: SettingsSlots,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -80,7 +88,7 @@ fun SettingsSheetContent(
         Text(stringResource(R.string.settings_title), style = type.title, color = colors.ink, modifier = Modifier.padding(top = 6.dp))
 
         // First: nothing is estimated until a provider is set, and the error toast lands here.
-        aiSection()
+        slots.ai()
 
         SectionTitle(stringResource(R.string.settings_theme))
         SegmentedSwitch(
@@ -120,6 +128,8 @@ fun SettingsSheetContent(
         TargetFields(settings.targets, actions::onTargetsChange)
 
         HealthSection(settings.healthConnect, actions::onHealthConnectChange)
+
+        slots.backup()
     }
 }
 

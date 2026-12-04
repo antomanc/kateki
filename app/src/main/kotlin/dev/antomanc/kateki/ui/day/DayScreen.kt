@@ -74,7 +74,7 @@ private val ToastDuration = 2400.milliseconds
 fun DayScreen(
     state: DayUiState,
     actions: DayActions,
-    aiSettings: @Composable () -> Unit,
+    settingsSlots: SettingsSlots,
     camera: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -89,7 +89,7 @@ fun DayScreen(
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
         // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
         if (!state.isLoaded) return@Box
-        if (wide) WideDay(state, actions, aiSettings, camera) else CompactDay(state, actions, aiSettings, camera)
+        if (wide) WideDay(state, actions, settingsSlots, camera) else CompactDay(state, actions, settingsSlots, camera)
     }
 }
 
@@ -97,7 +97,7 @@ fun DayScreen(
 private fun CompactDay(
     state: DayUiState,
     actions: DayActions,
-    aiSettings: @Composable () -> Unit,
+    settingsSlots: SettingsSlots,
     camera: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -118,7 +118,7 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions, aiSettings, camera)
+        Sheets(state, actions, settingsSlots, camera)
         Toast(state, actions, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -127,7 +127,7 @@ private fun CompactDay(
 private fun WideDay(
     state: DayUiState,
     actions: DayActions,
-    aiSettings: @Composable () -> Unit,
+    settingsSlots: SettingsSlots,
     camera: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
@@ -156,7 +156,7 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions, aiSettings, camera)
+            Sheets(state, actions, settingsSlots, camera)
             Toast(state, actions, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -366,7 +366,7 @@ private fun Toast(
 private fun Sheets(
     state: DayUiState,
     actions: DayActions,
-    aiSettings: @Composable () -> Unit,
+    settingsSlots: SettingsSlots,
     camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
@@ -384,7 +384,7 @@ private fun Sheets(
         }
     }
     InkSheet(visible = state.sheet == DaySheet.Settings, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
-        SettingsSheetContent(state.settings, actions, aiSettings)
+        SettingsSheetContent(state.settings, actions, settingsSlots)
     }
     InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         camera()

@@ -15,12 +15,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.platform.ContentDocuments
 import dev.antomanc.kateki.platform.SpeechDictation
 import dev.antomanc.kateki.ui.camera.CameraSheetContent
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsViewModel
+import dev.antomanc.kateki.ui.day.BackupSection
+import dev.antomanc.kateki.ui.day.BackupViewModel
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DayViewModel
+import dev.antomanc.kateki.ui.day.SettingsSlots
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
 class MainActivity : ComponentActivity() {
@@ -55,6 +59,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val backup: BackupViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val graph = (application as KatekiApplication).graph
+                BackupViewModel(graph.backup, ContentDocuments(contentResolver), graph.clock)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -81,10 +94,17 @@ class MainActivity : ComponentActivity() {
                 DayScreen(
                     state,
                     viewModel,
-                    aiSettings = {
-                        val ai by aiSettings.state.collectAsStateWithLifecycle()
-                        AiSection(ai, aiSettings)
-                    },
+                    settingsSlots =
+                        SettingsSlots(
+                            ai = {
+                                val ai by aiSettings.state.collectAsStateWithLifecycle()
+                                AiSection(ai, aiSettings)
+                            },
+                            backup = {
+                                val backupState by backup.state.collectAsStateWithLifecycle()
+                                BackupSection(backupState, backup)
+                            },
+                        ),
                     camera = {
                         CameraSheetContent(
                             isLookingUp = state.isLookingUpProduct,

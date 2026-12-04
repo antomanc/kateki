@@ -11,6 +11,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.DemoDay
+import dev.antomanc.kateki.core.data.backup.BackupSummary
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
@@ -25,12 +26,16 @@ import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsActions
 import dev.antomanc.kateki.ui.day.AiSettingsState
+import dev.antomanc.kateki.ui.day.BackupActions
+import dev.antomanc.kateki.ui.day.BackupSection
+import dev.antomanc.kateki.ui.day.BackupState
 import dev.antomanc.kateki.ui.day.DayActions
 import dev.antomanc.kateki.ui.day.DayMessage
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
 import dev.antomanc.kateki.ui.day.KeyCheck
+import dev.antomanc.kateki.ui.day.SettingsSlots
 import dev.antomanc.kateki.ui.day.Toast
 import dev.antomanc.kateki.ui.day.ToastAction
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -81,17 +86,23 @@ class DayScreenshotTest {
         openComposer: Boolean = false,
         ai: AiSettingsState = AiSettingsState(),
         scrollTo: String? = null,
+        backup: BackupState = BackupState.Idle,
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
-                KatekiTheme(dark = dark) { DayScreen(themed, NoActions, aiSettings = { AiSection(ai, NoAiActions) }, camera = {}) }
+                KatekiTheme(dark = dark) { DayScreen(themed, NoActions, settingsSlots = slots(ai, backup), camera = {}) }
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo() }
         compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
     }
+
+    private fun slots(
+        ai: AiSettingsState,
+        backup: BackupState,
+    ) = SettingsSlots(ai = { AiSection(ai, NoAiActions) }, backup = { BackupSection(backup, NoBackupActions) })
 
     private val pasta get() = demo[2]
 
@@ -222,6 +233,28 @@ class DayScreenshotTest {
     fun settingsHealthWashi() =
         capture("settings_health_360", dark = false, state { copy(sheet = DaySheet.Settings) }, scrollTo = "Spento")
 
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsBackupWashi() =
+        capture(
+            "settings_backup_360",
+            dark = false,
+            state { copy(sheet = DaySheet.Settings) },
+            scrollTo = "Backup salvato: 124 pasti.",
+            backup = BackupState.Exported(BackupSummary(meals = 124, presets = 6, photos = 31)),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsBackupSumi() =
+        capture(
+            "settings_backup_360",
+            dark = true,
+            state { copy(sheet = DaySheet.Settings) },
+            scrollTo = "Questo file non è un backup di Kateki, o viene da una versione più recente.",
+            backup = BackupState.Failed(restoring = true, notABackup = true),
+        )
+
     /** Claude with a saved key that checked out; the half-typed model is completed from the list. */
     private val claudeReady =
         AiSettingsState(
@@ -255,6 +288,14 @@ class DayScreenshotTest {
                     check = KeyCheck.Failed(EstimationException.Reason.OFFLINE),
                 ),
         )
+}
+
+private object NoBackupActions : BackupActions {
+    override fun suggestedName() = "kateki-backup.zip"
+
+    override fun onExport(uri: String) = Unit
+
+    override fun onRestore(uri: String) = Unit
 }
 
 private object NoAiActions : AiSettingsActions {
