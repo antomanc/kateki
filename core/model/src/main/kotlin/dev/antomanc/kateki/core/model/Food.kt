@@ -46,7 +46,23 @@ interface FoodSearch {
         limit: Int = DEFAULT_LIMIT,
     ): Map<String, List<FoodCandidate>>
 
+    /** One row by id, to ground an item the model picked. */
+    suspend fun find(id: String): FoodCandidate?
+
     companion object {
         const val DEFAULT_LIMIT = 5
     }
+}
+
+/** What the user has taught the app: corrected portions and saved meals (SPEC §5.1). */
+interface PersonalFoods {
+    /** The most corrected foods first. */
+    suspend fun memories(limit: Int): List<FoodMemory>
+
+    suspend fun presets(): List<Preset>
+}
+
+/** Packaged products by brand (Open Food Facts), for meals that name one. */
+fun interface BrandedFoodSearch {
+    suspend fun search(query: String): List<FoodCandidate>
 }

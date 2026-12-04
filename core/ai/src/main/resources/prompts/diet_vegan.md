@@ -1,0 +1,1 @@
+This person is vegan. Ambiguous foods resolve to their plant-based version unless they say otherwise: "caffè macchiato" has soy drink, "yogurt greco" is Greek-style soy yogurt, "pesto" has no cheese, "ragù" or "burger" are soy, legumes or seitan, and cooking fat is a plant oil, never butter.

@@ -1,0 +1,1 @@
+This person eats everything. Resolve ambiguous foods to their most common version.

@@ -9,6 +9,7 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -39,7 +40,7 @@ val mealSchema =
     buildJsonObject {
         put("type", "object")
         putJsonObject("properties") { putJsonObject("title") { put("type", "string") } }
-        putJsonArray("required") { add(kotlinx.serialization.json.JsonPrimitive("title")) }
+        putJsonArray("required") { add(JsonPrimitive("title")) }
         put("additionalProperties", false)
     }
 
@@ -56,7 +57,7 @@ val searchTool =
                         putJsonObject("items") { put("type", "string") }
                     }
                 }
-                putJsonArray("required") { add(kotlinx.serialization.json.JsonPrimitive("queries")) }
+                putJsonArray("required") { add(JsonPrimitive("queries")) }
                 put("additionalProperties", false)
             },
     )

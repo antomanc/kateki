@@ -1,0 +1,1 @@
+This person is pescatarian. Ambiguous foods resolve to a version without meat (fish is fine) unless they say otherwise.

@@ -40,8 +40,7 @@ class NutritionCore(
             queries.associateWith { query -> FoodRanking.rank(db.matches(query), diet, weightStateHint, limit) }
         }
 
-    /** Finds one row by id, e.g. to re-ground an item from memory. */
-    suspend fun find(id: String): FoodCandidate? =
+    override suspend fun find(id: String): FoodCandidate? =
         withConnection { db ->
             db.prepare("SELECT $COLUMNS, 0.0 FROM foods f WHERE f.id = ?").use { statement ->
                 statement.bindText(1, id)

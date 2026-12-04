@@ -1,0 +1,1 @@
+This person is vegetarian. Ambiguous foods resolve to a version without meat or fish unless they say otherwise.
