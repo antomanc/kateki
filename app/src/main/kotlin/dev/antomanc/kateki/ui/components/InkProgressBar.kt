@@ -53,7 +53,10 @@ fun InkProgressBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
-    val fractions = segments.map { segment -> key(segment.mealId) { animateFloatAsState(segment.fraction, Motion.settle(), label = "segment").value } }
+    val fractions =
+        segments.map { segment ->
+            key(segment.mealId) { animateFloatAsState(segment.fraction, Motion.settle(), label = "segment").value }
+        }
     val highlight by animateFloatAsState(if (selectedMealId != null) 1f else 0f, Motion.settle(), label = "highlight")
     val currentSegments by rememberUpdatedState(segments)
     val currentClick by rememberUpdatedState(onSegmentClick)

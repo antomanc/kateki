@@ -62,7 +62,12 @@ fun UsualsSection(
     val formats = rememberFormats()
     val letters = macroLetters()
     Column(modifier.fillMaxWidth().padding(top = 22.dp)) {
-        Text(stringResource(R.string.usual_title), style = type.sectionItalic, color = colors.ink, modifier = Modifier.padding(horizontal = 20.dp))
+        Text(
+            stringResource(R.string.usual_title),
+            style = type.sectionItalic,
+            color = colors.ink,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
         Spacer(Modifier.height(6.dp))
         presets.forEachIndexed { index, preset ->
             val description = stringResource(R.string.usual_add, preset.name)

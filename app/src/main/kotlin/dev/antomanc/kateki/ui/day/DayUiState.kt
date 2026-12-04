@@ -123,7 +123,7 @@ interface DayActions {
         grams: Int,
     )
 
-    fun onGramsSettled(itemId: Long)
+    fun onGramsSettle(itemId: Long)
 
     fun onRemoveItem(itemId: Long)
 

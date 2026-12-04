@@ -61,7 +61,13 @@ fun SettingsSheetContent(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = Gutter).padding(bottom = 20.dp)) {
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(horizontal = Gutter)
+            .padding(bottom = 20.dp),
+    ) {
         Text(stringResource(R.string.settings_title), style = type.title, color = colors.ink, modifier = Modifier.padding(top = 6.dp))
 
         SectionTitle(stringResource(R.string.settings_theme))
@@ -196,12 +202,16 @@ private fun TargetFields(
             Triple(stringResource(R.string.target_carbs), targets.carbs) { v: Int -> targets.copy(carbs = v) },
             Triple(stringResource(R.string.target_fat), targets.fat) { v: Int -> targets.copy(fat = v) },
         )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        fields.forEach { (label, value, update) ->
-            Column(Modifier.weight(1f)) {
-                Text(label, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, maxLines = 1)
-                Spacer(Modifier.height(6.dp))
-                NumberField(value) { onChange(update(it)) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        fields.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (label, value, update) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, maxLines = 1)
+                        Spacer(Modifier.height(6.dp))
+                        NumberField(value) { onChange(update(it)) }
+                    }
+                }
             }
         }
     }
@@ -266,6 +276,11 @@ fun CameraSheetContent(modifier: Modifier = Modifier) {
     val colors = KatekiTheme.colors
     Column(modifier.navigationBarsPadding().padding(horizontal = Gutter).padding(top = 6.dp, bottom = 28.dp)) {
         Text(stringResource(R.string.camera_title), style = KatekiTheme.type.title, color = colors.ink)
-        Text(stringResource(R.string.camera_body), style = KatekiTheme.type.body, color = colors.inkSecondary, modifier = Modifier.padding(top = 10.dp))
+        Text(
+            stringResource(R.string.camera_body),
+            style = KatekiTheme.type.body,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }

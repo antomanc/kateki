@@ -23,7 +23,12 @@ class StringsParityTest {
             }
     }
 
-    private fun formatArgs(text: String) = Regex("%(\\d+\\$)?[sd]").findAll(text).map { it.value }.sorted().toList()
+    private fun formatArgs(text: String) =
+        Regex("%(\\d+\\$)?[sd]")
+            .findAll(text)
+            .map { it.value }
+            .sorted()
+            .toList()
 
     @Test
     fun `english and italian define the same keys`() {

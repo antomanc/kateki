@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -139,7 +140,13 @@ fun MealSheetContent(
                 modifier = Modifier.alignByBaseline(),
             )
         }
-        Box(Modifier.padding(horizontal = Gutter).fillMaxWidth().height(1.dp).background(colors.hairline))
+        Box(
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.hairline),
+        )
         Column(Modifier.alpha(if (isRefining) REFINING_ALPHA else 1f)) {
             meal.items.forEachIndexed { index, item ->
                 key(item.id) {
@@ -150,7 +157,7 @@ fun MealSheetContent(
                         onClick = { actions.onItemClick(item.id) },
                         onRemove = { actions.onRemoveItem(item.id) },
                         onGramsChange = { actions.onGramsChange(item.id, it) },
-                        onGramsSettled = { actions.onGramsSettled(item.id) },
+                        onGramsSettle = { actions.onGramsSettle(item.id) },
                     )
                 }
             }
@@ -174,18 +181,26 @@ private fun IngredientRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
     onGramsChange: (Int) -> Unit,
-    onGramsSettled: () -> Unit,
+    onGramsSettle: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
-    var width by remember { mutableStateOf(1) }
+    var width by remember { mutableIntStateOf(1) }
     val removeLabel = stringResource(R.string.item_remove)
     val chip by animateColorAsState(if (expanded) colors.fill else colors.fill.copy(alpha = 0f), Motion.settle(), label = "chip")
     Column {
-        if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        if (showDivider) {
+            Box(
+                Modifier
+                    .padding(horizontal = Gutter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.hairline),
+            )
+        }
         Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
             Row(
                 Modifier
@@ -249,12 +264,17 @@ private fun IngredientRow(
                 }
             }
         }
-        AnimatedVisibility(expanded, enter = expandVertically(Motion.settle()) + fadeIn(), exit = shrinkVertically(Motion.settle()) + fadeOut()) {
+        AnimatedVisibility(
+            expanded,
+            enter = expandVertically(Motion.settle()) + fadeIn(),
+            exit =
+                shrinkVertically(Motion.settle()) + fadeOut(),
+        ) {
             Column(Modifier.background(colors.sheet).padding(bottom = 12.dp)) {
                 GramRuler(
                     grams = item.grams.roundToInt(),
                     onGramsChange = onGramsChange,
-                    onSettled = onGramsSettled,
+                    onSettle = onGramsSettle,
                     accessibilityLabel = stringResource(R.string.item_grams_ruler, item.name),
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -326,6 +346,7 @@ private fun RefineField(
     val text = field.text.toString()
     val placeholder = stringResource(R.string.sheet_refine_placeholder)
     val send = stringResource(R.string.sheet_refine_send)
+
     fun submit() {
         if (text.isNotBlank() && !refining) {
             onRefine(text)

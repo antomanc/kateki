@@ -41,7 +41,12 @@ fun macroLabels(): MacroLabels {
     val p = stringResource(R.string.macro_protein_letter)
     val c = stringResource(R.string.macro_carbs_letter)
     val f = stringResource(R.string.macro_fat_letter)
-    val names = mapOf(p to stringResource(R.string.macro_protein_name), c to stringResource(R.string.macro_carbs_name), f to stringResource(R.string.macro_fat_name))
+    val names =
+        mapOf(
+            p to stringResource(R.string.macro_protein_name),
+            c to stringResource(R.string.macro_carbs_name),
+            f to stringResource(R.string.macro_fat_name),
+        )
     val resources = LocalResources.current
     return MacroLabels(p, c, f) { letter, eaten, target ->
         resources.getString(R.string.macro_description, names[letter] ?: letter, eaten, target)

@@ -68,7 +68,7 @@ private const val FADE_EDGE = 0.18f
 fun GramRuler(
     grams: Int,
     onGramsChange: (Int) -> Unit,
-    onSettled: () -> Unit,
+    onSettle: () -> Unit,
     accessibilityLabel: String,
     modifier: Modifier = Modifier,
 ) {
@@ -80,7 +80,7 @@ fun GramRuler(
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer()
     val change by rememberUpdatedState(onGramsChange)
-    val settled by rememberUpdatedState(onSettled)
+    val settled by rememberUpdatedState(onSettle)
 
     LaunchedEffect(value) {
         var lastStep = floor(value.value / STEP).toInt()
@@ -144,8 +144,24 @@ fun GramRuler(
             val x = center + (g - current) * spacingPx
             val major = g % STEP == 0
             val mid = g % (STEP / 2) == 0
-            val height = (if (major) 22 else if (mid) 14 else 8).dp.toPx()
-            val alpha = if (major) MAJOR_ALPHA else if (mid) MID_ALPHA else MINOR_ALPHA
+            val height =
+                (
+                    if (major) {
+                        22
+                    } else if (mid) {
+                        14
+                    } else {
+                        8
+                    }
+                ).dp.toPx()
+            val alpha =
+                if (major) {
+                    MAJOR_ALPHA
+                } else if (mid) {
+                    MID_ALPHA
+                } else {
+                    MINOR_ALPHA
+                }
             drawRect(colors.ink.copy(alpha = alpha), Offset(x - 0.5.dp.toPx(), 6.dp.toPx()), Size(1.dp.toPx(), height))
             if (major) {
                 val layout = measurer.measure(g.toString(), type.rulerLabel.copy(color = colors.inkSecondary))

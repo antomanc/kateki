@@ -10,6 +10,7 @@ import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealItem
 
 /** Canned plant-based meals the fake engine recognises, with the diet prior applied to ambiguous words. */
+@Suppress("TooManyFunctions") // One builder per canned recipe keeps the catalog readable.
 internal class FakeRecipes(
     private val language: Language,
     private val ids: IdSource,
@@ -65,7 +66,11 @@ internal class FakeRecipes(
                     options =
                         listOf(
                             ClarificationOption(text("Soia", "Soy"), isCurrent = true, items = items),
-                            ClarificationOption(text("Avena", "Oat"), isCurrent = false, items = listOf(oat, item("oat_drink", 250.0), berries)),
+                            ClarificationOption(
+                                text("Avena", "Oat"),
+                                isCurrent = false,
+                                items = listOf(oat, item("oat_drink", 250.0), berries),
+                            ),
                         ),
                 )
             } else {
@@ -94,7 +99,11 @@ internal class FakeRecipes(
                         listOf(
                             ClarificationOption(text("Senza", "None"), isCurrent = false, items = listOf(tofu, zucchini)),
                             ClarificationOption(text("1 c.", "1 tbsp"), isCurrent = true, items = oneSpoon),
-                            ClarificationOption(text("2 c.", "2 tbsp"), isCurrent = false, items = listOf(tofu, zucchini, item("olive_oil", 20.0))),
+                            ClarificationOption(
+                                text("2 c.", "2 tbsp"),
+                                isCurrent = false,
+                                items = listOf(tofu, zucchini, item("olive_oil", 20.0)),
+                            ),
                         ),
                 ),
         )
@@ -121,14 +130,30 @@ internal class FakeRecipes(
 
     fun pastaWithPesto(diet: DietPreferences) =
         MealEstimate(
-            title = if (diet.isVegan) text("Pasta al pesto vegano", "Pasta with vegan pesto") else text("Pasta al pesto", "Pasta with pesto"),
+            title =
+                if (diet.isVegan) {
+                    text(
+                        "Pasta al pesto vegano",
+                        "Pasta with vegan pesto",
+                    )
+                } else {
+                    text("Pasta al pesto", "Pasta with pesto")
+                },
             items = listOf(item("pasta", 195.0), item(if (diet.isVegan) "vegan_pesto" else "pesto", 10.0), item("olive_oil", 10.0)),
             photo = PHOTO_PESTO,
         )
 
     fun coffee(diet: DietPreferences) =
         MealEstimate(
-            title = if (diet.isVegan) text("Caffè macchiato di soia", "Espresso with soy drink") else text("Caffè macchiato", "Espresso macchiato"),
+            title =
+                if (diet.isVegan) {
+                    text(
+                        "Caffè macchiato di soia",
+                        "Espresso with soy drink",
+                    )
+                } else {
+                    text("Caffè macchiato", "Espresso macchiato")
+                },
             items = listOf(item("espresso", 30.0), item(milk(diet), 10.0)),
         )
 

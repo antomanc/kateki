@@ -100,7 +100,10 @@ fun InkSheet(
                         .fillMaxWidth()
                         .draggable(
                             orientation = Orientation.Vertical,
-                            state = rememberDraggableState { delta -> scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } },
+                            state =
+                                rememberDraggableState { delta ->
+                                    scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
+                                },
                             onDragStopped = {
                                 if (drag.value > dismissPx) onDismiss()
                                 drag.animateTo(0f, Motion.settle())

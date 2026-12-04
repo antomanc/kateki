@@ -17,8 +17,8 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.day.DayActions
-import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayScreen
+import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
@@ -65,9 +65,10 @@ class DayScreenshotTest {
         dark: Boolean,
         state: DayUiState,
     ) {
+        val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
-                KatekiTheme(dark = dark) { DayScreen(state, NoActions) }
+                KatekiTheme(dark = dark) { DayScreen(themed, NoActions) }
             }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
@@ -81,39 +82,60 @@ class DayScreenshotTest {
         }
 
     private fun pendingState() =
-        state(demo + Meal(ids.next(), LocalTime.of(17, 5), "tofu e zucchine", emptyList(), MealStatus.PENDING, input = MealInput("tofu e zucchine")))
+        state(
+            demo +
+                Meal(
+                    ids.next(),
+                    LocalTime.of(17, 5),
+                    "tofu e zucchine",
+                    emptyList(),
+                    MealStatus.PENDING,
+                    input = MealInput("tofu e zucchine"),
+                ),
+        )
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun day360Washi() = capture("day_360", dark = false, state())
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun day360Sumi() = capture("day_360", dark = true, state())
 
-    @Test @Config(qualifiers = UNFOLDED)
+    @Test
+    @Config(qualifiers = UNFOLDED)
     fun day720Washi() = capture("day_720", dark = false, state())
 
-    @Test @Config(qualifiers = UNFOLDED)
+    @Test
+    @Config(qualifiers = UNFOLDED)
     fun day720Sumi() = capture("day_720", dark = true, state())
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun mealSheetWashi() = capture("meal_sheet_ruler_360", dark = false, sheetState())
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun mealSheetSumi() = capture("meal_sheet_ruler_360", dark = true, sheetState())
 
-    @Test @Config(qualifiers = UNFOLDED)
+    @Test
+    @Config(qualifiers = UNFOLDED)
     fun mealSheet720Washi() = capture("meal_sheet_ruler_720", dark = false, sheetState())
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun pendingWashi() = capture("pending_360", dark = false, pendingState())
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun pendingSumi() = capture("pending_360", dark = true, pendingState())
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun settingsWashi() = capture("settings_360", dark = false, state { copy(sheet = DaySheet.Settings) })
 
-    @Test @Config(qualifiers = COMPACT)
+    @Test
+    @Config(qualifiers = COMPACT)
     fun settingsSumi() = capture("settings_360", dark = true, state { copy(sheet = DaySheet.Settings) })
 }
 
@@ -142,7 +164,7 @@ private object NoActions : DayActions {
         grams: Int,
     ) = Unit
 
-    override fun onGramsSettled(itemId: Long) = Unit
+    override fun onGramsSettle(itemId: Long) = Unit
 
     override fun onRemoveItem(itemId: Long) = Unit
 

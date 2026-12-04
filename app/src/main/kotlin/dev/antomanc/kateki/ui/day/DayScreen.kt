@@ -51,7 +51,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 private val CompactGutter = 22.dp
-private val WideGutter = 28.dp
+private val WideGutter = 24.dp
 private val DockClearance = 132.dp
 private const val LEFT_PANE_WEIGHT = 0.4f
 private const val RIGHT_PANE_WEIGHT = 0.6f
@@ -124,7 +124,7 @@ private fun WideDay(
                     onSegmentClick = actions::onMealClick,
                 )
                 if (state.presets.isNotEmpty()) {
-                    UsualsSection(state.presets, actions::onQuickAdd, Modifier.padding(horizontal = 8.dp))
+                    UsualsSection(state.presets, actions::onQuickAdd, Modifier.padding(horizontal = 4.dp))
                 }
             }
             Toast(state, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp))
@@ -178,7 +178,7 @@ private fun DiaryTitle(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
-    val title = stringResource(R.string.diary_title) + " · " + pluralStringResource(R.plurals.meal_count, count, count)
+    val title = stringResource(R.string.diary_title) + " " + pluralStringResource(R.plurals.meal_count, count, count)
     Text(
         title,
         style = KatekiTheme.type.sectionItalic,
@@ -210,7 +210,7 @@ private fun DayHeader(
                 modifier = Modifier.alignByBaseline().semantics { heading() },
             )
             Text(
-                formats.date(state.date, short = true),
+                formats.dayMonth(state.date),
                 style = type.label,
                 color = colors.inkSecondary,
                 maxLines = 1,
@@ -327,4 +327,3 @@ private fun rememberLast(meal: Meal?): Meal? {
 private class LastMeal {
     var value: Meal? = null
 }
-

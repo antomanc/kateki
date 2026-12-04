@@ -41,7 +41,8 @@ fun KatekiTheme(
         LocalKatekiColors provides colors,
         LocalKatekiTypography provides remember { KatekiTypography() },
         LocalReducedMotion provides (LocalReducedMotion.current || reducedMotion),
-        LocalTextSelectionColors provides TextSelectionColors(handleColor = colors.accent, backgroundColor = colors.accent.copy(alpha = 0.22f)),
+        LocalTextSelectionColors provides
+            TextSelectionColors(handleColor = colors.accent, backgroundColor = colors.accent.copy(alpha = 0.22f)),
         content = content,
     )
 }

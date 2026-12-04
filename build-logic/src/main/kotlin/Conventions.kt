@@ -66,6 +66,13 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
             configureKotlin()
             configureDetekt()
             addUnitTestLibraries()
+            // One entry point for every module: `./gradlew testDebugUnitTest` also runs plain JVM tests.
+            tasks.register("testDebugUnitTest") {
+                group = "verification"
+                description = "Runs the unit tests (alias of `test` for JVM modules)."
+                dependsOn("test")
+            }
+            Unit
         }
 }
 

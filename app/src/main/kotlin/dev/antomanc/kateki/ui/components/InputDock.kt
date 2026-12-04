@@ -76,8 +76,13 @@ fun InputDock(
     Column(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(0f to colors.canvas.copy(alpha = 0f), 0.45f to colors.canvas.copy(alpha = 0.85f), 0.62f to colors.canvas))
-            .padding(start = 12.dp, end = 12.dp, top = 56.dp, bottom = 14.dp),
+            .background(
+                Brush.verticalGradient(
+                    0f to colors.canvas.copy(alpha = 0f),
+                    0.45f to colors.canvas.copy(alpha = 0.85f),
+                    0.62f to colors.canvas,
+                ),
+            ).padding(start = 12.dp, end = 12.dp, top = 56.dp, bottom = 14.dp),
     ) {
         AnimatedVisibility(visible = suggestions != null && focused && !typing) {
             Box(Modifier.padding(bottom = 10.dp)) { suggestions?.invoke() }
@@ -124,8 +129,10 @@ fun InputDock(
             }
             AnimatedVisibility(
                 visible = typing,
-                enter = fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
-                exit = fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f) + shrinkHorizontally(Motion.settle<IntSize>()),
+                enter =
+                    fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
+                exit =
+                    fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f) + shrinkHorizontally(Motion.settle<IntSize>()),
             ) {
                 Box(
                     Modifier

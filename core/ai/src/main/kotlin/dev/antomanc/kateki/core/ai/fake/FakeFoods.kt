@@ -3,11 +3,11 @@ package dev.antomanc.kateki.core.ai.fake
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.NutritionSource.AI_ESTIMATE
 import dev.antomanc.kateki.core.model.NutritionSource.CREA
 import dev.antomanc.kateki.core.model.NutritionSource.USDA
-import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.model.WeightState.AS_SERVED
 import dev.antomanc.kateki.core.model.WeightState.COOKED

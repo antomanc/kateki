@@ -51,7 +51,12 @@ class FakeMealEstimationEngine(
         diet: DietPreferences,
     ): List<MealItem> {
         val without = WITHOUT.find(text)
-        val grams = GRAMS.find(text)?.groupValues?.get(1)?.toDoubleOrNull()
+        val grams =
+            GRAMS
+                .find(text)
+                ?.groupValues
+                ?.get(1)
+                ?.toDoubleOrNull()
         return when {
             without != null -> items.filterNot { it.matches(without.groupValues[1]) }
             DOUBLE.containsMatchIn(text) -> items.map { it.copy(grams = it.grams * 2) }
@@ -80,8 +85,8 @@ class FakeMealEstimationEngine(
     private fun MealItem.nameWords() = name.lowercase().split(' ', '\'').filter { it.length >= MIN_WORD }
 
     private companion object {
-        val WITHOUT = Regex("(?:senza|without|no)\\s+(?:l'|il |la |lo |gli |le |i |the )?([\\p{L}]+)")
-        val GRAMS = Regex("(\\d+(?:[.,]\\d+)?)\\s*g\\b")
+        val WITHOUT = Regex("""(?:senza|without|no)\s+(?:l'|il |la |lo |gli |le |i |the )?(\p{L}+)""")
+        val GRAMS = Regex("""(\d+(?:[.,]\d+)?)\s*g\b""")
         val DOUBLE = Regex("doppi[oa]|double|twice")
         val OIL = Regex("olio|oil")
         const val OIL_SPOON = 10.0

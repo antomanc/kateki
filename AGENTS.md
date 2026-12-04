@@ -4,7 +4,7 @@ Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own
 
 Package root and application id: `dev.antomanc.kateki`, debug suffix `.debug`.
 
-Sibling apps on the same toolchain: `~/dev/ameki`, `~/dev/tameki`. Reuse their Gradle, build-logic, version catalog, Roborazzi and `scripts/verify.sh` setup before writing a new one.
+Toolchain: Gradle 9.9 with AGP 9.5 (built-in Kotlin), Kotlin 2.5, Compose BOM 2026.11; compileSdk 37.2, targetSdk 37, minSdk 34. Versions live only in `gradle/libs.versions.toml`; module setup lives in the `build-logic` convention plugins (`kateki.jvm.library`, `kateki.android.library`, `kateki.android.compose`, `kateki.android.application`). Prefer the current stable API over a deprecated one: warnings are errors.
 
 ## Scope
 
@@ -31,7 +31,7 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 - Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style (`fontFeatureSettings = "tnum"`), so digits stay put while animating.
 - Tappable surfaces use `PressScale`.
 - Strings live in `res/values/strings.xml` (English) and `res/values-it/strings.xml` (Italian) with the same keys; a new string goes into both.
-- Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display), in both Washi and Sumi. Look at the PNGs under `build/outputs/roborazzi` before calling UI work done, and mention which ones changed.
+- Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display), in both Washi and Sumi. Goldens are committed in `app/src/test/screenshots/`. After an intended UI change run `./gradlew recordRoborazziDebug`, look at the PNGs before calling UI work done, and mention which ones changed. Tests render with `LocalReducedMotion = true` so infinite animations stay still.
 
 ## AI and data
 
@@ -44,7 +44,8 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 
 ## Checks
 
-- `scripts/verify.sh` runs every check (ktlint, detekt, unit tests, Roborazzi, `assembleDebug`); CI runs the same command. It is created with the Milestone 0 scaffolding. Run it before calling work done.
+- `scripts/verify.sh` runs the four gates in order: `ktlintCheck detekt`, `testDebugUnitTest` (every module, JVM ones included), `verifyRoborazziDebug`, `assembleDebug`. Run it before calling work done.
+- ktlint runs as the pinned CLI (`./gradlew ktlintFormat` fixes style) and detekt 2 on top of its defaults; both load the Compose rules (`io.nlopez.compose.rules`). Each deviation in `config/detekt/detekt.yml` and `.editorconfig` carries its reason; add the reason when you add one.
 - After changing prompts, tool schemas or FTS5 scoring, run `./gradlew :eval:run` when a golden set and a key are configured, and report the `MAE_kcal` and `Grounding_Rate_%` deltas.
 - If a test contradicts the task, stop and report the conflict. Never change an expected value, skip a test or re-record a snapshot just to get a green build.
 - The machine has limited RAM: one Gradle build at a time per checkout.

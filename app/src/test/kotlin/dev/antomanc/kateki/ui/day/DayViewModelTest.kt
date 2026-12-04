@@ -152,10 +152,15 @@ class DayViewModelTest {
             viewModel.onGramsChange(tofu.id, 200)
             advanceUntilIdle()
 
-            assertThat(state.openMeal!!.items.first().grams).isEqualTo(200.0)
+            assertThat(
+                state.openMeal!!
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(200.0)
             assertThat(state.summary.consumed.kcal).isEqualTo(state.meals.single().totalKcalRounded)
 
-            viewModel.onGramsSettled(tofu.id)
+            viewModel.onGramsSettle(tofu.id)
             advanceUntilIdle()
             assertThat(state.toast?.message).isEqualTo(DayMessage.GramsRemembered(200, tofu.name))
         }

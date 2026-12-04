@@ -48,7 +48,7 @@ private fun style(
 @Immutable
 data class KatekiTypography(
     val display: TextStyle = style(NewsreaderDisplay, 80f, 72f, FontWeight.Light, tracking = -0.025f).copy(lineHeightStyle = Trimmed),
-    val displayWide: TextStyle = style(NewsreaderDisplay, 64f, 58f, FontWeight.Light, tracking = -0.025f).copy(lineHeightStyle = Trimmed),
+    val displayWide: TextStyle = style(NewsreaderDisplay, 56f, 52f, FontWeight.Light, tracking = -0.025f).copy(lineHeightStyle = Trimmed),
     val headline: TextStyle = style(NewsreaderHeadline, 40f, 40f, FontWeight.Light, tracking = -0.02f),
     val titleItalic: TextStyle = style(Newsreader, 26f, 26f, italic = true, tracking = -0.01f),
     val sectionItalic: TextStyle = style(Newsreader, 20f, 24f, italic = true),

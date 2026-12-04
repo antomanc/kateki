@@ -60,7 +60,11 @@ fun MealRow(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val background by animateColorAsState(if (selected) colors.selectedRow else colors.selectedRow.copy(alpha = 0f), Motion.settle(), label = "row")
+    val background by animateColorAsState(
+        if (selected) colors.selectedRow else colors.selectedRow.copy(alpha = 0f),
+        Motion.settle(),
+        label = "row",
+    )
     val pending = meal.status == MealStatus.PENDING
     Column(
         modifier
@@ -113,7 +117,14 @@ fun MealRow(
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
                 SegmentedSwitch(
-                    segments = clarification.options.map { Segment(it.label, clarificationHint(current, it, proteinLetter)) }.toImmutableList(),
+                    segments =
+                        clarification.options
+                            .map {
+                                Segment(
+                                    it.label,
+                                    clarificationHint(current, it, proteinLetter),
+                                )
+                            }.toImmutableList(),
                     selectedIndex = clarification.options.indexOf(current),
                     onSelect = onClarificationAnswer,
                 )

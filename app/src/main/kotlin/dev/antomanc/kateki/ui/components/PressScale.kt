@@ -60,7 +60,10 @@ private class PressScaleNode(
                         currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         animateTo(PRESSED_SCALE)
                     }
-                    is PressInteraction.Release, is PressInteraction.Cancel -> animateTo(1f)
+
+                    is PressInteraction.Release, is PressInteraction.Cancel -> {
+                        animateTo(1f)
+                    }
                 }
             }
         }

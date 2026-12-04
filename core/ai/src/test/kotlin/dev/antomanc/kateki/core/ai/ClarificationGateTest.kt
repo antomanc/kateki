@@ -4,8 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.Clarification
 import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import org.junit.Test
 

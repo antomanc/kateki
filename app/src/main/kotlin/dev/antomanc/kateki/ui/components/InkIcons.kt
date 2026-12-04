@@ -8,6 +8,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
+/** Icons are drawn on the 24-unit grid, displayed at 24dp. */
+private const val VIEWPORT = 24f
+
 /** Thin 1.4-stroke line icons drawn for Kateki, on a 24-unit grid. */
 object InkIcons {
     private fun icon(
@@ -16,7 +19,7 @@ object InkIcons {
         strokeWidth: Float = 1.4f,
     ): ImageVector =
         ImageVector
-            .Builder(name, 24.dp, 24.dp, 24f, 24f)
+            .Builder(name, VIEWPORT.dp, VIEWPORT.dp, VIEWPORT, VIEWPORT)
             .apply {
                 paths.forEach { data ->
                     addPath(

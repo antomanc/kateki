@@ -192,7 +192,7 @@ class DayViewModel(
         }
     }
 
-    override fun onGramsSettled(itemId: Long) {
+    override fun onGramsSettle(itemId: Long) {
         viewModelScope.launch {
             val item = openMeal()?.items?.firstOrNull { it.id == itemId } ?: return@launch
             toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))

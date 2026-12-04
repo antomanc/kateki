@@ -5,18 +5,23 @@ complexity:
   LongParameterList:
     # Composables take state, callbacks and a modifier by design.
     ignoreAnnotated: ['Composable']
-    constructorThreshold: 10
+    allowedConstructorParameters: 10
   LongMethod:
     # Compose layouts read top to bottom; splitting them for line counts hurts more than it helps.
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
-    # DayViewModel implements one function per user intent (DayActions).
+    # DayActions declares one function per user intent and DayViewModel implements them.
+    allowedFunctionsPerInterface: 30
     ignoreOverridden: true
     ignoreAnnotatedFunctions: ['Composable']
   CyclomaticComplexMethod:
     ignoreAnnotated: ['Composable']
 
 naming:
+  MatchingDeclarationName:
+    # ktlint's filename rule already covers this; detekt's variant flags a composable file
+    # (InputDock.kt) that also declares its small labels class.
+    active: false
   FunctionNaming:
     # Composables are PascalCase.
     ignoreAnnotated: ['Composable']
@@ -27,6 +32,9 @@ naming:
     privatePropertyPattern: '_?[A-Za-z][A-Za-z0-9]*'
 
 style:
+  MaxLineLength:
+    # ktlint owns line length (.editorconfig max_line_length = 140); keep the two in agreement.
+    maxLineLength: 140
   MagicNumber:
     # Design tokens (dp, sp, colours, durations) are literal by nature; they live in named
     # vals in ui/theme and in each composable's parameters. Tests use literal fixtures.
@@ -36,8 +44,6 @@ style:
     ignoreAnnotated: ['Composable', 'Preview']
     ignoreExtensionFunctions: true
     excludes: ['**/test/**', '**/ui/theme/**', '**/fake/**']
-  UnusedPrivateMember:
-    ignoreAnnotated: ['Preview']
   ReturnCount:
     max: 3
     excludeGuardClauses: true
