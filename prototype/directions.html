@@ -2,15 +2,15 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=Manrope:wght@400;500;600;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* PROTOTYPE decision board, round 2: iterations on C (emission rail) and D (squared notebook), plus a Material middle ground.
+/* PROTOTYPE decision board, round 3: a scale from the ruled notebook (D) to Material (E).
    VOICE work, a design decision for one person
-   IDEA phones side by side on a table: same day, three refinements
+   IDEA three phones on a slider from character to standard
    PICTURE the 360x800 day screens
    COLOUR neutral board so the directions carry all colour
    TYPE system sans for the board; each sketch brings its own face
-   LAYOUT laptop: snap row of three cards; phone: one card per swipe */
+   LAYOUT laptop: three cards in a row; phone: one card per swipe */
 :root{color-scheme:light dark;--bg:light-dark(#ecebe8,#18191b);--ink:light-dark(#1b1b1d,#ececea);--mut:light-dark(#5d5d62,#a3a3a8);--card:light-dark(#fff,#222326);--line:light-dark(#d9d8d4,#333438)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -18,7 +18,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-app
 .top{padding:24px max(5vw,16px,env(safe-area-inset-left,0px)) 8px;max-width:1240px}
 .top h1{font-size:clamp(26px,4vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
 .top p{margin:0;color:var(--mut);max-width:70ch}
-.ctl{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.scale{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:13px;color:var(--mut);max-width:560px}
+.scale i{flex:1;height:2px;background:linear-gradient(90deg,var(--mut),var(--line))}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
 .seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{font:inherit;font-size:14px;border:0;background:none;color:var(--mut);padding:6px 14px;border-radius:7px;cursor:pointer}
 .seg button.on{background:var(--ink);color:var(--bg)}
@@ -37,150 +39,99 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-app
 .ph{width:360px;height:800px;position:relative;overflow:hidden;transform-origin:0 0}
 .foot{padding:0 max(5vw,16px) 40px;color:var(--mut);font-size:13px;max-width:900px}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.dock{position:absolute;left:12px;right:12px;bottom:16px;height:52px;display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;font-size:15px}
-.dock .sp{flex:1}
-.dock .go{width:40px;height:40px;display:grid;place-items:center}
+.thumb{width:40px;height:40px;border-radius:10px;overflow:hidden;flex:none;display:block}
+.thumb svg{display:block}
+.notx{width:40px;height:40px;border-radius:10px;flex:none;display:grid;place-items:center}
 
-/* ---------- C2: rail, legible ---------- */
-.er{--g:#26282D;--s:#2D3036;--ink:#E6E3DC;--ink2:#9A9CA3;--ln:rgba(230,227,220,.14);--P:#5CC8F0;--C:#F2C94C;--F:#FF7A6B;--na:#F2C94C;font-family:'Schibsted Grotesk',sans-serif;color:var(--ink);background:var(--g)}
-.light .er{--g:#EFEDE8;--s:#F8F7F3;--ink:#222428;--ink2:#686A70;--ln:rgba(34,36,40,.14);--P:#0B7DAF;--C:#A87C00;--F:#CC3F2E;--na:#A87C00}
-.er .hd{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 8px 0 12px;font-size:16px;font-weight:700}
-.er .hd span{display:flex;align-items:center;gap:6px}
-.er .plate{padding:4px 16px 0;display:flex;align-items:baseline;gap:10px}
-.er .plate .v{font:700 56px/1 'Schibsted Grotesk';letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.er .plate .l{font-size:14px;color:var(--ink2)}
-.er .rail{position:relative;height:56px;margin:12px 16px 0}
-.er .rail .base{position:absolute;left:0;right:0;bottom:18px;height:1px;background:var(--ln)}
-.er .rail .tk{position:absolute;bottom:18px;width:1px;background:var(--ln)}
-.er .rail .lb{position:absolute;bottom:0;font-size:11px;color:var(--ink2);transform:translateX(-50%);font-variant-numeric:tabular-nums}
-.er .rail .seg2{position:absolute;bottom:18px;height:3px;border-radius:2px}
-.er .rail .ml{position:absolute;bottom:18px;width:2px;border-radius:1px}
-.er .macs{display:grid;gap:12px;padding:16px 16px 0}
-.er .mr{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums}
-.er .mr .lab b{font-weight:700}
-.er .mr .lab span{color:var(--ink2)}
-.er .mr .bar{position:relative;height:8px;border-radius:4px;background:var(--ln)}
-.er .mr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
-.er .list{margin:20px 16px 0;border-top:1px solid var(--ln)}
-.er .it{display:grid;grid-template-columns:14px 44px 1fr auto;gap:8px;align-items:center;font-size:14px;padding:12px 0;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums}
-.er .it .g{width:2px;height:20px;border-radius:1px;background:var(--ink);justify-self:center}
-.er .it .t{color:var(--ink2);font-size:13px}
-.er .it .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
-.er .it .n small{display:block;font-weight:400;font-size:12px;color:var(--ink2)}
-.er .it b{font-weight:700;font-size:15px}
-.er .q{grid-column:3/-1;display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--ink2);align-items:center}
-.er .q em{font-style:normal;color:var(--ink);border:1px solid var(--ln);padding:4px 10px;border-radius:6px;background:var(--s)}
-.er .dock{background:var(--s);border:1px solid var(--ln);border-radius:12px;color:var(--ink2)}
-.er .dock .go{border-radius:9px;background:var(--ink);color:var(--g)}
+/* shared screen pieces, themed by each sketch's variables */
+.ph .hd{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 8px 0 16px}
+.ph .hd .day{display:flex;flex-direction:column;line-height:1.2;gap:2px}
+.ph .hd .day b{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.ph .hd .day small{font-size:12px;color:var(--ink2)}
+.ph .hd .nav{display:flex;align-items:center;gap:2px;color:var(--ink2)}
+.ph .hd .nav span{width:40px;height:40px;display:grid;place-items:center;border-radius:20px}
+.ph .sum{margin:0 12px;padding:16px;border-radius:20px;background:var(--s)}
+.ph .sum .top2{display:flex;align-items:baseline;gap:8px}
+.ph .sum .v{font-weight:800;font-size:48px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ph .sum .u{font-size:14px;color:var(--ink2)}
+.ph .rail{display:flex;gap:2px;height:10px;margin-top:14px;border-radius:5px;overflow:hidden;background:var(--tr)}
+.ph .rail i{display:block;height:100%}
+.ph .rl{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:6px;font-variant-numeric:tabular-nums}
+.ph .mm{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.ph .mm b{font-size:16px;font-weight:700}
+.ph .mm .b{height:6px;border-radius:3px;background:var(--tr);margin-top:6px;overflow:hidden}
+.ph .mm .b i{display:block;height:100%;border-radius:3px}
+.ph .tl{position:relative;padding:12px 12px 0}
+.ph .ml{display:grid;grid-template-columns:52px 1fr auto;gap:0 12px;align-items:center;min-height:64px;font-variant-numeric:tabular-nums;position:relative}
+.ph .ml .t{font-size:12px;color:var(--ink2);font-weight:600;text-align:right;padding-right:8px}
+.ph .ml .body{display:flex;gap:12px;align-items:center}
+.ph .ml .n{font-size:15px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .ml .n small{display:block;font-weight:500;font-size:12px;color:var(--ink2);margin-top:2px}
+.ph .ml .n small i{font-style:normal;font-weight:800}
+.ph .ml b{font-size:16px;font-weight:700}
+.ph .cq{grid-column:2/-1;margin:-4px 0 10px;padding:10px 12px;border-radius:14px;background:var(--q);font-size:13px;color:var(--ink2)}
+.ph .cq .chs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ph .cq em{font-style:normal;color:var(--ink);background:var(--s);border:1px solid var(--ln);border-radius:9px;padding:5px 10px;font-weight:600;font-size:13px}
+.ph .cq em span{font-weight:500;color:var(--ink2);margin-left:4px}
+.ph .dockw{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 16px;background:linear-gradient(to top,var(--g) 60%,transparent)}
+.ph .dock{height:56px;border-radius:28px;background:var(--s);display:flex;align-items:center;gap:4px;padding:0 6px 0 20px;font-size:15px;color:var(--ink2);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.ph .dock .sp{flex:1}
+.ph .dock .ib{width:40px;height:40px;display:grid;place-items:center;color:var(--ink)}
+.ph .dock .go{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:var(--pr);color:var(--onpr)}
 
-/* ---------- D2: ruled notebook, calm ---------- */
-.qd{--g:#FBFBF8;--rl:#E2E8EF;--mg:#E7A3A0;--ink:#1F2024;--ink2:#636874;--s:#FFFFFF;--P:#1F8A4F;--C:#2449B8;--F:#D33F3F;font-family:Manrope,sans-serif;color:var(--ink);background-color:var(--g);background-image:linear-gradient(var(--rl) 1px,transparent 1px);background-size:100% 24px;background-position:0 7px}
-.dark .qd{--g:#232832;--rl:#2C3340;--mg:#8E5459;--ink:#ECEEF2;--ink2:#9EA6B4;--s:#2A303B;--P:#66CC90;--C:#93AEFF;--F:#FF8D85}
-.qd .mg{position:absolute;top:0;bottom:0;left:55px;width:1.5px;background:var(--mg)}
-.qd .hd{display:flex;align-items:center;justify-content:space-between;height:55px;padding:0 8px 0 64px;font-weight:800;font-size:17px}
-.qd .hd span{display:flex;align-items:center;gap:6px}
-.qd .hero{padding:0 16px 0 72px}
-.qd .hero .v{font:800 52px/48px Manrope;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.qd .hero .l{font-size:14px;line-height:24px;color:var(--ink2)}
-.qd .macs{padding:8px 16px 0 72px;display:grid;gap:0}
-.qd .mr{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;height:24px;font-size:13px;font-variant-numeric:tabular-nums}
-.qd .mr .bar{grid-column:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--k) 18%,transparent);position:relative}
-.qd .mr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--k)}
-.qd .mr span{color:var(--ink2);min-width:96px;text-align:right}
-.qd .mr span b{color:var(--k);font-weight:800}
-.qd .tl{margin-top:24px}
-.qd .ml{display:grid;grid-template-columns:56px 1fr auto;padding:0 16px 0 0;align-items:start;font-size:15px;line-height:24px;font-variant-numeric:tabular-nums;margin-bottom:24px}
-.qd .ml .t{text-align:center;font-size:12px;color:var(--ink2);font-weight:600}
-.qd .ml .n{padding-left:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qd .ml .s{display:block;font-weight:500;font-size:12px;color:var(--ink2)}
-.qd .ml .s i{font-style:normal;font-weight:800}
-.qd .ml b{font-weight:800;font-size:16px}
-.qd .cq{grid-column:2/-1;padding-left:16px;display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--ink2);align-items:center;line-height:22px}
-.qd .cq em{font-style:normal;color:var(--ink);background:var(--s);border:1px solid var(--rl);border-radius:6px;padding:0 9px}
-.qd .dock{background:var(--s);border:1px solid var(--rl);border-radius:14px;color:var(--ink2);box-shadow:0 4px 14px rgba(0,0,0,.06)}
-.qd .dock .go{border-radius:10px;background:var(--C);color:#fff}
-.dark .qd .dock .go{color:#151a24}
+/* ---------- D3: notebook with Material structure ---------- */
+.qd{--g:#FAFAF6;--s:#FFFFFF;--q:#F1F3F8;--tr:#E7EBF1;--rl:#E3E8EF;--mg:#E6A19D;--ln:#E1E4EA;--ink:#1F2024;--ink2:#646A76;--pr:#2449B8;--onpr:#fff;--P:#1F8A4F;--C:#2449B8;--F:#D33F3F;font-family:Manrope,sans-serif;color:var(--ink);background-color:var(--g);background-image:linear-gradient(var(--rl) 1px,transparent 1px);background-size:100% 32px;background-position:0 -1px}
+.dark .qd{--g:#232833;--s:#2B313D;--q:#303746;--tr:#3A4250;--rl:#2B3240;--mg:#94575C;--ln:#3A4250;--ink:#ECEEF2;--ink2:#A0A8B6;--pr:#93AEFF;--onpr:#141B2E;--P:#66CC90;--C:#93AEFF;--F:#FF8D85}
+.qd .tl::before{content:"";position:absolute;left:63px;top:0;bottom:-400px;width:1.5px;background:var(--mg)}
+.qd .sum{box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.qd .tl .ml .t{padding-right:12px}
 
-/* ---------- E2: Material with character ---------- */
-.mx{--g:#F6F5F2;--s:#FFFFFF;--s2:#ECEAE5;--ink:#1C1C1E;--ink2:#64646A;--ln:#E2E0DA;--pr:#2F6B5A;--onpr:#fff;--P:#2F7FD0;--C:#D99A1E;--F:#D9536A;font-family:Figtree,sans-serif;background:var(--g);color:var(--ink)}
-.dark .mx{--g:#1E1F22;--s:#26272B;--s2:#303136;--ink:#ECECEE;--ink2:#A4A5AB;--ln:#35363B;--pr:#8FD3BB;--onpr:#10382C;--P:#7AB6F5;--C:#F0C060;--F:#F48FA2}
-.mx .bar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 12px;font-size:18px;font-weight:600}
-.mx .bar span{display:flex;align-items:center;gap:6px}
-.mx .sum{margin:4px 12px 0;background:var(--s);border-radius:20px;padding:16px}
-.mx .sum .v{font:700 44px/1 Figtree;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.mx .sum .l{font-size:14px;color:var(--ink2);margin-top:4px}
-.mx .rail{position:relative;height:30px;margin-top:14px}
-.mx .rail .tr{position:absolute;left:0;right:0;top:10px;height:8px;border-radius:4px;background:var(--s2)}
-.mx .rail .fill{position:absolute;left:0;top:10px;height:8px;border-radius:4px;background:var(--pr)}
-.mx .rail .dot{position:absolute;top:6px;width:3px;height:16px;border-radius:2px;background:var(--s);outline:2px solid var(--pr)}
-.mx .rail .lb{position:absolute;top:24px;font-size:10px;color:var(--ink2);transform:translateX(-50%)}
-.mx .mm{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;font-size:13px;font-variant-numeric:tabular-nums}
-.mx .mm b{font-weight:700;font-size:15px}
-.mx .mm span{color:var(--ink2)}
-.mx .mm .b{height:4px;border-radius:2px;background:var(--s2);margin-top:6px;position:relative}
-.mx .mm .b i{position:absolute;left:0;top:0;bottom:0;border-radius:2px}
-.mx .tl{padding:16px 12px 0 12px}
-.mx .ml{display:grid;grid-template-columns:48px 14px 1fr auto;gap:0 10px;align-items:center;min-height:60px;font-variant-numeric:tabular-nums;position:relative}
-.mx .ml .t{font-size:13px;color:var(--ink2);text-align:right}
-.mx .ml .dt{width:10px;height:10px;border-radius:5px;background:var(--pr);justify-self:center;position:relative;z-index:1}
-.mx .ml .n{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mx .ml .n small{display:block;font-weight:400;font-size:12px;color:var(--ink2)}
-.mx .ml b{font-size:16px;font-weight:700}
-.mx .tl{position:relative}
-.mx .tl::before{content:"";position:absolute;left:79px;top:40px;bottom:30px;width:2px;background:var(--ln)}
-.mx .cq{grid-column:3/-1;display:flex;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--ink2);align-items:center;padding-bottom:8px}
-.mx .cq em{font-style:normal;color:var(--ink);background:var(--s);border:1px solid var(--ln);border-radius:8px;padding:5px 10px}
-.mx .dock{background:var(--s);border-radius:26px;color:var(--ink2);box-shadow:0 2px 10px rgba(0,0,0,.08)}
-.mx .dock .go{border-radius:20px;background:var(--pr);color:var(--onpr)}
+/* ---------- H: Material with the notebook's margin ---------- */
+.hy{--g:#F5F5F1;--s:#FFFFFF;--q:#EEF0F5;--tr:#E6E7EA;--ln:#E2E3E6;--mg:#E6A19D;--ink:#1C1D20;--ink2:#63656C;--pr:#2449B8;--onpr:#fff;--P:#1F8A4F;--C:#2449B8;--F:#D33F3F;font-family:Manrope,sans-serif;color:var(--ink);background:var(--g)}
+.dark .hy{--g:#1F2126;--s:#282A30;--q:#2F323A;--tr:#363941;--ln:#363941;--mg:#8C5458;--ink:#ECEDF0;--ink2:#A2A5AD;--pr:#93AEFF;--onpr:#141B2E;--P:#66CC90;--C:#93AEFF;--F:#FF8D85}
+.hy .tl::before{content:"";position:absolute;left:66px;top:12px;bottom:0;width:1.5px;background:var(--mg)}
+
+/* ---------- E2: Material, refined ---------- */
+.mx{--g:#F6F5F2;--s:#FFFFFF;--q:#EDF3F0;--tr:#E6E5E1;--ln:#E2E0DA;--ink:#1C1C1E;--ink2:#64646A;--pr:#2F6B5A;--onpr:#fff;--P:#2F7FD0;--C:#D99A1E;--F:#D9536A;font-family:Figtree,sans-serif;background:var(--g);color:var(--ink)}
+.dark .mx{--g:#1E1F22;--s:#27282C;--q:#26302C;--tr:#34353A;--ln:#36373C;--ink:#ECECEE;--ink2:#A4A5AB;--pr:#8FD3BB;--onpr:#10382C;--P:#7AB6F5;--C:#F0C060;--F:#F48FA2}
+.mx .tl::before{content:"";position:absolute;left:69px;top:36px;bottom:60px;width:2px;background:var(--ln)}
+.mx .ml .dt{position:absolute;left:52px;width:10px;height:10px;border-radius:5px;background:var(--pr);top:27px}
 </style>
 
 <header class="top">
-  <h1>Kateki: secondo giro</h1>
-  <p>C e D rifinite, più una via di mezzo che prende la struttura di Material e le dà carattere con il righello di C e la colonna degli orari di D. Stessa giornata di esempio. Ogni telefono passa da chiaro a scuro.</p>
+  <h1>Kateki: terzo giro</h1>
+  <p>Tre punti sulla scala tra il quaderno e Material, sulla stessa giornata. Tutte e tre hanno ora le stesse rifiniture: data sotto «Oggi», barra delle kcal divisa per pasto, foto dei piatti, domanda sul pesto in un riquadro suo, casella di inserimento più grande. Cambia quanto quaderno resta.</p>
+  <div class="scale"><span>più carattere</span><i></i><span>più standard</span></div>
   <div class="ctl"><span class="tag">Tutti i telefoni:</span><div class="seg" id="all"><button data-t="light">Chiaro</button><button data-t="dark" class="on">Scuro</button></div></div>
 </header>
 <div class="row" id="row"></div>
-<p class="foot">Mockup usa e getta. Il primo giro (maiolica, etichetta, spettro, quaderno, Material standard) resta nella cronologia git del branch <code>prototype/ui-mockup</code>.</p>
+<p class="foot">Mockup usa e getta. I giri precedenti restano nella cronologia git del branch <code>prototype/ui-mockup</code>.</p>
 
 <script>
 {
 const D={left:1417,eat:883,tgt:2300,P:[39,140],C:[127,260],F:[24,75],meals:[
- {t:'07:45',n:'Yogurt greco, avena e mirtilli',k:286,p:23,c:41,f:3,st:'ok'},
- {t:'10:30',n:'Caffè macchiato',k:7,p:0,c:1,f:0,st:'ok'},
- {t:'13:20',n:'Pasta al pesto con parmigiano',k:495,p:15,c:61,f:20,st:'ask',clar:1},
- {t:'16:40',n:'Mela',k:95,p:0,c:25,f:0,st:'est'}]};
+ {t:'07:45',n:'Yogurt greco, avena e mirtilli',k:286,p:23,c:41,f:3,ph:['#f4f2ee','#c9a56b','#3b4a8c']},
+ {t:'10:30',n:'Caffè macchiato',k:7,p:0,c:1,f:0},
+ {t:'13:20',n:'Pasta al pesto con parmigiano',k:495,p:15,c:61,f:20,ph:['#e9c97c','#5f8f3a','#f3e7c4'],clar:1},
+ {t:'16:40',n:'Mela',k:95,p:0,c:25,f:0}]};
 const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
-const I={l:'<path d="m15 18-6-6 6-6"/>',r:'<path d="m9 18 6-6-6-6"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',cam:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
+const I={l:'<path d="m15 18-6-6 6-6"/>',r:'<path d="m9 18 6-6-6-6"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',cam:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',cup:'<path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>',leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>'};
 const ic=(n,s=20)=>`<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${I[n]}</svg>`;
-const dock=()=>`<div class="dock">Cosa hai mangiato?<span class="sp"></span>${ic('mic')}${ic('cam')}<span class="go">${ic('up',18)}</span></div>`;
-const hd=(cls)=>`<div class="${cls}"><span>${ic('l',18)} Oggi ${ic('r',18)}</span>${ic('set')}</div>`;
+const plate=c=>`<span class="thumb"><svg width="40" height="40" viewBox="0 0 44 44"><rect width="44" height="44" fill="#3a2c20"/><circle cx="22" cy="22" r="20" fill="#dedad2"/><circle cx="22" cy="22" r="15.5" fill="#f1eee8"/><ellipse cx="19" cy="21" rx="8" ry="6" fill="${c[0]}"/><ellipse cx="26" cy="25" rx="5" ry="4" fill="${c[1]}"/><ellipse cx="23" cy="16" rx="4" ry="3" fill="${c[2]}"/></svg></span>`;
+const thumb=(m,i)=>m.ph?plate(m.ph):`<span class="notx" style="background:var(--q);color:var(--ink2)">${ic(i===1?'cup':'leaf',18)}</span>`;
 const MAC=[['P','Proteine',D.P],['C','Carboidrati',D.C],['F','Grassi',D.F]];
-const clar='Quanto pesto? <em>Poco −70</em><em>Giusto</em><em>Abbondante +110</em>';
-
-/* C2: rail, legible */
-function C(){let tk='',lb='',ml='';const MAX=2500;for(let v=0;v<=MAX;v+=100){const x=v/MAX*100;tk+=`<span class="tk" style="left:${x}%;height:${v%500?4:8}px"></span>`;if(v%500===0)lb+=`<span class="lb" style="left:${x}%">${v}</span>`}
- let cum=0;const segs=D.meals.map(m=>{const a=cum;cum+=m.k;const dom=m.p*4>=m.c*4&&m.p*4>=m.f*9?'P':m.c*4>=m.f*9?'C':'F';return `<span class="seg2" style="left:calc(${a/MAX*100}% + 1px);width:calc(${m.k/MAX*100}% - 2px);background:var(--${dom})"></span>`}).join('');
- cum=0;D.meals.forEach(m=>{cum+=m.k;ml+=`<span class="ml" style="left:${cum/MAX*100}%;height:${m.st==='est'?9:18}px;background:var(--ink)"></span>`});
- const tx=D.tgt/MAX*100;ml+=`<span class="ml" style="left:calc(${tx}% - 3px);height:30px;background:var(--na)"></span><span class="ml" style="left:${tx}%;height:30px;background:var(--na)"></span>`;
- const macs=MAC.map(([k,l,v])=>`<div class="mr"><span class="lab"><b style="color:var(--${k})">${v[0]}</b><span> / ${v[1]} g</span></span><div class="bar"><i style="width:${v[0]/v[1]*100}%;background:var(--${k})"></i></div></div>`).join('');
- const it=D.meals.map(m=>`<div class="it"><span class="g" style="${m.st==='ask'?'background:none;border-left:2px dashed var(--ink);width:0':m.st==='est'?'height:10px':''}"></span><span class="t">${m.t}</span><span class="n">${m.n}<small>P ${m.p} · C ${m.c} · F ${m.f}</small></span><b>${m.k}</b>${m.clar?`<div class="q">${clar}</div>`:''}</div>`).join('');
- return `<div class="er ph">${hd('hd')}<div class="plate"><span class="v">${fmt(D.left)}</span><span class="l">kcal rimaste<br>${fmt(D.eat)} di ${fmt(D.tgt)}</span></div><div class="rail"><span class="base"></span>${tk}${segs}${ml}${lb}</div><div class="macs">${macs}</div><div class="list">${it}</div>${dock()}</div>`}
-
-/* D2: ruled notebook */
-function Dq(){const macs=MAC.map(([k,l,v])=>`<div class="mr" style="--k:var(--${k})"><div class="bar"><i style="width:${v[0]/v[1]*100}%"></i></div><span><b>${k} ${v[0]}</b> / ${v[1]} g</span></div>`).join('');
- const ml=D.meals.map(m=>`<div class="ml"><span class="t">${m.t}</span><span class="n">${m.n}<span class="s"><i style="color:var(--P)">P</i> ${m.p} · <i style="color:var(--C)">C</i> ${m.c} · <i style="color:var(--F)">F</i> ${m.f}</span></span><b>${m.k}</b>${m.clar?`<div class="cq">${clar}</div>`:''}</div>`).join('');
- return `<div class="qd ph"><span class="mg"></span>${hd('hd')}<div class="hero"><div class="v">${fmt(D.left)}</div><div class="l">kcal rimaste · ${fmt(D.eat)} di ${fmt(D.tgt)}</div></div><div class="macs">${macs}</div><div class="tl">${ml}</div>${dock()}</div>`}
-
-/* E2: Material with character */
-function E(){const MAX=D.tgt;let cum=0,dots='';D.meals.forEach(m=>{cum+=m.k;dots+=`<span class="dot" style="left:calc(${Math.min(100,cum/MAX*100)}% - 2px)"></span>`});
- const mm=MAC.map(([k,l,v])=>`<div><b style="color:var(--${k})">${v[0]}</b><span>/${v[1]} g</span><div style="color:var(--ink2)">${l}</div><div class="b"><i style="width:${v[0]/v[1]*100}%;background:var(--${k})"></i></div></div>`).join('');
- const ml=D.meals.map(m=>`<div class="ml"><span class="t">${m.t}</span><span class="dt"></span><span class="n">${m.n}<small>P ${m.p} · C ${m.c} · F ${m.f}</small></span><b>${m.k}</b>${m.clar?`<span></span><span></span><div class="cq">${clar}</div>`:''}</div>`).join('');
- return `<div class="mx ph">${hd('bar')}<div class="sum"><div class="v">${fmt(D.left)}</div><div class="l">kcal rimaste · ${fmt(D.eat)} di ${fmt(D.tgt)}</div><div class="rail"><span class="tr"></span><span class="fill" style="width:${D.eat/MAX*100}%"></span>${dots}</div><div class="mm">${mm}</div></div><div class="tl">${ml}</div>${dock()}</div>`}
+const hd=()=>`<div class="hd"><div class="day"><b>Oggi</b><small>venerdì 4 dicembre</small></div><div class="nav"><span>${ic('l')}</span><span style="opacity:.4">${ic('r')}</span><span>${ic('set')}</span></div></div>`;
+const rail=tone=>{const segs=D.meals.map((m,i)=>`<i style="width:calc(${m.k/D.tgt*100}% - 2px);background:${tone(i)}"></i>`).join('');return `<div class="rail">${segs}</div><div class="rl"><span>${fmt(D.eat)} mangiate</span><span>obiettivo ${fmt(D.tgt)}</span></div>`};
+const sum=tone=>`<div class="sum"><div class="top2"><span class="v">${fmt(D.left)}</span><span class="u">kcal rimaste</span></div>${rail(tone)}<div class="mm">${MAC.map(([k,l,v])=>`<div><b style="color:var(--${k})">${v[0]}</b> / ${v[1]} g<div>${l}</div><div class="b"><i style="width:${v[0]/v[1]*100}%;background:var(--${k})"></i></div></div>`).join('')}</div></div>`;
+const meals=(withDot)=>D.meals.map((m,i)=>`<div class="ml"><span class="t">${m.t}</span>${withDot?'<span class="dt"></span>':''}<div class="body">${thumb(m,i)}<span class="n">${m.n}<small><i style="color:var(--P)">P</i> ${m.p} · <i style="color:var(--C)">C</i> ${m.c} · <i style="color:var(--F)">F</i> ${m.f}</small></span></div><b>${m.k}</b>${m.clar?`<div class="cq">Quanto pesto? Cambia la stima del pasto.<div class="chs"><em>Poco<span>−70</span></em><em>Giusto<span>±0</span></em><em>Abbondante<span>+110</span></em></div></div>`:''}</div>`).join('');
+const dock=()=>`<div class="dockw"><div class="dock">Cosa hai mangiato?<span class="sp"></span><span class="ib">${ic('mic')}</span><span class="ib">${ic('cam')}</span><span class="go">${ic('up',20)}</span></div></div>`;
+const macTone=i=>{const m=D.meals[i];return m.p*4>=m.c*4&&m.p*4>=m.f*9?'var(--P)':m.c*4>=m.f*9?'var(--C)':'var(--F)'};
+const prTone=i=>`color-mix(in srgb,var(--pr) ${[100,70,85,60][i]}%,var(--s))`;
 
 const CARDS=[
- {tag:'<b>C2</b> · Spettro, più leggibile',name:'Righello delle kcal',thesis:'Il righello resta il centro: ogni pasto è un tratto colorato del suo macro principale, il traguardo è una doppia riga gialla. I macro diventano barre vere.',pal:['#26282D','#2D3036','#E6E3DC','#5CC8F0','#F2C94C','#FF7A6B','#EFEDE8'],facts:[['Cambiato','tolte le bande sullo sfondo, barre dei macro piene da 8 px, P/C/F su ogni pasto'],['Rimasto','lo stato come forma della riga: piena se il pasto è verificato, tratteggiata se aspetta una risposta, corta se è una stima'],['Rischio','il righello in alto è il segno più originale, ma va capito la prima volta']],fn:C},
- {tag:'<b>D2</b> · Quaderno, più calmo',name:'Quaderno a righe',thesis:'Via i quadretti e le cifre a blocchi: resta un quaderno a righe con il margine rosso, gli orari nel margine e i colori della Bic.',pal:['#FBFBF8','#E2E8EF','#E7A3A0','#1F8A4F','#2449B8','#D33F3F','#232832'],facts:[['Cambiato','righe leggere invece della griglia, numero grande normale, barre dei macro continue'],['Rimasto','la colonna degli orari nel margine: è la linea del tempo della giornata'],['Rischio','senza i quadretti è meno riconoscibile; il margine rosso deve restare l\'unico ornamento']],fn:Dq},
- {tag:'<b>E</b> · Via di mezzo',name:'Material con carattere',thesis:'La struttura che conosci da Material, superfici grigio caldo e un verde salvia, più il righello di C sotto il totale e la linea del tempo di D.',pal:['#F6F5F2','#FFFFFF','#2F6B5A','#1E1F22','#8FD3BB','#2F7FD0','#D99A1E','#D9536A'],facts:[['Preso da C','la barra delle kcal con una tacca per ogni pasto'],['Preso da D','orari in colonna collegati da una linea verticale'],['Rischio','è la più vicina allo standard: il carattere sta tutto in quei due dettagli']],fn:E}];
+ {tag:'<b>1</b> · Quaderno, struttura Material',name:'Quaderno ordinato',thesis:'La carta a righe e il margine rosso restano lo sfondo; sopra ci sono componenti normali: un riquadro per il totale, righe dei pasti con foto, una casella di inserimento standard.',pal:['#FAFAF6','#E3E8EF','#E6A19D','#2449B8','#1F8A4F','#D33F3F','#232833'],facts:[['Dal quaderno','righe, margine rosso con gli orari, colori della Bic, font Manrope'],['Da Material','superfici, casella di inserimento, scelte della domanda'],['Barra delle kcal','ogni pasto colorato col suo macro principale']],fn:()=>`<div class="qd ph">${hd()}${sum(macTone)}<div class="tl">${meals(false)}</div>${dock()}</div>`},
+ {tag:'<b>2</b> · A metà',name:'Material con il margine',thesis:'Superfici lisce di Material, senza carta. Del quaderno restano solo il margine rosso, che fa da linea del tempo, e l\'inchiostro blu Bic come colore principale.',pal:['#F5F5F1','#FFFFFF','#E6A19D','#2449B8','#1F8A4F','#D33F3F','#1F2126'],facts:[['Dal quaderno','margine rosso come linea del tempo, colori Bic, Manrope'],['Da Material','sfondo liscio e tutto il resto'],['Barra delle kcal','ogni pasto colorato col suo macro principale']],fn:()=>`<div class="hy ph">${hd()}${sum(macTone)}<div class="tl">${meals(false)}</div>${dock()}</div>`},
+ {tag:'<b>3</b> · Material, rifinito',name:'Material con carattere, v2',thesis:'La E del secondo giro con le rifiniture: data sotto il titolo, barra delle kcal divisa per pasto in toni di salvia, foto dei piatti, la domanda in un riquadro e una casella più grande.',pal:['#F6F5F2','#FFFFFF','#2F6B5A','#8FD3BB','#2F7FD0','#D99A1E','#D9536A','#1E1F22'],facts:[['Colore principale','verde salvia, solo per barra delle kcal, linea del tempo e invio'],['Font','Figtree'],['Barra delle kcal','un tratto per pasto, toni dello stesso verde']],fn:()=>`<div class="mx ph">${hd()}${sum(prTone)}<div class="tl">${meals(true)}</div>${dock()}</div>`}];
 const row=document.getElementById('row');
 row.innerHTML=CARDS.map(c=>`<article class="card"><span class="tag">${c.tag}</span><h2>${c.name}</h2><p>${c.thesis}</p><div class="chips">${c.pal.map(x=>`<i style="background:${x}"></i>`).join('')}</div><div class="facts">${c.facts.map(([a,b])=>`<span><b>${a}:</b> ${b}</span>`).join('')}</div><div class="seg tg"><button data-t="light">Chiaro</button><button data-t="dark" class="on">Scuro</button></div><div class="frame dark">${c.fn()}</div></article>`).join('');
 const setT=(card,t)=>{card.querySelector('.frame').className='frame '+t;card.querySelectorAll('.tg button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))};
