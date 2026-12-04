@@ -220,14 +220,15 @@ The `:eval` golden set includes meals logged under `VEGAN`, and metrics are repo
 
 ## 6. Evaluation Harness (`:eval` JVM Module)
 
-- Dataset: `eval/golden_meals.json` containing 20–30 real weighed meals (photo path, text note, ground-truth grams/kcal/macros, expected raw/cooked state).
-- CLI command: `./gradlew :eval:run --args="--provider=gemini --model=gemini-2.5-flash"`
+- Dataset: `eval/golden_meals.json` containing 20–30 real weighed meals (photo path, text note, ground-truth grams/kcal/macros, expected raw/cooked state). Each meal carries its dietary profile, optional diet notes and language; expected items are matched by keyword against estimated item names. The file and `eval/photos/` stay out of Git (they are the user's meals); `eval/golden_meals.example.json` documents the format with illustrative, unweighed numbers.
+- CLI command: `./gradlew :eval:run --args="--provider=gemini --model=gemini-3.8-flash"`. The key comes from `KATEKI_API_KEY` or the provider's usual variable (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`). Meals run one at a time through `AgentMealEstimationEngine` with the committed `nutrition_core.db`, live Open Food Facts and no personal memory or presets. Results print as a table (overall and per profile) and land in `eval/build/eval-report.json` with every case's items.
 - Metrics reported:
   - `MAE_kcal` and `MAPE_%`
   - `Grounding_Rate_%` (items resolved to `PRESET`/`CREA`/`USDA`/`CURATED`/`OFF`)
   - `RawCooked_Accuracy_%`
   - `Atwater_Violations`
-  - `Latency_p50_ms` / `Latency_p95_ms` and estimated USD/meal
+  - `Latency_p50_ms` / `Latency_p95_ms` and estimated USD/meal (`--price-in`, `--price-out`, optional `--price-cached`, USD per million tokens; unknown when the provider does not report usage)
+  - Also: macro MAE in grams, `Grams_MAPE_%` on matched items, failed meals, tokens per meal. Error metrics count only meals that were estimated.
 
 ---
 

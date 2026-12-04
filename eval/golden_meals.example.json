@@ -1,0 +1,54 @@
+{
+  "about": "EXAMPLE ONLY: the format of eval/golden_meals.json. These numbers are illustrative table values, not meals anyone weighed; never report metrics measured on them. Replace them with 20-30 meals you weighed yourself. photo is optional and relative to this folder (e.g. \"photos/pasta.jpg\"); truth.items are checked by keyword against estimated item names, in the meal's language.",
+  "meals": [
+    {
+      "id": "example-pasta-pesto",
+      "text": "pasta al pesto, 100 g di pasta secca",
+      "profile": "VEGETARIAN",
+      "language": "IT",
+      "truth": {
+        "kcal": 505,
+        "protein": 14.0,
+        "carbs": 73.2,
+        "fat": 16.5,
+        "items": [
+          { "keyword": "pasta", "grams": 220, "state": "COOKED" },
+          { "keyword": "pesto", "grams": 30, "state": "AS_SERVED" }
+        ]
+      }
+    },
+    {
+      "id": "example-yogurt-walnuts",
+      "text": "yogurt greco 0% 170 g con 30 g di noci",
+      "profile": "VEGETARIAN",
+      "language": "IT",
+      "truth": {
+        "kcal": 296,
+        "protein": 21.6,
+        "carbs": 10.1,
+        "fat": 20.3,
+        "items": [
+          { "keyword": "yogurt", "grams": 170 },
+          { "keyword": "noci", "grams": 30 }
+        ]
+      }
+    },
+    {
+      "id": "example-lentil-soup",
+      "text": "a bowl of lentil soup, about 300 g, and a slice of sourdough",
+      "profile": "VEGAN",
+      "notes": "no cheese, olive oil only",
+      "language": "EN",
+      "truth": {
+        "kcal": 400,
+        "protein": 19.5,
+        "carbs": 66.0,
+        "fat": 5.8,
+        "items": [
+          { "keyword": "lentil", "grams": 300, "state": "AS_SERVED" },
+          { "keyword": "bread", "grams": 50 }
+        ]
+      }
+    }
+  ]
+}

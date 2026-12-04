@@ -25,3 +25,7 @@ dist/
 # Local release signing credentials and artifacts
 /.release/
 scripts/.cache/
+
+# The real golden set is the user's own meals and photos: kept local unless they choose to share it
+/eval/golden_meals.json
+/eval/photos/

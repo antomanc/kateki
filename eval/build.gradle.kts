@@ -1,7 +1,24 @@
 plugins {
     id("kateki.jvm.library")
+    application
+    alias(libs.plugins.kotlin.serialization)
+}
+
+application {
+    mainClass = "dev.antomanc.kateki.eval.MainKt"
+}
+
+// Paths in the CLI (golden set, database, report) are relative to the repository root.
+tasks.named<JavaExec>("run") {
+    workingDir = rootDir
 }
 
 dependencies {
-    implementation(projects.core.model)
+    implementation(projects.core.ai)
+    implementation(projects.core.nutrition)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
+    // Ktor logs through SLF4J; the CLI prints its own progress and nothing else.
+    runtimeOnly(libs.slf4j.nop)
 }

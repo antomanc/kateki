@@ -1,35 +1,138 @@
 package dev.antomanc.kateki.eval
 
+import dev.antomanc.kateki.core.ai.AtwaterValidator
+import dev.antomanc.kateki.core.ai.llm.TokenUsage
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.NutritionSource
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
+import kotlin.math.ceil
 
-/** One weighed meal of the golden set and what an engine estimated for it (SPEC §6). */
+/** What one golden meal produced: the estimated items, or the reason there were none. */
 data class EvalCase(
-    val id: String,
-    val truthKcal: Double,
-    val estimatedKcal: Double,
-    val grounded: Boolean,
+    val meal: GoldenMeal,
+    val items: List<MealItem>?,
+    val latencyMs: Long,
+    val usage: TokenUsage? = null,
+    val error: String? = null,
 )
 
-data class EvalReport(
-    val cases: Int,
-    val maeKcal: Double,
-    val mapePercent: Double,
-    val groundingRatePercent: Double,
-)
+/** USD per million tokens. Cached input is billed at [cachedInput], [input] when not given. */
+data class Prices(
+    val input: Double,
+    val output: Double,
+    val cachedInput: Double = input,
+) {
+    fun usd(usage: TokenUsage): Double = (usage.input * input + usage.cachedInput * cachedInput + usage.output * output) / PER_MILLION
 
-/** Metrics the `:eval` harness reports. The CLI and golden set arrive in Milestone 2. */
-object EvalMetrics {
-    private const val PERCENT = 100.0
-
-    fun report(cases: List<EvalCase>): EvalReport {
-        require(cases.isNotEmpty()) { "The golden set is empty" }
-        val errors = cases.map { abs(it.estimatedKcal - it.truthKcal) }
-        val mape = cases.filter { it.truthKcal > 0 }.map { abs(it.estimatedKcal - it.truthKcal) / it.truthKcal * PERCENT }
-        return EvalReport(
-            cases = cases.size,
-            maeKcal = errors.average(),
-            mapePercent = if (mape.isEmpty()) 0.0 else mape.average(),
-            groundingRatePercent = cases.count { it.grounded } * PERCENT / cases.size,
-        )
+    private companion object {
+        const val PER_MILLION = 1_000_000.0
     }
 }
+
+/** The SPEC §6 metrics over a set of cases. Error metrics only count the meals that were estimated. */
+@Serializable
+data class EvalReport(
+    val cases: Int,
+    val failed: Int,
+    val maeKcal: Double?,
+    val mapePercent: Double?,
+    val maeProteinGrams: Double?,
+    val maeCarbsGrams: Double?,
+    val maeFatGrams: Double?,
+    val groundingRatePercent: Double?,
+    val rawCookedAccuracyPercent: Double?,
+    val gramsMapePercent: Double?,
+    val atwaterViolations: Int,
+    val latencyP50Ms: Long?,
+    val latencyP95Ms: Long?,
+    val inputTokensPerMeal: Double?,
+    val outputTokensPerMeal: Double?,
+    val usdPerMeal: Double?,
+)
+
+object EvalMetrics {
+    private const val PERCENT = 100.0
+    private const val P50 = 0.50
+    private const val P95 = 0.95
+
+    fun report(
+        cases: List<EvalCase>,
+        prices: Prices? = null,
+    ): EvalReport {
+        require(cases.isNotEmpty()) { "The golden set is empty" }
+        val estimated = cases.filter { it.items != null }
+        val totals = estimated.map { it to NutritionCalculator.exactTotals(it.items.orEmpty()) }
+        val items = estimated.flatMap { it.items.orEmpty() }
+        val checks = estimated.flatMap { checks(it) }
+        val stateChecks = checks.filter { it.expected.state != null }
+        val gramChecks = checks.filter { it.expected.grams != null && it.expected.grams > 0 && it.found != null }
+        val latencies = estimated.map { it.latencyMs }.sorted()
+        val usages = estimated.map { it.usage }
+        val metered = if (usages.isNotEmpty() && usages.all { it != null }) usages.filterNotNull() else null
+        return EvalReport(
+            cases = cases.size,
+            failed = cases.size - estimated.size,
+            maeKcal = totals.meanOrNull { (case, total) -> abs(total.kcal - case.meal.truth.kcal) },
+            mapePercent =
+                totals
+                    .filter { (case, _) -> case.meal.truth.kcal > 0 }
+                    .meanOrNull { (case, total) -> abs(total.kcal - case.meal.truth.kcal) / case.meal.truth.kcal * PERCENT },
+            maeProteinGrams = totals.meanOrNull { (case, total) -> abs(total.protein - case.meal.truth.protein) },
+            maeCarbsGrams = totals.meanOrNull { (case, total) -> abs(total.carbs - case.meal.truth.carbs) },
+            maeFatGrams = totals.meanOrNull { (case, total) -> abs(total.fat - case.meal.truth.fat) },
+            groundingRatePercent = items.takeIf { it.isNotEmpty() }?.let { all -> all.count { it.isGrounded } * PERCENT / all.size },
+            rawCookedAccuracyPercent =
+                stateChecks.takeIf { it.isNotEmpty() }?.let { all ->
+                    all.count { it.found?.weightState == it.expected.state } * PERCENT / all.size
+                },
+            gramsMapePercent =
+                gramChecks.meanOrNull { check ->
+                    val truth = check.expected.grams ?: 0.0
+                    abs(check.found!!.grams - truth) / truth * PERCENT
+                },
+            atwaterViolations = items.count { item -> AtwaterValidator.validate(listOf(item)).items != listOf(item) },
+            latencyP50Ms = latencies.percentile(P50),
+            latencyP95Ms = latencies.percentile(P95),
+            inputTokensPerMeal = metered?.meanOrNull { (it.input + it.cachedInput).toDouble() },
+            outputTokensPerMeal = metered?.meanOrNull { it.output.toDouble() },
+            usdPerMeal = if (prices == null) null else metered?.meanOrNull { prices.usd(it) },
+        )
+    }
+
+    /** One report per dietary profile present in [cases]. */
+    fun byProfile(
+        cases: List<EvalCase>,
+        prices: Prices? = null,
+    ): Map<DietaryProfile, EvalReport> =
+        cases
+            .groupBy { it.meal.profile }
+            .toSortedMap()
+            .mapValues { (_, group) -> report(group, prices) }
+
+    /** Pairs each expected item with the first unused estimated item whose name contains its keyword. */
+    fun checks(case: EvalCase): List<ItemCheck> {
+        val remaining = case.items.orEmpty().toMutableList()
+        return case.meal.truth.items.map { expected ->
+            val found = remaining.firstOrNull { it.name.contains(expected.keyword.trim(), ignoreCase = true) }
+            found?.let(remaining::remove)
+            ItemCheck(expected, found)
+        }
+    }
+
+    private val MealItem.isGrounded: Boolean get() = source != NutritionSource.AI_ESTIMATE
+
+    private fun <T> List<T>.meanOrNull(value: (T) -> Double): Double? = if (isEmpty()) null else sumOf(value) / size
+
+    /** Nearest-rank percentile of an ascending list. */
+    private fun List<Long>.percentile(
+        fraction: Double,
+    ): Long? = if (isEmpty()) null else this[(ceil(fraction * size).toInt() - 1).coerceIn(indices)]
+}
+
+data class ItemCheck(
+    val expected: TruthItem,
+    val found: MealItem?,
+)
