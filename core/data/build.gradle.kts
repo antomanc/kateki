@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.sqlite.bundled)
     implementation(libs.datastore.preferences)
     implementation(libs.ktor.client.core)
+    api(libs.health.connect)
     ksp(libs.room.compiler)
 
     testImplementation(libs.turbine)

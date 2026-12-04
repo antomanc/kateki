@@ -1,0 +1,88 @@
+package dev.antomanc.kateki.core.data.health
+
+import dev.antomanc.kateki.core.data.DiaryRepository
+import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
+
+/** Where logged meals are mirrored. One record per meal, replaced on every change. */
+interface NutritionSink {
+    /** Writes or replaces the meal's record. */
+    suspend fun write(
+        date: LocalDate,
+        meal: Meal,
+    )
+
+    suspend fun delete(mealId: Long)
+}
+
+/** The sink lost its permission; the mirror turns itself off rather than fail every write. */
+class SinkRevokedException(
+    cause: Throwable,
+) : Exception("Write permission revoked", cause)
+
+/**
+ * The diary, mirrored to a [NutritionSink] while `settings.healthConnect` is on (SPEC §3.4).
+ * Writes run in [scope] so logging never waits for Health Connect; only meals with values
+ * (`READY`) are mirrored, and a meal that stops being one loses its record.
+ */
+class MirroredDiaryRepository(
+    private val diary: DiaryRepository,
+    private val sink: NutritionSink,
+    private val settings: SettingsRepository,
+    private val scope: CoroutineScope,
+) : DiaryRepository {
+    /** One mirror at a time, each reading the meal as it is now, so the last write always wins. */
+    private val mutex = Mutex()
+
+    override fun meals(date: LocalDate): Flow<List<Meal>> = diary.meals(date)
+
+    override suspend fun upsert(
+        date: LocalDate,
+        meal: Meal,
+    ) {
+        diary.upsert(date, meal)
+        mirror(date, meal.id)
+    }
+
+    override suspend fun updateMeal(
+        date: LocalDate,
+        mealId: Long,
+        transform: (Meal) -> Meal,
+    ) {
+        diary.updateMeal(date, mealId, transform)
+        mirror(date, mealId)
+    }
+
+    override suspend fun delete(
+        date: LocalDate,
+        mealId: Long,
+    ) {
+        diary.delete(date, mealId)
+        mirror(date, mealId)
+    }
+
+    private fun mirror(
+        date: LocalDate,
+        mealId: Long,
+    ) {
+        scope.launch {
+            mutex.withLock {
+                if (!settings.settings.first().healthConnect) return@withLock
+                val meal = diary.meals(date).first().firstOrNull { it.id == mealId }
+                try {
+                    if (meal != null && meal.status == MealStatus.READY) sink.write(date, meal) else sink.delete(mealId)
+                } catch (_: SinkRevokedException) {
+                    settings.update { it.copy(healthConnect = false) }
+                }
+            }
+        }
+    }
+}

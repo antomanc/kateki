@@ -131,8 +131,22 @@ data class DayUiState(
     }
 }
 
+/** Preference changes from the settings sheet. */
+interface SettingsActions {
+    fun onThemeChange(theme: ThemePreference)
+
+    fun onDietProfileChange(profile: DietaryProfile)
+
+    fun onDietNotesChange(notes: String)
+
+    fun onTargetsChange(targets: Targets)
+
+    /** Turns the Health Connect mirror on (permission already granted) or off. */
+    fun onHealthConnectChange(enabled: Boolean)
+}
+
 /** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
-interface DayActions {
+interface DayActions : SettingsActions {
     fun onDraftChange(text: String)
 
     fun onSubmit()
@@ -194,14 +208,6 @@ interface DayActions {
     fun onNextDay()
 
     fun onOpenSettings()
-
-    fun onThemeChange(theme: ThemePreference)
-
-    fun onDietProfileChange(profile: DietaryProfile)
-
-    fun onDietNotesChange(notes: String)
-
-    fun onTargetsChange(targets: Targets)
 
     fun onToastTimeout(toastId: Long)
 }

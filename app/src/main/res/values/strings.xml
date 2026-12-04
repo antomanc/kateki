@@ -75,8 +75,7 @@
     <string name="macro_carbs_name">Carbs</string>
     <string name="macro_fat_name">Fat</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Writes logged meals to Health Connect.</string>
-    <string name="settings_later">Milestone 2</string>
+    <string name="settings_health_body">Writes each logged meal to Health Connect as a nutrition record. Kateki never reads your health data.</string>
     <plurals name="meal_count">
         <item quantity="one">· %d meal</item>
         <item quantity="other">· %d meals</item>
@@ -135,4 +134,8 @@
     <string name="dock_photo_remove">Remove photo</string>
     <string name="dock_photo_note">Add a note (optional)</string>
     <string name="meal_photo_title">Meal photo</string>
+    <string name="health_off">Off</string>
+    <string name="health_on">On</string>
+    <string name="health_denied">Permission not granted: Health Connect stays off</string>
+    <string name="health_unavailable">Health Connect is not available on this device</string>
 </resources>

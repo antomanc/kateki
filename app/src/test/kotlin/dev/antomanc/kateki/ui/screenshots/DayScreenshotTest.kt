@@ -3,8 +3,10 @@ package dev.antomanc.kateki.ui.screenshots
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
@@ -78,6 +80,7 @@ class DayScreenshotTest {
         state: DayUiState,
         openComposer: Boolean = false,
         ai: AiSettingsState = AiSettingsState(),
+        scrollTo: String? = null,
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
@@ -86,6 +89,7 @@ class DayScreenshotTest {
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
+        scrollTo?.let { compose.onNodeWithText(it).performScrollTo() }
         compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
     }
 
@@ -213,6 +217,11 @@ class DayScreenshotTest {
     @Config(qualifiers = COMPACT)
     fun listeningSumi() = capture("listening_360", dark = true, listening)
 
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsHealthWashi() =
+        capture("settings_health_360", dark = false, state { copy(sheet = DaySheet.Settings) }, scrollTo = "Spento")
+
     /** Claude with a saved key that checked out; the half-typed model is completed from the list. */
     private val claudeReady =
         AiSettingsState(
@@ -326,6 +335,8 @@ private object NoActions : DayActions {
     override fun onDietNotesChange(notes: String) = Unit
 
     override fun onTargetsChange(targets: Targets) = Unit
+
+    override fun onHealthConnectChange(enabled: Boolean) = Unit
 
     override fun onToastTimeout(toastId: Long) = Unit
 }

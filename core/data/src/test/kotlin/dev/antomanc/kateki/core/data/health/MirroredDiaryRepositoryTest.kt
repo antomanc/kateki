@@ -1,0 +1,94 @@
+package dev.antomanc.kateki.core.data.health
+
+import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
+import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
+import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MirroredDiaryRepositoryTest {
+    private val day = LocalDate.of(2026, 12, 4)
+    private val settings = InMemorySettingsRepository(DataStoreSettingsRepository.DEFAULTS.copy(healthConnect = true))
+    private val written = mutableListOf<String>()
+    private var revoked = false
+    private val sink =
+        object : NutritionSink {
+            override suspend fun write(
+                date: LocalDate,
+                meal: Meal,
+            ) {
+                if (revoked) throw SinkRevokedException(SecurityException("revoked"))
+                written += "write ${meal.id} ${meal.title}"
+            }
+
+            override suspend fun delete(mealId: Long) {
+                written += "delete $mealId"
+            }
+        }
+
+    private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope)
+
+    private fun meal(
+        status: MealStatus,
+        title: String = "Pasta",
+    ) = Meal(1, LocalTime.NOON, title, emptyList(), status)
+
+    @Test
+    fun `ready meals are written, edits replace them and deletion removes them`() =
+        runTest {
+            val diary = diary()
+            diary.upsert(day, meal(MealStatus.PENDING))
+            runCurrent()
+            diary.updateMeal(day, 1) { it.copy(status = MealStatus.READY) }
+            runCurrent()
+            diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
+            runCurrent()
+            diary.delete(day, 1)
+            runCurrent()
+
+            assertThat(written).containsExactly("delete 1", "write 1 Pasta", "write 1 Pasta al pesto", "delete 1").inOrder()
+        }
+
+    @Test
+    fun `changes that land together end in the latest state`() =
+        runTest {
+            val diary = diary()
+            diary.upsert(day, meal(MealStatus.READY))
+            diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
+            runCurrent()
+
+            assertThat(written.last()).isEqualTo("write 1 Pasta al pesto")
+        }
+
+    @Test
+    fun `nothing is written while the toggle is off`() =
+        runTest {
+            settings.update { it.copy(healthConnect = false) }
+            val diary = diary()
+            diary.upsert(day, meal(MealStatus.READY))
+            runCurrent()
+
+            assertThat(written).isEmpty()
+        }
+
+    @Test
+    fun `a revoked permission turns the toggle off`() =
+        runTest {
+            revoked = true
+            val diary = diary()
+            diary.upsert(day, meal(MealStatus.READY))
+            runCurrent()
+
+            assertThat(settings.settings.first().healthConnect).isFalse()
+        }
+}

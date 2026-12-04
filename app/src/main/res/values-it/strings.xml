@@ -74,8 +74,7 @@
     <string name="macro_carbs_name">Carboidrati</string>
     <string name="macro_fat_name">Grassi</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Scrive i pasti registrati in Health Connect.</string>
-    <string name="settings_later">Milestone 2</string>
+    <string name="settings_health_body">Scrive ogni pasto registrato in Health Connect come dato nutrizionale. Kateki non legge mai i tuoi dati di salute.</string>
     <plurals name="meal_count">
         <item quantity="one">· %d pasto</item>
         <item quantity="other">· %d pasti</item>
@@ -134,4 +133,8 @@
     <string name="dock_photo_remove">Togli la foto</string>
     <string name="dock_photo_note">Aggiungi una nota (facoltativa)</string>
     <string name="meal_photo_title">Foto del pasto</string>
+    <string name="health_off">Spento</string>
+    <string name="health_on">Attivo</string>
+    <string name="health_denied">Permesso non concesso: Health Connect resta spento</string>
+    <string name="health_unavailable">Health Connect non è disponibile su questo dispositivo</string>
 </resources>

@@ -37,6 +37,7 @@ class DataStoreSettingsRepository(
             prefs[CARBS] = next.targets.carbs
             prefs[FAT] = next.targets.fat
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
+            prefs[HEALTH_CONNECT] = next.healthConnect
             val ai = next.ai
             if (ai == null) {
                 prefs.remove(AI_PROVIDER)
@@ -67,6 +68,7 @@ class DataStoreSettingsRepository(
                 ),
             ai = toAiConfig() ?: defaults.ai,
             knowsItemGestures = this[KNOWS_ITEM_GESTURES] ?: defaults.knowsItemGestures,
+            healthConnect = this[HEALTH_CONNECT] ?: defaults.healthConnect,
         )
 
     private fun Preferences.toAiConfig(): AiConfig? {
@@ -103,6 +105,7 @@ class DataStoreSettingsRepository(
         private val AI_MODEL = stringPreferencesKey("ai_model")
         private val AI_BASE_URL = stringPreferencesKey("ai_base_url")
         private val KNOWS_ITEM_GESTURES = booleanPreferencesKey("knows_item_gestures")
+        private val HEALTH_CONNECT = booleanPreferencesKey("health_connect")
 
         private inline fun <reified E : Enum<E>> enumOr(
             name: String?,

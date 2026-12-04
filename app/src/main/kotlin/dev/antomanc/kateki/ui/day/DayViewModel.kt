@@ -516,6 +516,8 @@ class DayViewModel(
 
     override fun onTargetsChange(targets: Targets) = updateSettings { it.copy(targets = targets) }
 
+    override fun onHealthConnectChange(enabled: Boolean) = updateSettings { it.copy(healthConnect = enabled) }
+
     override fun onToastTimeout(toastId: Long) {
         transient.update { if (it.toast?.id == toastId) it.copy(toast = null) else it }
         if (transient.value.toast == null) closeUndoWindow()

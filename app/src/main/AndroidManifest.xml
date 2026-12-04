@@ -8,6 +8,8 @@
     <!-- Meal photos and barcodes, asked for on the first tap of the camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Health Connect, write-only: Kateki never reads health data. -->
+    <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
 
     <queries>
         <!-- Lets SpeechRecognizer find the user's recognition service. -->
@@ -34,5 +36,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Health Connect links here to show why the app writes nutrition records. -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

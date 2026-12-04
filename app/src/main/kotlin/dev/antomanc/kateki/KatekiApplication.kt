@@ -2,6 +2,7 @@ package dev.antomanc.kateki
 
 import android.app.Application
 import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
 import dev.antomanc.kateki.core.ai.AiSetup
 import dev.antomanc.kateki.core.ai.ConfiguredEstimationEngine
 import dev.antomanc.kateki.core.ai.Language
@@ -19,6 +20,8 @@ import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.data.health.HealthConnectSink
+import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
 import dev.antomanc.kateki.core.data.nutrition.NutritionCore
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
 import dev.antomanc.kateki.core.data.off.OpenFoodFacts
@@ -33,6 +36,9 @@ import dev.antomanc.kateki.core.model.TimeSeededIds
 import dev.antomanc.kateki.platform.ContentPhotoReader
 import dev.antomanc.kateki.platform.MealPhotoStore
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.Clock
@@ -50,12 +56,21 @@ class AppGraph(
 ) {
     private val database = KatekiDatabase.open(context)
     val ids: IdSource = TimeSeededIds(clock)
-    val diary: DiaryRepository = RoomDiaryRepository(database, clock)
     val presets: PresetRepository = RoomPresetRepository(database, clock)
     val foodMemory: FoodMemoryRepository = RoomFoodMemoryRepository(database, clock)
     val settings: SettingsRepository =
         DataStoreSettingsRepository.create(File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"))
     val initialSettings = DataStoreSettingsRepository.DEFAULTS
+
+    /** Work that outlives a screen, such as mirroring meals to Health Connect. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val diary: DiaryRepository =
+        MirroredDiaryRepository(
+            diary = RoomDiaryRepository(database, clock),
+            sink = HealthConnectSink({ HealthConnectClient.getOrCreate(context) }, clock),
+            settings = settings,
+            scope = appScope,
+        )
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
     private val http = llmHttpClient(OkHttp.create())
 
