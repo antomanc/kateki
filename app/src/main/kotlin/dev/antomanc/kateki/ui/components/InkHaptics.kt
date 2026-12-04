@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.ui.components
 
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -44,14 +45,26 @@ private class ViewInkHaptics(
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
 
+    private var lastTick = Long.MIN_VALUE / 2
+
+    /**
+     * KEYBOARD_TAP rather than the tick family: Samsung maps every tick constant (CLOCK_TICK,
+     * SEGMENT_*_TICK, TEXT_HANDLE_MOVE) to one faint effect. Ticks are spaced so a fast drag
+     * doesn't cancel each one after a few ms, which is what makes them imperceptible.
+     */
     override fun tick() {
-        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK)
+        val now = SystemClock.uptimeMillis()
+        if (now - lastTick < MIN_TICK_INTERVAL_MS) return
+        lastTick = now
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     override fun confirm() {
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
     }
 }
+
+private const val MIN_TICK_INTERVAL_MS = 60L
 
 val LocalInkHaptics = staticCompositionLocalOf { InkHaptics.None }
 
