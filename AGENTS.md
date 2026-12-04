@@ -1,6 +1,6 @@
 # Kateki
 
-Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Product and technical spec: `SPEC.md`. Read the sections your task touches: §2 for any UI work, §4 for persistence, §5 for anything in `:core:ai`, §7 for milestone scope.
+Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Product and technical spec: `SPEC.md`. Visual system: `DESIGN.md` (Sumi & Washi), with `prototype/ui-mockup.html` as the interactive reference; SPEC §2 still describes the rejected AMOLED draft, so follow DESIGN.md where they differ. Read the SPEC sections your task touches: §4 for persistence, §5 for anything in `:core:ai`, §7 for milestone scope.
 
 Package root and application id: `dev.antomanc.kateki`, debug suffix `.debug`.
 
@@ -24,7 +24,7 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 
 ## UI
 
-- Screens are built from the five primitives in `app/.../ui/components/` (SPEC §2.3). Material 3 supplies theming and behaviour; its visible chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`) each has a custom counterpart to use instead.
+- Screens follow `DESIGN.md`: tokens, type ramp, named rules and components (input dock, meal row, ink bar, clarification switch, bottom sheet, GramRuler). Material 3 supplies theming and behaviour; its visible chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`) each has a custom counterpart to use instead.
 - Colors come from `ThemeTokens`. Spacing is a multiple of 4dp. Surfaces are flat and separated by hairline borders.
 - Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style, so digits stay put while animating.
 - Tappable surfaces use `PressScale`.

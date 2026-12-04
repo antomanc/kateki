@@ -1,0 +1,531 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T11:45:26+01:00",
+  "title": "Design System: Kateki",
+  "extensions": {
+    "colorMeta": {
+      "washi-paper": {
+        "role": "neutral",
+        "displayName": "Washi Paper",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#44423D",
+          "#63615B",
+          "#85827C",
+          "#A7A5A0",
+          "#CBC9C5",
+          "#F0EEEB"
+        ],
+        "canonical": "oklch(96.5% 0.010 87.5)"
+      },
+      "washi-raised": {
+        "role": "neutral",
+        "displayName": "Raised Paper",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262523",
+          "#43423F",
+          "#63615D",
+          "#84827E",
+          "#A6A5A1",
+          "#CAC9C6",
+          "#EFEEEC"
+        ],
+        "canonical": "oklch(98.2% 0.007 88.6)"
+      },
+      "washi-ink": {
+        "role": "primary",
+        "displayName": "Washi Ink",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262523",
+          "#43423F",
+          "#62615E",
+          "#83827F",
+          "#A6A5A2",
+          "#CAC9C6",
+          "#EFEEEC"
+        ],
+        "canonical": "oklch(22.2% 0.006 91.6)"
+      },
+      "washi-ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "tonalRamp": [
+          "#0D0B08",
+          "#27251F",
+          "#45423A",
+          "#656158",
+          "#878278",
+          "#A9A59C",
+          "#CCC9C2",
+          "#F1EEE9"
+        ],
+        "canonical": "oklch(52.2% 0.017 84.6)"
+      },
+      "washi-stone": {
+        "role": "neutral",
+        "displayName": "Stone",
+        "tonalRamp": [
+          "#0D0B08",
+          "#272520",
+          "#45423B",
+          "#656158",
+          "#868278",
+          "#A9A59C",
+          "#CCC9C2",
+          "#F1EEE9"
+        ],
+        "canonical": "oklch(56.4% 0.016 84.6)"
+      },
+      "washi-fill": {
+        "role": "neutral",
+        "displayName": "Warm Stone Fill",
+        "tonalRamp": [
+          "#0D0B07",
+          "#27251F",
+          "#454239",
+          "#666156",
+          "#878277",
+          "#A9A59B",
+          "#CCC9C1",
+          "#F1EEE8"
+        ],
+        "canonical": "oklch(91.4% 0.019 86.1)"
+      },
+      "washi-hairline": {
+        "role": "neutral",
+        "displayName": "Hairline"
+      },
+      "washi-rule": {
+        "role": "neutral",
+        "displayName": "Rule"
+      },
+      "washi-track": {
+        "role": "neutral",
+        "displayName": "Track"
+      },
+      "washi-accent": {
+        "role": "secondary",
+        "displayName": "Seal Vermilion",
+        "tonalRamp": [
+          "#1F0000",
+          "#441104",
+          "#6E2917",
+          "#9A432C",
+          "#C0654D",
+          "#DD8E78",
+          "#F9B7A5",
+          "#FFE1D3"
+        ],
+        "canonical": "oklch(51.2% 0.132 35.8)"
+      },
+      "washi-protein": {
+        "role": "tertiary",
+        "displayName": "Indigo",
+        "tonalRamp": [
+          "#030C18",
+          "#162638",
+          "#2E445C",
+          "#486383",
+          "#6985A6",
+          "#8FA7C5",
+          "#B7CBE4",
+          "#E1F0FF"
+        ],
+        "canonical": "oklch(46.7% 0.066 253.0)"
+      },
+      "washi-carbs": {
+        "role": "tertiary",
+        "displayName": "Ochre",
+        "tonalRamp": [
+          "#140800",
+          "#332100",
+          "#563D02",
+          "#7A5C17",
+          "#9D7D3D",
+          "#BCA16D",
+          "#DDC69C",
+          "#FEECCC"
+        ],
+        "canonical": "oklch(54.5% 0.099 83.0)"
+      },
+      "washi-fat": {
+        "role": "tertiary",
+        "displayName": "Rust",
+        "tonalRamp": [
+          "#1D0200",
+          "#411509",
+          "#692E1E",
+          "#934834",
+          "#B96A54",
+          "#D6917E",
+          "#F3B9A9",
+          "#FFE3D6"
+        ],
+        "canonical": "oklch(50.8% 0.115 36.0)"
+      },
+      "sumi-charcoal": {
+        "role": "neutral",
+        "displayName": "Sumi Charcoal",
+        "tonalRamp": [
+          "#0B0B0A",
+          "#262524",
+          "#434240",
+          "#62615F",
+          "#838280",
+          "#A6A5A3",
+          "#CAC9C7",
+          "#EFEEED"
+        ],
+        "canonical": "oklch(18.7% 0.004 84.6)"
+      },
+      "sumi-raised": {
+        "role": "neutral",
+        "displayName": "Raised Charcoal",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262523",
+          "#43423F",
+          "#63615D",
+          "#84827E",
+          "#A7A5A2",
+          "#CAC9C6",
+          "#EFEEEC"
+        ],
+        "canonical": "oklch(22.8% 0.006 78.2)"
+      },
+      "sumi-ink": {
+        "role": "primary",
+        "displayName": "Sumi Off-white",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#44423E",
+          "#63615C",
+          "#84827D",
+          "#A7A5A0",
+          "#CBC9C5",
+          "#F0EEEB"
+        ],
+        "canonical": "oklch(94.4% 0.009 84.6)"
+      },
+      "sumi-ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Stone",
+        "tonalRamp": [
+          "#0D0B08",
+          "#28251F",
+          "#45413A",
+          "#666157",
+          "#878278",
+          "#A9A49C",
+          "#CCC9C1",
+          "#F1EEE8"
+        ],
+        "canonical": "oklch(67.5% 0.017 82.8)"
+      },
+      "sumi-fill": {
+        "role": "neutral",
+        "displayName": "Warm Stone Fill (Sumi)",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272522",
+          "#44423E",
+          "#64615C",
+          "#85827D",
+          "#A7A4A1",
+          "#CBC9C5",
+          "#F0EEEC"
+        ],
+        "canonical": "oklch(28.3% 0.008 75.2)"
+      },
+      "sumi-hairline": {
+        "role": "neutral",
+        "displayName": "Hairline (Sumi)"
+      },
+      "sumi-rule": {
+        "role": "neutral",
+        "displayName": "Rule (Sumi)"
+      },
+      "sumi-track": {
+        "role": "neutral",
+        "displayName": "Track (Sumi)"
+      },
+      "sumi-accent": {
+        "role": "secondary",
+        "displayName": "Seal Vermilion (Sumi)",
+        "tonalRamp": [
+          "#1C0300",
+          "#3F1709",
+          "#66301E",
+          "#904B34",
+          "#B56C54",
+          "#D3937E",
+          "#F1BBA9",
+          "#FFE4D6"
+        ],
+        "canonical": "oklch(70.3% 0.108 39.0)"
+      },
+      "sumi-protein": {
+        "role": "tertiary",
+        "displayName": "Indigo (Sumi)",
+        "tonalRamp": [
+          "#050C14",
+          "#1B2633",
+          "#354355",
+          "#50637A",
+          "#71849C",
+          "#96A7BC",
+          "#BDCBDC",
+          "#E5F0FD"
+        ],
+        "canonical": "oklch(72.7% 0.046 253.7)"
+      },
+      "sumi-carbs": {
+        "role": "tertiary",
+        "displayName": "Ochre (Sumi)",
+        "tonalRamp": [
+          "#130900",
+          "#312300",
+          "#523F0C",
+          "#765E20",
+          "#987F43",
+          "#B8A372",
+          "#D9C7A0",
+          "#FBEDCF"
+        ],
+        "canonical": "oklch(75.5% 0.091 86.5)"
+      },
+      "sumi-fat": {
+        "role": "tertiary",
+        "displayName": "Rust (Sumi)",
+        "tonalRamp": [
+          "#190401",
+          "#3C1A0E",
+          "#613424",
+          "#8A503B",
+          "#AE715B",
+          "#CC9684",
+          "#EBBDAE",
+          "#FFE6D9"
+        ],
+        "canonical": "oklch(69.8% 0.092 40.0)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Remaining kcal only; one per screen."
+      },
+      "display-wide": {
+        "displayName": "Display Wide",
+        "purpose": "Remaining kcal in the 720dp left pane."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Meal total in the sheet."
+      },
+      "title-italic": {
+        "displayName": "Title Italic",
+        "purpose": "Page names: Oggi, Diario."
+      },
+      "section-italic": {
+        "displayName": "Section Italic",
+        "purpose": "Section names: Abituali."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Meal name in the sheet."
+      },
+      "row-title": {
+        "displayName": "Row Title",
+        "purpose": "Meal and preset names in lists."
+      },
+      "row-kcal": {
+        "displayName": "Row Kcal",
+        "purpose": "kcal beside a meal row."
+      },
+      "input": {
+        "displayName": "Input",
+        "purpose": "Dock text input."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Ingredient names, correction field."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Units, hero macro values, gram chips, toasts."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Meta lines, totals line, hints."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "CRUDO/COTTO and source badges on ingredient rows."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 0 0 1px var(--rule2), 0 8px 24px var(--shade)",
+        "purpose": "Input dock floating over the page."
+      },
+      {
+        "name": "sheet",
+        "value": "0 -12px 36px var(--shade)",
+        "purpose": "Meal detail sheet, with a 1px top rule over a warm scrim."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-ink",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Every state change; critically damped, no overshoot."
+      },
+      {
+        "name": "bar-width",
+        "value": "0.9s ease-ink",
+        "purpose": "Ink bar segments and macro underlines easing to new widths."
+      },
+      {
+        "name": "sheet-rise",
+        "value": "0.5s ease-ink",
+        "purpose": "Bottom sheet entering and leaving."
+      },
+      {
+        "name": "send-grow",
+        "value": "0.4s ease-ink",
+        "purpose": "Send button growing in when the dock has text."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "cover",
+        "value": "360dp"
+      },
+      {
+        "name": "unfolded",
+        "value": "720dp"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Input Dock",
+      "kind": "input",
+      "refersTo": "dock",
+      "description": "Floating pill for logging a meal by text, voice or photo.",
+      "html": "<div class=\"ds-dock\"><input class=\"ds-dock-in\" placeholder=\"Cosa hai mangiato?\"><button class=\"ds-dock-ib\" aria-label=\"Detta\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg></button></div>",
+      "css": ".ds-dock{display:flex;align-items:center;height:56px;padding:0 6px 0 20px;background:#FBF9F4;color:#1C1B18;border-radius:999px;box-shadow:0 0 0 1px rgba(28,27,24,.15),0 8px 24px rgba(28,27,24,.08);font-family:'Zen Kaku Gothic New',system-ui,sans-serif;max-width:340px}.ds-dock-in{flex:1;border:0;background:none;font:400 16px 'Zen Kaku Gothic New',system-ui,sans-serif;color:inherit;outline:none}.ds-dock-in::placeholder{color:#6E695F}.ds-dock-ib{width:44px;height:44px;border:0;border-radius:999px;background:none;color:inherit;display:grid;place-items:center;cursor:pointer;transition:background-color .25s cubic-bezier(.22,1,.36,1)}.ds-dock-ib:hover{background:rgba(28,27,24,.08)}.ds-dock-ib:focus-visible{outline:1.5px solid #1C1B18;outline-offset:2px}"
+    },
+    {
+      "name": "Send Button",
+      "kind": "button",
+      "refersTo": "send-button",
+      "description": "Ink circle that grows into the dock when there is text.",
+      "html": "<button class=\"ds-send\" aria-label=\"Invia\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 19V5M6 11l6-6 6 6\"/></svg></button>",
+      "css": ".ds-send{width:42px;height:42px;border:0;border-radius:999px;background:#1C1B18;color:#F6F3EC;display:grid;place-items:center;cursor:pointer;transition:transform .4s cubic-bezier(.22,1,.36,1),opacity .25s cubic-bezier(.22,1,.36,1)}.ds-send:hover{opacity:.88}.ds-send:active{transform:scale(.94)}.ds-send:focus-visible{outline:1.5px solid #1C1B18;outline-offset:2px}"
+    },
+    {
+      "name": "Clarification Switch",
+      "kind": "chip",
+      "refersTo": "switch-segment",
+      "description": "One-line question with a whisper-light segmented answer.",
+      "html": "<div class=\"ds-clar\"><span>Bevanda di soia o avena?</span><div class=\"ds-seg\"><button class=\"on\"><svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>Soia</button><button>Avena <em>−5P</em></button></div></div>",
+      "css": ".ds-clar{display:flex;align-items:center;justify-content:space-between;gap:12px;font:400 12px/1.3 'Zen Kaku Gothic New',system-ui,sans-serif;color:#6E695F;max-width:330px}.ds-seg{display:flex;padding:2px;border-radius:9px;border:1px solid rgba(28,27,24,.15)}.ds-seg button{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border:0;border-radius:7px;background:none;font:inherit;color:#6E695F;cursor:pointer;transition:background-color .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1)}.ds-seg button.on{background:#E8E2D5;color:#1C1B18}.ds-seg button:hover:not(.on){color:#1C1B18}.ds-seg button:focus-visible{outline:1.5px solid #1C1B18;outline-offset:1px}.ds-seg em{font-style:normal;color:#7A756B}"
+    },
+    {
+      "name": "Meal Row",
+      "kind": "card",
+      "refersTo": "meal-row",
+      "description": "Uncontained two-line meal entry with an optional 36px photo.",
+      "html": "<div class=\"ds-row\" tabindex=\"0\"><div><div class=\"ds-tt\">Pasta al pesto vegano</div><div class=\"ds-mt\">13:20 · 12 <b class=\"p\">P</b> · 61 <b class=\"c\">C</b> · 16 <b class=\"f\">F</b></div></div><span class=\"ds-ph\"></span><div class=\"ds-kc\">444</div></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:minmax(0,1fr) 36px 46px;column-gap:12px;align-items:start;padding:14px 10px;border-radius:12px;max-width:340px;cursor:pointer;color:#1C1B18;transition:background-color .3s cubic-bezier(.22,1,.36,1)}.ds-row:hover{background:rgba(28,27,24,.04)}.ds-row:focus-visible{background:rgba(164,69,44,.12);outline:none}.ds-tt{font:400 17px/1.3 Newsreader,Georgia,serif;text-wrap:pretty}.ds-mt{font:400 12px/1.3 'Zen Kaku Gothic New',system-ui,sans-serif;color:#6E695F;margin-top:4px;font-variant-numeric:tabular-nums}.ds-mt b{font-weight:500}.ds-mt .p{color:#3F5C7E}.ds-mt .c{color:#8C6A1F}.ds-mt .f{color:#9C4A34}.ds-ph{width:36px;height:36px;margin-top:2px;border-radius:6px;background:linear-gradient(135deg,#E8E2D5,#8C6A1F);box-shadow:inset 0 0 0 1px rgba(28,27,24,.15)}.ds-kc{font:400 19px/1.17 Newsreader,Georgia,serif;text-align:right;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Ink Bar",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "3.5px segmented day bar: one ink segment per meal, accent on the selected one.",
+      "html": "<div class=\"ds-bar\"><i style=\"width:14%\"></i><i style=\"width:1%\"></i><i class=\"on\" style=\"width:19%\"></i><i style=\"width:8%\"></i></div>",
+      "css": ".ds-bar{display:flex;gap:3px;height:3.5px;width:320px;border-radius:2px;background:rgba(28,27,24,.10);overflow:hidden}.ds-bar i{display:block;min-width:2px;background:#1C1B18;border-radius:1px;transition:opacity .4s cubic-bezier(.22,1,.36,1),background-color .4s cubic-bezier(.22,1,.36,1)}.ds-bar:hover i{opacity:.3}.ds-bar:hover i.on{opacity:1;background:#A4452C}"
+    },
+    {
+      "name": "Source Badge",
+      "kind": "chip",
+      "refersTo": "source-badge",
+      "description": "Uppercase ruled badge for cooking state and data source.",
+      "html": "<span class=\"ds-bdg\">COTTO</span> <span class=\"ds-bdg\">CREA</span>",
+      "css": ".ds-bdg{display:inline-block;font:500 9.5px/1.4 'Zen Kaku Gothic New',system-ui,sans-serif;letter-spacing:.08em;color:#6E695F;padding:2px 5px 1px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(28,27,24,.15)}"
+    },
+    {
+      "name": "Gram Chip",
+      "kind": "button",
+      "refersTo": "gram-chip",
+      "description": "Ingredient grams; fills warm stone while its ruler is open.",
+      "html": "<button class=\"ds-g\">195 g</button> <button class=\"ds-g on\">219 g</button>",
+      "css": ".ds-g{border:0;font:400 13px/1 'Zen Kaku Gothic New',system-ui,sans-serif;color:#6E695F;background:none;padding:5px 9px;border-radius:8px;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1)}.ds-g:hover,.ds-g.on{background:#E8E2D5;color:#1C1B18}.ds-g:focus-visible{outline:1.5px solid #1C1B18;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Ink Notebook",
+    "overview": "Kateki means \"record of nourishment\", and the screen behaves like one page of a well-kept notebook: ink on paper in daylight (Washi), warm off-white on charcoal at night (Sumi). Each day has one large serif numeral for what is left, one segmented ink bar for what was eaten, and a list of meals separated by hairlines. Nothing is boxed. Hierarchy comes from type size, ink weight and space.\n\nDensity is low at rest, and detail appears on request. A meal row shows a title, kcal, time and P·C·F. Tapping it opens a bottom sheet with ingredients, grams, cooking state, data source and corrections. Colour carries meaning only: three earth tones for the macros and one warm accent for selection.\n\nMotion is calm and critically damped. Numbers settle into place, bars ease to their width, and the sheet rises without overshoot.",
+    "keyCharacteristics": [
+      "One serif numeral dominates the day; everything else is small and quiet.",
+      "Hairlines and space instead of cards, rings or shadows on content.",
+      "Earth-tone macros (indigo, ochre, rust) and a single warm accent for \"this one\".",
+      "Warm neutrals in both themes; no cold blue-grey, no pure black.",
+      "Progressive disclosure: the sheet holds the detail, the list stays light."
+    ],
+    "rules": [
+      {
+        "name": "The One Seal Rule",
+        "body": "The accent marks exactly one thing at a time: the selected meal and its segment, or the ruler's current value. If two things are accented, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Pigment Rule",
+        "body": "Macro colours tint letters and 2px lines only. A macro colour never fills an area larger than an underline.",
+        "section": "colors"
+      },
+      {
+        "name": "The Warm Neutral Rule",
+        "body": "Every neutral leans warm in both themes. A cool grey or blue-black is off-world.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single Numeral Rule",
+        "body": "Only one number on screen uses Display. Every other number steps down to Headline or the row kcal size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every figure uses tabular numerals and Italian grouping (\"1.352\", \"2.300\"), so values that update live never jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Rule",
+        "body": "Anything that is part of the page lies flat on it. Only tools that float over the page (dock, sheet, toast) cast a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep remaining kcal as the only Display numeral (80px at 360dp, 64px at 720dp), with its unit on the same baseline.",
+      "**Do** separate list items with hairlines (rgba(28,27,24,.08) / rgba(239,236,230,.09)) and space, never with containers.",
+      "**Do** use cubic-bezier(.22,1,.36,1) for every state change, and ease numbers into their new value instead of swapping them.",
+      "**Do** keep macro pigments on letters and 2px lines only.",
+      "**Do** keep small text at Muted Ink or darker, so it holds 4.5:1 in both themes."
+    ],
+    "donts": [
+      "**Don't** put meals, the hero or the macros in cards, rings or boxed tiles.",
+      "**Don't** use bounce or overshoot easing anywhere.",
+      "**Don't** use pure black (#000) or cool blue-grey neutrals in Sumi.",
+      "**Don't** use a solid ink pill for an answer chip; the clarification is a light segmented switch.",
+      "**Don't** add eyebrow or kicker labels above headings; the badges belong only to ingredient rows."
+    ]
+  }
+}

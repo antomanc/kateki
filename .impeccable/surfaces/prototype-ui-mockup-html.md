@@ -1,5 +1,5 @@
 ---
-version: 1
+version: 2
 slug: "prototype-ui-mockup-html"
 primary_target: "prototype/ui-mockup.html"
 related_targets: []
@@ -7,20 +7,20 @@ related_targets: []
 
 # Day screen
 
-Scope: the main day screen of the Android app (Compose), prototyped in HTML first. Mode: operate.
+Scope: the main day screen of the Android app (Compose), prototyped in HTML first, plus the meal detail sheet. Mode: operate.
 Audience: macro counters logging several meals a day, one-handed, often on a foldable's cover screen. Task: see what is left today, log a meal in under three seconds, answer a clarification with one tap, correct grams when needed.
-Constraint from the user: minimal at rest, every function reachable on request (progressive disclosure). Light and dark, never pure black.
+Constraint from the user: minimal at rest, every function reachable on request (progressive disclosure). Light by default, dark never pure black.
 
 ## Direction contract
 
-THESIS: The day as an editorial list: what is left on top, one two-line row per meal (title and kcal; time and P·C·F), everything else (ingredients, grams, targets, presets, corrections) unfolds in place when asked. Refuses the macro dashboard of rings, cards and badges on every row, and refuses decorative accent colour.
+THESIS: The day as a page in an ink notebook: one large serif numeral for what is left, a segmented ink bar for what was eaten, and a quiet list of meals ruled by hairlines. No cards, no rings, no boxes; detail (ingredients, grams, sources, corrections) lives in one bottom sheet opened from the meal.
 
-OWN-WORLD: Neutral charcoal scale in dark (#111214 canvas, #1A1C1F card, #23262B input pill and chips) with a 1px top hairline rgba(255,255,255,.07) on raised surfaces instead of shadows; paper scale in light (#F4F4F2 / #FFFFFF). No accent hue: the kcal bar is ivory (#E5E7EB) or charcoal in greyscale steps per meal, the send button is high-contrast white on dark (black on light). Colour only for the three macros, slightly desaturated. Figtree for text, JetBrains Mono for the meta line, tabular figures. Radii 24 for the hero, 20 for rows, full pill for dock and chips; photos are 40dp squircles with a 1px edge.
+OWN-WORLD: Sumi & Washi. Washi light: paper #F6F3EC, raised #FBF9F4, ink #1C1B18. Sumi dark: warm charcoal #141311, raised #1E1C19, off-white #EFECE6, stone #9C968B, hairlines rgba(239,236,230,.09). Earth-tone macros (indigo, ochre, rust), one warm accent used only for selection. Newsreader for numerals and titles, Zen Kaku Gothic New for UI text, tabular figures. Motion is critically damped, cubic-bezier(.22,1,.36,1), never bouncy.
 
-STORY: The user sees remaining kcal and protein at a glance, types or dictates a meal and watches it settle into the timeline, taps one chip to answer a question, and opens a meal only to correct it.
+STORY: The user reads 1.352 kcal left and the three macro underlines in one glance, types or dictates a meal and watches the numeral settle, answers "soia o avena?" with a whisper-light switch, and opens a meal to drag grams on the ruler while the day updates live.
 
-FIRST VIEWPORT: Header with "Oggi" and the date, gear on the right. Hero: remaining kcal at 48sp, "884 / 2 300 kcal" under it, segmented greyscale bar (one segment per meal), one compact macro line. Below, meal rows left-aligned with no time column. Input dock pinned at the bottom over a soft fade; on focus it offers usual meals as chips. At 720dp: hero open plus "Abituali" on the left, "Diario · N pasti" on the right.
+FIRST VIEWPORT: Italic "Oggi" with the date, day arrows and gear. Numeral 1.352 at 80px with "kcal rimaste" on its baseline, "948 / 2.300 kcal" right-aligned above a 3.5px segmented ink bar, then P / C / F in an even row with 2px earth-tone underlines. All four meal rows visible above the floating dock at 360dp. At 720dp: left 40% pane with hero and "Abituali", right 60% pane with "Diario · 4 pasti", meals and the dock, split by one vertical hairline.
 
-FORM: grounded direction "Material con carattere v2", third of three in the round-3 scale; seed:347344eba9070fc6. Signature interaction: things unfold in place instead of navigating: the summary unfolds into macro bars and targets, a meal row unfolds into its ingredients and macros, and a bar segment and its meal light up together from either side.
+FORM: pinned by the user ("Direction chosen: 1 · Sumi & Washi", with exact palette, bar, macro row, switch, photo, motion, 720dp split and sheet specified point by point); seed: none (pinned). Signature interaction: a meal and its bar segment light up together in the warm accent, and the GramRuler recomputes ingredient, meal and day in real time.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
