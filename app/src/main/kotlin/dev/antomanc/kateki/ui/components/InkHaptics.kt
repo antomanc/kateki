@@ -1,22 +1,18 @@
 package dev.antomanc.kateki.ui.components
 
-import android.os.VibrationAttributes
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
 /**
- * The app's three haptics. Devices with composition primitives (most recent flagships) get crisp
- * TICK/CLICK primitives; the rest fall back to the matching view haptic constants. Both paths are
- * touch-usage vibrations, so the user's touch-feedback setting and intensity still apply.
+ * The app's three haptics, as standard view haptic constants. Each manufacturer maps these to
+ * effects tuned for its own actuator (Samsung to its SemHaptic set, Pixel to tuned primitives),
+ * which raw composition primitives are not: on a Galaxy Z Fold they play as faint 35 ms blips.
+ * The user's touch-feedback setting and intensity apply as for any system haptic.
  */
 @Stable
 interface InkHaptics {
@@ -41,38 +37,19 @@ interface InkHaptics {
     }
 }
 
-private class AndroidInkHaptics(
-    private val vibrator: Vibrator?,
+private class ViewInkHaptics(
     private val view: View,
 ) : InkHaptics {
-    private val usePrimitives =
-        vibrator != null &&
-            vibrator.hasVibrator() &&
-            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK, VibrationEffect.Composition.PRIMITIVE_CLICK)
-
-    override fun press() = play(VibrationEffect.Composition.PRIMITIVE_CLICK, PRESS_SCALE, HapticFeedbackConstants.KEYBOARD_TAP)
-
-    override fun tick() = play(VibrationEffect.Composition.PRIMITIVE_TICK, TICK_SCALE, HapticFeedbackConstants.CLOCK_TICK)
-
-    override fun confirm() = play(VibrationEffect.Composition.PRIMITIVE_CLICK, CONFIRM_SCALE, HapticFeedbackConstants.CONFIRM)
-
-    private fun play(
-        primitive: Int,
-        scale: Float,
-        fallback: Int,
-    ) {
-        if (usePrimitives && vibrator != null) {
-            vibrator.vibrate(VibrationEffect.startComposition().addPrimitive(primitive, scale).compose(), TouchUsage)
-        } else {
-            view.performHapticFeedback(fallback)
-        }
+    override fun press() {
+        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
 
-    private companion object {
-        const val PRESS_SCALE = 0.5f
-        const val TICK_SCALE = 1f
-        const val CONFIRM_SCALE = 1f
-        val TouchUsage: VibrationAttributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
+    override fun tick() {
+        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_FREQUENT_TICK)
+    }
+
+    override fun confirm() {
+        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
     }
 }
 
@@ -80,9 +57,6 @@ val LocalInkHaptics = staticCompositionLocalOf { InkHaptics.None }
 
 @Composable
 fun rememberInkHaptics(): InkHaptics {
-    val context = LocalContext.current
     val view = LocalView.current
-    return remember(context, view) {
-        AndroidInkHaptics(context.getSystemService(VibratorManager::class.java)?.defaultVibrator, view)
-    }
+    return remember(view) { ViewInkHaptics(view) }
 }
