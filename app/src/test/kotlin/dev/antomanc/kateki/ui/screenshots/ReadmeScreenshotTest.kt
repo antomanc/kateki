@@ -3,13 +3,9 @@ package dev.antomanc.kateki.ui.screenshots
 import android.content.Context
 import android.os.Bundle
 import android.widget.FrameLayout
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -58,6 +54,7 @@ import java.time.LocalDate
 
 private const val PHONE = "en-w360dp-h780dp-xhdpi"
 private const val UNFOLDED = "en-w720dp-h840dp-xhdpi"
+private const val WIDGET = "en-w411dp-h891dp-xxxhdpi"
 
 /**
  * The README's pictures, in English, from the same composables as the app. They are goldens
@@ -175,29 +172,39 @@ class ReadmeScreenshotTest {
     fun unfoldedSumi() = shoot("unfolded", dark = true, state(dark = true))
 
     @Test
-    @Config(qualifiers = PHONE)
-    fun widgetWashi() = widget(dark = false)
+    @Config(qualifiers = WIDGET)
+    fun widgetWashi() = widget("widget", DpSize(330.dp, 130.dp), dark = false)
 
     @Test
-    @Config(qualifiers = PHONE)
-    fun widgetSumi() = widget(dark = true)
+    @Config(qualifiers = WIDGET)
+    fun widgetSumi() = widget("widget", DpSize(330.dp, 130.dp), dark = true)
 
-    private fun widget(dark: Boolean) {
+    @Test
+    @Config(qualifiers = WIDGET)
+    fun widgetRowWashi() = widget("widget_row", DpSize(330.dp, 64.dp), dark = false)
+
+    @Test
+    @Config(qualifiers = WIDGET)
+    fun widgetRowSumi() = widget("widget_row", DpSize(330.dp, 64.dp), dark = true)
+
+    /** The widget alone, edge to edge; the script rounds it onto a wallpaper. */
+    private fun widget(
+        name: String,
+        size: DpSize,
+        dark: Boolean,
+    ) {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val size = DpSize(330.dp, 130.dp)
         val widget = TodayWidgetState.Sample.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI)
         val views =
             runBlocking {
                 GlanceRemoteViews().compose(context, size, appWidgetOptions = Bundle()) { TodayWidgetContent(widget) }.remoteViews
             }
         compose.setContent {
-            Box(Modifier.background(Color.Transparent).padding(0.dp)) {
-                AndroidView(
-                    factory = { parent -> FrameLayout(parent).apply { addView(views.apply(parent, this)) } },
-                    modifier = Modifier.size(size),
-                )
-            }
+            AndroidView(
+                factory = { parent -> FrameLayout(parent).apply { addView(views.apply(parent, this)) } },
+                modifier = Modifier.size(size),
+            )
         }
-        compose.onRoot().captureRoboImage(path("widget", dark))
+        compose.onRoot().captureRoboImage(path(name, dark))
     }
 }

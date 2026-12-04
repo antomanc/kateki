@@ -11,7 +11,8 @@ follow the UI; this script lays them out with the app's own fonts and colours, o
   uv run scripts/readme_images.py
 
 Writes docs/images/hero-washi.png (light), docs/images/hero-sumi.png (dark) and
-docs/images/social-preview.png (the repository's link preview, uploaded in Settings).
+docs/images/social-preview.png (the repository's link preview, uploaded in Settings) and
+docs/images/more-*.png (the unfolded layout and the widget on a home screen).
 """
 
 from __future__ import annotations
@@ -39,11 +40,17 @@ class Theme:
     accent: str
     hairline: tuple[int, int, int, int]
     shadow: tuple[int, int, int, int]
+    wallpaper: tuple[str, str]
 
 
-# The same tokens as ThemeTokens.kt.
-WASHI = Theme("washi", "#F6F3EC", "#1C1B18", "#6E695F", "#A4452C", (28, 27, 24, 40), (70, 55, 30, 70))
-SUMI = Theme("sumi", "#141311", "#EFECE6", "#9C968B", "#D9876C", (239, 236, 230, 44), (0, 0, 0, 160))
+# The same tokens as ThemeTokens.kt; the wallpaper is a quiet sage, top to bottom.
+WASHI = Theme("washi", "#F6F3EC", "#1C1B18", "#6E695F", "#A4452C", (28, 27, 24, 40), (70, 55, 30, 70), ("#CBD0C1", "#97A08A"))
+SUMI = Theme("sumi", "#141311", "#EFECE6", "#9C968B", "#D9876C", (239, 236, 230, 44), (0, 0, 0, 160), ("#2B312C", "#121513"))
+
+# The widget's corner radius in the 4x widget captures (system_app_widget_background_radius),
+# a little over, after trimming the anti-aliased edge, so no capture background shows.
+WIDGET_RADIUS = 96
+WIDGET_TRIM = 3
 
 
 def font(name: str, size: int) -> ImageFont.FreeTypeFont:
@@ -66,6 +73,55 @@ def phone(shot: Path, width: int, theme: Theme) -> Image.Image:
     framed.paste(image, (pad, pad), mask)
     ImageDraw.Draw(framed).rounded_rectangle((pad, pad, pad + width - 1, pad + height - 1), radius, outline=theme.hairline, width=2)
     return framed
+
+
+def rounded(image: Image.Image, radius: int) -> Image.Image:
+    mask = Image.new("L", image.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, image.width - 1, image.height - 1), radius, fill=255)
+    out = image.convert("RGBA")
+    out.putalpha(mask)
+    return out
+
+
+def gradient(size: tuple[int, int], top: str, bottom: str) -> Image.Image:
+    start, end = (Image.new("RGB", (1, 1), c).getpixel((0, 0)) for c in (top, bottom))
+    column = Image.new("RGB", (1, size[1]))
+    for y in range(size[1]):
+        t = y / max(1, size[1] - 1)
+        column.putpixel((0, y), tuple(round(a + (b - a) * t) for a, b in zip(start, end)))
+    return column.resize(size)
+
+
+def widget(name: str, width: int, theme: Theme) -> tuple[Image.Image, Image.Image]:
+    """The widget with its system corners, and its shadow, at [width]."""
+    image = Image.open(SHOTS / f"{name}_{theme.name}.png")
+    image = image.crop((WIDGET_TRIM, WIDGET_TRIM, image.width - WIDGET_TRIM, image.height - WIDGET_TRIM))
+    scale = width / image.width
+    image = rounded(image, WIDGET_RADIUS).resize((width, round(image.height * scale)), Image.Resampling.LANCZOS)
+    pad = 50
+    shadow = Image.new("RGBA", (image.width + pad * 2, image.height + pad * 2), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (pad, pad + 12, pad + image.width, pad + image.height + 12), round(WIDGET_RADIUS * scale), fill=(0, 0, 0, 70)
+    )
+    return image, shadow.filter(ImageFilter.GaussianBlur(20))
+
+
+def more(theme: Theme) -> Image.Image:
+    """The inner screen of a foldable, and a home screen with the widget in two sizes."""
+    canvas = Image.new("RGBA", (WIDTH, 980), theme.canvas)
+    unfolded = phone(SHOTS / f"unfolded_{theme.name}.png", 737, theme)
+    canvas.alpha_composite(unfolded, (0, 0))
+    left, top, panel_w, panel_h = 880, 60, 820, unfolded.height - 120
+    wall = rounded(gradient((panel_w, panel_h), *theme.wallpaper), 64)
+    canvas.alpha_composite(wall, (left, top))
+    y = top + 150
+    for name in ("widget", "widget_row"):
+        image, shadow = widget(name, 680, theme)
+        x = left + (panel_w - image.width) // 2
+        canvas.alpha_composite(shadow, (x - 50, y - 50))
+        canvas.alpha_composite(image, (x, y))
+        y += image.height + 70
+    return canvas.convert("RGB")
 
 
 def mark(draw: ImageDraw.ImageDraw, x: int, y: int, theme: Theme, scale: float = 3.2) -> None:
@@ -120,6 +176,9 @@ def main() -> None:
             social = image.resize((1280, round(HEIGHT * 1280 / WIDTH)), Image.Resampling.LANCZOS).crop((0, 0, 1280, 640))
             social.save(OUT / "social-preview.png", optimize=True)
             print("wrote docs/images/social-preview.png")
+        path = OUT / f"more-{theme.name}.png"
+        more(theme).save(path, optimize=True)
+        print(f"wrote {path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

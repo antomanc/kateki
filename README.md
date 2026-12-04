@@ -54,12 +54,8 @@
 </table>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/unfolded_sumi.png">
-  <img src="docs/screenshots/unfolded_washi.png" width="49%" alt="The two-pane layout on an unfolded foldable: hero and usual meals on the left, the diary on the right">
-</picture>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/widget_sumi.png">
-  <img src="docs/screenshots/widget_washi.png" width="49%" alt="The home screen widget: kcal left, ink bar, macros and buttons to write, dictate or open the camera">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/more-sumi.png">
+  <img src="docs/images/more-washi.png" alt="Left: the two-pane layout on an unfolded foldable, hero and usual meals beside the diary. Right: the home screen widget in its 4x2 and one-row sizes, with buttons to write, dictate or open the camera.">
 </picture>
 
 Made for phones and foldables (a two-pane layout on the inner screen), with a home screen widget, a light theme on warm paper and a dark one on charcoal, in English and Italian.
