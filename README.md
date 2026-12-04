@@ -11,4 +11,6 @@ Sibling of [Ameki](https://github.com/antomanc/ameki) and [Tameki](https://githu
 
 ## License
 
-[MIT](LICENSE)
+GNU General Public License, version 3. See [LICENSE](LICENSE).
+[LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) adds the permission needed to link Kateki with Google
+Play services, ML Kit and AndroidX.

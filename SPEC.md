@@ -1,7 +1,7 @@
 # Kateki — Technical & Product Specification (v0.1)
 
 **Package:** `dev.antomanc.kateki` (debug suffix `.debug`)
-**License:** MIT (Open Source, BYOK, Local-First)
+**License:** GPL-3.0 with a linking exception for Google Play services, ML Kit and AndroidX (`LICENSE-EXCEPTION.md`). Open source, BYOK, local-first.
 **Philosophy:** Calm, on-device Android nutrition notebook (sibling to *Ameki* and *Tameki*). Sub-3-second meal logging, zero accounts, zero paywalls, zero bloat.
 
 Name: 糧記 — *kate* (nourishment, fuel) + *ki* (record, diary).

@@ -1,82 +1,55 @@
-# AGENTS.md — Engineering Rules & Guardrails for Kateki
+# Kateki
 
-Read `SPEC.md` completely before writing code. This project prioritizes **SOTA AMOLED UI/UX** and **deterministic, verifiable calorie estimation**. Do not cut corners with boilerplate Material 3 screens or loose LLM glue.
+Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Product and technical spec: `SPEC.md`. Read the sections your task touches: §2 for any UI work, §4 for persistence, §5 for anything in `:core:ai`, §7 for milestone scope.
 
-Package root: `dev.antomanc.kateki`. Application id `dev.antomanc.kateki`, debug suffix `.debug`. Sibling apps with the same toolchain and conventions: `~/dev/ameki`, `~/dev/tameki` (look there for working Gradle, build-logic and Roborazzi setups before inventing new ones).
+Package root and application id: `dev.antomanc.kateki`, debug suffix `.debug`.
 
-The machine has limited RAM: never run two Gradle builds at once in the same checkout.
+Sibling apps on the same toolchain: `~/dev/ameki`, `~/dev/tameki`. Reuse their Gradle, build-logic, version catalog, Roborazzi and `scripts/verify.sh` setup before writing a new one.
 
----
+## Scope
 
-## 1. Repository & Module Structure
+Work on the milestone the user asked for (SPEC §7) and stop at its boundary. Milestone 0 is UI only: a fake engine, no Room, Ktor or real networking.
 
-Keep boundaries strict so UI, persistence, AI orchestration, and evaluation remain independently testable:
+## Modules
 
-- `:core:model` — Pure Kotlin domain models (`Meal`, `MealItem`, `MealInput`, `MealEstimate`, `WeightState`, `Clarification`). Zero Android or networking imports.
-- `:core:data` — Room database (`kateki.db`), FTS5 reader for `nutrition_core.db`, Open Food Facts client, encrypted API key store, Health Connect writer.
-- `:core:ai` — `LlmClient` adapters (Gemini, Anthropic, OpenAI-compatible), bounded 2-turn `MealEstimationEngine`, Atwater validator, anti-spam clarification gate, prompt templates.
-- `:app` — Jetpack Compose UI, ViewModels, `ThemeTokens`, custom primitives (`ui/components/`), CameraX/ML Kit barcode sheet, `SpeechRecognizer` wrapper, Roborazzi screenshot tests.
-- `:eval` — Pure JVM CLI harness running `:core:ai` + `:core:data` (FTS5) against `golden_meals.json`.
-- `scripts/build_nutrition_db.py` — Reproducible generator for `nutrition_core.db`.
+| Module | Kind | Holds | May depend on |
+| --- | --- | --- | --- |
+| `core:model` | pure JVM | domain models (`Meal`, `MealItem`, `MealInput`, `MealEstimate`, `WeightState`, `Clarification`), nutrition math | nothing |
+| `core:ai` | pure JVM | `LlmClient` adapters, `MealEstimationEngine`, `AtwaterValidator`, `ClarificationGate`, prompts | core:model |
+| `core:data` | Android lib | Room (`kateki.db`), `nutrition_core.db` reader, Open Food Facts client, API key store, Health Connect writer | core:model |
+| `app` | application | Compose UI, ViewModels, `ThemeTokens`, `ui/components/`, camera/barcode sheet, speech wrapper | everything |
+| `eval` | pure JVM | CLI harness over `golden_meals.json` | core:model, core:ai |
 
-**Dependency rules:**
+The UI reaches AI only through `MealEstimationEngine` and domain models; wire DTOs, Ktor and prompt text stay inside `core:ai`.
 
-- `:app` NEVER imports Ktor, JSON wire DTOs, or prompt strings.
-- `:core:ai` NEVER imports Compose or Android UI classes.
-- Never jump ahead of the milestone requested by the user.
+## UI
 
----
+- Screens are built from the five primitives in `app/.../ui/components/` (SPEC §2.3). Material 3 supplies theming and behaviour; its visible chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`) each has a custom counterpart to use instead.
+- Colors come from `ThemeTokens`. Spacing is a multiple of 4dp. Surfaces are flat and separated by hairline borders.
+- Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style, so digits stay put while animating.
+- Tappable surfaces use `PressScale`.
+- Strings live in `res/values/strings.xml` (English) and `res/values-it/strings.xml` (Italian) with the same keys; a new string goes into both.
+- Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display). Look at the PNGs under `build/outputs/roborazzi` before calling UI work done, and mention which ones changed.
 
-## 2. Hard UI/UX Rules (Anti-Slop Guardrails)
+## AI and data
 
-1. **Banned Material 3 Chrome:** Do NOT use `TopAppBar`, `CenterAlignedTopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, or `Slider` in user-facing screens. Use the 5 custom primitives in `:app/.../ui/components/` (`SurfaceCard`, `PressScale`, `OdometerNumber`, `GramRuler`, `InputDock`).
-2. **No Hardcoded Visuals:** All colors must come from `ThemeTokens`. All spacing/padding must lie on the `4.dp` grid (`4, 8, 12, 16, 20, 24, 32`). No elevation shadows on AMOLED surfaces—use `BorderSubtle` / `BorderInteractive` hairlines.
-3. **Typography Discipline:** Every numeric readout (kcal, macros, grams, timestamps) MUST apply `fontFeatureSettings = "tnum"`.
-4. **Tactile Feel:** Interactive surfaces use `PressScale` (`indication = null`, spring scale `0.97f` + haptic tick), never grey Material ripples.
-5. **Localization Parity (EN + IT):** Zero hardcoded user-facing strings in Kotlin/Compose. Every new key in `res/values/strings.xml` MUST be added simultaneously to `res/values-it/strings.xml`.
-6. **Foldable Verification:** Every primary screen must render cleanly at both `360dp x 800dp` (narrow cover) and `720dp x 840dp` (unfolded) without horizontal overflow, stretched cards, or unreachable bottom actions.
+- Meal and daily totals are computed in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`). Totals an LLM returns are ignored.
+- `MealEstimationEngine` runs at most 2 LLM turns, executes tool calls in parallel, and every HTTP call has a timeout that ends in the meal's `ERROR` state.
+- Every `MealEstimate`, from an LLM or Open Food Facts, passes `AtwaterValidator` and `ClarificationGate` before it is saved.
+- Oils, butter and dressings are separate `MealItem` rows with `is_added_fat = true`, in prompts and JSON schemas alike.
+- Meal photos are WebP files in `filesDir/meal_photos/`, private to the app. API keys live in Keystore-backed storage. Logs carry no keys, auth headers, prompts or photos.
+- `nutrition_core.db` is generated by `scripts/build_nutrition_db.py`; change the script and regenerate.
 
----
+## Checks
 
-## 3. Hard AI, Data & Security Rules
-
-1. **Zero LLM Arithmetic:** Never persist or display totals returned by an LLM. Meal and daily totals MUST be computed deterministically in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`).
-2. **Bounded Agent Loop:** `MealEstimationEngine` MUST cap execution at **2 LLM turns maximum**, execute tool calls in parallel (`coroutineScope { async { ... } }`), and enforce HTTP timeouts with graceful fallback to `ERROR` state (never infinite loading).
-3. **Mandatory Validation:** Every `MealEstimate` (from LLM or Open Food Facts) MUST pass through `AtwaterValidator` and `ClarificationGate` before saving to Room.
-4. **Strict Separation of Cooking Fats:** Prompts and JSON schemas must require oils, butter, and dressings to be emitted as separate `MealItem` rows with `is_added_fat = true`.
-5. **Private Photos & Secrets:**
-   - Compress meal photos to WebP in `filesDir/meal_photos/` (~80–120 KB). Never write to shared Gallery/MediaStore.
-   - Store API keys in Android Keystore-backed encrypted storage. Never log API keys, auth headers, or raw user prompts/photos in Logcat.
-6. **Reproducible Nutrition DB:** Never hand-edit `nutrition_core.db`. Any taxonomy, synonym, or yield-factor change belongs in `scripts/build_nutrition_db.py`.
-
----
-
-## 4. Mandatory Verification Gate
-
-Before marking any task complete, run these commands and ensure **zero errors/warnings**:
-
-```bash
-# 1. Static analysis & formatting
-./gradlew ktlintCheck detekt
-
-# 2. Unit tests (Atwater validator, FTS5 matching, clarification gate, ViewModels, EN/IT string parity)
-./gradlew testDebugUnitTest
-
-# 3. Visual regression snapshots (360dp cover + 720dp unfolded)
-./gradlew verifyRoborazziDebug
-
-# 4. Full debug APK build
-./gradlew assembleDebug
-```
-
-- When intentionally changing UI layouts/components, run `./gradlew recordRoborazziDebug`, inspect the generated PNGs at both `360dp` and `720dp` for alignment/contrast/overflow defects, and mention the updated snapshots in your summary.
-- When modifying prompts, tool schemas, or FTS5 scoring (Milestone 2+), also run `./gradlew :eval:run` (if a golden set and key are configured) and report `MAE_kcal` and `Grounding_Rate_%` deltas.
+- `scripts/verify.sh` runs every check (ktlint, detekt, unit tests, Roborazzi, `assembleDebug`); CI runs the same command. It is created with the Milestone 0 scaffolding. Run it before calling work done.
+- After changing prompts, tool schemas or FTS5 scoring, run `./gradlew :eval:run` when a golden set and a key are configured, and report the `MAE_kcal` and `Grounding_Rate_%` deltas.
 - If a test contradicts the task, stop and report the conflict. Never change an expected value, skip a test or re-record a snapshot just to get a green build.
+- The machine has limited RAM: one Gradle build at a time per checkout.
 
----
+## Code
 
-## 5. Code Quality & Delivery Standards
-
-- No `TODO` placeholders, commented-out blocks, or swallowed `catch (e: Exception) {}` in committed code.
-- Prefer small, cohesive files and explicit state classes (`UiState` + sealed `UiEvent`) over god-ViewModels.
-- Keep commits/PRs tightly scoped to a single milestone task. When asked for Milestone 0, do not add Ktor, Room, or real API networking unless explicitly requested.
+- A ViewModel exposes one `StateFlow<XxxUiState>` and takes events as functions.
+- Catch an exception only where you handle it, and let `CancellationException` propagate.
+- Committed code is finished code: no `TODO` stubs or commented-out blocks.
+- Commit small, one task per commit, with clear messages.
