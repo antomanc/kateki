@@ -193,6 +193,16 @@ class DayScreenshotTest {
     @Config(qualifiers = COMPACT)
     fun settingsSumi() = capture("settings_360", dark = true, state { copy(sheet = DaySheet.Settings) })
 
+    private val listening = state { copy(isDictating = true, draft = "tofu affumicato con zucchine") }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun listeningWashi() = capture("listening_360", dark = false, listening)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun listeningSumi() = capture("listening_360", dark = true, listening)
+
     /** Claude with a saved key that checked out; the half-typed model is completed from the list. */
     private val claudeReady =
         AiSettingsState(
@@ -248,6 +258,8 @@ private object NoActions : DayActions {
     override fun onSubmit() = Unit
 
     override fun onDictate() = Unit
+
+    override fun onDictationDenied() = Unit
 
     override fun onOpenCamera() = Unit
 

@@ -1,7 +1,12 @@
 package dev.antomanc.kateki.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,6 +44,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 
 /** Accessibility labels for the dock's buttons and field. */
@@ -56,12 +63,16 @@ data class InputDockLabels(
     val dictate: String,
     val camera: String,
     val send: String,
+    val listening: String,
+    val stopDictation: String,
 )
 
 /**
  * The floating input pill over a soft scrim. The caller places it at the bottom and applies
  * `imePadding()` so it rides the keyboard 1:1. Mic and camera give way to a send button as
  * soon as there is text. [suggestions] shows above the pill while the field is focused and empty.
+ * While [listening], spoken words stream into the field and a breathing accent mic replaces
+ * every other button: tapping it ends dictation.
  *
  * The composer is open while the field has focus, reported through [onOpenChange] so the caller
  * can block the page behind it. It closes on send, on the camera, and when the keyboard goes
@@ -77,6 +88,7 @@ fun InputDock(
     onCamera: () -> Unit,
     labels: InputDockLabels,
     modifier: Modifier = Modifier,
+    listening: Boolean = false,
     onOpenChange: (Boolean) -> Unit = {},
     suggestions: (@Composable () -> Unit)? = null,
 ) {
@@ -140,13 +152,29 @@ fun InputDock(
                         }.semantics { contentDescription = labels.placeholder },
                 decorator = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) Text(labels.placeholder, style = type.input, color = colors.placeholder, maxLines = 1)
+                        if (value.isEmpty()) {
+                            Text(
+                                if (listening) labels.listening else labels.placeholder,
+                                style = type.input,
+                                color = colors.placeholder,
+                                maxLines = 1,
+                            )
+                        }
                         field()
                     }
                 },
             )
             AnimatedVisibility(
-                visible = !typing,
+                visible = listening,
+                enter =
+                    fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
+                exit =
+                    fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f) + shrinkHorizontally(Motion.settle<IntSize>()),
+            ) {
+                ListeningButton(labels.stopDictation, onDictate)
+            }
+            AnimatedVisibility(
+                visible = !typing && !listening,
                 enter = fadeIn(Motion.settle()) + expandHorizontally(Motion.settle<IntSize>()),
                 exit = fadeOut(Motion.settle()) + shrinkHorizontally(Motion.settle<IntSize>()),
             ) {
@@ -159,7 +187,7 @@ fun InputDock(
                 }
             }
             AnimatedVisibility(
-                visible = typing,
+                visible = typing && !listening,
                 enter =
                     fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
                 exit =
@@ -181,6 +209,51 @@ fun InputDock(
         }
     }
 }
+
+/** The mic while listening: an accent disc that breathes slowly (still under reduced motion). */
+@Composable
+private fun ListeningButton(
+    description: String,
+    onStop: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val reduced = LocalReducedMotion.current
+    val breath =
+        if (reduced) {
+            1f
+        } else {
+            val transition = rememberInfiniteTransition(label = "listening")
+            val value by transition.animateFloat(
+                initialValue = BREATH_MIN,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(BREATH_MS, easing = Motion.InkEase), RepeatMode.Reverse),
+                label = "breath",
+            )
+            value
+        }
+    Box(
+        Modifier
+            .padding(start = 4.dp)
+            .size(42.dp)
+            .pressScale(onClickLabel = description, onClick = onStop)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    scaleX = breath
+                    scaleY = breath
+                }.clip(CircleShape)
+                .background(colors.accent),
+        )
+        Icon(InkIcons.Mic, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(20.dp))
+    }
+}
+
+private const val BREATH_MIN = 0.86f
+private const val BREATH_MS = 900
 
 @Composable
 private fun DockIcon(

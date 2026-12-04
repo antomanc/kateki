@@ -23,9 +23,15 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.platform.Dictation
+import dev.antomanc.kateki.platform.DictationEvent
+import dev.antomanc.kateki.platform.DictationProblem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -68,6 +74,24 @@ class DayViewModelTest {
     private val diary = InMemoryDiaryRepository()
     private lateinit var viewModel: DayViewModel
 
+    /** Speech the test feeds in; stopping completes it like a pause would. */
+    private val dictation =
+        object : Dictation {
+            val speech = Channel<DictationEvent>(Channel.UNLIMITED)
+
+            override fun listen(): Flow<DictationEvent> =
+                flow {
+                    for (event in speech) {
+                        emit(event)
+                        if (event !is DictationEvent.Partial) return@flow
+                    }
+                }
+
+            override fun stop() {
+                speech.trySend(DictationEvent.Final("tofu e zucchine grigliate"))
+            }
+        }
+
     /** When set, every estimate fails with it, as a misconfigured or offline provider would. */
     private var failure: EstimationException? = null
     private val fake = FakeMealEstimationEngine(Language.IT, ids)
@@ -97,7 +121,7 @@ class DayViewModelTest {
                 engine = engine,
                 ids = ids,
                 clock = clock,
-                dictationPhrase = "tofu",
+                dictation = dictation,
                 initialSettings = settings,
             )
     }
@@ -272,13 +296,36 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `dictation types the phrase into the draft`() =
+    fun `dictation streams words after what was typed and stops on the second tap`() =
         runTest(dispatcher) {
             subscribe()
+            viewModel.onDraftChange("pranzo: ")
             viewModel.onDictate()
             advanceUntilIdle()
-            assertThat(state.draft).isEqualTo("tofu")
+            assertThat(state.isDictating).isTrue()
+
+            dictation.speech.send(DictationEvent.Partial("tofu e"))
+            advanceUntilIdle()
+            assertThat(state.draft).isEqualTo("pranzo: tofu e")
+
+            viewModel.onDictate()
+            advanceUntilIdle()
+            assertThat(state.draft).isEqualTo("pranzo: tofu e zucchine grigliate")
             assertThat(state.isDictating).isFalse()
+        }
+
+    @Test
+    fun `a dictation failure keeps the typed text and says why`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("caffè")
+            viewModel.onDictate()
+            dictation.speech.send(DictationEvent.Failed(DictationProblem.OFFLINE))
+            advanceUntilIdle()
+
+            assertThat(state.draft).isEqualTo("caffè")
+            assertThat(state.isDictating).isFalse()
+            assertThat(state.toast?.message).isEqualTo(DayMessage.DictationFailed(DictationProblem.OFFLINE))
         }
 
     @Test

@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.platform.SpeechDictation
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsViewModel
 import dev.antomanc.kateki.ui.day.DayScreen
@@ -34,7 +35,7 @@ class MainActivity : ComponentActivity() {
                     engine = graph.engine,
                     ids = graph.ids,
                     clock = graph.clock,
-                    dictationPhrase = getString(R.string.dictation_phrase),
+                    dictation = SpeechDictation(applicationContext),
                     initialSettings = graph.initialSettings,
                 )
             }

@@ -25,7 +25,6 @@
     <string name="dock_dictate">Detta</string>
     <string name="dock_camera">Fotocamera</string>
     <string name="dock_send">Invia</string>
-    <string name="dictation_phrase">tofu affumicato con zucchine grigliate</string>
     <string name="sheet_close">Chiudi</string>
     <string name="sheet_hint">Tocca per i grammi · scorri a sinistra per togliere</string>
     <string name="sheet_save_preset">Salva nei preferiti</string>
@@ -120,4 +119,10 @@
         <item quantity="one">Connesso · %d modello</item>
         <item quantity="other">Connesso · %d modelli</item>
     </plurals>
+    <string name="dock_listening">Ti ascolto…</string>
+    <string name="dock_stop_dictation">Smetti di dettare</string>
+    <string name="toast_mic_denied">Consenti il microfono nelle impostazioni di sistema per dettare</string>
+    <string name="dictation_unavailable">La dettatura non è disponibile su questo dispositivo</string>
+    <string name="dictation_offline">La dettatura richiede una connessione</string>
+    <string name="dictation_language">La dettatura non è disponibile in questa lingua</string>
 </resources>

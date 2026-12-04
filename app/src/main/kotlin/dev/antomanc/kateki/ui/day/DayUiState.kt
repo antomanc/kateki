@@ -10,6 +10,7 @@ import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.platform.DictationProblem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDate
@@ -51,6 +52,12 @@ sealed interface DayMessage {
     data object SavedAsPreset : DayMessage
 
     data object Refined : DayMessage
+
+    data class DictationFailed(
+        val problem: DictationProblem,
+    ) : DayMessage
+
+    data object MicrophoneDenied : DayMessage
 
     /** A meal or a correction could not be estimated, and why. */
     data class EstimateFailed(
@@ -117,7 +124,11 @@ interface DayActions {
 
     fun onSubmit()
 
+    /** Starts dictation, or stops it while listening. The UI has the microphone permission by then. */
     fun onDictate()
+
+    /** The user declined the microphone permission. */
+    fun onDictationDenied()
 
     fun onOpenCamera()
 

@@ -26,7 +26,6 @@
     <string name="dock_dictate">Dictate</string>
     <string name="dock_camera">Camera</string>
     <string name="dock_send">Send</string>
-    <string name="dictation_phrase">smoked tofu with grilled zucchini</string>
     <string name="sheet_close">Close</string>
     <string name="sheet_hint">Tap for grams · swipe left to remove</string>
     <string name="sheet_save_preset">Save as preset</string>
@@ -121,4 +120,10 @@
         <item quantity="one">Connected · %d model</item>
         <item quantity="other">Connected · %d models</item>
     </plurals>
+    <string name="dock_listening">Listening…</string>
+    <string name="dock_stop_dictation">Stop dictation</string>
+    <string name="toast_mic_denied">Allow the microphone in system settings to dictate</string>
+    <string name="dictation_unavailable">Dictation is not available on this device</string>
+    <string name="dictation_offline">Dictation needs a connection</string>
+    <string name="dictation_language">Dictation is not available in this language</string>
 </resources>

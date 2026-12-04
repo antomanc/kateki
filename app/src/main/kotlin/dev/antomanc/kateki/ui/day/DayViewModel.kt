@@ -20,9 +20,11 @@ import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.platform.Dictation
+import dev.antomanc.kateki.platform.DictationEvent
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +38,6 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 /** UI-only state the repositories do not own. */
 private data class Transient(
@@ -92,15 +92,15 @@ class DayViewModel(
     private val engine: MealEstimationEngine,
     private val ids: IdSource,
     private val clock: Clock,
-    private val dictationPhrase: String,
+    private val dictation: Dictation,
     initialSettings: UserSettings,
-    private val dictationStep: Duration = 45.milliseconds,
 ) : ViewModel(),
     DayActions {
     private val today: LocalDate get() = LocalDate.now(clock)
     private val date = MutableStateFlow(today)
     private val transient = MutableStateFlow(Transient())
     private var pendingUndo: Undoable? = null
+    private var dictationJob: Job? = null
 
     val state: StateFlow<DayUiState> =
         combine(
@@ -158,6 +158,7 @@ class DayViewModel(
     override fun onSubmit() {
         val text = transient.value.draft.trim()
         if (text.isEmpty()) return
+        dictationJob?.cancel()
         transient.update { it.copy(draft = "") }
         val day = today
         date.value = day
@@ -199,17 +200,36 @@ class DayViewModel(
         toast(DayMessage.EstimateFailed(error.reason), if (fixInSettings) ToastAction.OPEN_SETTINGS else null)
     }
 
+    /** Starts dictation, or ends it if it is running. Spoken words go after what was typed. */
     override fun onDictate() {
-        if (transient.value.isDictating) return
-        transient.update { it.copy(isDictating = true, draft = "") }
-        viewModelScope.launch {
-            for (length in 1..dictationPhrase.length) {
-                delay(dictationStep)
-                transient.update { it.copy(draft = dictationPhrase.take(length)) }
-            }
-            transient.update { it.copy(isDictating = false) }
+        if (transient.value.isDictating) {
+            dictation.stop()
+            return
         }
+        val typed = transient.value.draft.trim()
+        transient.update { it.copy(isDictating = true) }
+        dictationJob =
+            viewModelScope.launch {
+                try {
+                    dictation.listen().collect { event ->
+                        when (event) {
+                            is DictationEvent.Partial -> transient.update { it.copy(draft = joinWords(typed, event.text)) }
+                            is DictationEvent.Final -> transient.update { it.copy(draft = joinWords(typed, event.text)) }
+                            is DictationEvent.Failed -> toast(DayMessage.DictationFailed(event.problem))
+                        }
+                    }
+                } finally {
+                    transient.update { it.copy(isDictating = false) }
+                }
+            }
     }
+
+    override fun onDictationDenied() = toast(DayMessage.MicrophoneDenied)
+
+    private fun joinWords(
+        typed: String,
+        spoken: String,
+    ): String = listOf(typed, spoken.trim()).filter { it.isNotEmpty() }.joinToString(" ")
 
     override fun onOpenCamera() = transient.update { it.copy(sheet = DaySheet.Camera) }
 

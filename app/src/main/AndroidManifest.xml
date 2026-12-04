@@ -3,6 +3,15 @@
 
     <!-- Only for the AI provider the user configures (BYOK); nothing else leaves the device. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Dictation, asked for on the first tap of the mic. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <queries>
+        <!-- Lets SpeechRecognizer find the user's recognition service. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:name=".KatekiApplication"

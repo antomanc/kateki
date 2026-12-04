@@ -1,5 +1,9 @@
 package dev.antomanc.kateki.ui.day
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -267,12 +272,21 @@ private fun BoxScope.Dock(
     // While the composer is open the page behind it is veiled and inert; a tap closes it.
     var composing by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val microphone =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) actions.onDictate() else actions.onDictationDenied()
+        }
+    val dictate = {
+        val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (allowed || state.isDictating) actions.onDictate() else microphone.launch(Manifest.permission.RECORD_AUDIO)
+    }
     InkScrim(visible = composing, onDismiss = { focusManager.clearFocus() }, dismissLabel = stringResource(R.string.sheet_close))
     InputDock(
         value = state.draft,
         onValueChange = actions::onDraftChange,
         onSend = actions::onSubmit,
-        onDictate = actions::onDictate,
+        onDictate = dictate,
         onCamera = actions::onOpenCamera,
         labels =
             InputDockLabels(
@@ -280,7 +294,10 @@ private fun BoxScope.Dock(
                 dictate = stringResource(R.string.dock_dictate),
                 camera = stringResource(R.string.dock_camera),
                 send = stringResource(R.string.dock_send),
+                listening = stringResource(R.string.dock_listening),
+                stopDictation = stringResource(R.string.dock_stop_dictation),
             ),
+        listening = state.isDictating,
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         onOpenChange = { composing = it },
         suggestions =

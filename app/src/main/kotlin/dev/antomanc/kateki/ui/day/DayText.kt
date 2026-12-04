@@ -7,6 +7,7 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.platform.DictationProblem
 import dev.antomanc.kateki.ui.components.MacroLabels
 import dev.antomanc.kateki.ui.format.Formats
 import java.time.LocalDate
@@ -40,6 +41,21 @@ fun DayMessage.text(): String =
 
         DayMessage.Refined -> {
             stringResource(R.string.toast_refined)
+        }
+
+        DayMessage.MicrophoneDenied -> {
+            stringResource(R.string.toast_mic_denied)
+        }
+
+        is DayMessage.DictationFailed -> {
+            stringResource(
+                when (problem) {
+                    DictationProblem.UNAVAILABLE -> R.string.dictation_unavailable
+                    DictationProblem.OFFLINE -> R.string.dictation_offline
+                    DictationProblem.LANGUAGE -> R.string.dictation_language
+                    DictationProblem.NO_PERMISSION -> R.string.toast_mic_denied
+                },
+            )
         }
 
         is DayMessage.EstimateFailed -> {
