@@ -1,6 +1,8 @@
 package dev.antomanc.kateki
 
 import android.os.Bundle
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -26,6 +28,7 @@ class MainActivity : ComponentActivity() {
                     diary = graph.diary,
                     presets = graph.presets,
                     settings = graph.settings,
+                    foodMemory = graph.foodMemory,
                     engine = graph.engine,
                     ids = graph.ids,
                     clock = graph.clock,
@@ -39,6 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        keepSplashUntilLoaded()
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val dark =
@@ -61,5 +65,22 @@ class MainActivity : ComponentActivity() {
                 DayScreen(state, viewModel)
             }
         }
+    }
+
+    /**
+     * Holds the system splash screen until the saved settings and the day are read, so the
+     * first frame already has the chosen theme and the real numbers.
+     */
+    private fun keepSplashUntilLoaded() {
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (!viewModel.state.value.isLoaded) return false
+                    content.viewTreeObserver.removeOnPreDrawListener(this)
+                    return true
+                }
+            },
+        )
     }
 }

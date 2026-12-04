@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
+import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietPreferences
@@ -20,6 +21,7 @@ import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -58,6 +60,8 @@ class DayViewModelTest {
             ),
         )
     private val presets = InMemoryPresetRepository(listOf(Preset(id = 7, name = "Pane", items = presetItems)))
+    private val memory = InMemoryFoodMemoryRepository()
+    private val diary = InMemoryDiaryRepository()
     private lateinit var viewModel: DayViewModel
 
     @Before
@@ -65,9 +69,10 @@ class DayViewModelTest {
         Dispatchers.setMain(dispatcher)
         viewModel =
             DayViewModel(
-                diary = InMemoryDiaryRepository(),
+                diary = diary,
                 presets = presets,
                 settings = InMemorySettingsRepository(settings),
+                foodMemory = memory,
                 engine = FakeMealEstimationEngine(Language.IT, ids),
                 ids = ids,
                 clock = clock,
@@ -276,5 +281,98 @@ class DayViewModelTest {
             viewModel.onDietNotesChange("no glutine\npoco sale")
             advanceUntilIdle()
             assertThat(state.settings.diet.notes).isEqualTo("no glutine poco sale")
+        }
+
+    @Test
+    fun `the ruler saves once it settles and teaches the portion`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+            val tofu = state.openMeal!!.items.first()
+
+            viewModel.onGramsChange(tofu.id, 180)
+            viewModel.onGramsChange(tofu.id, 190)
+            advanceUntilIdle()
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(tofu.grams)
+            assertThat(memory.memories.value).isEmpty()
+
+            viewModel.onGramsSettle(tofu.id)
+            advanceUntilIdle()
+
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(190.0)
+            assertThat(
+                state.openMeal!!
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(190.0)
+            assertThat(
+                memory.memories.value
+                    .getValue(tofu.foodKey)
+                    .typicalGrams,
+            ).isEqualTo(190.0)
+        }
+
+    @Test
+    fun `a removal teaches the portion only once it can no longer be undone`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+            val oil = state.openMeal!!.items.first { it.isAddedFat }
+
+            viewModel.onRemoveItem(oil.id)
+            advanceUntilIdle()
+            viewModel.onUndo()
+            advanceUntilIdle()
+            assertThat(memory.memories.value).isEmpty()
+
+            viewModel.onRemoveItem(oil.id)
+            advanceUntilIdle()
+            assertThat(memory.memories.value).isEmpty()
+            viewModel.onToastTimeout(state.toast!!.id)
+            advanceUntilIdle()
+
+            assertThat(
+                memory.memories.value
+                    .getValue(oil.foodKey)
+                    .typicalGrams,
+            ).isEqualTo(0.0)
+        }
+
+    @Test
+    fun `answering a clarification teaches the chosen items`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            val option =
+                state.meals
+                    .single()
+                    .clarification!!
+                    .options[0]
+
+            viewModel.onClarificationAnswer(mealId, optionIndex = 0)
+            advanceUntilIdle()
+
+            assertThat(memory.memories.value.keys).containsExactlyElementsIn(option.items.map { it.foodKey })
         }
 }

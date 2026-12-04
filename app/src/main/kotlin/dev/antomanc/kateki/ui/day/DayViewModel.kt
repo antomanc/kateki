@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
 import dev.antomanc.kateki.core.data.DiaryRepository
+import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
@@ -46,7 +48,25 @@ private data class Transient(
     val expandedItemId: Long? = null,
     val isRefining: Boolean = false,
     val toast: Toast? = null,
+    val gramsDraft: GramsDraft? = null,
 )
+
+/** The ruler's value while it moves: shown live, saved once when the ruler settles. */
+private data class GramsDraft(
+    val itemId: Long,
+    val grams: Int,
+)
+
+private fun List<Meal>.withDraft(draft: GramsDraft?): List<Meal> {
+    if (draft == null) return this
+    return map { meal ->
+        if (meal.items.none { it.id == draft.itemId }) {
+            meal
+        } else {
+            meal.copy(items = meal.items.map { if (it.id == draft.itemId) it.copy(grams = draft.grams.toDouble()) else it })
+        }
+    }
+}
 
 private data class Removal(
     val date: LocalDate,
@@ -60,6 +80,7 @@ class DayViewModel(
     private val diary: DiaryRepository,
     private val presets: PresetRepository,
     private val settings: SettingsRepository,
+    private val foodMemory: FoodMemoryRepository,
     private val engine: MealEstimationEngine,
     private val ids: IdSource,
     private val clock: Clock,
@@ -80,7 +101,8 @@ class DayViewModel(
             presets.presets,
             settings.settings,
             transient,
-        ) { day, meals, presets, settings, ui ->
+        ) { day, stored, presets, settings, ui ->
+            val meals = stored.withDraft(ui.gramsDraft)
             DayUiState(
                 date = day,
                 today = today,
@@ -104,7 +126,15 @@ class DayViewModel(
         message: DayMessage,
         canUndo: Boolean = false,
     ) {
+        closeUndoWindow()
         transient.update { it.copy(toast = Toast(ids.next(), message, canUndo)) }
+    }
+
+    /** The undo toast is gone: a removal is now final, and teaches the food's portion. */
+    private fun closeUndoWindow() {
+        val removal = lastRemoval ?: return
+        lastRemoval = null
+        viewModelScope.launch { foodMemory.recordRemoval(removal.item) }
     }
 
     private suspend fun openMeal(): Meal? {
@@ -160,20 +190,25 @@ class DayViewModel(
         transient.update { it.copy(selectedMealId = mealId, sheet = DaySheet.MealDetail(mealId), expandedItemId = null) }
 
     override fun onDismissSheet() =
-        transient.update { it.copy(sheet = null, selectedMealId = null, expandedItemId = null, isRefining = false) }
+        transient.update {
+            it.copy(sheet = null, selectedMealId = null, expandedItemId = null, isRefining = false, gramsDraft = null)
+        }
 
     override fun onClarificationAnswer(
         mealId: Long,
         optionIndex: Int,
     ) {
         viewModelScope.launch {
-            var answer: String? = null
+            var chosen: ClarificationOption? = null
             diary.updateMeal(date.value, mealId) { meal ->
                 val option = meal.clarification?.options?.getOrNull(optionIndex) ?: return@updateMeal meal
-                answer = option.label
+                chosen = option
                 meal.copy(items = option.items, clarification = null)
             }
-            answer?.let { toast(DayMessage.ClarificationAnswered(it)) }
+            chosen?.let { option ->
+                toast(DayMessage.ClarificationAnswered(option.label))
+                option.items.forEach { foodMemory.recordPortion(it) }
+            }
         }
     }
 
@@ -184,18 +219,24 @@ class DayViewModel(
         itemId: Long,
         grams: Int,
     ) {
-        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
-        viewModelScope.launch {
-            diary.updateMeal(date.value, mealId) { meal ->
-                meal.copy(items = meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
-            }
-        }
+        if (transient.value.sheet !is DaySheet.MealDetail) return
+        transient.update { it.copy(gramsDraft = GramsDraft(itemId, grams)) }
     }
 
     override fun onGramsSettle(itemId: Long) {
+        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
+        val draft = transient.value.gramsDraft?.takeIf { it.itemId == itemId }
         viewModelScope.launch {
+            if (draft != null) {
+                diary.updateMeal(date.value, mealId) { meal ->
+                    meal.copy(items = meal.items.map { if (it.id == itemId) it.copy(grams = draft.grams.toDouble()) else it })
+                }
+                // A newer drag may have started meanwhile; only drop the draft that was saved.
+                transient.update { if (it.gramsDraft == draft) it.copy(gramsDraft = null) else it }
+            }
             val item = openMeal()?.items?.firstOrNull { it.id == itemId } ?: return@launch
             toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))
+            foodMemory.recordPortion(item)
         }
     }
 
@@ -211,9 +252,9 @@ class DayViewModel(
                 meal.copy(items = meal.items.filterNot { it.id == itemId })
             }
             removed?.let {
-                lastRemoval = it
                 transient.update { ui -> ui.copy(expandedItemId = ui.expandedItemId.takeUnless { id -> id == itemId }) }
                 toast(DayMessage.ItemRemoved(it.item.name), canUndo = true)
+                lastRemoval = it
             }
         }
     }
@@ -274,6 +315,7 @@ class DayViewModel(
                     photo = preset.photo,
                 )
             diary.upsert(day, meal)
+            presets.recordUse(preset.id)
             transient.update { it.copy(draft = "") }
             toast(DayMessage.PresetAdded(preset.name))
         }
@@ -302,7 +344,7 @@ class DayViewModel(
 
     override fun onToastTimeout(toastId: Long) {
         transient.update { if (it.toast?.id == toastId) it.copy(toast = null) else it }
-        if (transient.value.toast == null) lastRemoval = null
+        if (transient.value.toast == null) closeUndoWindow()
     }
 
     private fun updateSettings(transform: (UserSettings) -> UserSettings) {
