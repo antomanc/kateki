@@ -375,4 +375,57 @@ class DayViewModelTest {
 
             assertThat(memory.memories.value.keys).containsExactlyElementsIn(option.items.map { it.foodKey })
         }
+
+    @Test
+    fun `deleting a meal closes its sheet and can be undone`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            val meal = state.meals.single()
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+
+            viewModel.onDeleteMeal(mealId)
+            advanceUntilIdle()
+            assertThat(state.meals).isEmpty()
+            assertThat(state.openMeal).isNull()
+            assertThat(state.toast?.message).isEqualTo(DayMessage.MealDeleted)
+            assertThat(state.toast?.canUndo).isTrue()
+
+            viewModel.onUndo()
+            advanceUntilIdle()
+            assertThat(state.meals).containsExactly(meal)
+            assertThat(state.toast).isNull()
+        }
+
+    @Test
+    fun `a meal deleted while estimating stays deleted`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("tofu e zucchine")
+            viewModel.onSubmit()
+            advanceTimeBy(100)
+            val pending = state.meals.single()
+            assertThat(pending.status).isEqualTo(MealStatus.PENDING)
+
+            viewModel.onDeleteMeal(pending.id)
+            advanceUntilIdle()
+
+            assertThat(state.meals).isEmpty()
+        }
+
+    @Test
+    fun `deleting a meal teaches nothing`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+
+            viewModel.onDeleteMeal(mealId)
+            advanceUntilIdle()
+            viewModel.onToastTimeout(state.toast!!.id)
+            advanceUntilIdle()
+
+            assertThat(memory.memories.value).isEmpty()
+            assertThat(state.meals).isEmpty()
+        }
 }

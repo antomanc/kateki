@@ -42,6 +42,7 @@ import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.InkToast
+import dev.antomanc.kateki.ui.components.InkToastContent
 import dev.antomanc.kateki.ui.components.InputDock
 import dev.antomanc.kateki.ui.components.InputDockLabels
 import dev.antomanc.kateki.ui.components.pressScale
@@ -160,6 +161,7 @@ private fun LazyListScope.diary(
             showDivider = index > 0,
             onClick = { actions.onMealClick(meal.id) },
             onClarificationAnswer = { option -> actions.onClarificationAnswer(meal.id, option) },
+            onDelete = { actions.onDeleteMeal(meal.id) },
             modifier = Modifier.animateItem(),
         )
     }
@@ -284,12 +286,15 @@ private fun Toast(
     modifier: Modifier = Modifier,
 ) {
     val toast = state.toast
-    InkToast(
-        message = toast?.message?.text(),
-        actionLabel = if (toast?.canUndo == true) stringResource(R.string.toast_undo) else null,
-        onAction = actions::onUndo,
-        modifier = modifier,
-    )
+    val content =
+        toast?.let {
+            InkToastContent(
+                key = it.id,
+                message = it.message.text(),
+                actionLabel = if (it.canUndo) stringResource(R.string.toast_undo) else null,
+            )
+        }
+    InkToast(content = content, onAction = actions::onUndo, modifier = modifier)
 }
 
 @Composable

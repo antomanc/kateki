@@ -45,6 +45,8 @@ sealed interface DayMessage {
         val name: String,
     ) : DayMessage
 
+    data object MealDeleted : DayMessage
+
     data object SavedAsPreset : DayMessage
 
     data object Refined : DayMessage
@@ -129,6 +131,9 @@ interface DayActions {
     fun onGramsSettle(itemId: Long)
 
     fun onRemoveItem(itemId: Long)
+
+    /** Deletes a whole meal, undoable from the toast. */
+    fun onDeleteMeal(mealId: Long)
 
     fun onUndo()
 

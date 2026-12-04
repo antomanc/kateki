@@ -76,6 +76,7 @@ import dev.antomanc.kateki.ui.components.LocalInkHaptics
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.SourceBadge
 import dev.antomanc.kateki.ui.components.StarFilled
+import dev.antomanc.kateki.ui.components.SwipeToRemove
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -85,11 +86,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val Gutter = 22.dp
-private const val REMOVE_FRACTION = 0.35f
-private const val REMOVE_VELOCITY = 2_400f
-private const val REVEAL_ALPHA_MIN = 0.06f
-private const val REVEAL_ALPHA_MAX = 0.16f
-private const val TRASH_MIN_SCALE = 0.7f
 private const val REFINING_ALPHA = 0.4f
 
 /** Meal detail: itemized ingredients with grams, state and source; ruler, swipe to remove, preset, refine. */
@@ -178,7 +174,11 @@ fun MealSheetContent(
             color = colors.inkSecondary,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Gutter, vertical = 14.dp),
         )
-        SaveAsPreset(isSaved, actions::onSaveAsPreset, Modifier.padding(horizontal = Gutter - 4.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = Gutter - 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SaveAsPreset(isSaved, actions::onSaveAsPreset)
+            Spacer(Modifier.weight(1f))
+            DeleteMeal(onDelete = { actions.onDeleteMeal(meal.id) })
+        }
         RefineField(isRefining, actions::onRefine, Modifier.padding(horizontal = Gutter, vertical = 10.dp))
     }
 }
@@ -196,12 +196,6 @@ private fun IngredientRow(
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
-    val scope = rememberCoroutineScope()
-    val haptics = LocalInkHaptics.current
-    val offset = remember { Animatable(0f) }
-    var width by remember { mutableIntStateOf(1) }
-    var armed by remember { mutableStateOf(false) }
-    val threshold = width * REMOVE_FRACTION
     val removeLabel = stringResource(R.string.item_remove)
     val chip by animateColorAsState(if (expanded) colors.fill else colors.fill.copy(alpha = 0f), Motion.settle(), label = "chip")
     Column {
@@ -214,80 +208,12 @@ private fun IngredientRow(
                     .background(colors.hairline),
             )
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .onSizeChanged { width = it.width }
-                .drawBehind {
-                    // Only the strip the row uncovers is tinted, as a rounded pill: no hard edges
-                    // against the hairlines above and below.
-                    val revealed = -offset.value
-                    if (revealed > 0f) {
-                        val progress = (revealed / threshold).coerceIn(0f, 1f)
-                        val inset = 4.dp.toPx()
-                        drawRoundRect(
-                            color = colors.error.copy(alpha = REVEAL_ALPHA_MIN + (REVEAL_ALPHA_MAX - REVEAL_ALPHA_MIN) * progress),
-                            topLeft = Offset(size.width - revealed, inset),
-                            size = Size(revealed - inset, size.height - inset * 2),
-                            cornerRadius = CornerRadius(12.dp.toPx()),
-                        )
-                    }
-                },
-        ) {
-            Icon(
-                InkIcons.Trash,
-                contentDescription = null,
-                tint = colors.error,
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = Gutter)
-                        .size(20.dp)
-                        .graphicsLayer {
-                            val progress = (-offset.value / threshold).coerceIn(0f, 1f)
-                            alpha = progress
-                            scaleX = TRASH_MIN_SCALE + (1f - TRASH_MIN_SCALE) * progress
-                            scaleY = scaleX
-                        },
-            )
+        SwipeToRemove(onRemove = onRemove, removeLabel = removeLabel, surface = colors.sheet) {
             Row(
                 Modifier
-                    .offset { IntOffset(offset.value.roundToInt(), 0) }
                     .fillMaxWidth()
                     .heightIn(min = 58.dp)
-                    .background(colors.sheet)
-                    .draggable(
-                        orientation = Orientation.Horizontal,
-                        // UNDISPATCHED keeps drag steps ordered and done before onDragStopped decides.
-                        state =
-                            rememberDraggableState { delta ->
-                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                    offset.snapTo((offset.value + delta).coerceIn(-width.toFloat(), 0f))
-                                    val past = -offset.value > threshold
-                                    if (past != armed) {
-                                        armed = past
-                                        if (past) haptics.confirm()
-                                    }
-                                }
-                            },
-                        onDragStopped = { velocity ->
-                            if (armed || velocity < -REMOVE_VELOCITY) {
-                                offset.animateTo(-width.toFloat(), Motion.settle())
-                                onRemove()
-                            } else {
-                                offset.animateTo(0f, Motion.settle())
-                            }
-                            armed = false
-                        },
-                    ).semantics {
-                        customActions =
-                            listOf(
-                                CustomAccessibilityAction(removeLabel) {
-                                    onRemove()
-                                    true
-                                },
-                            )
-                    }.pressScale(onClick = onClick)
+                    .pressScale(onClick = onClick)
                     .padding(horizontal = Gutter, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -395,6 +321,27 @@ private fun SaveAsPreset(
             style = KatekiTheme.type.small,
             color = colors.ink,
         )
+    }
+}
+
+/** Quiet on purpose: the undo toast, not a confirmation dialog, is the safety net. */
+@Composable
+private fun DeleteMeal(
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    Row(
+        modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .pressScale(onClick = onDelete)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(InkIcons.Trash, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.meal_delete), style = KatekiTheme.type.small, color = colors.inkSecondary)
     }
 }
 

@@ -184,6 +184,8 @@ private object NoActions : DayActions {
 
     override fun onRemoveItem(itemId: Long) = Unit
 
+    override fun onDeleteMeal(mealId: Long) = Unit
+
     override fun onUndo() = Unit
 
     override fun onSaveAsPreset() = Unit

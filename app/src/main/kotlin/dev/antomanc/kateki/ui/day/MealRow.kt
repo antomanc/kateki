@@ -37,6 +37,7 @@ import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.ShimmerBlock
+import dev.antomanc.kateki.ui.components.SwipeToRemove
 import dev.antomanc.kateki.ui.components.photoResource
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -44,6 +45,7 @@ import dev.antomanc.kateki.ui.theme.KatekiColors
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
+import kotlin.math.roundToInt
 
 /**
  * One meal, uncontained: title and kcal, then time and P·C·F in mono. The 36 dp photo slot is
@@ -56,6 +58,7 @@ fun MealRow(
     showDivider: Boolean,
     onClick: () -> Unit,
     onClarificationAnswer: (Int) -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -66,16 +69,40 @@ fun MealRow(
         label = "row",
     )
     val pending = meal.status == MealStatus.PENDING
+    SwipeToRemove(
+        onRemove = onDelete,
+        removeLabel = stringResource(R.string.meal_delete),
+        surface = colors.canvas,
+        modifier =
+            modifier
+                .padding(horizontal = 12.dp)
+                .drawBehind {
+                    if (showDivider) {
+                        val inset = 10.dp.toPx()
+                        drawLine(colors.hairline, Offset(inset, 0f), Offset(size.width - inset, 0f), 1.dp.toPx())
+                    }
+                },
+        trashEndPadding = 10.dp,
+        revealInset = 6.dp,
+    ) {
+        MealRowContent(meal, pending, background, onClick, onClarificationAnswer)
+    }
+}
+
+@Composable
+private fun MealRowContent(
+    meal: Meal,
+    pending: Boolean,
+    background: Color,
+    onClick: () -> Unit,
+    onClarificationAnswer: (Int) -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
     Column(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .drawBehind {
-                if (showDivider) {
-                    val inset = 10.dp.toPx()
-                    drawLine(colors.hairline, Offset(inset, 0f), Offset(size.width - inset, 0f), 1.dp.toPx())
-                }
-            }.clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(background)
             .pressScale(enabled = !pending, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
@@ -90,6 +117,16 @@ fun MealRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(metaLine(meal, colors), style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+                if (meal.status == MealStatus.READY && meal.items.isNotEmpty()) {
+                    Text(
+                        ingredientLine(meal),
+                        style = type.small,
+                        color = colors.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.width(36.dp).padding(top = 2.dp)) {
@@ -132,6 +169,13 @@ fun MealRow(
         }
     }
 }
+
+/**
+ * What the estimate is made of, grams first: "50 g fiocchi d'avena · 200 g bevanda di soia".
+ * Portions are where an estimate goes wrong, so they stay readable without opening the meal.
+ */
+private fun ingredientLine(meal: Meal): String =
+    meal.items.joinToString(" · ") { item -> "${item.grams.roundToInt()}\u00A0g ${item.name.lowercaseFirst()}" }
 
 @Composable
 private fun metaLine(
