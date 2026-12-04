@@ -87,6 +87,16 @@ class EvalMetricsTest {
     }
 
     @Test
+    fun `repeated runs of a meal report their spread`() {
+        val a = meal("a", 100.0)
+        val cases = listOf(90.0, 110.0).map { kcal -> EvalCase(a, listOf(item("x", 100.0, kcal)), 1) }
+
+        // stdev 14.14 over mean 100
+        assertThat(EvalMetrics.report(cases).kcalSpreadPercent).isWithin(1e-2).of(14.14)
+        assertThat(EvalMetrics.report(cases.take(1)).kcalSpreadPercent).isNull()
+    }
+
+    @Test
     fun `a missing token count leaves cost unknown, and profiles are reported apart`() {
         val cases =
             listOf(

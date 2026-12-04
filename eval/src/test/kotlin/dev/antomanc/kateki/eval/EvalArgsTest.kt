@@ -13,7 +13,9 @@ class EvalArgsTest {
 
         assertThat(args.config.provider).isEqualTo(AiProvider.ANTHROPIC)
         assertThat(args.config.model).isEqualTo(AiProvider.ANTHROPIC.suggestedModel)
-        assertThat(args.golden).isEqualTo(EvalArgs.DEFAULT_GOLDEN)
+        assertThat(args.goldens).containsExactly(EvalArgs.DEFAULT_GOLDEN)
+        assertThat(args.split).isEqualTo(Split.ALL)
+        assertThat(args.repeat).isEqualTo(1)
         assertThat(args.prices).isEqualTo(Prices(5.0, 25.0, 5.0))
         assertThat(args.only).containsExactly("a", "b")
     }
@@ -24,6 +26,8 @@ class EvalArgsTest {
         assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=custom", "--model=m")) }
         assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=gemini", "--price-in=1")) }
         assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=gemini", "--key=x")) }
+        assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=gemini", "--repeat=0")) }
+        assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=gemini", "--split=train")) }
     }
 
     @Test
@@ -33,6 +37,16 @@ class EvalArgsTest {
         assertThat(EvalArgs.apiKey(AiProvider.OPENROUTER, env)).isEqualTo("kateki")
         assertThat(EvalArgs.apiKey(AiProvider.OPENROUTER, env - "KATEKI_API_KEY")).isEqualTo("provider")
         assertThat(EvalArgs.apiKey(AiProvider.ANTHROPIC, env - "KATEKI_API_KEY")).isNull()
+    }
+
+    @Test
+    fun `sets, split, sample and repeat are parsed`() {
+        val args = EvalArgs.parse(arrayOf("--provider=gemini", "--golden=a.json, b.json", "--split=holdout", "--sample=20", "--repeat=3"))
+
+        assertThat(args.goldens).containsExactly("a.json", "b.json").inOrder()
+        assertThat(args.split).isEqualTo(Split.HOLDOUT)
+        assertThat(args.sample).isEqualTo(20)
+        assertThat(args.repeat).isEqualTo(3)
     }
 
     @Test

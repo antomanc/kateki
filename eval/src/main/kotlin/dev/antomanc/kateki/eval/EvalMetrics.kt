@@ -9,6 +9,7 @@ import dev.antomanc.kateki.core.model.NutritionSource
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.sqrt
 
 /** What one golden meal produced: the estimated items, or the reason there were none. */
 data class EvalCase(
@@ -17,6 +18,7 @@ data class EvalCase(
     val latencyMs: Long,
     val usage: TokenUsage? = null,
     val error: String? = null,
+    val set: String = "",
 )
 
 /** USD per million tokens. Cached input is billed at [cachedInput], [input] when not given. */
@@ -32,7 +34,12 @@ data class Prices(
     }
 }
 
-/** The SPEC §6 metrics over a set of cases. Error metrics only count the meals that were estimated. */
+/**
+ * The SPEC §6 metrics over a set of cases. Error metrics only count the meals that were
+ * estimated. With repeated runs every run is a case, and [kcalSpreadPercent] is how much the
+ * same meal's kcal moves between runs (mean coefficient of variation): a change smaller than
+ * that is noise.
+ */
 @Serializable
 data class EvalReport(
     val cases: Int,
@@ -46,6 +53,7 @@ data class EvalReport(
     val rawCookedAccuracyPercent: Double?,
     val gramsMapePercent: Double?,
     val atwaterViolations: Int,
+    val kcalSpreadPercent: Double?,
     val latencyP50Ms: Long?,
     val latencyP95Ms: Long?,
     val inputTokensPerMeal: Double?,
@@ -94,6 +102,7 @@ object EvalMetrics {
                     abs(check.found!!.grams - truth) / truth * PERCENT
                 },
             atwaterViolations = items.count { item -> AtwaterValidator.validate(listOf(item)).items != listOf(item) },
+            kcalSpreadPercent = spread(totals.map { (case, total) -> case.meal.id to total.kcal }),
             latencyP50Ms = latencies.percentile(P50),
             latencyP95Ms = latencies.percentile(P95),
             inputTokensPerMeal = metered?.meanOrNull { (it.input + it.cachedInput).toDouble() },
@@ -111,6 +120,26 @@ object EvalMetrics {
             .groupBy { it.meal.profile }
             .toSortedMap()
             .mapValues { (_, group) -> report(group, prices) }
+
+    /** One report per golden set (file) present in [cases]. */
+    fun bySet(
+        cases: List<EvalCase>,
+        prices: Prices? = null,
+    ): Map<String, EvalReport> =
+        cases
+            .groupBy { it.set }
+            .toSortedMap()
+            .mapValues { (_, group) -> report(group, prices) }
+
+    private fun spread(kcalById: List<Pair<String, Double>>): Double? =
+        kcalById
+            .groupBy({ it.first }, { it.second })
+            .values
+            .filter { it.size > 1 && it.average() > 0 }
+            .meanOrNull { runs ->
+                val mean = runs.average()
+                sqrt(runs.sumOf { (it - mean) * (it - mean) } / (runs.size - 1)) / mean * PERCENT
+            }
 
     /** Pairs each expected item with the first unused estimated item whose name contains its keyword. */
     fun checks(case: EvalCase): List<ItemCheck> {

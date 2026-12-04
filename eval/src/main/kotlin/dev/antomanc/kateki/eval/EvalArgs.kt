@@ -6,13 +6,20 @@ import dev.antomanc.kateki.core.model.AiProvider
 /** The CLI flags. Keys never come from flags: they would end up in shell history. */
 data class EvalArgs(
     val config: AiConfig,
-    val golden: String = DEFAULT_GOLDEN,
+    val goldens: List<String> = listOf(DEFAULT_GOLDEN),
     val database: String = DEFAULT_DATABASE,
     val out: String = DEFAULT_OUT,
     val prices: Prices? = null,
     val only: Set<String> = emptySet(),
+    val split: Split = Split.ALL,
+    val sample: Int? = null,
+    val repeat: Int = 1,
+    val parallel: Int = 1,
 ) {
     companion object {
+        private const val MAX_REPEAT = 10
+        private const val MAX_PARALLEL = 8
+
         const val DEFAULT_GOLDEN = "eval/golden_meals.json"
         const val DEFAULT_DATABASE = "core/data/src/main/assets/nutrition_core.db"
         const val DEFAULT_OUT = "eval/build/eval-report.json"
@@ -23,7 +30,11 @@ data class EvalArgs(
               --provider=   anthropic | gemini | openai | openrouter | custom
               --model=      model id (default: the provider's suggested one, if any)
               --base-url=   endpoint (default: the provider's; required for custom)
-              --golden=     golden set (default $DEFAULT_GOLDEN)
+              --golden=     comma-separated golden sets (default $DEFAULT_GOLDEN)
+              --split=      dev | holdout | all (default all): holdout is a fixed 30 % of each set
+              --sample=     run only this many meals, the same ones every time
+              --repeat=     runs per meal, 1-$MAX_REPEAT (default 1), to see run-to-run noise
+              --parallel=   meals in flight, 1-$MAX_PARALLEL (default 1); mind the provider's rate limits
               --db=         nutrition database (default $DEFAULT_DATABASE)
               --out=        JSON report (default $DEFAULT_OUT)
               --only=       comma-separated meal ids
@@ -47,17 +58,15 @@ data class EvalArgs(
             require(config.isComplete) { "--base-url is required for $provider" }
             return EvalArgs(
                 config = config,
-                golden = flags["golden"] ?: DEFAULT_GOLDEN,
+                goldens = flags["golden"]?.let(::list) ?: listOf(DEFAULT_GOLDEN),
                 database = flags["db"] ?: DEFAULT_DATABASE,
                 out = flags["out"] ?: DEFAULT_OUT,
                 prices = prices(flags),
-                only =
-                    flags["only"]
-                        ?.split(',')
-                        ?.map { it.trim() }
-                        ?.filter { it.isNotEmpty() }
-                        ?.toSet()
-                        .orEmpty(),
+                only = flags["only"]?.let(::list)?.toSet().orEmpty(),
+                split = flags["split"]?.let(::split) ?: Split.ALL,
+                sample = flags["sample"]?.toCount("sample", Int.MAX_VALUE),
+                repeat = flags["repeat"]?.toCount("repeat", MAX_REPEAT) ?: 1,
+                parallel = flags["parallel"]?.toCount("parallel", MAX_PARALLEL) ?: 1,
             )
         }
 
@@ -78,7 +87,34 @@ data class EvalArgs(
 
         const val KATEKI_KEY = "KATEKI_API_KEY"
 
-        private val KNOWN = setOf("provider", "model", "base-url", "golden", "db", "out", "only", "price-in", "price-out", "price-cached")
+        private val KNOWN =
+            setOf(
+                "provider",
+                "model",
+                "base-url",
+                "golden",
+                "db",
+                "out",
+                "only",
+                "split",
+                "sample",
+                "repeat",
+                "parallel",
+                "price-in",
+                "price-out",
+                "price-cached",
+            )
+
+        private fun list(value: String): List<String> = value.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+        private fun split(value: String): Split =
+            Split.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+                ?: throw IllegalArgumentException("--split is dev, holdout or all")
+
+        private fun String.toCount(
+            flag: String,
+            max: Int,
+        ): Int = toIntOrNull()?.takeIf { it in 1..max } ?: throw IllegalArgumentException("--$flag must be 1-$max: $this")
 
         private fun prices(flags: Map<String, String>): Prices? {
             val input = flags["price-in"]?.toPrice("price-in")

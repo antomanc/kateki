@@ -7,7 +7,12 @@ import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.nutrition.NutritionCore
 import dev.antomanc.kateki.core.nutrition.off.OpenFoodFacts
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -28,25 +33,25 @@ fun main(args: Array<String>) {
         } catch (e: IllegalArgumentException) {
             fail("${e.message}\n\n${EvalArgs.USAGE}")
         }
-    val golden = File(parsed.golden)
-    if (!golden.isFile) {
+    val files = parsed.goldens.map(::File)
+    val absent = files.filterNot { it.isFile }
+    if (absent.isNotEmpty()) {
         fail(
-            "No golden set at ${golden.path}. Copy eval/golden_meals.example.json there, replace its meals " +
-                "with ones you weighed, and run again.",
+            "No golden set at ${absent.joinToString { it.path }}. Copy eval/golden_meals.example.json and fill it " +
+                "with meals you weighed, or import a dataset with scripts/eval_import.py (see eval/README.md).",
         )
     }
     val meals =
         try {
-            Golden.load(golden).meals.filter { parsed.only.isEmpty() || it.id in parsed.only }
+            Golden.select(Golden.loadAll(files), parsed.split, parsed.sample, parsed.only)
         } catch (e: SerializationException) {
-            fail("${golden.path} is not a valid golden set: ${e.message}")
+            fail("Not a valid golden set: ${e.message}")
         } catch (e: IllegalArgumentException) {
-            fail("${golden.path} is not a valid golden set: ${e.message}")
+            fail("Not a valid golden set: ${e.message}")
         }
     if (meals.isEmpty()) fail("No meals to run")
-    val folder = golden.absoluteFile.parentFile
-    val missing = meals.mapNotNull { meal -> meal.photo?.takeUnless { File(folder, it).isFile } }
-    if (missing.isNotEmpty()) fail("Missing photos next to ${golden.path}: ${missing.joinToString()}")
+    val missing = meals.mapNotNull { loaded -> loaded.meal.photo?.takeUnless { File(loaded.folder, it).isFile } }
+    if (missing.isNotEmpty()) fail("Missing photos: ${missing.joinToString()}")
     val provider = parsed.config.provider
     val key = EvalArgs.apiKey(provider, System.getenv())
     if (provider.needsKey && key == null) {
@@ -54,7 +59,7 @@ fun main(args: Array<String>) {
     }
     if (!File(parsed.database).isFile) fail("No nutrition database at ${parsed.database}")
 
-    val report = runBlocking { evaluate(parsed, key, meals, folder) }
+    val report = runBlocking { evaluate(parsed, key, meals) }
     val out = File(parsed.out)
     out.parentFile?.mkdirs()
     out.writeText(ReportJson.encodeToString(EvalOutput.serializer(), report))
@@ -64,29 +69,43 @@ fun main(args: Array<String>) {
 private suspend fun evaluate(
     args: EvalArgs,
     key: String?,
-    meals: List<GoldenMeal>,
-    folder: File,
+    meals: List<LoadedMeal>,
 ): EvalOutput {
     val http = llmHttpClient(OkHttp.create())
     val offHttp = OpenFoodFacts.httpClient(OkHttp.create(), userAgent = "Kateki-eval/1.0 (JVM)")
     val database = File(args.database).absolutePath
     return NutritionCore({ database }).use { foods ->
         val runner = EvalRunner(LlmClients.create(args.config, key, http), foods, OpenFoodFacts(offHttp))
-        println("${args.config.provider} ${args.config.model} · ${meals.size} ${if (meals.size == 1) "meal" else "meals"}\n")
+        val runs = if (args.repeat > 1) " × ${args.repeat} runs" else ""
+        val count = "${meals.size} ${if (meals.size == 1) "meal" else "meals"}$runs"
+        println("${args.config.provider} ${args.config.model} · $count · ${args.split}\n")
+        val gate = Semaphore(args.parallel)
         val cases =
-            meals.map { meal ->
-                runner.run(meal, folder).also { println(line(it)) }
+            coroutineScope {
+                meals
+                    .flatMap { loaded -> List(args.repeat) { loaded } }
+                    .map { loaded ->
+                        async {
+                            gate.withPermit {
+                                runner.run(loaded.meal, loaded.folder).copy(set = loaded.set).also { println(line(it)) }
+                            }
+                        }
+                    }.awaitAll()
             }
         http.close()
         offHttp.close()
         val overall = EvalMetrics.report(cases, args.prices)
         val profiles = EvalMetrics.byProfile(cases, args.prices)
+        val sets = EvalMetrics.bySet(cases, args.prices)
         println()
-        println(table(overall, profiles))
+        println(table(overall, if (sets.size > 1) sets else emptyMap(), profiles))
         EvalOutput(
             provider = args.config.provider.name,
             model = args.config.model,
             overall = overall,
+            split = args.split.name,
+            repeat = args.repeat,
+            bySet = sets,
             byProfile = profiles,
             cases = cases.map(CaseOutput::of),
         )
@@ -106,9 +125,10 @@ private fun line(case: EvalCase): String {
 
 private fun table(
     overall: EvalReport,
+    sets: Map<String, EvalReport>,
     profiles: Map<DietaryProfile, EvalReport>,
 ): String {
-    val columns = listOf("ALL" to overall) + profiles.map { (profile, report) -> profile.name to report }
+    val columns = listOf("ALL" to overall) + sets.toList() + profiles.map { (profile, report) -> profile.name to report }
     val rows =
         listOf<Pair<String, (EvalReport) -> String>>(
             "Meals" to { "${it.cases - it.failed}/${it.cases}" },
@@ -119,6 +139,7 @@ private fun table(
             "RawCooked_Accuracy_%" to { it.rawCookedAccuracyPercent.f1() },
             "Grams_MAPE_%" to { it.gramsMapePercent.f1() },
             "Atwater_Violations" to { it.atwaterViolations.toString() },
+            "Kcal_Spread_%" to { it.kcalSpreadPercent.f1() },
             "Latency_p50_ms" to { it.latencyP50Ms?.toString() ?: "–" },
             "Latency_p95_ms" to { it.latencyP95Ms?.toString() ?: "–" },
             "Tokens_in/out" to { "${it.inputTokensPerMeal.f0()}/${it.outputTokensPerMeal.f0()}" },
@@ -146,7 +167,10 @@ private val ReportJson = Json { prettyPrint = true }
 private data class EvalOutput(
     val provider: String,
     val model: String,
+    val split: String,
+    val repeat: Int,
     val overall: EvalReport,
+    val bySet: Map<String, EvalReport>,
     val byProfile: Map<DietaryProfile, EvalReport>,
     val cases: List<CaseOutput>,
 )
@@ -154,6 +178,7 @@ private data class EvalOutput(
 @Serializable
 private data class CaseOutput(
     val id: String,
+    val set: String,
     val profile: DietaryProfile,
     val truthKcal: Double,
     val estimatedKcal: Double?,
@@ -167,6 +192,7 @@ private data class CaseOutput(
         fun of(case: EvalCase) =
             CaseOutput(
                 id = case.meal.id,
+                set = case.set,
                 profile = case.meal.profile,
                 truthKcal = case.meal.truth.kcal,
                 estimatedKcal = case.items?.let { NutritionCalculator.exactTotals(it).kcal },
