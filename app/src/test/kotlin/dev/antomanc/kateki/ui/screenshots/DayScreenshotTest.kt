@@ -1,0 +1,172 @@
+package dev.antomanc.kateki.ui.screenshots
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.fake.DemoDay
+import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.day.DayActions
+import dev.antomanc.kateki.ui.day.DaySheet
+import dev.antomanc.kateki.ui.day.DayScreen
+import dev.antomanc.kateki.ui.day.DayUiState
+import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import kotlinx.collections.immutable.toImmutableList
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.LocalTime
+
+private const val COMPACT = "it-w360dp-h800dp-xxhdpi"
+private const val UNFOLDED = "it-w720dp-h840dp-xhdpi"
+
+/** Golden images of the day screen in both worlds. Record with `recordRoborazziDebug`. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DayScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 12, 4)
+    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT)
+    private val ids = SequentialIds()
+    private val demo = DemoDay.meals(Language.IT, ids)
+    private val presets = DemoDay.presets(Language.IT, ids)
+
+    private fun state(
+        meals: List<Meal> = demo,
+        build: DayUiState.() -> DayUiState = { this },
+    ) = DayUiState(
+        date = today,
+        today = today,
+        meals = meals.toImmutableList(),
+        summary = NutritionCalculator.summary(meals, settings.targets),
+        presets = presets.toImmutableList(),
+        settings = settings,
+    ).build()
+
+    private fun capture(
+        name: String,
+        dark: Boolean,
+        state: DayUiState,
+    ) {
+        compose.setContent {
+            CompositionLocalProvider(LocalReducedMotion provides true) {
+                KatekiTheme(dark = dark) { DayScreen(state, NoActions) }
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
+    }
+
+    private val pasta get() = demo[2]
+
+    private fun sheetState() =
+        state {
+            copy(selectedMealId = pasta.id, sheet = DaySheet.MealDetail(pasta.id), expandedItemId = pasta.items.first().id)
+        }
+
+    private fun pendingState() =
+        state(demo + Meal(ids.next(), LocalTime.of(17, 5), "tofu e zucchine", emptyList(), MealStatus.PENDING, input = MealInput("tofu e zucchine")))
+
+    @Test @Config(qualifiers = COMPACT)
+    fun day360Washi() = capture("day_360", dark = false, state())
+
+    @Test @Config(qualifiers = COMPACT)
+    fun day360Sumi() = capture("day_360", dark = true, state())
+
+    @Test @Config(qualifiers = UNFOLDED)
+    fun day720Washi() = capture("day_720", dark = false, state())
+
+    @Test @Config(qualifiers = UNFOLDED)
+    fun day720Sumi() = capture("day_720", dark = true, state())
+
+    @Test @Config(qualifiers = COMPACT)
+    fun mealSheetWashi() = capture("meal_sheet_ruler_360", dark = false, sheetState())
+
+    @Test @Config(qualifiers = COMPACT)
+    fun mealSheetSumi() = capture("meal_sheet_ruler_360", dark = true, sheetState())
+
+    @Test @Config(qualifiers = UNFOLDED)
+    fun mealSheet720Washi() = capture("meal_sheet_ruler_720", dark = false, sheetState())
+
+    @Test @Config(qualifiers = COMPACT)
+    fun pendingWashi() = capture("pending_360", dark = false, pendingState())
+
+    @Test @Config(qualifiers = COMPACT)
+    fun pendingSumi() = capture("pending_360", dark = true, pendingState())
+
+    @Test @Config(qualifiers = COMPACT)
+    fun settingsWashi() = capture("settings_360", dark = false, state { copy(sheet = DaySheet.Settings) })
+
+    @Test @Config(qualifiers = COMPACT)
+    fun settingsSumi() = capture("settings_360", dark = true, state { copy(sheet = DaySheet.Settings) })
+}
+
+private object NoActions : DayActions {
+    override fun onDraftChange(text: String) = Unit
+
+    override fun onSubmit() = Unit
+
+    override fun onDictate() = Unit
+
+    override fun onOpenCamera() = Unit
+
+    override fun onMealClick(mealId: Long) = Unit
+
+    override fun onDismissSheet() = Unit
+
+    override fun onClarificationAnswer(
+        mealId: Long,
+        optionIndex: Int,
+    ) = Unit
+
+    override fun onItemClick(itemId: Long) = Unit
+
+    override fun onGramsChange(
+        itemId: Long,
+        grams: Int,
+    ) = Unit
+
+    override fun onGramsSettled(itemId: Long) = Unit
+
+    override fun onRemoveItem(itemId: Long) = Unit
+
+    override fun onUndo() = Unit
+
+    override fun onSaveAsPreset() = Unit
+
+    override fun onRefine(instruction: String) = Unit
+
+    override fun onQuickAdd(presetId: Long) = Unit
+
+    override fun onPreviousDay() = Unit
+
+    override fun onNextDay() = Unit
+
+    override fun onOpenSettings() = Unit
+
+    override fun onThemeChange(theme: ThemePreference) = Unit
+
+    override fun onDietProfileChange(profile: DietaryProfile) = Unit
+
+    override fun onDietNotesChange(notes: String) = Unit
+
+    override fun onTargetsChange(targets: Targets) = Unit
+
+    override fun onToastTimeout(toastId: Long) = Unit
+}
