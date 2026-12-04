@@ -156,7 +156,7 @@ No, Kateki is Android only.
 
 ## Roadmap
 
-Planned, in the [issues](https://github.com/antomanc/kateki/issues): an opt-in adaptive TDEE with a smoothed weight trend, a one-tap summary to paste into an AI coach, separate targets for training and rest days, and a first release on GitHub and F-Droid.
+Next, tracked in the [issues](https://github.com/antomanc/kateki/issues): an opt-in adaptive TDEE with a smoothed weight trend, a one-tap summary to paste into an AI coach, and separate targets for training and rest days. Ideas and bug reports are welcome there.
 
 ## Contributing
 
