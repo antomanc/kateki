@@ -6,27 +6,33 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 
-/** Transient confirmation in inverse ink, with an optional undo action. */
+private val MaxToastWidth = 420.dp
+private val ToastShape = RoundedCornerShape(22.dp)
+
+/**
+ * Transient confirmation: a compact raised pill, centred over the content, with an optional undo.
+ * It wraps its text (up to [MaxToastWidth]) so it never reads as a full-width banner.
+ */
 @Composable
 fun InkToast(
     message: String?,
@@ -44,22 +50,35 @@ fun InkToast(
     ) {
         Row(
             Modifier
-                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .widthIn(max = MaxToastWidth)
                 .heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.inverse)
+                .shadow(12.dp, ToastShape, ambientColor = colors.shade, spotColor = colors.shade)
+                .clip(ToastShape)
+                .background(colors.sheet)
+                .border(1.dp, colors.rule, ToastShape)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .padding(start = 16.dp, end = 6.dp),
+                .padding(start = 18.dp, end = if (actionLabel != null) 4.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(message.orEmpty(), style = type.small, color = colors.onInverse, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
+            Text(
+                message.orEmpty(),
+                style = type.small,
+                color = colors.ink,
+                modifier = Modifier.weight(1f, fill = false).padding(vertical = 11.dp),
+            )
             if (actionLabel != null) {
                 Text(
                     actionLabel,
-                    style = type.smallMedium.copy(textDecoration = TextDecoration.Underline),
-                    color = colors.onInverse,
-                    modifier = Modifier.pressScale(onClick = onAction).padding(horizontal = 10.dp, vertical = 12.dp),
+                    style = type.smallMedium,
+                    color = colors.accent,
+                    modifier =
+                        Modifier
+                            .padding(
+                                start = 6.dp,
+                            ).clip(ToastShape)
+                            .pressScale(onClick = onAction)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                 )
             }
         }

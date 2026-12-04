@@ -49,9 +49,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +72,7 @@ import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.ui.components.GramRuler
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.LocalInkHaptics
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.SourceBadge
 import dev.antomanc.kateki.ui.components.StarFilled
@@ -75,11 +80,16 @@ import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val Gutter = 22.dp
 private const val REMOVE_FRACTION = 0.35f
+private const val REMOVE_VELOCITY = 2_400f
+private const val REVEAL_ALPHA_MIN = 0.06f
+private const val REVEAL_ALPHA_MAX = 0.16f
+private const val TRASH_MIN_SCALE = 0.7f
 private const val REFINING_ALPHA = 0.4f
 
 /** Meal detail: itemized ingredients with grams, state and source; ruler, swipe to remove, preset, refine. */
@@ -187,8 +197,11 @@ private fun IngredientRow(
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val scope = rememberCoroutineScope()
+    val haptics = LocalInkHaptics.current
     val offset = remember { Animatable(0f) }
     var width by remember { mutableIntStateOf(1) }
+    var armed by remember { mutableStateOf(false) }
+    val threshold = width * REMOVE_FRACTION
     val removeLabel = stringResource(R.string.item_remove)
     val chip by animateColorAsState(if (expanded) colors.fill else colors.fill.copy(alpha = 0f), Motion.settle(), label = "chip")
     Column {
@@ -201,17 +214,42 @@ private fun IngredientRow(
                     .background(colors.hairline),
             )
         }
-        Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
-            Row(
-                Modifier
-                    .matchParentSize()
-                    .background(colors.error.copy(alpha = 0.12f).compositeOver(colors.sheet))
-                    .padding(end = Gutter),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(removeLabel, style = type.smallMedium, color = colors.error)
-            }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .onSizeChanged { width = it.width }
+                .drawBehind {
+                    // Only the strip the row uncovers is tinted, as a rounded pill: no hard edges
+                    // against the hairlines above and below.
+                    val revealed = -offset.value
+                    if (revealed > 0f) {
+                        val progress = (revealed / threshold).coerceIn(0f, 1f)
+                        val inset = 4.dp.toPx()
+                        drawRoundRect(
+                            color = colors.error.copy(alpha = REVEAL_ALPHA_MIN + (REVEAL_ALPHA_MAX - REVEAL_ALPHA_MIN) * progress),
+                            topLeft = Offset(size.width - revealed, inset),
+                            size = Size(revealed - inset, size.height - inset * 2),
+                            cornerRadius = CornerRadius(12.dp.toPx()),
+                        )
+                    }
+                },
+        ) {
+            Icon(
+                InkIcons.Trash,
+                contentDescription = null,
+                tint = colors.error,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = Gutter)
+                        .size(20.dp)
+                        .graphicsLayer {
+                            val progress = (-offset.value / threshold).coerceIn(0f, 1f)
+                            alpha = progress
+                            scaleX = TRASH_MIN_SCALE + (1f - TRASH_MIN_SCALE) * progress
+                            scaleY = scaleX
+                        },
+            )
             Row(
                 Modifier
                     .offset { IntOffset(offset.value.roundToInt(), 0) }
@@ -220,14 +258,26 @@ private fun IngredientRow(
                     .background(colors.sheet)
                     .draggable(
                         orientation = Orientation.Horizontal,
-                        state = rememberDraggableState { delta -> scope.launch { offset.snapTo((offset.value + delta).coerceAtMost(0f)) } },
-                        onDragStopped = {
-                            if (offset.value < -width * REMOVE_FRACTION) {
+                        // UNDISPATCHED keeps drag steps ordered and done before onDragStopped decides.
+                        state =
+                            rememberDraggableState { delta ->
+                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                    offset.snapTo((offset.value + delta).coerceIn(-width.toFloat(), 0f))
+                                    val past = -offset.value > threshold
+                                    if (past != armed) {
+                                        armed = past
+                                        if (past) haptics.confirm()
+                                    }
+                                }
+                            },
+                        onDragStopped = { velocity ->
+                            if (armed || velocity < -REMOVE_VELOCITY) {
                                 offset.animateTo(-width.toFloat(), Motion.settle())
                                 onRemove()
                             } else {
                                 offset.animateTo(0f, Motion.settle())
                             }
+                            armed = false
                         },
                     ).semantics {
                         customActions =
@@ -279,12 +329,26 @@ private fun IngredientRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 val n = item.nutrients
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
-                    Spacer(Modifier.width(18.dp))
-                    MacroFigure(stringResource(R.string.macro_carbs_letter), formats.decimal(n.carbs), colors.carbs)
-                    Spacer(Modifier.width(18.dp))
-                    MacroFigure(stringResource(R.string.macro_fat_letter), formats.decimal(n.fat), colors.fat)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Row {
+                        MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
+                        Spacer(Modifier.width(18.dp))
+                        MacroFigure(stringResource(R.string.macro_carbs_letter), formats.decimal(n.carbs), colors.carbs)
+                        Spacer(Modifier.width(18.dp))
+                        MacroFigure(stringResource(R.string.macro_fat_letter), formats.decimal(n.fat), colors.fat)
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = Gutter - 12.dp)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .pressScale(onClickLabel = removeLabel, onClick = onRemove)
+                            .semantics { contentDescription = removeLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(InkIcons.Trash, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }

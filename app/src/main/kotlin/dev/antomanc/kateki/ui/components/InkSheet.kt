@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -32,8 +32,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -48,7 +54,26 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val DismissDistance = 90.dp
-private val SheetShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+private val SheetCorner = 22.dp
+private val SheetShape = RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner)
+
+private fun DrawScope.drawTopEdge(
+    color: Color,
+    radius: Float,
+    stroke: Float,
+) {
+    val inset = stroke / 2
+    val path =
+        Path().apply {
+            moveTo(inset, radius * 2)
+            lineTo(inset, radius)
+            arcTo(Rect(inset, inset, radius * 2 - inset, radius * 2 - inset), 180f, 90f, false)
+            lineTo(size.width - radius, inset)
+            arcTo(Rect(size.width - radius * 2 + inset, inset, size.width - inset, radius * 2 - inset), 270f, 90f, false)
+            lineTo(size.width - inset, radius * 2)
+        }
+    drawPath(path, Brush.verticalGradient(0f to color, 1f to color.copy(alpha = 0f), endY = radius * 2), style = Stroke(stroke))
+}
 
 /**
  * Bottom sheet drawn in the same window as the screen (no dialog), so it can cover one pane on
@@ -91,7 +116,14 @@ fun InkSheet(
                     .shadow(24.dp, SheetShape, ambientColor = colors.shade, spotColor = colors.shade)
                     .clip(SheetShape)
                     .background(colors.sheet)
-                    .border(1.dp, colors.rule, SheetShape)
+                    // Hairline on the curved top edge only: side borders would run into the
+                    // rounded corners of the display and look cut off.
+                    .drawWithContent {
+                        drawContent()
+                        drawTopEdge(colors.rule, SheetCorner.toPx(), 1.dp.toPx())
+                    }
+                    // Rides above the keyboard so fields at the bottom of the sheet stay visible.
+                    .imePadding()
                     // Taps on the sheet must not fall through to the scrim behind it.
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {

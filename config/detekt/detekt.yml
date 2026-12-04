@@ -67,3 +67,4 @@ Compose:
       - LocalKatekiColors
       - LocalKatekiTypography
       - LocalReducedMotion
+      - LocalInkHaptics

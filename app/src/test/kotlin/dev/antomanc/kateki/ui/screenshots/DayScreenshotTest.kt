@@ -17,9 +17,11 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.day.DayActions
+import dev.antomanc.kateki.ui.day.DayMessage
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
+import dev.antomanc.kateki.ui.day.Toast
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import kotlinx.collections.immutable.toImmutableList
@@ -129,6 +131,20 @@ class DayScreenshotTest {
     @Test
     @Config(qualifiers = COMPACT)
     fun pendingSumi() = capture("pending_360", dark = true, pendingState())
+
+    private fun toastState(undo: Boolean) =
+        state {
+            val message = if (undo) DayMessage.ItemRemoved("Olio EVO") else DayMessage.ClarificationAnswered("Avena")
+            copy(toast = Toast(id = 1, message = message, canUndo = undo))
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun toastUndoWashi() = capture("toast_undo_360", dark = false, toastState(undo = true))
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun toastSumi() = capture("toast_360", dark = true, toastState(undo = false))
 
     @Test
     @Config(qualifiers = COMPACT)

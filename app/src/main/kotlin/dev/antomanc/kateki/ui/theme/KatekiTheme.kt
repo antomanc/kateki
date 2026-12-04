@@ -9,6 +9,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import dev.antomanc.kateki.ui.components.LocalInkHaptics
+import dev.antomanc.kateki.ui.components.rememberInkHaptics
 
 val LocalKatekiColors = staticCompositionLocalOf { WashiColors }
 val LocalKatekiTypography = staticCompositionLocalOf { KatekiTypography() }
@@ -41,6 +43,7 @@ fun KatekiTheme(
         LocalKatekiColors provides colors,
         LocalKatekiTypography provides remember { KatekiTypography() },
         LocalReducedMotion provides (LocalReducedMotion.current || reducedMotion),
+        LocalInkHaptics provides rememberInkHaptics(),
         LocalTextSelectionColors provides
             TextSelectionColors(handleColor = colors.accent, backgroundColor = colors.accent.copy(alpha = 0.22f)),
         content = content,

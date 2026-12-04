@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -33,7 +32,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +73,7 @@ fun GramRuler(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalInkHaptics.current
     val spacingPx = with(LocalDensity.current) { GramSpacing.toPx() }
     val value = remember { Animatable(grams.toFloat()).apply { updateBounds(0f, MAX_GRAMS) } }
     val scope = rememberCoroutineScope()
@@ -91,7 +89,7 @@ fun GramRuler(
             .collect { whole ->
                 val step = floor(whole.toFloat() / STEP).toInt()
                 if (step != lastStep) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.tick()
                     lastStep = step
                 }
                 change(whole)

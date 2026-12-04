@@ -56,6 +56,7 @@ object InkIcons {
     val Check = icon("check", "M20 6L9 17l-5-5", strokeWidth = 2f)
     val Close = icon("close", "M18 6L6 18", "M6 6l12 12")
     val Plus = icon("plus", "M12 5v14", "M5 12h14")
+    val Trash = icon("trash", "M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 12.5h9l1-12.5", "M10.25 10.5v6", "M13.75 10.5v6")
     val Star = icon("star", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
 }
 
