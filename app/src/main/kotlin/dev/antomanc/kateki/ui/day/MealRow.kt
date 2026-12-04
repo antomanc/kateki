@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,12 +118,10 @@ private fun MealRowContent(
                 )
                 Text(metaLine(meal, colors), style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
                 if (meal.status == MealStatus.READY && meal.items.isNotEmpty()) {
-                    Text(
-                        ingredientLine(meal),
+                    IngredientSummary(
+                        names = remember(meal.items) { meal.items.map { it.name.lowercaseFirst() }.toImmutableList() },
                         style = type.small,
                         color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -168,9 +167,6 @@ private fun MealRowContent(
         }
     }
 }
-
-/** What the meal was read as, names only: grams and sources live in the sheet. */
-private fun ingredientLine(meal: Meal): String = meal.items.joinToString(", ") { it.name.lowercaseFirst() }
 
 @Composable
 private fun metaLine(
