@@ -45,7 +45,6 @@ import dev.antomanc.kateki.ui.theme.KatekiColors
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
-import kotlin.math.roundToInt
 
 /**
  * One meal, uncontained: title and kcal, then time and P·C·F in mono. The 36 dp photo slot is
@@ -122,9 +121,9 @@ private fun MealRowContent(
                         ingredientLine(meal),
                         style = type.small,
                         color = colors.inkSecondary,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
             }
@@ -170,12 +169,8 @@ private fun MealRowContent(
     }
 }
 
-/**
- * What the estimate is made of, grams first: "50 g fiocchi d'avena · 200 g bevanda di soia".
- * Portions are where an estimate goes wrong, so they stay readable without opening the meal.
- */
-private fun ingredientLine(meal: Meal): String =
-    meal.items.joinToString(" · ") { item -> "${item.grams.roundToInt()}\u00A0g ${item.name.lowercaseFirst()}" }
+/** What the meal was read as, names only: grams and sources live in the sheet. */
+private fun ingredientLine(meal: Meal): String = meal.items.joinToString(", ") { it.name.lowercaseFirst() }
 
 @Composable
 private fun metaLine(
