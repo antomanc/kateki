@@ -26,8 +26,25 @@ interface MealEstimationEngine {
 /** Language of user-facing names the engine produces. */
 enum class Language { IT, EN }
 
-/** An estimate could not be produced (network, provider, parsing). The meal moves to `ERROR`. */
+/** An estimate could not be produced. The meal moves to `ERROR` and [reason] tells the user why. */
 class EstimationException(
     message: String,
+    val reason: Reason = Reason.UNREADABLE,
     cause: Throwable? = null,
-) : Exception(message, cause)
+) : Exception(message, cause) {
+    enum class Reason {
+        /** No provider chosen, or no key for it. */
+        NOT_CONFIGURED,
+
+        /** The provider rejected the key. */
+        AUTH,
+        RATE_LIMIT,
+        OFFLINE,
+
+        /** The provider failed, declined, or cut the answer short. */
+        PROVIDER,
+
+        /** The answer was not a meal. */
+        UNREADABLE,
+    }
+}

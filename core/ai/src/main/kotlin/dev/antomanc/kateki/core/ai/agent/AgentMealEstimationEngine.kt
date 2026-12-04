@@ -125,7 +125,7 @@ class AgentMealEstimationEngine(
             try {
                 llm.complete(request)
             } catch (e: LlmException) {
-                throw EstimationException(e.message ?: "Provider error", e)
+                throw EstimationException(e.message ?: "Provider error", reasonOf(e.kind), e)
             }
         val problem =
             when (turn.stop) {
@@ -133,9 +133,17 @@ class AgentMealEstimationEngine(
                 StopReason.TRUNCATED -> "The answer was cut short"
                 StopReason.DONE, StopReason.TOOL_CALLS -> null
             }
-        if (problem != null) throw EstimationException(problem)
+        if (problem != null) throw EstimationException(problem, EstimationException.Reason.PROVIDER)
         return turn
     }
+
+    private fun reasonOf(kind: LlmException.Kind): EstimationException.Reason =
+        when (kind) {
+            LlmException.Kind.AUTH -> EstimationException.Reason.AUTH
+            LlmException.Kind.RATE_LIMIT -> EstimationException.Reason.RATE_LIMIT
+            LlmException.Kind.NETWORK -> EstimationException.Reason.OFFLINE
+            LlmException.Kind.BAD_REQUEST, LlmException.Kind.SERVER, LlmException.Kind.MALFORMED -> EstimationException.Reason.PROVIDER
+        }
 
     /** SPEC §5.1 fast path: typing a saved meal's exact name logs it without a call. */
     private suspend fun presetNamed(text: String): MealEstimate? {

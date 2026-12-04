@@ -7,4 +7,6 @@ data class UserSettings(
     val theme: ThemePreference,
     val diet: DietPreferences,
     val targets: Targets,
+    /** Null until the user picks a provider: estimation needs one (and usually a key). */
+    val ai: AiConfig? = null,
 )
