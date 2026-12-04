@@ -16,9 +16,10 @@ Work on the milestone the user asked for (SPEC §7) and stop at its boundary. Mi
 | --- | --- | --- | --- |
 | `core:model` | pure JVM | domain models (`Meal`, `MealItem`, `MealInput`, `MealEstimate`, `WeightState`, `Clarification`), nutrition math | nothing |
 | `core:ai` | pure JVM | `LlmClient` adapters, `MealEstimationEngine`, `AtwaterValidator`, `ClarificationGate`, prompts | core:model |
-| `core:data` | Android lib | Room (`kateki.db`), `nutrition_core.db` reader, Open Food Facts client, API key store, Health Connect writer | core:model |
+| `core:data` | Android lib | Room (`kateki.db`), `nutrition_core.db` asset install, Open Food Facts client, API key store, Health Connect writer | core:model, core:nutrition |
+| `core:nutrition` | pure JVM | `nutrition_core.db` reader (FTS5 search, ranking) on the bundled SQLite | core:model |
 | `app` | application | Compose UI, ViewModels, `ThemeTokens`, `ui/components/`, camera/barcode sheet, speech wrapper | everything |
-| `eval` | pure JVM | CLI harness over `golden_meals.json` | core:model, core:ai |
+| `eval` | pure JVM | CLI harness over `golden_meals.json` | core:model, core:ai, core:nutrition |
 
 The UI reaches AI only through `MealEstimationEngine` and domain models; wire DTOs, Ktor and prompt text stay inside `core:ai`.
 

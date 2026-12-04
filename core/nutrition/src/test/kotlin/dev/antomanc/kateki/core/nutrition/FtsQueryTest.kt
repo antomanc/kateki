@@ -1,4 +1,4 @@
-package dev.antomanc.kateki.core.data.nutrition
+package dev.antomanc.kateki.core.nutrition
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test

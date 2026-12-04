@@ -22,7 +22,6 @@ import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
-import dev.antomanc.kateki.core.data.nutrition.NutritionCore
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
 import dev.antomanc.kateki.core.data.off.OpenFoodFacts
 import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
@@ -33,6 +32,7 @@ import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.PersonalFoods
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.TimeSeededIds
+import dev.antomanc.kateki.core.nutrition.NutritionCore
 import dev.antomanc.kateki.platform.ContentPhotoReader
 import dev.antomanc.kateki.platform.MealPhotoStore
 import io.ktor.client.engine.okhttp.OkHttp

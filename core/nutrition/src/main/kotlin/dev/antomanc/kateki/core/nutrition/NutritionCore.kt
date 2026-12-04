@@ -1,4 +1,4 @@
-package dev.antomanc.kateki.core.data.nutrition
+package dev.antomanc.kateki.core.nutrition
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteStatement

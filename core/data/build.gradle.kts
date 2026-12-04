@@ -15,6 +15,7 @@ room3 {
 
 dependencies {
     api(projects.core.model)
+    api(projects.core.nutrition)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)

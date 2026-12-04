@@ -1,4 +1,4 @@
-package dev.antomanc.kateki.core.data.nutrition
+package dev.antomanc.kateki.core.nutrition
 
 /**
  * Turns free text into FTS5 match expressions. Every word becomes a quoted prefix term, so

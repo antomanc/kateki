@@ -1,4 +1,4 @@
-package dev.antomanc.kateki.core.data.nutrition
+package dev.antomanc.kateki.core.nutrition
 
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.DietClass
@@ -12,7 +12,7 @@ import java.io.File
 
 /** Runs against the committed asset, so a regenerated database is checked too. */
 class NutritionCoreTest {
-    private val core = NutritionCore({ File("src/main/assets/nutrition_core.db").absolutePath })
+    private val core = NutritionCore({ File("../data/src/main/assets/nutrition_core.db").absolutePath })
 
     @After
     fun close() = core.close()

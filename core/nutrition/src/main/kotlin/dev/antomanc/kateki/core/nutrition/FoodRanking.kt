@@ -1,4 +1,4 @@
-package dev.antomanc.kateki.core.data.nutrition
+package dev.antomanc.kateki.core.nutrition
 
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodCandidate

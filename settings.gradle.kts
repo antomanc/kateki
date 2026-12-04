@@ -24,5 +24,6 @@ include(
     ":core:model",
     ":core:ai",
     ":core:data",
+    ":core:nutrition",
     ":eval",
 )
