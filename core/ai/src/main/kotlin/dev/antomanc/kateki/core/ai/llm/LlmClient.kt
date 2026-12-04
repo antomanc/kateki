@@ -85,7 +85,18 @@ data class LlmTurn(
     val toolCalls: List<ToolCall>,
     val stop: StopReason,
     val native: JsonElement,
+    /** Billed tokens, when the provider reports them in a known shape. */
+    val usage: TokenUsage? = null,
 )
+
+/** Tokens of one call. [input] excludes [cachedInput], which providers bill at a lower rate. */
+data class TokenUsage(
+    val input: Long,
+    val output: Long,
+    val cachedInput: Long = 0,
+) {
+    operator fun plus(other: TokenUsage) = TokenUsage(input + other.input, output + other.output, cachedInput + other.cachedInput)
+}
 
 enum class StopReason { DONE, TOOL_CALLS, TRUNCATED, REFUSED }
 

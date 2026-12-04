@@ -2,7 +2,9 @@ package dev.antomanc.kateki.core.ai.llm
 
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -11,6 +13,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -158,7 +161,19 @@ class AnthropicClient(
                 "refusal" -> StopReason.REFUSED
                 else -> StopReason.DONE
             }
-        return LlmTurn(text = text.toString(), toolCalls = calls, stop = stop, native = content)
+        return LlmTurn(text = text.toString(), toolCalls = calls, stop = stop, native = content, usage = usage(response["usage"]))
+    }
+
+    /** Cache writes are billed as input here; cache reads are the cheap part. */
+    private fun usage(element: JsonElement?): TokenUsage? {
+        val usage = element as? JsonObject ?: return null
+
+        fun count(key: String) = (usage[key] as? JsonPrimitive)?.longOrNull ?: 0L
+        return TokenUsage(
+            input = count("input_tokens") + count("cache_creation_input_tokens"),
+            output = count("output_tokens"),
+            cachedInput = count("cache_read_input_tokens"),
+        )
     }
 
     companion object {

@@ -18,7 +18,10 @@ class AnthropicClientTest {
           {"type":"tool_use","id":"toolu_1","name":"search_nutrition_db","input":{"queries":["pasta"]}}
         ],"stop_reason":"tool_use"}
         """.trimIndent()
-    private val finalTurn = """{"content":[{"type":"text","text":"{\"title\":\"Pasta\"}"}],"stop_reason":"end_turn"}"""
+    private val finalTurn =
+        """{"content":[{"type":"text","text":"{\"title\":\"Pasta\"}"}],"stop_reason":"end_turn",
+        |"usage":{"input_tokens":900,"cache_creation_input_tokens":100,"cache_read_input_tokens":2000,"output_tokens":300}}
+        """.trimMargin()
 
     @Test
     fun `a tool turn is parsed and echoed back whole with the results in one message`() =
@@ -51,6 +54,8 @@ class AnthropicClientTest {
                 )
             assertThat(second.text).isEqualTo("""{"title":"Pasta"}""")
             assertThat(second.stop).isEqualTo(StopReason.DONE)
+            assertThat(first.usage).isNull()
+            assertThat(second.usage).isEqualTo(TokenUsage(input = 1000, output = 300, cachedInput = 2000))
 
             val body = provider.body(1)
             val messages = body["messages"]!!.jsonArray

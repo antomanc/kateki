@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.ai.llm
 import io.ktor.client.HttpClient
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -144,7 +146,16 @@ class OpenAiCompatibleClient(
                 else -> if (calls.isNotEmpty()) StopReason.TOOL_CALLS else StopReason.DONE
             }
         val text = (message["content"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        return LlmTurn(text = text, toolCalls = calls, stop = stop, native = message)
+        return LlmTurn(text = text, toolCalls = calls, stop = stop, native = message, usage = usage(response["usage"]))
+    }
+
+    /** `prompt_tokens` includes the cached ones, reported apart in `prompt_tokens_details`. */
+    private fun usage(element: JsonElement?): TokenUsage? {
+        val usage = element as? JsonObject ?: return null
+        val prompt = (usage["prompt_tokens"] as? JsonPrimitive)?.longOrNull ?: return null
+        val completion = (usage["completion_tokens"] as? JsonPrimitive)?.longOrNull ?: 0L
+        val cached = ((usage["prompt_tokens_details"] as? JsonObject)?.get("cached_tokens") as? JsonPrimitive)?.longOrNull ?: 0L
+        return TokenUsage(input = prompt - cached, output = completion, cachedInput = cached)
     }
 
     /** Arguments arrive as a JSON string; a malformed one becomes an empty object the engine reports back. */

@@ -15,7 +15,10 @@ class OpenAiCompatibleClientTest {
           {"id":"call_1","type":"function","function":{"name":"search_nutrition_db","arguments":"{\"queries\":[\"riso\"]}"}}
         ]}}]}
         """.trimIndent()
-    private val finalTurn = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"title\":\"Riso\"}"}}]}"""
+    private val finalTurn =
+        """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"title\":\"Riso\"}"}}],
+        |"usage":{"prompt_tokens":1500,"completion_tokens":200,"prompt_tokens_details":{"cached_tokens":1000}}}
+        """.trimMargin()
 
     @Test
     fun `tool calls round trip through tool messages`() =
@@ -46,6 +49,7 @@ class OpenAiCompatibleClientTest {
                     ),
                 )
             assertThat(second.text).isEqualTo("""{"title":"Riso"}""")
+            assertThat(second.usage).isEqualTo(TokenUsage(input = 500, output = 200, cachedInput = 1000))
 
             val body = provider.body(1)
             val messages = body["messages"]!!.jsonArray
