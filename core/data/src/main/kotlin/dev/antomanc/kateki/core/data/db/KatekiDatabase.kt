@@ -25,6 +25,8 @@ abstract class KatekiDatabase : RoomDatabase() {
 
     abstract fun foodMemory(): FoodMemoryDao
 
+    abstract fun backup(): BackupDao
+
     companion object {
         const val FILE_NAME = "kateki.db"
 

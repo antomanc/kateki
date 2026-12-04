@@ -62,3 +62,39 @@ interface FoodMemoryDao {
     @Upsert
     suspend fun upsert(memory: FoodMemoryEntity)
 }
+
+/** Whole-table reads and writes for backup and restore. */
+@Dao
+interface BackupDao {
+    @Transaction
+    @Query("SELECT * FROM meals ORDER BY timestamp_ms, id")
+    suspend fun meals(): List<MealWithItems>
+
+    @Query("SELECT * FROM food_presets ORDER BY id")
+    suspend fun presets(): List<FoodPresetEntity>
+
+    @Query("SELECT * FROM user_food_memory ORDER BY id")
+    suspend fun memories(): List<FoodMemoryEntity>
+
+    /** Items go with their meals (foreign key cascade). */
+    @Query("DELETE FROM meals")
+    suspend fun clearMeals()
+
+    @Query("DELETE FROM food_presets")
+    suspend fun clearPresets()
+
+    @Query("DELETE FROM user_food_memory")
+    suspend fun clearMemories()
+
+    @Insert
+    suspend fun insertMeals(meals: List<MealEntity>)
+
+    @Insert
+    suspend fun insertItems(items: List<MealItemEntity>)
+
+    @Insert
+    suspend fun insertPresets(presets: List<FoodPresetEntity>)
+
+    @Insert
+    suspend fun insertMemories(memories: List<FoodMemoryEntity>)
+}
