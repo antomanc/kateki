@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.roborazzi) apply false
+    alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.room) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
 }
 
 // ktlint runs through its CLI so it sees every module, whatever Kotlin plugin the module uses.

@@ -1,6 +1,9 @@
 package dev.antomanc.kateki.core.data
 
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
 import kotlinx.coroutines.flow.Flow
@@ -55,9 +58,34 @@ class InMemoryPresetRepository(
 
     override val presets: StateFlow<List<Preset>> = state.asStateFlow()
 
+    private val uses = mutableMapOf<Long, Int>()
+
     override suspend fun add(preset: Preset) {
         state.update { current -> current.filterNot { it.name.equals(preset.name, ignoreCase = true) } + preset }
     }
+
+    override suspend fun recordUse(presetId: Long) {
+        uses[presetId] = (uses[presetId] ?: 0) + 1
+        state.update { current -> current.sortedByDescending { uses[it.id] ?: 0 } }
+    }
+}
+
+class InMemoryFoodMemoryRepository : FoodMemoryRepository {
+    private val state = MutableStateFlow(emptyMap<String, FoodMemory>())
+
+    val memories: StateFlow<Map<String, FoodMemory>> = state.asStateFlow()
+
+    override suspend fun recordPortion(
+        item: MealItem,
+        grams: Double,
+    ) {
+        state.update { all -> all + (item.foodKey to PortionLearning.learn(all[item.foodKey], item, grams, nowMs = 0)) }
+    }
+
+    override suspend fun top(limit: Int): List<FoodMemory> =
+        state.value.values
+            .sortedByDescending { it.correctionCount }
+            .take(limit)
 }
 
 class InMemorySettingsRepository(

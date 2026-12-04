@@ -1,0 +1,64 @@
+package dev.antomanc.kateki.core.data.db
+
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.Query
+import androidx.room3.Transaction
+import androidx.room3.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface MealDao {
+    @Transaction
+    @Query("SELECT * FROM meals WHERE date_key = :dateKey ORDER BY timestamp_ms, id")
+    fun observeDay(dateKey: String): Flow<List<MealWithItems>>
+
+    @Transaction
+    @Query("SELECT * FROM meals WHERE id = :id")
+    suspend fun find(id: Long): MealWithItems?
+
+    @Upsert
+    suspend fun upsertMeal(meal: MealEntity)
+
+    @Query("DELETE FROM meal_items WHERE meal_id = :mealId")
+    suspend fun deleteItems(mealId: Long)
+
+    @Insert
+    suspend fun insertItems(items: List<MealItemEntity>)
+
+    @Query("DELETE FROM meals WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface PresetDao {
+    @Query("SELECT * FROM food_presets ORDER BY usage_count DESC, last_used_ms DESC, id")
+    fun observeAll(): Flow<List<FoodPresetEntity>>
+
+    @Query("SELECT * FROM food_presets WHERE id = :id")
+    suspend fun find(id: Long): FoodPresetEntity?
+
+    @Query("DELETE FROM food_presets WHERE alias = :alias COLLATE NOCASE")
+    suspend fun deleteByAlias(alias: String)
+
+    @Upsert
+    suspend fun upsert(preset: FoodPresetEntity)
+
+    @Query("UPDATE food_presets SET usage_count = usage_count + 1, last_used_ms = :nowMs WHERE id = :id")
+    suspend fun recordUse(
+        id: Long,
+        nowMs: Long,
+    )
+}
+
+@Dao
+interface FoodMemoryDao {
+    @Query("SELECT * FROM user_food_memory WHERE canonical_key = :key")
+    suspend fun find(key: String): FoodMemoryEntity?
+
+    @Query("SELECT * FROM user_food_memory ORDER BY correction_count DESC, updated_ms DESC LIMIT :limit")
+    suspend fun top(limit: Int): List<FoodMemoryEntity>
+
+    @Upsert
+    suspend fun upsert(memory: FoodMemoryEntity)
+}

@@ -1,12 +1,14 @@
 package dev.antomanc.kateki.core.data
 
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
-/** Meals per day. Milestone 0 keeps them in memory; Milestone 1 backs this with Room. */
+/** Meals per day, sorted by time. */
 interface DiaryRepository {
     fun meals(date: LocalDate): Flow<List<Meal>>
 
@@ -29,13 +31,33 @@ interface DiaryRepository {
     )
 }
 
+/** The usuals, most used first. */
 interface PresetRepository {
     val presets: Flow<List<Preset>>
 
+    /** Saves a preset, replacing one with the same name (ignoring case). */
     suspend fun add(preset: Preset)
+
+    /** Counts one more use, which moves the preset up the list. */
+    suspend fun recordUse(presetId: Long)
 }
 
-/** User preferences. Milestone 0 keeps them in memory; Milestone 1 moves them to DataStore. */
+/** What the user's corrections taught about each food (SPEC §5.2, correction learning loop). */
+interface FoodMemoryRepository {
+    /** The user confirmed [item] at [grams]: a ruler settle, or the option of a clarification. */
+    suspend fun recordPortion(
+        item: MealItem,
+        grams: Double = item.grams,
+    )
+
+    /** The user removed [item]: its portion learns toward zero. */
+    suspend fun recordRemoval(item: MealItem) = recordPortion(item, grams = 0.0)
+
+    /** The most corrected foods, for the engine's prompt. */
+    suspend fun top(limit: Int): List<FoodMemory>
+}
+
+/** User preferences. */
 interface SettingsRepository {
     val settings: Flow<UserSettings>
 
