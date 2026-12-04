@@ -20,7 +20,7 @@
     <string name="empty_today">Ancora niente, oggi.</string>
     <string name="empty_day">Nessun pasto in questo giorno.</string>
     <string name="meal_estimating">stimo…</string>
-    <string name="meal_failed">stima non riuscita</string>
+    <string name="meal_failed">tocca per riprovare</string>
     <string name="dock_placeholder">Cosa hai mangiato?</string>
     <string name="dock_dictate">Detta</string>
     <string name="dock_camera">Fotocamera</string>
@@ -74,8 +74,6 @@
     <string name="macro_protein_name">Proteine</string>
     <string name="macro_carbs_name">Carboidrati</string>
     <string name="macro_fat_name">Grassi</string>
-    <string name="settings_provider">Provider AI</string>
-    <string name="settings_provider_body">La tua chiave per Gemini, Anthropic, OpenAI, OpenRouter o un endpoint personalizzato.</string>
     <string name="settings_health">Health Connect</string>
     <string name="settings_health_body">Scrive i pasti registrati in Health Connect.</string>
     <string name="settings_later">Milestone 2</string>
@@ -86,5 +84,40 @@
     <plurals name="ingredient_count">
         <item quantity="one">%d ingrediente</item>
         <item quantity="other">%d ingredienti</item>
+    </plurals>
+    <string name="toast_open_settings">Impostazioni</string>
+    <string name="error_not_configured">Scegli un modello AI per stimare i pasti</string>
+    <string name="error_auth">Il provider ha rifiutato la chiave</string>
+    <string name="error_rate_limit">Troppe richieste: riprova tra poco</string>
+    <string name="error_offline">Nessuna connessione: tocca il pasto per riprovare</string>
+    <string name="error_provider">Il provider non ha risposto: tocca il pasto per riprovare</string>
+    <string name="error_unreadable">Non ho trovato un pasto: prova con altre parole</string>
+    <string name="ai_title">Modello AI</string>
+    <string name="ai_body">Usi la tua chiave: testo e foto dei pasti vanno solo al provider che scegli.</string>
+    <string name="provider_anthropic">Claude · Anthropic</string>
+    <string name="provider_gemini">Gemini · Google</string>
+    <string name="provider_openai">OpenAI</string>
+    <string name="provider_openrouter">OpenRouter</string>
+    <string name="provider_custom">Server compatibile OpenAI</string>
+    <string name="ai_server">Indirizzo del server</string>
+    <string name="ai_server_hint">http://192.168.1.20:8080/v1</string>
+    <string name="ai_key">Chiave API</string>
+    <string name="ai_key_optional">Chiave API (facoltativa)</string>
+    <string name="ai_key_hint">Incolla la chiave</string>
+    <string name="ai_key_save">Salva</string>
+    <string name="ai_key_saved">salvata sul dispositivo</string>
+    <string name="ai_key_remove">Rimuovi</string>
+    <string name="ai_model">Modello</string>
+    <string name="ai_model_hint">Nome del modello</string>
+    <string name="ai_check">Verifica</string>
+    <string name="ai_checking">Verifico…</string>
+    <string name="ai_check_retry">Riprova</string>
+    <string name="ai_check_auth">Chiave rifiutata</string>
+    <string name="ai_check_rate">Troppe richieste: riprova tra poco</string>
+    <string name="ai_check_offline">Server non raggiungibile</string>
+    <string name="ai_check_provider">Il provider ha risposto con un errore</string>
+    <plurals name="ai_check_ok">
+        <item quantity="one">Connesso · %d modello</item>
+        <item quantity="other">Connesso · %d modelli</item>
     </plurals>
 </resources>

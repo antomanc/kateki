@@ -1,0 +1,112 @@
+package dev.antomanc.kateki.core.ai.llm
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.content.TextContent
+import kotlinx.io.IOException
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** Every provider call ends within these bounds; a timeout becomes the meal's ERROR state. */
+object LlmTimeouts {
+    const val CONNECT_MS = 10_000L
+    const val REQUEST_MS = 90_000L
+}
+
+/** The shared client for provider calls: bounded timeouts, and status codes handled here. */
+fun llmHttpClient(engine: HttpClientEngine): HttpClient =
+    HttpClient(engine) {
+        expectSuccess = false
+        install(HttpTimeout) {
+            connectTimeoutMillis = LlmTimeouts.CONNECT_MS
+            requestTimeoutMillis = LlmTimeouts.REQUEST_MS
+        }
+    }
+
+internal val WireJson = Json { ignoreUnknownKeys = true }
+
+internal suspend fun HttpClient.postJson(
+    url: String,
+    body: JsonObject,
+    headers: Map<String, String>,
+): JsonObject =
+    call {
+        post(url) {
+            headers.forEach { (name, value) -> header(name, value) }
+            setBody(TextContent(body.toString(), ContentType.Application.Json))
+        }
+    }
+
+internal suspend fun HttpClient.getJson(
+    url: String,
+    headers: Map<String, String>,
+): JsonObject = call { get(url) { headers.forEach { (name, value) -> header(name, value) } } }
+
+private suspend fun call(request: suspend () -> HttpResponse): JsonObject {
+    val response = send(request)
+    val text = response.bodyAsText()
+    val status = response.status.value
+    if (status !in HttpOk) throw LlmException(kindOf(status), "HTTP $status: ${errorMessage(text)}")
+    return decode(text)
+}
+
+private suspend fun send(request: suspend () -> HttpResponse): HttpResponse =
+    try {
+        request()
+    } catch (e: HttpRequestTimeoutException) {
+        throw LlmException(LlmException.Kind.NETWORK, "The provider did not answer in time", e)
+    } catch (e: IOException) {
+        throw LlmException(LlmException.Kind.NETWORK, "Network error", e)
+    }
+
+private fun decode(text: String): JsonObject =
+    try {
+        WireJson.parseToJsonElement(text).jsonObject
+    } catch (e: SerializationException) {
+        throw LlmException(LlmException.Kind.MALFORMED, "The provider returned invalid JSON", e)
+    } catch (e: IllegalArgumentException) {
+        throw LlmException(LlmException.Kind.MALFORMED, "The provider returned an unexpected body", e)
+    }
+
+private fun kindOf(status: Int): LlmException.Kind =
+    when (status) {
+        HTTP_UNAUTHORIZED, HTTP_FORBIDDEN -> LlmException.Kind.AUTH
+        HTTP_TOO_MANY_REQUESTS -> LlmException.Kind.RATE_LIMIT
+        in HttpServerError -> LlmException.Kind.SERVER
+        else -> LlmException.Kind.BAD_REQUEST
+    }
+
+/** The provider's own error message (all three use `error.message`), cut short. */
+private fun errorMessage(body: String): String {
+    val message =
+        runCatching {
+            WireJson
+                .parseToJsonElement(body)
+                .jsonObject["error"]
+                ?.jsonObject
+                ?.get("message")
+                ?.jsonPrimitive
+                ?.contentOrNull
+        }.getOrNull()
+    return (message ?: body).take(MAX_ERROR_CHARS)
+}
+
+private val HttpOk = 200..299
+private val HttpServerError = 500..599
+private const val HTTP_UNAUTHORIZED = 401
+private const val HTTP_FORBIDDEN = 403
+private const val HTTP_TOO_MANY_REQUESTS = 429
+private const val MAX_ERROR_CHARS = 300

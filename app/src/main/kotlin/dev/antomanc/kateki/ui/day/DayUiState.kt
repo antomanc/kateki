@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.day
 
 import androidx.compose.runtime.Immutable
+import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
@@ -50,13 +51,21 @@ sealed interface DayMessage {
     data object SavedAsPreset : DayMessage
 
     data object Refined : DayMessage
+
+    /** A meal or a correction could not be estimated, and why. */
+    data class EstimateFailed(
+        val reason: EstimationException.Reason,
+    ) : DayMessage
 }
+
+/** What the toast's one button does. */
+enum class ToastAction { UNDO, OPEN_SETTINGS }
 
 @Immutable
 data class Toast(
     val id: Long,
     val message: DayMessage,
-    val canUndo: Boolean,
+    val action: ToastAction? = null,
 )
 
 @Immutable
@@ -135,7 +144,8 @@ interface DayActions {
     /** Deletes a whole meal, undoable from the toast. */
     fun onDeleteMeal(mealId: Long)
 
-    fun onUndo()
+    /** The toast's button: undo, or open settings to fix the provider. */
+    fun onToastAction()
 
     fun onSaveAsPreset()
 

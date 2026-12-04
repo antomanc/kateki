@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,14 +116,6 @@ private fun MealRowContent(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(metaLine(meal, colors), style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
-                if (meal.status == MealStatus.READY && meal.items.isNotEmpty()) {
-                    IngredientSummary(
-                        names = remember(meal.items) { meal.items.map { it.name.lowercaseFirst() }.toImmutableList() },
-                        style = type.small,
-                        color = colors.inkSecondary,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.width(36.dp).padding(top = 2.dp)) {

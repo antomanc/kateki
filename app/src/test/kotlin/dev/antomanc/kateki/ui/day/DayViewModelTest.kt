@@ -1,7 +1,9 @@
 package dev.antomanc.kateki.ui.day
 
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.MealEstimationEngine
 import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
@@ -9,6 +11,8 @@ import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
@@ -64,6 +68,23 @@ class DayViewModelTest {
     private val diary = InMemoryDiaryRepository()
     private lateinit var viewModel: DayViewModel
 
+    /** When set, every estimate fails with it, as a misconfigured or offline provider would. */
+    private var failure: EstimationException? = null
+    private val fake = FakeMealEstimationEngine(Language.IT, ids)
+    private val engine =
+        object : MealEstimationEngine {
+            override suspend fun estimate(
+                input: MealInput,
+                diet: DietPreferences,
+            ) = failure?.let { throw it } ?: fake.estimate(input, diet)
+
+            override suspend fun refine(
+                meal: Meal,
+                instruction: String,
+                diet: DietPreferences,
+            ) = failure?.let { throw it } ?: fake.refine(meal, instruction, diet)
+        }
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -73,7 +94,7 @@ class DayViewModelTest {
                 presets = presets,
                 settings = InMemorySettingsRepository(settings),
                 foodMemory = memory,
-                engine = FakeMealEstimationEngine(Language.IT, ids),
+                engine = engine,
                 ids = ids,
                 clock = clock,
                 dictationPhrase = "tofu",
@@ -190,12 +211,14 @@ class DayViewModelTest {
             val items = state.openMeal!!.items
             val oil = items.last()
 
+            assertThat(state.settings.knowsItemGestures).isFalse()
             viewModel.onRemoveItem(oil.id)
             advanceUntilIdle()
             assertThat(state.openMeal!!.items).doesNotContain(oil)
-            assertThat(state.toast?.canUndo).isTrue()
+            assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
+            assertThat(state.settings.knowsItemGestures).isTrue()
 
-            viewModel.onUndo()
+            viewModel.onToastAction()
             advanceUntilIdle()
             assertThat(state.openMeal!!.items).isEqualTo(items)
             assertThat(state.toast).isNull()
@@ -306,9 +329,11 @@ class DayViewModelTest {
             ).isEqualTo(tofu.grams)
             assertThat(memory.memories.value).isEmpty()
 
+            assertThat(state.settings.knowsItemGestures).isFalse()
             viewModel.onGramsSettle(tofu.id)
             advanceUntilIdle()
 
+            assertThat(state.settings.knowsItemGestures).isTrue()
             assertThat(
                 diary
                     .meals(today)
@@ -342,7 +367,7 @@ class DayViewModelTest {
 
             viewModel.onRemoveItem(oil.id)
             advanceUntilIdle()
-            viewModel.onUndo()
+            viewModel.onToastAction()
             advanceUntilIdle()
             assertThat(memory.memories.value).isEmpty()
 
@@ -390,9 +415,9 @@ class DayViewModelTest {
             assertThat(state.meals).isEmpty()
             assertThat(state.openMeal).isNull()
             assertThat(state.toast?.message).isEqualTo(DayMessage.MealDeleted)
-            assertThat(state.toast?.canUndo).isTrue()
+            assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
 
-            viewModel.onUndo()
+            viewModel.onToastAction()
             advanceUntilIdle()
             assertThat(state.meals).containsExactly(meal)
             assertThat(state.toast).isNull()
@@ -427,5 +452,42 @@ class DayViewModelTest {
 
             assertThat(memory.memories.value).isEmpty()
             assertThat(state.meals).isEmpty()
+        }
+
+    @Test
+    fun `without a provider the meal fails and the toast leads to settings`() =
+        runTest(dispatcher) {
+            subscribe()
+            failure = EstimationException("No AI provider configured", EstimationException.Reason.NOT_CONFIGURED)
+            val mealId = logTofu()
+
+            assertThat(state.meals.single().status).isEqualTo(MealStatus.ERROR)
+            assertThat(state.toast?.message).isEqualTo(DayMessage.EstimateFailed(EstimationException.Reason.NOT_CONFIGURED))
+            assertThat(state.toast?.action).isEqualTo(ToastAction.OPEN_SETTINGS)
+
+            viewModel.onToastAction()
+            advanceUntilIdle()
+            assertThat(state.sheet).isEqualTo(DaySheet.Settings)
+            assertThat(state.toast).isNull()
+            assertThat(state.meals.single().id).isEqualTo(mealId)
+        }
+
+    @Test
+    fun `tapping a failed meal estimates it again`() =
+        runTest(dispatcher) {
+            subscribe()
+            failure = EstimationException("offline", EstimationException.Reason.OFFLINE)
+            val mealId = logTofu()
+            assertThat(state.toast?.action).isNull()
+
+            failure = null
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+
+            val meal = state.meals.single()
+            assertThat(meal.id).isEqualTo(mealId)
+            assertThat(meal.status).isEqualTo(MealStatus.READY)
+            assertThat(meal.items).isNotEmpty()
+            assertThat(state.sheet).isNull()
         }
 }

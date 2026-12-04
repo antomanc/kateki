@@ -3,9 +3,12 @@ package dev.antomanc.kateki.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.antomanc.kateki.core.model.AiConfig
+import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Targets
@@ -33,6 +36,17 @@ class DataStoreSettingsRepository(
             prefs[PROTEIN] = next.targets.protein
             prefs[CARBS] = next.targets.carbs
             prefs[FAT] = next.targets.fat
+            prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
+            val ai = next.ai
+            if (ai == null) {
+                prefs.remove(AI_PROVIDER)
+                prefs.remove(AI_MODEL)
+                prefs.remove(AI_BASE_URL)
+            } else {
+                prefs[AI_PROVIDER] = ai.provider.name
+                prefs[AI_MODEL] = ai.model
+                prefs[AI_BASE_URL] = ai.baseUrl
+            }
         }
     }
 
@@ -51,7 +65,18 @@ class DataStoreSettingsRepository(
                     carbs = this[CARBS] ?: defaults.targets.carbs,
                     fat = this[FAT] ?: defaults.targets.fat,
                 ),
+            ai = toAiConfig() ?: defaults.ai,
+            knowsItemGestures = this[KNOWS_ITEM_GESTURES] ?: defaults.knowsItemGestures,
         )
+
+    private fun Preferences.toAiConfig(): AiConfig? {
+        val provider = AiProvider.entries.firstOrNull { it.name == this[AI_PROVIDER] } ?: return null
+        return AiConfig(
+            provider = provider,
+            model = this[AI_MODEL] ?: provider.suggestedModel.orEmpty(),
+            baseUrl = this[AI_BASE_URL] ?: provider.defaultBaseUrl.orEmpty(),
+        )
+    }
 
     companion object {
         const val FILE_NAME = "settings.preferences_pb"
@@ -74,6 +99,10 @@ class DataStoreSettingsRepository(
         private val PROTEIN = intPreferencesKey("target_protein_g")
         private val CARBS = intPreferencesKey("target_carbs_g")
         private val FAT = intPreferencesKey("target_fat_g")
+        private val AI_PROVIDER = stringPreferencesKey("ai_provider")
+        private val AI_MODEL = stringPreferencesKey("ai_model")
+        private val AI_BASE_URL = stringPreferencesKey("ai_base_url")
+        private val KNOWS_ITEM_GESTURES = booleanPreferencesKey("knows_item_gestures")
 
         private inline fun <reified E : Enum<E>> enumOr(
             name: String?,

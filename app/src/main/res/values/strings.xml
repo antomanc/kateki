@@ -21,7 +21,7 @@
     <string name="empty_today">Nothing yet today.</string>
     <string name="empty_day">Nothing logged this day.</string>
     <string name="meal_estimating">estimating…</string>
-    <string name="meal_failed">estimate failed</string>
+    <string name="meal_failed">tap to retry</string>
     <string name="dock_placeholder">What did you eat?</string>
     <string name="dock_dictate">Dictate</string>
     <string name="dock_camera">Camera</string>
@@ -75,8 +75,6 @@
     <string name="macro_protein_name">Protein</string>
     <string name="macro_carbs_name">Carbs</string>
     <string name="macro_fat_name">Fat</string>
-    <string name="settings_provider">AI provider</string>
-    <string name="settings_provider_body">Your own key for Gemini, Anthropic, OpenAI, OpenRouter or a custom endpoint.</string>
     <string name="settings_health">Health Connect</string>
     <string name="settings_health_body">Writes logged meals to Health Connect.</string>
     <string name="settings_later">Milestone 2</string>
@@ -87,5 +85,40 @@
     <plurals name="ingredient_count">
         <item quantity="one">%d ingredient</item>
         <item quantity="other">%d ingredients</item>
+    </plurals>
+    <string name="toast_open_settings">Settings</string>
+    <string name="error_not_configured">Choose an AI model to estimate meals</string>
+    <string name="error_auth">The provider rejected your key</string>
+    <string name="error_rate_limit">Too many requests: try again in a moment</string>
+    <string name="error_offline">No connection: tap the meal to retry</string>
+    <string name="error_provider">The provider failed: tap the meal to retry</string>
+    <string name="error_unreadable">No meal found there: try other words</string>
+    <string name="ai_title">AI model</string>
+    <string name="ai_body">Bring your own key: meal text and photos go only to the provider you choose.</string>
+    <string name="provider_anthropic">Claude · Anthropic</string>
+    <string name="provider_gemini">Gemini · Google</string>
+    <string name="provider_openai">OpenAI</string>
+    <string name="provider_openrouter">OpenRouter</string>
+    <string name="provider_custom">OpenAI-compatible server</string>
+    <string name="ai_server">Server address</string>
+    <string name="ai_server_hint">http://192.168.1.20:8080/v1</string>
+    <string name="ai_key">API key</string>
+    <string name="ai_key_optional">API key (optional)</string>
+    <string name="ai_key_hint">Paste your key</string>
+    <string name="ai_key_save">Save</string>
+    <string name="ai_key_saved">saved on this device</string>
+    <string name="ai_key_remove">Remove</string>
+    <string name="ai_model">Model</string>
+    <string name="ai_model_hint">Model name</string>
+    <string name="ai_check">Check</string>
+    <string name="ai_checking">Checking…</string>
+    <string name="ai_check_retry">Retry</string>
+    <string name="ai_check_auth">Key rejected</string>
+    <string name="ai_check_rate">Too many requests: try again shortly</string>
+    <string name="ai_check_offline">Can\'t reach the server</string>
+    <string name="ai_check_provider">The provider returned an error</string>
+    <plurals name="ai_check_ok">
+        <item quantity="one">Connected · %d model</item>
+        <item quantity="other">Connected · %d models</item>
     </plurals>
 </resources>

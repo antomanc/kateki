@@ -15,6 +15,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.ui.day.AiSection
+import dev.antomanc.kateki.ui.day.AiSettingsViewModel
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DayViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -35,6 +37,15 @@ class MainActivity : ComponentActivity() {
                     dictationPhrase = getString(R.string.dictation_phrase),
                     initialSettings = graph.initialSettings,
                 )
+            }
+        }
+    }
+
+    private val aiSettings: AiSettingsViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val graph = (application as KatekiApplication).graph
+                AiSettingsViewModel(graph.settings, graph.apiKeys, graph::llmClient)
             }
         }
     }
@@ -62,7 +73,10 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             KatekiTheme(dark = dark) {
-                DayScreen(state, viewModel)
+                DayScreen(state, viewModel, aiSettings = {
+                    val ai by aiSettings.state.collectAsStateWithLifecycle()
+                    AiSection(ai, aiSettings)
+                })
             }
         }
     }

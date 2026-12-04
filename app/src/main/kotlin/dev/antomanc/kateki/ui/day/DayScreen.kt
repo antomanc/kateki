@@ -61,7 +61,7 @@ private val WideGutter = 24.dp
 private val DockClearance = 132.dp
 private const val LEFT_PANE_WEIGHT = 0.4f
 private const val RIGHT_PANE_WEIGHT = 0.6f
-private val UndoToastDuration = 4200.milliseconds
+private val ActionToastDuration = 4200.milliseconds
 private val ToastDuration = 2400.milliseconds
 
 /** The day: hero, diary and dock. Splits 40/60 from the medium width class up (unfolded foldables, tablets). */
@@ -69,20 +69,21 @@ private val ToastDuration = 2400.milliseconds
 fun DayScreen(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     state.toast?.let { toast ->
         LaunchedEffect(toast.id) {
-            delay(if (toast.canUndo) UndoToastDuration else ToastDuration)
+            delay(if (toast.action != null) ActionToastDuration else ToastDuration)
             actions.onToastTimeout(toast.id)
         }
     }
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
         // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
         if (!state.isLoaded) return@Box
-        if (wide) WideDay(state, actions) else CompactDay(state, actions)
+        if (wide) WideDay(state, actions, aiSettings) else CompactDay(state, actions, aiSettings)
     }
 }
 
@@ -90,6 +91,7 @@ fun DayScreen(
 private fun CompactDay(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -109,7 +111,7 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions)
+        Sheets(state, actions, aiSettings)
         Toast(state, actions, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -118,6 +120,7 @@ private fun CompactDay(
 private fun WideDay(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(LEFT_PANE_WEIGHT).fillMaxHeight()) {
@@ -145,7 +148,7 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions)
+            Sheets(state, actions, aiSettings)
             Toast(state, actions, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -313,16 +316,22 @@ private fun Toast(
             InkToastContent(
                 key = it.id,
                 message = it.message.text(),
-                actionLabel = if (it.canUndo) stringResource(R.string.toast_undo) else null,
+                actionLabel =
+                    when (it.action) {
+                        ToastAction.UNDO -> stringResource(R.string.toast_undo)
+                        ToastAction.OPEN_SETTINGS -> stringResource(R.string.toast_open_settings)
+                        null -> null
+                    },
             )
         }
-    InkToast(content = content, onAction = actions::onUndo, modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp))
+    InkToast(content = content, onAction = actions::onToastAction, modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp))
 }
 
 @Composable
 private fun Sheets(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
     val meal = rememberLast(state.openMeal)
@@ -331,6 +340,7 @@ private fun Sheets(
             MealSheetContent(
                 meal = it,
                 expandedItemId = state.expandedItemId,
+                showHint = !state.settings.knowsItemGestures,
                 isSaved = state.isOpenMealSaved,
                 isRefining = state.isRefining,
                 actions = actions,
@@ -338,7 +348,7 @@ private fun Sheets(
         }
     }
     InkSheet(visible = state.sheet == DaySheet.Settings, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
-        SettingsSheetContent(state.settings, actions)
+        SettingsSheetContent(state.settings, actions, aiSettings)
     }
     InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
         CameraSheetContent()

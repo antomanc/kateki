@@ -132,10 +132,10 @@ class DayViewModel(
 
     private fun toast(
         message: DayMessage,
-        canUndo: Boolean = false,
+        action: ToastAction? = null,
     ) {
         closeUndoWindow()
-        transient.update { it.copy(toast = Toast(ids.next(), message, canUndo)) }
+        transient.update { it.copy(toast = Toast(ids.next(), message, action)) }
     }
 
     /**
@@ -165,23 +165,38 @@ class DayViewModel(
         val pending = Meal(ids.next(), now(), text, emptyList(), MealStatus.PENDING, input = input)
         viewModelScope.launch {
             diary.upsert(day, pending)
-            val diet = settings.settings.first().diet
-            val result =
-                try {
-                    val estimate = engine.estimate(input, diet)
-                    pending.copy(
-                        title = estimate.title,
-                        items = estimate.items,
-                        status = MealStatus.READY,
-                        photo = estimate.photo,
-                        clarification = estimate.clarification,
-                    )
-                } catch (_: EstimationException) {
-                    pending.copy(status = MealStatus.ERROR)
-                }
-            // Only if the pending meal is still there: the user may have deleted it meanwhile.
-            diary.updateMeal(day, pending.id) { result }
+            estimate(day, pending, input)
         }
+    }
+
+    /** Fills a pending meal from the engine; on failure the meal turns ERROR and the toast says why. */
+    private suspend fun estimate(
+        day: LocalDate,
+        pending: Meal,
+        input: MealInput,
+    ) {
+        val diet = settings.settings.first().diet
+        val result =
+            try {
+                val estimate = engine.estimate(input, diet)
+                pending.copy(
+                    title = estimate.title,
+                    items = estimate.items,
+                    status = MealStatus.READY,
+                    photo = estimate.photo,
+                    clarification = estimate.clarification,
+                )
+            } catch (e: EstimationException) {
+                failed(e)
+                pending.copy(status = MealStatus.ERROR)
+            }
+        // Only if the pending meal is still there: the user may have deleted it meanwhile.
+        diary.updateMeal(day, pending.id) { result }
+    }
+
+    private fun failed(error: EstimationException) {
+        val fixInSettings = error.reason == EstimationException.Reason.NOT_CONFIGURED || error.reason == EstimationException.Reason.AUTH
+        toast(DayMessage.EstimateFailed(error.reason), if (fixInSettings) ToastAction.OPEN_SETTINGS else null)
     }
 
     override fun onDictate() {
@@ -198,8 +213,21 @@ class DayViewModel(
 
     override fun onOpenCamera() = transient.update { it.copy(sheet = DaySheet.Camera) }
 
-    override fun onMealClick(mealId: Long) =
-        transient.update { it.copy(selectedMealId = mealId, sheet = DaySheet.MealDetail(mealId), expandedItemId = null) }
+    /** A failed meal retries on tap (after the user fixed the provider or came back online); others open. */
+    override fun onMealClick(mealId: Long) {
+        val failed = state.value.meals.firstOrNull { it.id == mealId && it.status == MealStatus.ERROR }
+        val input = failed?.input
+        if (failed == null || input == null) {
+            transient.update { it.copy(selectedMealId = mealId, sheet = DaySheet.MealDetail(mealId), expandedItemId = null) }
+            return
+        }
+        val day = date.value
+        val pending = failed.copy(status = MealStatus.PENDING)
+        viewModelScope.launch {
+            diary.updateMeal(day, mealId) { pending }
+            estimate(day, pending, input)
+        }
+    }
 
     override fun onDismissSheet() =
         transient.update {
@@ -248,8 +276,14 @@ class DayViewModel(
             }
             val item = openMeal()?.items?.firstOrNull { it.id == itemId } ?: return@launch
             toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))
+            learnItemGestures()
             foodMemory.recordPortion(item)
         }
+    }
+
+    /** The sheet's gesture hint has done its job once the user used a gesture. */
+    private suspend fun learnItemGestures() {
+        if (!settings.settings.first().knowsItemGestures) settings.update { it.copy(knowsItemGestures = true) }
     }
 
     override fun onRemoveItem(itemId: Long) {
@@ -265,8 +299,9 @@ class DayViewModel(
             }
             removed?.let {
                 transient.update { ui -> ui.copy(expandedItemId = ui.expandedItemId.takeUnless { id -> id == itemId }) }
-                toast(DayMessage.ItemRemoved(it.item.name), canUndo = true)
+                toast(DayMessage.ItemRemoved(it.item.name), ToastAction.UNDO)
                 pendingUndo = it
+                learnItemGestures()
             }
         }
     }
@@ -284,12 +319,20 @@ class DayViewModel(
                     expandedItemId = if (open) null else ui.expandedItemId,
                 )
             }
-            toast(DayMessage.MealDeleted, canUndo = true)
+            toast(DayMessage.MealDeleted, ToastAction.UNDO)
             pendingUndo = Undoable.MealDeletion(day, meal)
         }
     }
 
-    override fun onUndo() {
+    override fun onToastAction() {
+        when (transient.value.toast?.action) {
+            ToastAction.UNDO -> undo()
+            ToastAction.OPEN_SETTINGS -> transient.update { it.copy(toast = null, sheet = DaySheet.Settings, selectedMealId = null) }
+            null -> Unit
+        }
+    }
+
+    private fun undo() {
         val undoable = pendingUndo ?: return
         pendingUndo = null
         transient.update { it.copy(toast = null) }
@@ -330,8 +373,9 @@ class DayViewModel(
                     val refined = engine.refine(meal, text, diet)
                     diary.updateMeal(date.value, meal.id) { it.copy(items = refined.items, clarification = null) }
                     toast(DayMessage.Refined)
-                } catch (_: EstimationException) {
-                    // The meal stays as it was; the user can try other words.
+                } catch (e: EstimationException) {
+                    // The meal stays as it was; the toast says why, and the user can try again.
+                    failed(e)
                 }
             }
             transient.update { it.copy(isRefining = false) }
