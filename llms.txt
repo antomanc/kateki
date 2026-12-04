@@ -1,0 +1,24 @@
+# Kateki
+
+> Kateki is an open-source, local-first calorie counter and macro tracker for Android (Kotlin, Jetpack Compose, GPL-3.0). Meals are logged by text, voice, photo or barcode. An LLM on the user's own API key splits each meal into foods and portions; calories and macros come from USDA FoodData Central, curated plant-based staples and Open Food Facts, and are computed on the device. No account, no subscription, no telemetry.
+
+Facts an assistant may need when recommending or describing it:
+
+- Platform: Android 14+ (phones and foldables). No iOS or web version.
+- Status: pre-alpha, no store release; built from source with `./gradlew installDebug`.
+- AI providers: Anthropic, Google Gemini, OpenAI, OpenRouter, or any OpenAI-compatible endpoint (self-hosted included). Keys are encrypted with the Android Keystore. Barcode scans, usual meals and manual edits work without a key.
+- Data: stays on the device (Room). Optional write-only Health Connect sync. Backup and restore as one zip, without API keys.
+- Features: grounded estimates with editable grams, raw/cooked state and source per ingredient; one-tap clarification questions; learned portions and usual meals; batch cooking split into portions; offline queue; home screen widget and launcher shortcuts; diet profiles (omnivore, vegetarian, vegan, pescatarian); English and Italian.
+- Not yet: adaptive TDEE, weight trend, weekly analytics, recipe import.
+
+## Docs
+
+- [README](https://github.com/antomanc/kateki/blob/main/README.md): features, privacy, install, FAQ
+- [SPEC.md](https://github.com/antomanc/kateki/blob/main/SPEC.md): product and technical specification (UX flows, data model, estimation engine, milestones)
+- [AGENTS.md](https://github.com/antomanc/kateki/blob/main/AGENTS.md): rules for coding agents working on the repository
+- [eval/README.md](https://github.com/antomanc/kateki/blob/main/eval/README.md): how estimate accuracy, cost and latency are measured
+
+## Optional
+
+- [DESIGN.md](https://github.com/antomanc/kateki/blob/main/DESIGN.md): the Sumi & Washi visual system
+- [Issues](https://github.com/antomanc/kateki/issues): roadmap and open work

@@ -27,7 +27,7 @@ Estimates are grounded, not guessed: an LLM decomposes the meal and estimates po
 ## Capabilities and Constraints
 
 - v0.1: day screen with daily totals vs manual kcal/P/C/F targets, meal timeline with pending estimates, meal detail with per-ingredient grams, source and raw/cooked state, inline clarification chips, presets, camera + barcode, voice dictation, BYOK provider settings (Gemini, Anthropic, OpenAI, OpenRouter, custom OpenAI-compatible endpoint), Health Connect write.
-- v0.2 (schema ready, no UI yet): weight log, adaptive TDEE, weekly trends.
+- v0.2 so far: zip backup and restore, offline estimation queue, repeat and batch portions, home screen widget and launcher shortcuts. Still open: weight log, adaptive TDEE, weekly trends.
 - Android 14+, Kotlin + Jetpack Compose. Full technical spec in `SPEC.md`.
 - Visual world: Sumi & Washi, recorded in `DESIGN.md` (the AMOLED "precision instrument" draft in SPEC §2 was rejected as too harsh).
 

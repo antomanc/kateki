@@ -1,0 +1,1 @@
+Calorie and macro tracker: log meals by text, voice, photo or barcode.

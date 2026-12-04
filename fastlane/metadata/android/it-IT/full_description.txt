@@ -1,0 +1,18 @@
+Kateki è un taccuino alimentare tranquillo: registri un pasto in circa tre secondi scrivendo, parlando, fotografando il piatto o scansionando un codice a barre, e vedi quante calorie, proteine, carboidrati e grassi ti restano per la giornata.
+
+Un modello di intelligenza artificiale con la tua chiave API (Anthropic, Gemini, OpenAI, OpenRouter o qualsiasi server compatibile con OpenAI) scompone il pasto in alimenti e porzioni. I valori vengono dalle tabelle nutrizionali (USDA, alimenti vegetali verificati, Open Food Facts) e sono calcolati sul telefono, quindi i conti tornano sempre, e ogni ingrediente resta modificabile al grammo.
+
+<b>Funzioni</b>
+<ul>
+<li>Pasti a testo, voce, foto e codice a barre; i pasti abituali a un tocco</li>
+<li>Righello dei grammi, stato crudo o cotto e fonte per ogni ingrediente</li>
+<li>Domande a un tocco quando un alimento è ambiguo, senza costi di AI</li>
+<li>Impara le tue porzioni; divide in porzioni ciò che cucini in quantità</li>
+<li>Coda offline: i pasti registrati senza rete vengono stimati dopo</li>
+<li>Widget per la schermata Home e scorciatoie dall'icona</li>
+<li>Profili alimentari: onnivoro, vegetariano, vegano, pescetariano</li>
+<li>Health Connect opzionale (solo scrittura) e backup in un file zip</li>
+<li>Tema chiaro e scuro, italiano e inglese, layout per pieghevoli</li>
+</ul>
+
+Nessun account, abbonamento, pubblicità o analytics. Il diario resta sul dispositivo; solo il pasto che registri va al provider di AI che hai scelto, e le ricerche dei codici a barre a Open Food Facts.

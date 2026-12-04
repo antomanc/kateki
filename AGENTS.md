@@ -8,7 +8,7 @@ Toolchain: Gradle 9.9 with AGP 9.5 (built-in Kotlin), Kotlin 2.5, Compose BOM 20
 
 ## Scope
 
-Work on the milestone the user asked for (SPEC §7) and stop at its boundary. Milestones 0, 1 and 2 are done: estimation runs on the BYOK agent (`AgentMealEstimationEngine`), and `FakeMealEstimationEngine` remains for tests.
+Work on the milestone the user asked for (SPEC §7) and stop at its boundary. Milestones 0, 1 and 2 are done: estimation runs on the BYOK agent (`AgentMealEstimationEngine`), and `FakeMealEstimationEngine` remains for tests. v0.2 work so far: backup and restore, the offline queue, repeat and portions, the widget and launcher shortcuts (SPEC §3, §4.3).
 
 ## Modules
 
@@ -18,7 +18,7 @@ Work on the milestone the user asked for (SPEC §7) and stop at its boundary. Mi
 | `core:ai` | pure JVM | `LlmClient` adapters, `MealEstimationEngine`, `AtwaterValidator`, `ClarificationGate`, prompts | core:model |
 | `core:data` | Android lib | Room (`kateki.db`), `nutrition_core.db` asset install, API key store, Health Connect writer | core:model, core:nutrition |
 | `core:nutrition` | pure JVM | the food sources the agent grounds in: `nutrition_core.db` reader (FTS5 search, ranking) on the bundled SQLite, Open Food Facts client | core:model |
-| `app` | application | Compose UI, ViewModels, `ThemeTokens`, `ui/components/`, camera/barcode sheet, speech wrapper | everything |
+| `app` | application | Compose UI, ViewModels, `ThemeTokens`, `ui/components/`, camera/barcode sheet, speech wrapper, `MealEstimator` and its WorkManager queue, the Glance widget and launcher shortcuts | everything |
 | `eval` | pure JVM | `./gradlew :eval:run` over `eval/golden_meals.json` (SPEC §6) | core:model, core:ai, core:nutrition |
 
 The UI reaches AI only through `MealEstimationEngine` and domain models; wire DTOs, Ktor and prompt text stay inside `core:ai`.
@@ -32,11 +32,14 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 - Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style (`fontFeatureSettings = "tnum"`), so digits stay put while animating.
 - Tappable surfaces use `PressScale`.
 - Strings live in `res/values/strings.xml` (English) and `res/values-it/strings.xml` (Italian) with the same keys; a new string goes into both.
+- The widget (`app/.../widget/`) is Glance: colours still come from `ThemeTokens`, and text that needs the app's fonts is drawn to a bitmap mask and tinted (`HeroLine`). `WidgetScreenshotTest` renders it through `GlanceRemoteViews`, as a launcher does.
 - Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display), in both Washi and Sumi. Goldens are committed in `app/src/test/screenshots/`. After an intended UI change run `./gradlew recordRoborazziDebug`, look at the PNGs before calling UI work done, and mention which ones changed. Tests render with `LocalReducedMotion = true` so infinite animations stay still.
 
 ## AI and data
 
 - Meal and daily totals are computed in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`). Totals an LLM returns are ignored. Day totals are the sum of the rounded meal totals, and `remaining = target - consumed` (SPEC §5.2), so the list always adds up to the hero.
+- Diary estimates go through `MealEstimator` (submit, retry, the offline queue), which knows what is in flight; the UI does not call the engine for new meals.
+- A backup never holds API keys or the Health Connect switch. A change to its JSON bumps `BackupService.VERSION`, and restore keeps reading the older versions.
 - `MealEstimationEngine` runs at most 2 LLM turns, executes tool calls in parallel, and every HTTP call has a timeout that ends in the meal's `ERROR` state.
 - Every `MealEstimate`, from an LLM or Open Food Facts, passes `AtwaterValidator` and `ClarificationGate` before it is saved.
 - Oils, butter and dressings are separate `MealItem` rows with `is_added_fat = true`, in prompts and JSON schemas alike.
