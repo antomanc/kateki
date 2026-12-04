@@ -175,4 +175,16 @@
     <string name="split_preview">La tua porzione: %d kcal</string>
     <string name="split_invalid">La porzione non può pesare più di tutto.</string>
     <string name="split_confirm">Dividi e salva</string>
+
+    <!-- Launcher shortcuts: short labels up to 10 characters, long ones up to 25. -->
+    <string name="shortcut_write">Scrivi</string>
+    <string name="shortcut_write_long">Scrivi un pasto</string>
+    <string name="shortcut_dictate">Detta</string>
+    <string name="shortcut_dictate_long">Detta un pasto</string>
+    <string name="shortcut_camera">Fotocamera</string>
+    <string name="shortcut_camera_long">Foto o codice a barre</string>
+
+    <!-- Home screen widget, as the picker lists it. -->
+    <string name="widget_name">Oggi</string>
+    <string name="widget_description">Quanto resta oggi, la barra d\'inchiostro e i macro, a un tocco dal registrare un pasto.</string>
 </resources>

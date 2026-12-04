@@ -60,6 +60,7 @@ private data class Transient(
     val isRefining: Boolean = false,
     val toast: Toast? = null,
     val gramsDraft: GramsDraft? = null,
+    val quickLog: QuickLog? = null,
 )
 
 /** The ruler's value while it moves: shown live, saved once when the ruler settles. */
@@ -153,6 +154,7 @@ class DayViewModel(
                 expandedItemId = ui.expandedItemId,
                 isRefining = ui.isRefining,
                 toast = ui.toast,
+                quickLog = ui.quickLog,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today, initialSettings))
 
@@ -539,6 +541,15 @@ class DayViewModel(
         date.update { if (it < today) it.plusDays(1) else it }
         transient.update { it.copy(selectedMealId = null, sheet = null) }
     }
+
+    override fun onQuickLog(request: QuickLog) {
+        date.value = today
+        transient.update {
+            it.copy(sheet = null, selectedMealId = null, expandedItemId = null, isRefining = false, gramsDraft = null, quickLog = request)
+        }
+    }
+
+    override fun onQuickLogHandled() = transient.update { it.copy(quickLog = null) }
 
     override fun onOpenSettings() = transient.update { it.copy(sheet = DaySheet.Settings) }
 

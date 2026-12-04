@@ -41,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
@@ -96,6 +98,7 @@ fun InputDock(
     onRemovePhoto: () -> Unit = {},
     onOpenChange: (Boolean) -> Unit = {},
     suggestions: (@Composable () -> Unit)? = null,
+    fieldFocus: FocusRequester? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -173,6 +176,7 @@ fun InputDock(
                 modifier =
                     Modifier
                         .weight(1f)
+                        .then(if (fieldFocus != null) Modifier.focusRequester(fieldFocus) else Modifier)
                         .onFocusChanged {
                             if (it.isFocused != focused) onOpenChange(it.isFocused)
                             focused = it.isFocused

@@ -35,6 +35,7 @@ import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
 import dev.antomanc.kateki.ui.day.KeyCheck
+import dev.antomanc.kateki.ui.day.QuickLog
 import dev.antomanc.kateki.ui.day.SettingsSlots
 import dev.antomanc.kateki.ui.day.Toast
 import dev.antomanc.kateki.ui.day.ToastAction
@@ -394,4 +395,8 @@ private object NoActions : DayActions {
     override fun onHealthConnectChange(enabled: Boolean) = Unit
 
     override fun onToastTimeout(toastId: Long) = Unit
+
+    override fun onQuickLog(request: QuickLog) = Unit
+
+    override fun onQuickLogHandled() = Unit
 }

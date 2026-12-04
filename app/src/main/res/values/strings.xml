@@ -176,4 +176,16 @@
     <string name="split_preview">Your portion: %d kcal</string>
     <string name="split_invalid">The portion can’t weigh more than the batch.</string>
     <string name="split_confirm">Split and save</string>
+
+    <!-- Launcher shortcuts: short labels up to 10 characters, long ones up to 25. -->
+    <string name="shortcut_write">Write</string>
+    <string name="shortcut_write_long">Write a meal</string>
+    <string name="shortcut_dictate">Dictate</string>
+    <string name="shortcut_dictate_long">Dictate a meal</string>
+    <string name="shortcut_camera">Camera</string>
+    <string name="shortcut_camera_long">Photo or barcode</string>
+
+    <!-- Home screen widget, as the picker lists it. -->
+    <string name="widget_name">Today</string>
+    <string name="widget_description">What is left today, the ink bar and the macros, one tap from logging a meal.</string>
 </resources>

@@ -29,11 +29,14 @@ serialization = "1.13.0"
 ktor = "3.6.2"
 slf4j = "2.0.20"
 work = "2.12.0"
+glance = "1.2.0"
 camera = "1.7.0"
 mlkitBarcode = "17.3.0"
 healthConnect = "1.1.0"
 
 [libraries]
+glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+glance-appwidget-testing = { module = "androidx.glance:glance-appwidget-testing", version.ref = "glance" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

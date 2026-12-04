@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.camera.mlkit.vision)
     implementation(libs.mlkit.barcode)
     implementation(libs.work.runtime)
+    implementation(libs.glance.appwidget)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
@@ -61,5 +62,6 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.turbine)
+    testImplementation(libs.glance.appwidget.testing)
     debugImplementation(libs.compose.ui.test.manifest)
 }

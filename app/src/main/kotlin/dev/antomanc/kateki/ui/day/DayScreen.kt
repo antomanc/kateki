@@ -36,9 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -295,6 +297,29 @@ private fun BoxScope.Dock(
         val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (allowed || state.isDictating) actions.onDictate() else microphone.launch(Manifest.permission.RECORD_AUDIO)
     }
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(state.quickLog) {
+        when (state.quickLog) {
+            QuickLog.WRITE -> {
+                fieldFocus.requestFocus()
+                keyboard?.show()
+            }
+
+            QuickLog.DICTATE -> {
+                dictate()
+            }
+
+            QuickLog.CAMERA -> {
+                openCamera()
+            }
+
+            null -> {
+                return@LaunchedEffect
+            }
+        }
+        actions.onQuickLogHandled()
+    }
     InkScrim(visible = composing, onDismiss = { focusManager.clearFocus() }, dismissLabel = stringResource(R.string.sheet_close))
     InputDock(
         value = state.draft,
@@ -318,6 +343,7 @@ private fun BoxScope.Dock(
         onRemovePhoto = actions::onRemovePhoto,
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         onOpenChange = { composing = it },
+        fieldFocus = fieldFocus,
         suggestions =
             if (showUsuals && state.presets.isNotEmpty()) {
                 {

@@ -2,6 +2,7 @@ package dev.antomanc.kateki
 
 import android.app.Application
 import android.content.Context
+import androidx.glance.appwidget.updateAll
 import androidx.health.connect.client.HealthConnectClient
 import dev.antomanc.kateki.core.ai.AiSetup
 import dev.antomanc.kateki.core.ai.ConfiguredEstimationEngine
@@ -38,10 +39,15 @@ import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.estimation.WorkManagerQueueScheduler
 import dev.antomanc.kateki.platform.ContentPhotoReader
 import dev.antomanc.kateki.platform.MealPhotoStore
+import dev.antomanc.kateki.widget.TodayWidget
+import dev.antomanc.kateki.widget.publishWidgetPreview
+import dev.antomanc.kateki.widget.todayWidgetStates
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
@@ -54,7 +60,7 @@ import java.util.Locale
  * provider the user configured (SPEC §5.1); without one, meals fail with a pointer to settings.
  */
 class AppGraph(
-    context: Context,
+    private val context: Context,
     val language: Language,
     val clock: Clock = Clock.systemDefaultZone(),
 ) {
@@ -113,13 +119,23 @@ class AppGraph(
     /** Estimates for the day screen and the offline queue; one instance knows what is in flight. */
     val estimator = MealEstimator(diary, settings, engine, WorkManagerQueueScheduler(context))
 
-    /** Work for app start: meals cut off by a killed process go back in the queue. */
+    /** Today's numbers for the home screen widget, live. */
+    val widgetStates = todayWidgetStates(diary, settings, clock)
+
+    /**
+     * Work for app start: meals cut off by a killed process go back in the queue, and the
+     * widget follows every change to today.
+     */
     fun start() {
         appScope.launch { estimator.recoverInterrupted() }
+        appScope.launch { widgetStates.drop(1).collectLatest { TodayWidget().updateAll(context) } }
+        appScope.launch { publishWidgetPreview(context, versionCode(context)) }
     }
 
     companion object {
         fun languageFor(locale: Locale): Language = if (locale.language == "it") Language.IT else Language.EN
+
+        private fun versionCode(context: Context): Long = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
 
         private fun appVersion(context: Context): String =
             context.packageManager

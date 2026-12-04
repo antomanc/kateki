@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kateki ink line icon (24-unit grid, 1.4 stroke), as InkIcons draws it in Compose. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M14.5 4.5h-5L7 7.5H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-3z"
+        android:strokeWidth="1.4"
+        android:strokeColor="@color/launcher_ink"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M12 10.3a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z"
+        android:strokeWidth="1.4"
+        android:strokeColor="@color/launcher_ink"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

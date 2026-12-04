@@ -315,6 +315,24 @@ class DayViewModelTest {
         }
 
     @Test
+    fun `a shortcut brings back today with nothing open, once`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onPreviousDay()
+            viewModel.onOpenSettings()
+            viewModel.onQuickLog(QuickLog.CAMERA)
+            advanceUntilIdle()
+
+            assertThat(state.date).isEqualTo(today)
+            assertThat(state.sheet).isNull()
+            assertThat(state.quickLog).isEqualTo(QuickLog.CAMERA)
+
+            viewModel.onQuickLogHandled()
+            advanceUntilIdle()
+            assertThat(state.quickLog).isNull()
+        }
+
+    @Test
     fun `cannot navigate past today`() =
         runTest(dispatcher) {
             subscribe()

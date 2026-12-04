@@ -84,6 +84,9 @@ sealed interface DayMessage {
     ) : DayMessage
 }
 
+/** Where a launcher shortcut or the widget drops the user: typing, dictating or the camera. */
+enum class QuickLog { WRITE, DICTATE, CAMERA }
+
 /** What the toast's one button does. */
 enum class ToastAction { UNDO, OPEN_SETTINGS }
 
@@ -113,6 +116,8 @@ data class DayUiState(
     val expandedItemId: Long? = null,
     val isRefining: Boolean = false,
     val toast: Toast? = null,
+    /** A shortcut asked to start logging; the dock acts on it once and reports back. */
+    val quickLog: QuickLog? = null,
     /** False only for the placeholder state shown before the repositories first emit. */
     val isLoaded: Boolean = true,
 ) {
@@ -234,4 +239,10 @@ interface DayActions :
     fun onOpenSettings()
 
     fun onToastTimeout(toastId: Long)
+
+    /** A launcher shortcut or the widget: back to today with nothing open, then the dock takes over. */
+    fun onQuickLog(request: QuickLog)
+
+    /** The dock focused the field, started dictation or opened the camera for [DayUiState.quickLog]. */
+    fun onQuickLogHandled()
 }

@@ -1,5 +1,6 @@
 package dev.antomanc.kateki
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
@@ -16,6 +17,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.platform.ContentDocuments
+import dev.antomanc.kateki.platform.QuickLogLaunch
 import dev.antomanc.kateki.platform.SpeechDictation
 import dev.antomanc.kateki.ui.camera.CameraSheetContent
 import dev.antomanc.kateki.ui.day.AiSection
@@ -73,6 +75,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         keepSplashUntilLoaded()
+        QuickLogLaunch.publishShortcuts(this)
+        if (savedInstanceState == null) quickLog(intent)
+        addOnNewIntentListener(::quickLog)
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val dark =
@@ -118,6 +123,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** A launcher shortcut or the widget asked to start logging right away. */
+    private fun quickLog(intent: Intent) {
+        val request = QuickLogLaunch.parse(intent) ?: return
+        QuickLogLaunch.reportUsed(this, request)
+        viewModel.onQuickLog(request)
     }
 
     /**
