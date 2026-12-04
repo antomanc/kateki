@@ -1,4 +1,4 @@
-package dev.antomanc.kateki.core.data.off
+package dev.antomanc.kateki.core.nutrition.off
 
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.DietClass

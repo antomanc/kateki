@@ -9,8 +9,6 @@ import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
-import dev.antomanc.kateki.core.data.off.BrandedProduct
-import dev.antomanc.kateki.core.data.off.ProductLookup
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
@@ -27,6 +25,8 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
+import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.DictationProblem

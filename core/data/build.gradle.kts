@@ -21,12 +21,10 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
     implementation(libs.datastore.preferences)
-    implementation(libs.ktor.client.core)
     api(libs.health.connect)
     ksp(libs.room.compiler)
 
     testImplementation(libs.turbine)
-    testImplementation(libs.ktor.client.mock)
     // Real android.database exceptions: Room reads their messages to resolve upsert conflicts,
     // and the android.jar stubs drop them.
     testImplementation(libs.robolectric)

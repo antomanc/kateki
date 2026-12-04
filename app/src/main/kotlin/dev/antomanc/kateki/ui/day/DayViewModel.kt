@@ -10,9 +10,6 @@ import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
-import dev.antomanc.kateki.core.data.off.BarcodeLookup
-import dev.antomanc.kateki.core.data.off.BrandedProduct
-import dev.antomanc.kateki.core.data.off.ProductLookup
 import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
@@ -25,6 +22,9 @@ import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
+import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
+import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.MealPhotos
