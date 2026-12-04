@@ -72,6 +72,8 @@ data class DayUiState(
     val expandedItemId: Long? = null,
     val isRefining: Boolean = false,
     val toast: Toast? = null,
+    /** False only for the placeholder state shown before the repositories first emit. */
+    val isLoaded: Boolean = true,
 ) {
     val isToday: Boolean get() = date == today
 
@@ -93,6 +95,7 @@ data class DayUiState(
             summary = DaySummary(RoundedNutrients.ZERO, settings.targets, settings.targets.kcal),
             presets = persistentListOf(),
             settings = settings,
+            isLoaded = false,
         )
     }
 }

@@ -74,6 +74,8 @@ fun DayScreen(
         }
     }
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
+        // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
+        if (!state.isLoaded) return@Box
         if (wide) WideDay(state, actions) else CompactDay(state, actions)
     }
 }

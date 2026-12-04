@@ -11,14 +11,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlin.math.roundToInt
 
 /**
  * A number whose digits roll vertically to their new value on a critically damped spring.
@@ -32,7 +38,20 @@ fun OdometerNumber(
     modifier: Modifier = Modifier,
 ) {
     val text = rememberFormats().integer(value)
-    Row(modifier.clearAndSetSemantics { contentDescription = text }) {
+    // AnimatedContent stops reporting its child's baseline after a transition, so a sibling aligned
+    // with alignByBaseline() would jump. Publish the baseline of the digits ourselves.
+    val measurer = rememberTextMeasurer()
+    val baseline = remember(style, measurer) { measurer.measure("0", style).firstBaseline.roundToInt() }
+    Row(
+        modifier
+            .clearAndSetSemantics { contentDescription = text }
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height, mapOf(FirstBaseline to baseline, LastBaseline to baseline)) {
+                    placeable.place(0, 0)
+                }
+            },
+    ) {
         text.forEachIndexed { index, char ->
             // Key by position from the right, so units stay units when the number grows.
             key(text.length - index) {

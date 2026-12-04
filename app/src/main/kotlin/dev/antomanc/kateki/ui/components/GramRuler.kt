@@ -44,6 +44,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -125,7 +126,12 @@ fun GramRuler(
             }.focusable()
             .draggable(
                 orientation = Orientation.Horizontal,
-                state = rememberDraggableState { delta -> scope.launch { value.snapTo(value.value - delta / spacingPx) } },
+                // UNDISPATCHED keeps every drag step in order and finished before onDragStopped runs;
+                // a late snapTo would otherwise cancel the settle animation and leave 213 g instead of 210 g.
+                state =
+                    rememberDraggableState { delta ->
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { value.snapTo(value.value - delta / spacingPx) }
+                    },
                 onDragStarted = { value.stop() },
                 onDragStopped = { velocity ->
                     if (abs(velocity) > FLING_THRESHOLD) {

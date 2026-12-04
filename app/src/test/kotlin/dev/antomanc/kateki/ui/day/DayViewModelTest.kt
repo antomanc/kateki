@@ -114,6 +114,16 @@ class DayViewModelTest {
         }
 
     @Test
+    fun `placeholder state is replaced by loaded data`() =
+        runTest(dispatcher) {
+            assertThat(state.isLoaded).isFalse()
+            subscribe()
+            advanceUntilIdle()
+            assertThat(state.isLoaded).isTrue()
+            assertThat(state.presets).hasSize(1)
+        }
+
+    @Test
     fun `blank draft is not submitted`() =
         runTest(dispatcher) {
             subscribe()
