@@ -3,12 +3,13 @@ name: Kateki
 description: A nutrition notebook in ink on paper. One numeral, one bar, a quiet list.
 colors:
   washi-paper: "#F6F3EC"
-  washi-raised: "#FBF9F4"
+  washi-sheet: "#FFFFFF"
+  washi-field: "#EFECE4"
   washi-ink: "#1C1B18"
   washi-ink-muted: "#6E695F"
   washi-stone: "#7A756B"
   washi-fill: "#E8E2D5"
-  washi-hairline: "rgba(28,27,24,.08)"
+  washi-hairline: "rgba(28,27,24,.09)"
   washi-rule: "rgba(28,27,24,.15)"
   washi-track: "rgba(28,27,24,.10)"
   washi-accent: "#A4452C"
@@ -16,7 +17,8 @@ colors:
   washi-carbs: "#8C6A1F"
   washi-fat: "#9C4A34"
   sumi-charcoal: "#141311"
-  sumi-raised: "#1E1C19"
+  sumi-sheet: "#1E1C19"
+  sumi-field: "#1E1C19"
   sumi-ink: "#EFECE6"
   sumi-ink-muted: "#9C968B"
   sumi-fill: "#2C2925"
@@ -78,31 +80,30 @@ typography:
     lineHeight: 1.17
     fontFeature: "tnum"
   input:
-    fontFamily: "Zen Kaku Gothic New, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 400
   body:
-    fontFamily: "Zen Kaku Gothic New, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "14.5px"
     fontWeight: 400
     lineHeight: 1.3
   small:
-    fontFamily: "Zen Kaku Gothic New, system-ui, sans-serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.35
   label:
-    fontFamily: "Zen Kaku Gothic New, system-ui, sans-serif"
-    fontSize: "12px"
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "11.5px"
     fontWeight: 400
     lineHeight: 1.3
-    letterSpacing: "0.01em"
     fontFeature: "tnum"
   badge:
-    fontFamily: "Zen Kaku Gothic New, system-ui, sans-serif"
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
     fontSize: "9.5px"
     fontWeight: 500
-    letterSpacing: "0.08em"
+    letterSpacing: "0.06em"
 rounded:
   hairline: "1px"
   tick: "2px"
@@ -122,7 +123,7 @@ spacing:
   stack: "14px"
 components:
   dock:
-    backgroundColor: "{colors.washi-raised}"
+    backgroundColor: "{colors.washi-field}"
     textColor: "{colors.washi-ink}"
     rounded: "{rounded.pill}"
     height: "56px"
@@ -150,7 +151,7 @@ components:
     rounded: "{rounded.badge}"
     padding: "2px 5px 1px"
   bottom-sheet:
-    backgroundColor: "{colors.washi-raised}"
+    backgroundColor: "{colors.washi-sheet}"
     rounded: "{rounded.sheet}"
   gram-chip:
     backgroundColor: "{colors.washi-fill}"
@@ -193,7 +194,8 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 
 ### Neutral
 - **Washi Paper / Sumi Charcoal** (washi-paper, sumi-charcoal): the page ground.
-- **Raised Paper** (washi-raised, sumi-raised): dock, bottom sheet, toast in Sumi. This is the only layer above the ground.
+- **Sheet** (washi-sheet, sumi-sheet): bottom sheets and suggestion chips, the only layer above the ground.
+- **Field** (washi-field, sumi-field): the input dock and inline text fields; in Washi a shade darker than the paper, in Sumi the same as the sheet.
 - **Muted Ink** (washi-ink-muted, sumi-ink-muted): meta lines, units ("kcal rimaste"), badges, placeholders.
 - **Stone** (washi-stone): hint values inside the switch ("−5P"). Washi stone fails 4.5:1 on paper, so it is never used for small body text. Muted Ink is the small-text tone.
 - **Warm Stone Fill** (washi-fill, sumi-fill): the active segment of the switch and the selected gram chip.
@@ -209,9 +211,10 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 ## Typography
 
 **Display Font:** Newsreader (with Georgia, serif)
-**Body Font:** Zen Kaku Gothic New (with system-ui, sans-serif)
+**Body Font:** Inter (with system-ui, sans-serif)
+**Label/Mono Font:** JetBrains Mono (with ui-monospace)
 
-**Character:** A literary, optical-size serif for numbers and names, paired with a clean Japanese-designed sans for working text. The serif carries the voice and the sans stays out of the way.
+**Character:** A literary, optical-size serif for numbers and names, paired with a neutral sans for working text and a mono for small figures. The serif carries the voice; the sans and the mono stay out of the way and keep numbers aligned.
 
 ### Hierarchy
 - **Display** (300, 80px, 0.9; 64px in the 720dp pane): remaining kcal only. Optical size 72, tabular figures.
@@ -220,9 +223,9 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Title** (400, 21px, 1.25): the sheet's meal name.
 - **Row Title** (400, 17px, 1.3, text-wrap pretty): meal names in the list. Their kcal is Newsreader at 19px, right-aligned.
 - **Body** (400, 14.5px, 1.3): ingredient names and the correction field. The dock input is 16px (Input).
-- **Small** (400, 13px, 1.35): units beside numerals, macro values in the hero row, gram chips, toasts, suggestion chips.
-- **Label** (400, 12px, 0.01em, tabular): time and P·C·F meta, "948 / 2.300 kcal", units.
-- **Badge** (500, 9.5px, 0.08em, uppercase): CRUDO / COTTO and CREA / USDA / Stima. It appears only on ingredient rows inside the sheet.
+- **Small** (400, 13px, 1.35): units beside numerals, toasts, suggestion chips.
+- **Label** (mono 400, 11.5px, tabular): time and P·C·F meta, the date, "948 / 2.300 kcal", hero macro values, gram chips, ruler labels.
+- **Badge** (mono 500, 9.5px, 0.06em, uppercase): CRUDO / COTTO and CREA / USDA / Stima. It appears only on ingredient rows inside the sheet.
 
 ### Named Rules
 **The Single Numeral Rule.** Only one number on screen uses Display. Every other number steps down to Headline or the row kcal size.
@@ -255,8 +258,8 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 ## Components
 
 ### Input Dock
-- **Character:** a raised pill resting on the paper.
-- **Shape:** full pill, 56px tall, Raised Paper with the Float shadow.
+- **Character:** a floating pill resting on the paper.
+- **Shape:** full pill, 56px tall, Field colour with the Float shadow.
 - **Contents:** "Cosa hai mangiato?" placeholder, then mic and camera (44px touch targets).
 - **Send:** when the field has text, a 42px ink circle grows in with the critically damped curve and replaces mic and camera. It never bounces.
 - **On focus:** at 360dp, "Abituali" suggestion chips appear above the dock.
@@ -274,7 +277,7 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Macros:** three equal columns, "P 31/140" in Label size. Each has a 2px track underline filled in its pigment.
 
 ### Bottom Sheet (Meal Detail)
-- **Shape:** 22px top corners, Raised Paper, drag handle, 1px top rule. Dragging down more than 90px closes it.
+- **Shape:** 22px top corners, Sheet colour, drag handle, 1px top rule. Dragging down more than 90px closes it.
 - **Contents:** Title, time and ingredient count, the Headline total with P·C·F, then ingredient rows. Each row shows the name, badges, a gram chip and its kcal.
 - **Remove:** swipe a row left to remove it, with "Annulla" in the toast. Cooking oil is always its own row.
 - **Footer:** "Salva nei preferiti" (a star that fills in the accent) and the "Correggi a parole…" pill field.

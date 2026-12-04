@@ -1,6 +1,6 @@
 # Kateki
 
-Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Product and technical spec: `SPEC.md`. Visual system: `DESIGN.md` (Sumi & Washi), with `prototype/ui-mockup.html` as the interactive reference; SPEC §2 still describes the rejected AMOLED draft, so follow DESIGN.md where they differ. Read the SPEC sections your task touches: §4 for persistence, §5 for anything in `:core:ai`, §7 for milestone scope.
+Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Product and technical spec: `SPEC.md`. Visual system: Sumi & Washi, specified in SPEC §2 (tokens, fonts, motion, primitives, layout) and `DESIGN.md` (rules and component character), with `prototype/ui-mockup.html` as the interactive reference. Read the SPEC sections your task touches: §2 for any UI work, §4 for persistence, §5 for anything in `:core:ai`, §7 for milestone scope.
 
 Package root and application id: `dev.antomanc.kateki`, debug suffix `.debug`.
 
@@ -24,16 +24,18 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 
 ## UI
 
-- Screens follow `DESIGN.md`: tokens, type ramp, named rules and components (input dock, meal row, ink bar, clarification switch, bottom sheet, GramRuler). Material 3 supplies theming and behaviour; its visible chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`) each has a custom counterpart to use instead.
-- Colors come from `ThemeTokens`. Spacing is a multiple of 4dp. Surfaces are flat and separated by hairline borders.
-- Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style, so digits stay put while animating.
+- Screens are built from the primitives in `app/.../ui/components/` (SPEC §2.3: `PressScale`, `OdometerNumber`, `InkProgressBar`, `MacroRow`, `GramRuler`, `InputDock`) and follow `DESIGN.md`. Material 3 supplies theming and behaviour; its visible chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`) each has a custom counterpart to use instead.
+- Colors come from `ThemeTokens` (Washi light, Sumi dark; never `#000000`). Spacing is a multiple of 2dp, mostly 4dp. Nothing on the page is boxed: rows are separated by hairlines; only the dock, sheets and toasts float.
+- Fonts are bundled in `res/font/`: Newsreader for numerals and titles, Inter for UI text, JetBrains Mono for micro-labels.
+- Motion uses the shared no-bounce spring (`Spring.DampingRatioNoBouncy`, `stiffness = 450f`) or the `(0.22, 1, 0.36, 1)` easing. Never a bouncy spring or overshoot.
+- Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style (`fontFeatureSettings = "tnum"`), so digits stay put while animating.
 - Tappable surfaces use `PressScale`.
 - Strings live in `res/values/strings.xml` (English) and `res/values-it/strings.xml` (Italian) with the same keys; a new string goes into both.
-- Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display). Look at the PNGs under `build/outputs/roborazzi` before calling UI work done, and mention which ones changed.
+- Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display), in both Washi and Sumi. Look at the PNGs under `build/outputs/roborazzi` before calling UI work done, and mention which ones changed.
 
 ## AI and data
 
-- Meal and daily totals are computed in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`). Totals an LLM returns are ignored.
+- Meal and daily totals are computed in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`). Totals an LLM returns are ignored. Day totals are the sum of the rounded meal totals, and `remaining = target - consumed` (SPEC §5.2), so the list always adds up to the hero.
 - `MealEstimationEngine` runs at most 2 LLM turns, executes tool calls in parallel, and every HTTP call has a timeout that ends in the meal's `ERROR` state.
 - Every `MealEstimate`, from an LLM or Open Food Facts, passes `AtwaterValidator` and `ClarificationGate` before it is saved.
 - Oils, butter and dressings are separate `MealItem` rows with `is_added_fat = true`, in prompts and JSON schemas alike.
