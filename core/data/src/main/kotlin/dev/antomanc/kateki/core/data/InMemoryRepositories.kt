@@ -29,6 +29,17 @@ class InMemoryDiaryRepository(
         }
     }
 
+    override suspend fun updateMeal(
+        date: LocalDate,
+        mealId: Long,
+        transform: (Meal) -> Meal,
+    ) {
+        days.update { all ->
+            val meals = all[date] ?: return@update all
+            all + (date to meals.map { if (it.id == mealId) transform(it) else it }.sortedBy { it.time })
+        }
+    }
+
     override suspend fun delete(
         date: LocalDate,
         mealId: Long,

@@ -1,0 +1,67 @@
+package dev.antomanc.kateki.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.IntOffset
+import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.theme.Motion
+
+/**
+ * A number whose digits roll vertically to their new value on a critically damped spring.
+ * Uses the locale's grouping ("1.352" / "1,352") and tabular figures, so columns never jitter.
+ */
+@Composable
+fun OdometerNumber(
+    value: Int,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val text = rememberFormats().integer(value)
+    Row(modifier.clearAndSetSemantics { contentDescription = text }) {
+        text.forEachIndexed { index, char ->
+            // Key by position from the right, so units stay units when the number grows.
+            key(text.length - index) {
+                if (char.isDigit()) {
+                    Digit(char, style, color)
+                } else {
+                    Text(char.toString(), style = style, color = color)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Digit(
+    char: Char,
+    style: TextStyle,
+    color: Color,
+) {
+    AnimatedContent(
+        targetState = char,
+        transitionSpec = {
+            val up = targetState > initialState
+            val enter = slideInVertically(Motion.settle<IntOffset>()) { if (up) it else -it } + fadeIn(Motion.settle())
+            val exit = slideOutVertically(Motion.settle<IntOffset>()) { if (up) -it else it } + fadeOut(Motion.settle())
+            (enter togetherWith exit).using(SizeTransform(clip = true))
+        },
+        label = "digit",
+    ) { digit ->
+        Text(digit.toString(), style = style, color = color)
+    }
+}

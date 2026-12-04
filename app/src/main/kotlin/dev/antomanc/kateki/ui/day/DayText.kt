@@ -1,0 +1,70 @@
+package dev.antomanc.kateki.ui.day
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.ui.components.MacroLabels
+import dev.antomanc.kateki.ui.format.Formats
+import java.time.LocalDate
+
+@Composable
+fun DayMessage.text(): String =
+    when (this) {
+        is DayMessage.GramsRemembered -> stringResource(R.string.toast_grams, grams, itemName.lowercaseFirst())
+        is DayMessage.ItemRemoved -> stringResource(R.string.toast_removed, itemName.lowercaseFirst())
+        is DayMessage.ClarificationAnswered -> stringResource(R.string.toast_answer, answer.lowercaseFirst())
+        is DayMessage.PresetAdded -> stringResource(R.string.toast_preset_added, name.lowercaseFirst())
+        DayMessage.SavedAsPreset -> stringResource(R.string.toast_saved_preset)
+        DayMessage.Refined -> stringResource(R.string.toast_refined)
+    }
+
+/** Lowercases only the first letter, so "Olio EVO" reads "olio EVO" mid-sentence. */
+private fun String.lowercaseFirst() = replaceFirstChar { it.lowercaseChar() }
+
+@Composable
+fun dayTitle(
+    date: LocalDate,
+    today: LocalDate,
+    formats: Formats,
+): String =
+    when (date) {
+        today -> stringResource(R.string.day_today)
+        today.minusDays(1) -> stringResource(R.string.day_yesterday)
+        else -> formats.weekday(date)
+    }
+
+@Composable
+fun macroLabels(): MacroLabels {
+    val p = stringResource(R.string.macro_protein_letter)
+    val c = stringResource(R.string.macro_carbs_letter)
+    val f = stringResource(R.string.macro_fat_letter)
+    val names = mapOf(p to stringResource(R.string.macro_protein_name), c to stringResource(R.string.macro_carbs_name), f to stringResource(R.string.macro_fat_name))
+    val resources = LocalResources.current
+    return MacroLabels(p, c, f) { letter, eaten, target ->
+        resources.getString(R.string.macro_description, names[letter] ?: letter, eaten, target)
+    }
+}
+
+@Composable
+fun WeightState.badge(): String? =
+    when (this) {
+        WeightState.RAW -> stringResource(R.string.state_raw)
+        WeightState.COOKED -> stringResource(R.string.state_cooked)
+        WeightState.AS_SERVED -> null
+    }
+
+@Composable
+fun NutritionSource.badge(): String =
+    stringResource(
+        when (this) {
+            NutritionSource.PRESET -> R.string.source_preset
+            NutritionSource.CREA -> R.string.source_crea
+            NutritionSource.USDA -> R.string.source_usda
+            NutritionSource.CURATED -> R.string.source_curated
+            NutritionSource.OFF -> R.string.source_off
+            NutritionSource.AI_ESTIMATE -> R.string.source_estimate
+        },
+    )

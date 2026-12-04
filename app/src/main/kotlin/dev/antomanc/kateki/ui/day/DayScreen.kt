@@ -1,0 +1,330 @@
+package dev.antomanc.kateki.ui.day
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
+import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.InkSheet
+import dev.antomanc.kateki.ui.components.InkToast
+import dev.antomanc.kateki.ui.components.InputDock
+import dev.antomanc.kateki.ui.components.InputDockLabels
+import dev.antomanc.kateki.ui.components.pressScale
+import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.theme.KatekiTheme
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+
+private val CompactGutter = 22.dp
+private val WideGutter = 28.dp
+private val DockClearance = 132.dp
+private const val LEFT_PANE_WEIGHT = 0.4f
+private const val RIGHT_PANE_WEIGHT = 0.6f
+private val UndoToastDuration = 4200.milliseconds
+private val ToastDuration = 2400.milliseconds
+
+/** The day: hero, diary and dock. Splits 40/60 from the medium width class up (unfolded foldables, tablets). */
+@Composable
+fun DayScreen(
+    state: DayUiState,
+    actions: DayActions,
+    modifier: Modifier = Modifier,
+) {
+    val wide =
+        currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    state.toast?.let { toast ->
+        LaunchedEffect(toast.id) {
+            delay(if (toast.canUndo) UndoToastDuration else ToastDuration)
+            actions.onToastTimeout(toast.id)
+        }
+    }
+    Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
+        if (wide) WideDay(state, actions) else CompactDay(state, actions)
+    }
+}
+
+@Composable
+private fun CompactDay(
+    state: DayUiState,
+    actions: DayActions,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            DayHeader(state, actions, CompactGutter, Modifier.statusBarsPadding())
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
+                item(key = "hero") {
+                    Hero(
+                        summary = state.summary,
+                        meals = state.meals,
+                        selectedMealId = state.selectedMealId,
+                        wide = false,
+                        gutter = CompactGutter,
+                        onSegmentClick = actions::onMealClick,
+                    )
+                }
+                diary(state, actions)
+            }
+        }
+        Dock(state, actions, showUsuals = true)
+        Toast(state, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
+        Sheets(state, actions)
+    }
+}
+
+@Composable
+private fun WideDay(
+    state: DayUiState,
+    actions: DayActions,
+) {
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(LEFT_PANE_WEIGHT).fillMaxHeight()) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+                DayHeader(state, actions, WideGutter, Modifier.statusBarsPadding())
+                Hero(
+                    summary = state.summary,
+                    meals = state.meals,
+                    selectedMealId = state.selectedMealId,
+                    wide = true,
+                    gutter = WideGutter,
+                    onSegmentClick = actions::onMealClick,
+                )
+                if (state.presets.isNotEmpty()) {
+                    UsualsSection(state.presets, actions::onQuickAdd, Modifier.padding(horizontal = 8.dp))
+                }
+            }
+            Toast(state, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp))
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(KatekiTheme.colors.hairline))
+        Box(Modifier.weight(RIGHT_PANE_WEIGHT).fillMaxHeight()) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                DiaryTitle(state.meals.size, Modifier.padding(start = CompactGutter, end = CompactGutter, top = 18.dp, bottom = 6.dp))
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
+                    diary(state, actions)
+                }
+            }
+            Dock(state, actions, showUsuals = false)
+            Sheets(state, actions)
+        }
+    }
+}
+
+private fun LazyListScope.diary(
+    state: DayUiState,
+    actions: DayActions,
+) {
+    if (state.meals.isEmpty()) {
+        item(key = "empty") { EmptyDay(state.isToday) }
+        return
+    }
+    itemsIndexed(state.meals, key = { _, meal -> meal.id }) { index, meal ->
+        MealRow(
+            meal = meal,
+            selected = meal.id == state.selectedMealId,
+            showDivider = index > 0,
+            onClick = { actions.onMealClick(meal.id) },
+            onClarificationAnswer = { option -> actions.onClarificationAnswer(meal.id, option) },
+            modifier = Modifier.animateItem(),
+        )
+    }
+}
+
+@Composable
+private fun EmptyDay(isToday: Boolean) {
+    Text(
+        stringResource(if (isToday) R.string.empty_today else R.string.empty_day),
+        style = KatekiTheme.type.body,
+        color = KatekiTheme.colors.inkSecondary,
+        modifier = Modifier.padding(horizontal = CompactGutter, vertical = 18.dp),
+    )
+}
+
+@Composable
+private fun DiaryTitle(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    val title = stringResource(R.string.diary_title) + " · " + pluralStringResource(R.plurals.meal_count, count, count)
+    Text(
+        title,
+        style = KatekiTheme.type.sectionItalic,
+        color = KatekiTheme.colors.ink,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+@Composable
+private fun DayHeader(
+    state: DayUiState,
+    actions: DayActions,
+    gutter: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    Row(
+        modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                dayTitle(state.date, state.today, formats),
+                style = type.titleItalic,
+                color = colors.ink,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline().semantics { heading() },
+            )
+            Text(
+                formats.date(state.date, short = true),
+                style = type.label,
+                color = colors.inkSecondary,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+        HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
+        HeaderButton(InkIcons.ChevronRight, stringResource(R.string.day_next), enabled = !state.isToday, onClick = actions::onNextDay)
+        HeaderButton(InkIcons.Settings, stringResource(R.string.settings_open), onClick = actions::onOpenSettings)
+    }
+}
+
+@Composable
+private fun HeaderButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    val colors = KatekiTheme.colors
+    Box(
+        Modifier.size(44.dp).pressScale(enabled = enabled, onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (enabled) colors.inkSecondary else colors.inkSecondary.copy(alpha = DISABLED_ALPHA),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+private const val DISABLED_ALPHA = 0.35f
+
+@Composable
+private fun BoxScope.Dock(
+    state: DayUiState,
+    actions: DayActions,
+    showUsuals: Boolean,
+) {
+    InputDock(
+        value = state.draft,
+        onValueChange = actions::onDraftChange,
+        onSend = actions::onSubmit,
+        onDictate = actions::onDictate,
+        onCamera = actions::onOpenCamera,
+        labels =
+            InputDockLabels(
+                placeholder = stringResource(R.string.dock_placeholder),
+                dictate = stringResource(R.string.dock_dictate),
+                camera = stringResource(R.string.dock_camera),
+                send = stringResource(R.string.dock_send),
+            ),
+        modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
+        suggestions =
+            if (showUsuals && state.presets.isNotEmpty()) {
+                { UsualChips(state.presets, actions::onQuickAdd) }
+            } else {
+                null
+            },
+    )
+}
+
+@Composable
+private fun Toast(
+    state: DayUiState,
+    actions: DayActions,
+    modifier: Modifier = Modifier,
+) {
+    val toast = state.toast
+    InkToast(
+        message = toast?.message?.text(),
+        actionLabel = if (toast?.canUndo == true) stringResource(R.string.toast_undo) else null,
+        onAction = actions::onUndo,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun Sheets(
+    state: DayUiState,
+    actions: DayActions,
+) {
+    val dismiss = stringResource(R.string.sheet_close)
+    val meal = rememberLast(state.openMeal)
+    InkSheet(visible = state.openMeal != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
+        meal?.let {
+            MealSheetContent(
+                meal = it,
+                expandedItemId = state.expandedItemId,
+                isSaved = state.isOpenMealSaved,
+                isRefining = state.isRefining,
+                actions = actions,
+            )
+        }
+    }
+    InkSheet(visible = state.sheet == DaySheet.Settings, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
+        SettingsSheetContent(state.settings, actions)
+    }
+    InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
+        CameraSheetContent()
+    }
+}
+
+/** Keeps showing the last non-null meal while its sheet animates out. */
+@Composable
+private fun rememberLast(meal: Meal?): Meal? {
+    val holder = remember { LastMeal() }
+    if (meal != null) holder.value = meal
+    return holder.value
+}
+
+private class LastMeal {
+    var value: Meal? = null
+}
+

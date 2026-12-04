@@ -1,0 +1,153 @@
+package dev.antomanc.kateki.ui.day
+
+import androidx.compose.runtime.Immutable
+import dev.antomanc.kateki.core.model.DaySummary
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.RoundedNutrients
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import java.time.LocalDate
+
+/** Which sheet is open over the day. */
+@Immutable
+sealed interface DaySheet {
+    data class MealDetail(
+        val mealId: Long,
+    ) : DaySheet
+
+    data object Settings : DaySheet
+
+    data object Camera : DaySheet
+}
+
+/** Confirmations, resolved to localized text by the UI. */
+@Immutable
+sealed interface DayMessage {
+    data class GramsRemembered(
+        val grams: Int,
+        val itemName: String,
+    ) : DayMessage
+
+    data class ItemRemoved(
+        val itemName: String,
+    ) : DayMessage
+
+    data class ClarificationAnswered(
+        val answer: String,
+    ) : DayMessage
+
+    data class PresetAdded(
+        val name: String,
+    ) : DayMessage
+
+    data object SavedAsPreset : DayMessage
+
+    data object Refined : DayMessage
+}
+
+@Immutable
+data class Toast(
+    val id: Long,
+    val message: DayMessage,
+    val canUndo: Boolean,
+)
+
+@Immutable
+data class DayUiState(
+    val date: LocalDate,
+    val today: LocalDate,
+    val meals: ImmutableList<Meal>,
+    val summary: DaySummary,
+    val presets: ImmutableList<Preset>,
+    val settings: UserSettings,
+    val draft: String = "",
+    val isDictating: Boolean = false,
+    val selectedMealId: Long? = null,
+    val sheet: DaySheet? = null,
+    val expandedItemId: Long? = null,
+    val isRefining: Boolean = false,
+    val toast: Toast? = null,
+) {
+    val isToday: Boolean get() = date == today
+
+    val openMeal: Meal?
+        get() = (sheet as? DaySheet.MealDetail)?.let { open -> meals.firstOrNull { it.id == open.mealId } }
+
+    /** A meal counts as saved when a preset carries its name. */
+    val isOpenMealSaved: Boolean
+        get() = openMeal?.let { meal -> presets.any { it.name.equals(meal.title, ignoreCase = true) } } == true
+
+    companion object {
+        fun empty(
+            date: LocalDate,
+            settings: UserSettings,
+        ) = DayUiState(
+            date = date,
+            today = date,
+            meals = persistentListOf(),
+            summary = DaySummary(RoundedNutrients.ZERO, settings.targets, settings.targets.kcal),
+            presets = persistentListOf(),
+            settings = settings,
+        )
+    }
+}
+
+/** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
+interface DayActions {
+    fun onDraftChange(text: String)
+
+    fun onSubmit()
+
+    fun onDictate()
+
+    fun onOpenCamera()
+
+    fun onMealClick(mealId: Long)
+
+    fun onDismissSheet()
+
+    fun onClarificationAnswer(
+        mealId: Long,
+        optionIndex: Int,
+    )
+
+    fun onItemClick(itemId: Long)
+
+    fun onGramsChange(
+        itemId: Long,
+        grams: Int,
+    )
+
+    fun onGramsSettled(itemId: Long)
+
+    fun onRemoveItem(itemId: Long)
+
+    fun onUndo()
+
+    fun onSaveAsPreset()
+
+    fun onRefine(instruction: String)
+
+    fun onQuickAdd(presetId: Long)
+
+    fun onPreviousDay()
+
+    fun onNextDay()
+
+    fun onOpenSettings()
+
+    fun onThemeChange(theme: ThemePreference)
+
+    fun onDietProfileChange(profile: DietaryProfile)
+
+    fun onDietNotesChange(notes: String)
+
+    fun onTargetsChange(targets: Targets)
+
+    fun onToastTimeout(toastId: Long)
+}

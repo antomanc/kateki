@@ -32,6 +32,9 @@ class InMemoryDiaryRepositoryTest {
                 repo.upsert(today, meal(3, 10, title = "renamed"))
                 assertThat(awaitItem().single { it.id == 3L }.title).isEqualTo("renamed")
 
+                repo.updateMeal(today, 3) { it.copy(title = "edited") }
+                assertThat(awaitItem().single { it.id == 3L }.title).isEqualTo("edited")
+
                 repo.delete(today, 2)
                 assertThat(awaitItem().map { it.id }).containsExactly(3L, 1L).inOrder()
             }

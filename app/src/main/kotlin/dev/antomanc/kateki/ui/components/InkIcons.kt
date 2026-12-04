@@ -1,0 +1,74 @@
+package dev.antomanc.kateki.ui.components
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/** Thin 1.4-stroke line icons drawn for Kateki, on a 24-unit grid. */
+object InkIcons {
+    private fun icon(
+        name: String,
+        vararg paths: String,
+        strokeWidth: Float = 1.4f,
+    ): ImageVector =
+        ImageVector
+            .Builder(name, 24.dp, 24.dp, 24f, 24f)
+            .apply {
+                paths.forEach { data ->
+                    addPath(
+                        pathData = addPathNodes(data),
+                        fill = null,
+                        stroke = SolidColor(Color.Black),
+                        strokeLineWidth = strokeWidth,
+                        strokeLineCap = StrokeCap.Round,
+                        strokeLineJoin = StrokeJoin.Round,
+                    )
+                }
+            }.build()
+
+    val ChevronLeft = icon("chevron_left", "M15 18l-6-6 6-6")
+    val ChevronRight = icon("chevron_right", "M9 18l6-6-6-6")
+    val Settings =
+        icon(
+            "settings",
+            "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
+            "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1" +
+                "a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3" +
+                "a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9" +
+                "a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1" +
+                "a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+        )
+    val Mic = icon("mic", "M12 2.5a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V5.5a3 3 0 0 1 3-3z", "M19 10.5V12a7 7 0 0 1-14 0v-1.5", "M12 19v2.5")
+    val Camera =
+        icon(
+            "camera",
+            "M14.5 4.5h-5L7 7.5H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-3z",
+            "M12 10.3a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z",
+        )
+    val ArrowUp = icon("arrow_up", "M12 19V5", "M5.5 11.5L12 5l6.5 6.5", strokeWidth = 1.8f)
+    val Check = icon("check", "M20 6L9 17l-5-5", strokeWidth = 2f)
+    val Close = icon("close", "M18 6L6 18", "M6 6l12 12")
+    val Plus = icon("plus", "M12 5v14", "M5 12h14")
+    val Star = icon("star", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
+}
+
+/** The star, filled: "saved as preset". */
+val InkIcons.StarFilled: ImageVector
+    get() = starFilled
+
+private val starFilled: ImageVector =
+    ImageVector
+        .Builder("star_filled", 24.dp, 24.dp, 24f, 24f)
+        .apply {
+            addPath(
+                pathData = addPathNodes("M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"),
+                fill = SolidColor(Color.Black),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.4f,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }.build()

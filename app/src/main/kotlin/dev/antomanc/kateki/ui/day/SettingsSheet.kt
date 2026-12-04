@@ -1,0 +1,271 @@
+package dev.antomanc.kateki.ui.day
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLengthReject
+import androidx.compose.foundation.text.input.then
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.Segment
+import dev.antomanc.kateki.ui.components.SegmentedSwitch
+import dev.antomanc.kateki.ui.components.SourceBadge
+import dev.antomanc.kateki.ui.components.pressScale
+import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
+import dev.antomanc.kateki.ui.theme.KatekiTheme
+import kotlinx.collections.immutable.persistentListOf
+
+private val Gutter = 22.dp
+
+@Composable
+fun SettingsSheetContent(
+    settings: UserSettings,
+    actions: DayActions,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = Gutter).padding(bottom = 20.dp)) {
+        Text(stringResource(R.string.settings_title), style = type.title, color = colors.ink, modifier = Modifier.padding(top = 6.dp))
+
+        SectionTitle(stringResource(R.string.settings_theme))
+        SegmentedSwitch(
+            segments =
+                persistentListOf(
+                    Segment(stringResource(R.string.theme_system)),
+                    Segment(stringResource(R.string.theme_washi)),
+                    Segment(stringResource(R.string.theme_sumi)),
+                ),
+            selectedIndex = settings.theme.ordinal,
+            onSelect = { actions.onThemeChange(ThemePreference.entries[it]) },
+            showCheck = false,
+        )
+
+        SectionTitle(stringResource(R.string.settings_diet))
+        Text(stringResource(R.string.settings_diet_body), style = type.small, color = colors.inkSecondary)
+        Column(Modifier.padding(top = 6.dp).selectableGroup()) {
+            DietaryProfile.entries.forEachIndexed { index, profile ->
+                DietOption(profile, selected = settings.diet.profile == profile, showDivider = index > 0) {
+                    actions.onDietProfileChange(profile)
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.settings_diet_notes),
+            style = type.label,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+        )
+        PillField(
+            value = settings.diet.notes,
+            onValueChange = actions::onDietNotesChange,
+            placeholder = stringResource(R.string.settings_diet_notes_hint),
+        )
+
+        SectionTitle(stringResource(R.string.settings_targets))
+        TargetFields(settings.targets, actions::onTargetsChange)
+
+        LaterSection(stringResource(R.string.settings_provider), stringResource(R.string.settings_provider_body))
+        LaterSection(stringResource(R.string.settings_health), stringResource(R.string.settings_health_body))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = KatekiTheme.type.sectionItalic,
+        color = KatekiTheme.colors.ink,
+        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
+    )
+}
+
+@Composable
+private fun DietOption(
+    profile: DietaryProfile,
+    selected: Boolean,
+    showDivider: Boolean,
+    onSelect: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val label =
+        stringResource(
+            when (profile) {
+                DietaryProfile.OMNIVORE -> R.string.diet_omnivore
+                DietaryProfile.VEGETARIAN -> R.string.diet_vegetarian
+                DietaryProfile.VEGAN -> R.string.diet_vegan
+                DietaryProfile.PESCATARIAN -> R.string.diet_pescatarian
+            },
+        )
+    Column {
+        if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .semantics { this.selected = selected }
+                .pressScale(role = Role.RadioButton, onClick = onSelect),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = KatekiTheme.type.body, color = colors.ink, modifier = Modifier.weight(1f))
+            if (selected) Icon(InkIcons.Check, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun PillField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    BasicTextField(
+        state = rememberSyncedTextFieldState(value, onValueChange),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = type.body.copy(color = colors.ink),
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+        decorator = { field ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(CircleShape)
+                    .background(colors.field)
+                    .border(1.dp, colors.rule, CircleShape)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1)
+                field()
+            }
+        },
+    )
+}
+
+@Composable
+private fun TargetFields(
+    targets: Targets,
+    onChange: (Targets) -> Unit,
+) {
+    val fields =
+        listOf(
+            Triple(stringResource(R.string.target_kcal), targets.kcal) { v: Int -> targets.copy(kcal = v) },
+            Triple(stringResource(R.string.target_protein), targets.protein) { v: Int -> targets.copy(protein = v) },
+            Triple(stringResource(R.string.target_carbs), targets.carbs) { v: Int -> targets.copy(carbs = v) },
+            Triple(stringResource(R.string.target_fat), targets.fat) { v: Int -> targets.copy(fat = v) },
+        )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        fields.forEach { (label, value, update) ->
+            Column(Modifier.weight(1f)) {
+                Text(label, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, maxLines = 1)
+                Spacer(Modifier.height(6.dp))
+                NumberField(value) { onChange(update(it)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumberField(
+    value: Int,
+    onValue: (Int) -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val state =
+        rememberSyncedTextFieldState(value.toString()) { text ->
+            text.toIntOrNull()?.takeIf { it > 0 }?.let(onValue)
+        }
+    BasicTextField(
+        state = state,
+        inputTransformation = DigitsOnly,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = KatekiTheme.type.macro.copy(color = colors.ink),
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        decorator = { field ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.field)
+                    .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { field() }
+        },
+    )
+}
+
+private const val MAX_DIGITS = 5
+
+private val DigitsOnly =
+    InputTransformation.maxLengthReject(MAX_DIGITS).then {
+        if (!asCharSequence().all(Char::isDigit)) revertAllChanges()
+    }
+
+@Composable
+private fun LaterSection(
+    title: String,
+    body: String,
+) {
+    val colors = KatekiTheme.colors
+    Column(Modifier.padding(top = 24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = KatekiTheme.type.sectionItalic, color = colors.inkSecondary, modifier = Modifier.weight(1f))
+            SourceBadge(stringResource(R.string.settings_later))
+        }
+        Text(body, style = KatekiTheme.type.small, color = colors.inkSecondary, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+fun CameraSheetContent(modifier: Modifier = Modifier) {
+    val colors = KatekiTheme.colors
+    Column(modifier.navigationBarsPadding().padding(horizontal = Gutter).padding(top = 6.dp, bottom = 28.dp)) {
+        Text(stringResource(R.string.camera_title), style = KatekiTheme.type.title, color = colors.ink)
+        Text(stringResource(R.string.camera_body), style = KatekiTheme.type.body, color = colors.inkSecondary, modifier = Modifier.padding(top = 10.dp))
+    }
+}

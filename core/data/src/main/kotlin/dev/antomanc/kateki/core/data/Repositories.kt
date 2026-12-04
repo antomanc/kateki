@@ -16,6 +16,13 @@ interface DiaryRepository {
         meal: Meal,
     )
 
+    /** Atomically replaces one meal with `transform(meal)`; does nothing if the meal is gone. */
+    suspend fun updateMeal(
+        date: LocalDate,
+        mealId: Long,
+        transform: (Meal) -> Meal,
+    )
+
     suspend fun delete(
         date: LocalDate,
         mealId: Long,

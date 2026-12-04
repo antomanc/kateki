@@ -25,3 +25,9 @@ interface MealEstimationEngine {
 
 /** Language of user-facing names the engine produces. */
 enum class Language { IT, EN }
+
+/** An estimate could not be produced (network, provider, parsing). The meal moves to `ERROR`. */
+class EstimationException(
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause)

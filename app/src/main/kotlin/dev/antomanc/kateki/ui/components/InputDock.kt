@@ -1,0 +1,163 @@
+package dev.antomanc.kateki.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.Motion
+
+/** Accessibility labels for the dock's buttons and field. */
+data class InputDockLabels(
+    val placeholder: String,
+    val dictate: String,
+    val camera: String,
+    val send: String,
+)
+
+/**
+ * The floating input pill over a soft scrim. The caller places it at the bottom and applies
+ * `imePadding()` so it rides the keyboard 1:1. Mic and camera give way to a send button as
+ * soon as there is text. [suggestions] shows above the pill while the field is focused and empty.
+ */
+@Composable
+fun InputDock(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onDictate: () -> Unit,
+    onCamera: () -> Unit,
+    labels: InputDockLabels,
+    modifier: Modifier = Modifier,
+    suggestions: (@Composable () -> Unit)? = null,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val typing = value.isNotBlank()
+    var focused by remember { mutableStateOf(false) }
+    val fieldState = rememberSyncedTextFieldState(value, onValueChange)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(0f to colors.canvas.copy(alpha = 0f), 0.45f to colors.canvas.copy(alpha = 0.85f), 0.62f to colors.canvas))
+            .padding(start = 12.dp, end = 12.dp, top = 56.dp, bottom = 14.dp),
+    ) {
+        AnimatedVisibility(visible = suggestions != null && focused && !typing) {
+            Box(Modifier.padding(bottom = 10.dp)) { suggestions?.invoke() }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .shadow(8.dp, CircleShape, ambientColor = colors.shade, spotColor = colors.shade)
+                .clip(CircleShape)
+                .background(colors.field)
+                .border(1.dp, colors.rule, CircleShape)
+                .padding(start = 20.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                state = fieldState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                textStyle = type.input.copy(color = colors.ink),
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                onKeyboardAction = { if (typing) onSend() },
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics { contentDescription = labels.placeholder },
+                decorator = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text(labels.placeholder, style = type.input, color = colors.placeholder, maxLines = 1)
+                        field()
+                    }
+                },
+            )
+            AnimatedVisibility(
+                visible = !typing,
+                enter = fadeIn(Motion.settle()) + expandHorizontally(Motion.settle<IntSize>()),
+                exit = fadeOut(Motion.settle()) + shrinkHorizontally(Motion.settle<IntSize>()),
+            ) {
+                Row {
+                    DockIcon(InkIcons.Mic, labels.dictate, onDictate)
+                    DockIcon(InkIcons.Camera, labels.camera, onCamera)
+                }
+            }
+            AnimatedVisibility(
+                visible = typing,
+                enter = fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
+                exit = fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f) + shrinkHorizontally(Motion.settle<IntSize>()),
+            ) {
+                Box(
+                    Modifier
+                        .padding(start = 4.dp)
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(colors.ink)
+                        .pressScale(onClickLabel = labels.send, onClick = onSend)
+                        .semantics { contentDescription = labels.send },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.ArrowUp, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockIcon(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .pressScale(onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = KatekiTheme.colors.ink, modifier = Modifier.size(22.dp))
+    }
+}

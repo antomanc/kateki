@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An ink bar of three meal segments over a resting stroke: the day screen's signature, as a mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/launcher_ink"
+        android:pathData="M34,47h14a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-14a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="@color/launcher_ink"
+        android:pathData="M56,47h7a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-7a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#A4452C"
+        android:pathData="M69,47h5a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-5a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="@color/launcher_ink"
+        android:fillAlpha="0.18"
+        android:pathData="M33,59h43v1.5h-43z" />
+</vector>
