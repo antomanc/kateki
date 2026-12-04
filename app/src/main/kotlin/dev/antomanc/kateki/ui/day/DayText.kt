@@ -17,12 +17,13 @@ fun DayMessage.text(): String =
         is DayMessage.ItemRemoved -> stringResource(R.string.toast_removed, itemName.lowercaseFirst())
         is DayMessage.ClarificationAnswered -> stringResource(R.string.toast_answer, answer.lowercaseFirst())
         is DayMessage.PresetAdded -> stringResource(R.string.toast_preset_added, name.lowercaseFirst())
+        DayMessage.MealDeleted -> stringResource(R.string.toast_meal_deleted)
         DayMessage.SavedAsPreset -> stringResource(R.string.toast_saved_preset)
         DayMessage.Refined -> stringResource(R.string.toast_refined)
     }
 
 /** Lowercases only the first letter, so "Olio EVO" reads "olio EVO" mid-sentence. */
-private fun String.lowercaseFirst() = replaceFirstChar { it.lowercaseChar() }
+internal fun String.lowercaseFirst() = replaceFirstChar { it.lowercaseChar() }
 
 @Composable
 fun dayTitle(

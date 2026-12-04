@@ -3,6 +3,8 @@ package dev.antomanc.kateki.core.ai
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.Clarification
 import dev.antomanc.kateki.core.model.ClarificationOption
+import dev.antomanc.kateki.core.model.DietClass
+import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -40,5 +42,32 @@ class ClarificationGateTest {
     fun `drops a question with one or more than three options`() {
         assertThat(ClarificationGate.filter(clarification(100.0 to 0.0))).isNull()
         assertThat(ClarificationGate.filter(clarification(0.0 to 0.0, 200.0 to 0.0, 400.0 to 0.0, 600.0 to 0.0))).isNull()
+    }
+
+    @Test
+    fun `drops options the diet rules out before judging the spread`() {
+        val question =
+            Clarification(
+                "Butter or oil?",
+                listOf(
+                    ClarificationOption("Oil", true, listOf(item(90.0, 0.0).copy(foodKey = "oil"))),
+                    ClarificationOption("Butter", false, listOf(item(220.0, 0.0).copy(foodKey = "butter"))),
+                    ClarificationOption("None", false, listOf(item(0.0, 0.0).copy(foodKey = "none"))),
+                ),
+            )
+        val dietClass = { meal: MealItem -> if (meal.foodKey == "butter") DietClass.VEGETARIAN else DietClass.PLANT }
+
+        val vegan = ClarificationGate.filter(question, diet = DietaryProfile.VEGAN, dietClassOf = dietClass)
+        val vegetarian = ClarificationGate.filter(question, diet = DietaryProfile.VEGETARIAN, dietClassOf = dietClass)
+
+        assertThat(vegan).isNull()
+        assertThat(vegetarian?.options?.map { it.label }).containsExactly("Oil", "Butter", "None").inOrder()
+    }
+
+    @Test
+    fun `never questions a meal made only of presets`() {
+        val preset = item(300.0, 10.0).copy(source = NutritionSource.PRESET)
+
+        assertThat(ClarificationGate.filter(clarification(100.0 to 0.0, 400.0 to 0.0), mealItems = listOf(preset))).isNull()
     }
 }

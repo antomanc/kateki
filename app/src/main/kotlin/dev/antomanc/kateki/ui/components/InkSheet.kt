@@ -27,19 +27,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -47,13 +53,18 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val DismissDistance = 90.dp
+private val DismissDistance = 96.dp
+
+/** A downward fling faster than this closes the sheet wherever it is released. */
+private val DismissVelocity = 1_100.dp
 private val SheetCorner = 22.dp
 private val SheetShape = RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner)
 
@@ -77,7 +88,8 @@ private fun DrawScope.drawTopEdge(
 
 /**
  * Bottom sheet drawn in the same window as the screen (no dialog), so it can cover one pane on
- * a foldable. Drag the handle down more than 90 dp, tap the scrim, or press back to close.
+ * a foldable. To close: pull it down from anywhere (content scrolled to the top first) past
+ * 96 dp or with a quick downward fling, tap the scrim, or press back.
  */
 @Composable
 fun InkSheet(
@@ -91,14 +103,7 @@ fun InkSheet(
     val colors = KatekiTheme.colors
     BackHandler(enabled = visible, onBack = onDismiss)
     BoxWithConstraints(modifier.fillMaxSize()) {
-        AnimatedVisibility(visible, enter = fadeIn(Motion.settle()), exit = fadeOut(Motion.settle())) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(colors.scrim.copy(alpha = colors.scrim.alpha * 0.15f), colors.scrim)))
-                    .clickable(interactionSource = null, indication = null, onClickLabel = dismissLabel, onClick = onDismiss),
-            )
-        }
+        InkScrim(visible, onDismiss, dismissLabel)
         AnimatedVisibility(
             visible,
             enter = slideInVertically(Motion.settle()) { it },
@@ -106,8 +111,57 @@ fun InkSheet(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             val scope = rememberCoroutineScope()
+            val dismiss by rememberUpdatedState(onDismiss)
             val drag = remember { Animatable(0f) }
-            val dismissPx = with(LocalDensity.current) { DismissDistance.toPx() }
+            val density = LocalDensity.current
+            val dismissPx = with(density) { DismissDistance.toPx() }
+            val dismissVelocityPx = with(density) { DismissVelocity.toPx() }
+
+            // Release: close past the distance or on a downward fling, otherwise spring back.
+            // A closing sheet keeps its offset and slides out from where the finger left it.
+            suspend fun release(velocity: Float) {
+                if (drag.value > 0f && (drag.value > dismissPx || velocity > dismissVelocityPx)) {
+                    dismiss()
+                } else {
+                    drag.animateTo(0f, Motion.settle())
+                }
+            }
+
+            fun pull(delta: Float) {
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
+            }
+            val nestedScroll =
+                remember {
+                    object : NestedScrollConnection {
+                        // Pushing a pulled-down sheet back up moves the sheet before the content scrolls.
+                        override fun onPreScroll(
+                            available: Offset,
+                            source: NestedScrollSource,
+                        ): Offset {
+                            if (available.y >= 0f || drag.value <= 0f) return Offset.Zero
+                            val consumed = available.y.coerceAtLeast(-drag.value)
+                            pull(consumed)
+                            return Offset(0f, consumed)
+                        }
+
+                        // Pulling down once the content is at its top moves the sheet.
+                        override fun onPostScroll(
+                            consumed: Offset,
+                            available: Offset,
+                            source: NestedScrollSource,
+                        ): Offset {
+                            if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                            pull(available.y)
+                            return Offset(0f, available.y)
+                        }
+
+                        override suspend fun onPreFling(available: Velocity): Velocity {
+                            if (drag.value <= 0f) return Velocity.Zero
+                            release(available.y)
+                            return available
+                        }
+                    }
+                }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -124,23 +178,20 @@ fun InkSheet(
                     }
                     // Rides above the keyboard so fields at the bottom of the sheet stay visible.
                     .imePadding()
+                    .nestedScroll(nestedScroll)
+                    // Parts of the sheet that do not scroll (handle, header) drag it directly.
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta -> pull(delta) },
+                        onDragStopped = { velocity -> release(velocity) },
+                    )
                     // Taps on the sheet must not fall through to the scrim behind it.
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .draggable(
-                            orientation = Orientation.Vertical,
-                            state =
-                                rememberDraggableState { delta ->
-                                    scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
-                                },
-                            onDragStopped = {
-                                if (drag.value > dismissPx) onDismiss()
-                                drag.animateTo(0f, Motion.settle())
-                            },
-                        ).semantics {
+                        .semantics {
                             contentDescription = dismissLabel
                             onClick(dismissLabel) {
                                 onDismiss()

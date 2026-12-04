@@ -34,6 +34,7 @@
     <string name="sheet_refine_placeholder">Refine in words…</string>
     <string name="sheet_refine_send">Apply correction</string>
     <string name="item_remove">Remove</string>
+    <string name="meal_delete">Delete meal</string>
     <string name="item_grams_ruler">Grams of %1$s</string>
     <string name="state_raw">raw</string>
     <string name="state_cooked">cooked</string>
@@ -50,6 +51,7 @@
     <string name="toast_saved_preset">Saved to presets</string>
     <string name="toast_refined">Meal updated</string>
     <string name="toast_undo">Undo</string>
+    <string name="toast_meal_deleted">Meal deleted</string>
     <string name="camera_title">Photo and barcode</string>
     <string name="camera_body">Logging from a photo or a barcode arrives in Milestone 2. For now, describe the meal in words or dictate it.</string>
     <string name="settings_title">Settings</string>

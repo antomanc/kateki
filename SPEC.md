@@ -114,17 +114,21 @@ No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButto
 All v0.1 and v0.2 tables are defined from Day 1 to avoid disruptive schema churn:
 
 - `meals`: `id`, `timestamp_ms`, `date_key` (`YYYY-MM-DD`), `title`, `photo_uri`, `raw_input`, `status` (`PENDING | READY | ERROR`), `error_message`, `clarification_json`, `clarification_resolved`.
-- `meal_items`: `id`, `meal_id` (FK cascade), `name`, `food_db_id` (nullable), `grams`, `weight_state` (`RAW | COOKED | AS_SERVED`), `kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `is_added_fat`, `source` (`PRESET | CREA | USDA | CURATED | OFF | AI_ESTIMATE`).
-- `food_presets`: `id`, `alias`, `items_json`, `usage_count`, `last_used_ms`.
+- `meal_items`: `id`, `meal_id` (FK cascade), `position` (display order), `name`, `food_db_id` (nullable), `grams`, `weight_state` (`RAW | COOKED | AS_SERVED`), `kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `is_added_fat`, `source` (`PRESET | CREA | USDA | CURATED | OFF | AI_ESTIMATE`).
+- `food_presets`: `id`, `alias`, `items_json`, `usage_count`, `last_used_ms`, `photo_uri`. The usuals list is ordered by `usage_count`, then `last_used_ms`.
 - `user_food_memory`: `id`, `canonical_key`, `preferred_name`, `typical_grams`, `weight_state`, `food_db_id`, `macros_per_100g_json`, `correction_count`, `updated_ms`.
 - *(v0.2-ready)* `weight_logs`: `date_key` (PK), `weight_kg`, `timestamp_ms`.
 - *(v0.2-ready)* `daily_targets`: `date_key` (PK), `kcal`, `protein_g`, `carbs_g`, `fat_g`, `source` (`MANUAL | ADAPTIVE_TDEE`).
 
+Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every device); the exported schema lives in `core/data/schemas/`. Settings (theme, diet profile and notes, targets) live in DataStore preferences.
+
 ### 4.2 Read-Only Nutrition Core (`assets/nutrition_core.db`)
 
-- Generated reproducibly via `scripts/build_nutrition_db.py` (never manually edited binary).
+- Generated reproducibly via `uv run scripts/build_nutrition_db.py` (never manually edited binary). USDA inputs are pinned by SHA-256 (Foundation Foods 2026-04-30, SR Legacy 2018-04), so a rebuild is byte-identical; foods without energy and macros, baby food, restaurant and branded subsets are skipped.
 - Combines **CREA** (official Italian food composition tables) and **USDA Foundation / SR Legacy** into an FTS5-indexed SQLite DB (~2–4 MB).
 - CREA is thin on modern plant-based staples, so the script also merges `scripts/data/plant_based_staples.json`, a small curated file (values from USDA or verified labels, source cited per row, `source = CURATED`). It covers at least: tofu (plain, smoked, silken), tempeh, seitan, textured soy protein, soy yogurt (plain and Greek-style), plant drinks (soy, oat, almond; unsweetened and sweetened), nutritional yeast, pea and soy protein powder, hummus, peanut and almond butter, vegan pesto, and dried vs cooked legumes (chickpeas, lentils, beans) with an explicit `yield_factor` on each pair.
+- USDA rows carry no Italian name, so `scripts/data/usda_italian_names.json` adds one to the common foods (values stay USDA's). The CREA table is an optional input (`--crea file.csv`, format in the script's docstring) and is not merged yet.
+- `yield_factor` is cooked grams per raw gram, derived from the energy of a raw/cooked pair (cooking moves water, not energy), and set on both rows of the pair.
 - Schema: `foods(id, name_en, name_it, category, weight_state, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, yield_factor, diet_class, source)` + `foods_fts` virtual table (unicode61 tokenizer, diacritics removed). `diet_class` is the narrowest profile that allows the food: `PLANT` (all profiles), `VEGETARIAN` (dairy, eggs, honey), `PESCATARIAN` (fish and seafood), `OMNIVORE` (meat). The script assigns it from the source category and the curated file.
 
 ---
@@ -200,7 +204,7 @@ interface MealEstimationEngine {
 - **Zero LLM Arithmetic:** Meal totals and daily totals are computed strictly in Kotlin (`grams / 100.0 * per_100g`).
 - **Zero-Drift Rounding:** each meal's displayed total is `round(sum of its items)`; the day's consumed kcal (and each macro) is `meals.sumOf { it.totalKcalRounded }`, never the rounded sum of raw values, and `remaining = target - consumed`. What the list shows always adds up to the hero.
 - **Anti-Spam Clarification Gate:** Discard `clarification` silently if all items originate from `PRESET`/`user_food_memory`, if `options.size !in 2..3`, or if it is too small to matter: keep it only when the spread between its options is at least 120 kcal **or** at least 5 g protein (a soy vs oat drink barely moves kcal but changes protein a lot). Options that fall outside the active `diet_profile` are dropped first.
-- **Correction Learning Loop:** Every user edit via `GramRuler`, item deletion, or clarification tap updates `user_food_memory` asynchronously so personal portions converge over time.
+- **Correction Learning Loop:** Every user edit via `GramRuler`, item deletion, or clarification tap updates `user_food_memory` asynchronously so personal portions converge over time: the first correction sets `typical_grams`, the next ones average in, and from the fourth on each weighs a quarter. A deletion counts as 0 g, and only once its undo window has closed.
 
 ### 5.3 Diet Profile
 

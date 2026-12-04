@@ -4,7 +4,7 @@
 
 Sibling of [Ameki](https://github.com/antomanc/ameki) and [Tameki](https://github.com/antomanc/tameki). Local-first, bring your own AI key, no account, no paywall.
 
-**Status:** pre-alpha. Milestone 0 is built: the day screen (360dp and the 720dp two-pane layout), the meal sheet with the gram ruler, and settings, in Washi (light) and Sumi (dark), Italian and English, driven by a fake estimation engine and in-memory data. Real AI, storage and Health Connect come in later milestones (see `SPEC.md` §7).
+**Status:** pre-alpha. Milestones 0 and 1 are built: the day screen (360dp and the 720dp two-pane layout), the meal sheet with the gram ruler, and settings, in Washi (light) and Sumi (dark), Italian and English; meals, usuals, learned portions and settings persist on the device (Room, DataStore); a local FTS5 nutrition database (USDA FoodData Central plus curated plant-based staples, with Italian names) is searchable offline. Estimation still runs on a fake engine: the BYOK AI agent, camera, barcode and Health Connect come in Milestone 2 (see `SPEC.md` §7).
 
 ```sh
 ./scripts/verify.sh              # lint, unit tests, screenshot tests, debug build

@@ -26,10 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -40,8 +44,10 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.InkScrim
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.InkToast
+import dev.antomanc.kateki.ui.components.InkToastContent
 import dev.antomanc.kateki.ui.components.InputDock
 import dev.antomanc.kateki.ui.components.InputDockLabels
 import dev.antomanc.kateki.ui.components.pressScale
@@ -103,8 +109,8 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Toast(state, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
         Sheets(state, actions)
+        Toast(state, actions, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -129,7 +135,6 @@ private fun WideDay(
                     UsualsSection(state.presets, actions::onQuickAdd, Modifier.padding(horizontal = 4.dp))
                 }
             }
-            Toast(state, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp))
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(KatekiTheme.colors.hairline))
         Box(Modifier.weight(RIGHT_PANE_WEIGHT).fillMaxHeight()) {
@@ -141,6 +146,7 @@ private fun WideDay(
             }
             Dock(state, actions, showUsuals = false)
             Sheets(state, actions)
+            Toast(state, actions, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -160,6 +166,7 @@ private fun LazyListScope.diary(
             showDivider = index > 0,
             onClick = { actions.onMealClick(meal.id) },
             onClarificationAnswer = { option -> actions.onClarificationAnswer(meal.id, option) },
+            onDelete = { actions.onDeleteMeal(meal.id) },
             modifier = Modifier.animateItem(),
         )
     }
@@ -254,6 +261,10 @@ private fun BoxScope.Dock(
     actions: DayActions,
     showUsuals: Boolean,
 ) {
+    // While the composer is open the page behind it is veiled and inert; a tap closes it.
+    var composing by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    InkScrim(visible = composing, onDismiss = { focusManager.clearFocus() }, dismissLabel = stringResource(R.string.sheet_close))
     InputDock(
         value = state.draft,
         onValueChange = actions::onDraftChange,
@@ -268,15 +279,28 @@ private fun BoxScope.Dock(
                 send = stringResource(R.string.dock_send),
             ),
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
+        onOpenChange = { composing = it },
         suggestions =
             if (showUsuals && state.presets.isNotEmpty()) {
-                { UsualChips(state.presets, actions::onQuickAdd) }
+                {
+                    UsualChips(
+                        state.presets,
+                        onQuickAdd = { presetId ->
+                            actions.onQuickAdd(presetId)
+                            focusManager.clearFocus()
+                        },
+                    )
+                }
             } else {
                 null
             },
     )
 }
 
+/**
+ * Toasts live in the pane with the diary and the sheets and draw above both, so a confirmation
+ * shows where the hand is (on the ruler in an open sheet, on a swiped row), just above the dock.
+ */
 @Composable
 private fun Toast(
     state: DayUiState,
@@ -284,12 +308,15 @@ private fun Toast(
     modifier: Modifier = Modifier,
 ) {
     val toast = state.toast
-    InkToast(
-        message = toast?.message?.text(),
-        actionLabel = if (toast?.canUndo == true) stringResource(R.string.toast_undo) else null,
-        onAction = actions::onUndo,
-        modifier = modifier,
-    )
+    val content =
+        toast?.let {
+            InkToastContent(
+                key = it.id,
+                message = it.message.text(),
+                actionLabel = if (it.canUndo) stringResource(R.string.toast_undo) else null,
+            )
+        }
+    InkToast(content = content, onAction = actions::onUndo, modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp))
 }
 
 @Composable

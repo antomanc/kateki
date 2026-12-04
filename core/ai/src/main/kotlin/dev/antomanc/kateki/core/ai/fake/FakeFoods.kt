@@ -24,7 +24,7 @@ data class FakeFood(
     val isAddedFat: Boolean = false,
 )
 
-/** Mock food table for Milestone 0, plant-based first. Replaced by `nutrition_core.db` in Milestone 1. */
+/** Mock food table of the fake engine, plant-based first. The real engine (Milestone 2) grounds on `nutrition_core.db`. */
 object FakeFoods {
     private fun food(
         key: String,

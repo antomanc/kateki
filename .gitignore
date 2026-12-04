@@ -24,3 +24,4 @@ dist/
 
 # Local release signing credentials and artifacts
 /.release/
+scripts/.cache/

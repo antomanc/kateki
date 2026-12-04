@@ -33,6 +33,7 @@
     <string name="sheet_refine_placeholder">Correggi a parole…</string>
     <string name="sheet_refine_send">Applica la correzione</string>
     <string name="item_remove">Togli</string>
+    <string name="meal_delete">Elimina pasto</string>
     <string name="item_grams_ruler">Grammi di %1$s</string>
     <string name="state_raw">crudo</string>
     <string name="state_cooked">cotto</string>
@@ -49,6 +50,7 @@
     <string name="toast_saved_preset">Salvato nei preferiti</string>
     <string name="toast_refined">Pasto aggiornato</string>
     <string name="toast_undo">Annulla</string>
+    <string name="toast_meal_deleted">Pasto eliminato</string>
     <string name="camera_title">Foto e codice a barre</string>
     <string name="camera_body">La registrazione da foto o codice a barre arriva con la Milestone 2. Per ora descrivi il pasto a parole o dettalo.</string>
     <string name="settings_title">Impostazioni</string>

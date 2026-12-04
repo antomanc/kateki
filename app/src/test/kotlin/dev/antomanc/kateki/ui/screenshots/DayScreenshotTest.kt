@@ -1,8 +1,10 @@
 package dev.antomanc.kateki.ui.screenshots
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.DemoDay
@@ -66,6 +68,7 @@ class DayScreenshotTest {
         name: String,
         dark: Boolean,
         state: DayUiState,
+        openComposer: Boolean = false,
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
@@ -73,6 +76,7 @@ class DayScreenshotTest {
                 KatekiTheme(dark = dark) { DayScreen(themed, NoActions) }
             }
         }
+        if (openComposer) compose.onNode(hasSetTextAction()).performClick()
         compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
     }
 
@@ -144,6 +148,32 @@ class DayScreenshotTest {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun gramsToastWashi() =
+        capture(
+            "toast_grams_sheet_360",
+            dark = false,
+            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name), canUndo = false)),
+        )
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun gramsToast720Washi() =
+        capture(
+            "toast_grams_sheet_720",
+            dark = false,
+            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name), canUndo = false)),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun composerWashi() = capture("composer_360", dark = false, state(), openComposer = true)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun composerSumi() = capture("composer_360", dark = true, state(), openComposer = true)
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun toastSumi() = capture("toast_360", dark = true, toastState(undo = false))
 
     @Test
@@ -183,6 +213,8 @@ private object NoActions : DayActions {
     override fun onGramsSettle(itemId: Long) = Unit
 
     override fun onRemoveItem(itemId: Long) = Unit
+
+    override fun onDeleteMeal(mealId: Long) = Unit
 
     override fun onUndo() = Unit
 

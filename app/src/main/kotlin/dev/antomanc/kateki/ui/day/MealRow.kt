@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +38,7 @@ import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.ShimmerBlock
+import dev.antomanc.kateki.ui.components.SwipeToRemove
 import dev.antomanc.kateki.ui.components.photoResource
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -56,6 +58,7 @@ fun MealRow(
     showDivider: Boolean,
     onClick: () -> Unit,
     onClarificationAnswer: (Int) -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -66,16 +69,40 @@ fun MealRow(
         label = "row",
     )
     val pending = meal.status == MealStatus.PENDING
+    SwipeToRemove(
+        onRemove = onDelete,
+        removeLabel = stringResource(R.string.meal_delete),
+        surface = colors.canvas,
+        modifier =
+            modifier
+                .padding(horizontal = 12.dp)
+                .drawBehind {
+                    if (showDivider) {
+                        val inset = 10.dp.toPx()
+                        drawLine(colors.hairline, Offset(inset, 0f), Offset(size.width - inset, 0f), 1.dp.toPx())
+                    }
+                },
+        trashEndPadding = 10.dp,
+        revealInset = 6.dp,
+    ) {
+        MealRowContent(meal, pending, background, onClick, onClarificationAnswer)
+    }
+}
+
+@Composable
+private fun MealRowContent(
+    meal: Meal,
+    pending: Boolean,
+    background: Color,
+    onClick: () -> Unit,
+    onClarificationAnswer: (Int) -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
     Column(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .drawBehind {
-                if (showDivider) {
-                    val inset = 10.dp.toPx()
-                    drawLine(colors.hairline, Offset(inset, 0f), Offset(size.width - inset, 0f), 1.dp.toPx())
-                }
-            }.clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(background)
             .pressScale(enabled = !pending, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
@@ -90,6 +117,14 @@ fun MealRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(metaLine(meal, colors), style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+                if (meal.status == MealStatus.READY && meal.items.isNotEmpty()) {
+                    IngredientSummary(
+                        names = remember(meal.items) { meal.items.map { it.name.lowercaseFirst() }.toImmutableList() },
+                        style = type.small,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.width(36.dp).padding(top = 2.dp)) {

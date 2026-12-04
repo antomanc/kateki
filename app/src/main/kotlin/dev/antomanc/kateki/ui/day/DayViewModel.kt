@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
 import dev.antomanc.kateki.core.data.DiaryRepository
+import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
@@ -46,20 +48,47 @@ private data class Transient(
     val expandedItemId: Long? = null,
     val isRefining: Boolean = false,
     val toast: Toast? = null,
+    val gramsDraft: GramsDraft? = null,
 )
 
-private data class Removal(
-    val date: LocalDate,
-    val mealId: Long,
-    val index: Int,
-    val item: MealItem,
+/** The ruler's value while it moves: shown live, saved once when the ruler settles. */
+private data class GramsDraft(
+    val itemId: Long,
+    val grams: Int,
 )
+
+private fun List<Meal>.withDraft(draft: GramsDraft?): List<Meal> {
+    if (draft == null) return this
+    return map { meal ->
+        if (meal.items.none { it.id == draft.itemId }) {
+            meal
+        } else {
+            meal.copy(items = meal.items.map { if (it.id == draft.itemId) it.copy(grams = draft.grams.toDouble()) else it })
+        }
+    }
+}
+
+/** What the undo toast can still bring back. */
+private sealed interface Undoable {
+    data class ItemRemoval(
+        val date: LocalDate,
+        val mealId: Long,
+        val index: Int,
+        val item: MealItem,
+    ) : Undoable
+
+    data class MealDeletion(
+        val date: LocalDate,
+        val meal: Meal,
+    ) : Undoable
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayViewModel(
     private val diary: DiaryRepository,
     private val presets: PresetRepository,
     private val settings: SettingsRepository,
+    private val foodMemory: FoodMemoryRepository,
     private val engine: MealEstimationEngine,
     private val ids: IdSource,
     private val clock: Clock,
@@ -71,7 +100,7 @@ class DayViewModel(
     private val today: LocalDate get() = LocalDate.now(clock)
     private val date = MutableStateFlow(today)
     private val transient = MutableStateFlow(Transient())
-    private var lastRemoval: Removal? = null
+    private var pendingUndo: Undoable? = null
 
     val state: StateFlow<DayUiState> =
         combine(
@@ -80,7 +109,8 @@ class DayViewModel(
             presets.presets,
             settings.settings,
             transient,
-        ) { day, meals, presets, settings, ui ->
+        ) { day, stored, presets, settings, ui ->
+            val meals = stored.withDraft(ui.gramsDraft)
             DayUiState(
                 date = day,
                 today = today,
@@ -104,7 +134,18 @@ class DayViewModel(
         message: DayMessage,
         canUndo: Boolean = false,
     ) {
+        closeUndoWindow()
         transient.update { it.copy(toast = Toast(ids.next(), message, canUndo)) }
+    }
+
+    /**
+     * The undo toast is gone, so its change is final. A removed ingredient now teaches its
+     * portion; a deleted meal teaches nothing (it was most likely logged by mistake).
+     */
+    private fun closeUndoWindow() {
+        val undoable = pendingUndo ?: return
+        pendingUndo = null
+        if (undoable is Undoable.ItemRemoval) viewModelScope.launch { foodMemory.recordRemoval(undoable.item) }
     }
 
     private suspend fun openMeal(): Meal? {
@@ -138,7 +179,8 @@ class DayViewModel(
                 } catch (_: EstimationException) {
                     pending.copy(status = MealStatus.ERROR)
                 }
-            diary.upsert(day, result)
+            // Only if the pending meal is still there: the user may have deleted it meanwhile.
+            diary.updateMeal(day, pending.id) { result }
         }
     }
 
@@ -160,20 +202,25 @@ class DayViewModel(
         transient.update { it.copy(selectedMealId = mealId, sheet = DaySheet.MealDetail(mealId), expandedItemId = null) }
 
     override fun onDismissSheet() =
-        transient.update { it.copy(sheet = null, selectedMealId = null, expandedItemId = null, isRefining = false) }
+        transient.update {
+            it.copy(sheet = null, selectedMealId = null, expandedItemId = null, isRefining = false, gramsDraft = null)
+        }
 
     override fun onClarificationAnswer(
         mealId: Long,
         optionIndex: Int,
     ) {
         viewModelScope.launch {
-            var answer: String? = null
+            var chosen: ClarificationOption? = null
             diary.updateMeal(date.value, mealId) { meal ->
                 val option = meal.clarification?.options?.getOrNull(optionIndex) ?: return@updateMeal meal
-                answer = option.label
+                chosen = option
                 meal.copy(items = option.items, clarification = null)
             }
-            answer?.let { toast(DayMessage.ClarificationAnswered(it)) }
+            chosen?.let { option ->
+                toast(DayMessage.ClarificationAnswered(option.label))
+                option.items.forEach { foodMemory.recordPortion(it) }
+            }
         }
     }
 
@@ -184,18 +231,24 @@ class DayViewModel(
         itemId: Long,
         grams: Int,
     ) {
-        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
-        viewModelScope.launch {
-            diary.updateMeal(date.value, mealId) { meal ->
-                meal.copy(items = meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
-            }
-        }
+        if (transient.value.sheet !is DaySheet.MealDetail) return
+        transient.update { it.copy(gramsDraft = GramsDraft(itemId, grams)) }
     }
 
     override fun onGramsSettle(itemId: Long) {
+        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
+        val draft = transient.value.gramsDraft?.takeIf { it.itemId == itemId }
         viewModelScope.launch {
+            if (draft != null) {
+                diary.updateMeal(date.value, mealId) { meal ->
+                    meal.copy(items = meal.items.map { if (it.id == itemId) it.copy(grams = draft.grams.toDouble()) else it })
+                }
+                // A newer drag may have started meanwhile; only drop the draft that was saved.
+                transient.update { if (it.gramsDraft == draft) it.copy(gramsDraft = null) else it }
+            }
             val item = openMeal()?.items?.firstOrNull { it.id == itemId } ?: return@launch
             toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))
+            foodMemory.recordPortion(item)
         }
     }
 
@@ -203,30 +256,56 @@ class DayViewModel(
         val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
         val day = date.value
         viewModelScope.launch {
-            var removed: Removal? = null
+            var removed: Undoable.ItemRemoval? = null
             diary.updateMeal(day, mealId) { meal ->
                 val index = meal.items.indexOfFirst { it.id == itemId }
                 if (index < 0) return@updateMeal meal
-                removed = Removal(day, mealId, index, meal.items[index])
+                removed = Undoable.ItemRemoval(day, mealId, index, meal.items[index])
                 meal.copy(items = meal.items.filterNot { it.id == itemId })
             }
             removed?.let {
-                lastRemoval = it
                 transient.update { ui -> ui.copy(expandedItemId = ui.expandedItemId.takeUnless { id -> id == itemId }) }
                 toast(DayMessage.ItemRemoved(it.item.name), canUndo = true)
+                pendingUndo = it
             }
         }
     }
 
+    override fun onDeleteMeal(mealId: Long) {
+        val day = date.value
+        viewModelScope.launch {
+            val meal = diary.meals(day).first().firstOrNull { it.id == mealId } ?: return@launch
+            diary.delete(day, mealId)
+            transient.update { ui ->
+                val open = (ui.sheet as? DaySheet.MealDetail)?.mealId == mealId
+                ui.copy(
+                    selectedMealId = ui.selectedMealId.takeUnless { it == mealId },
+                    sheet = if (open) null else ui.sheet,
+                    expandedItemId = if (open) null else ui.expandedItemId,
+                )
+            }
+            toast(DayMessage.MealDeleted, canUndo = true)
+            pendingUndo = Undoable.MealDeletion(day, meal)
+        }
+    }
+
     override fun onUndo() {
-        val removal = lastRemoval ?: return
-        lastRemoval = null
+        val undoable = pendingUndo ?: return
+        pendingUndo = null
         transient.update { it.copy(toast = null) }
         viewModelScope.launch {
-            diary.updateMeal(removal.date, removal.mealId) { meal ->
-                val items = meal.items.toMutableList()
-                items.add(removal.index.coerceAtMost(items.size), removal.item)
-                meal.copy(items = items)
+            when (undoable) {
+                is Undoable.ItemRemoval -> {
+                    diary.updateMeal(undoable.date, undoable.mealId) { meal ->
+                        val items = meal.items.toMutableList()
+                        items.add(undoable.index.coerceAtMost(items.size), undoable.item)
+                        meal.copy(items = items)
+                    }
+                }
+
+                is Undoable.MealDeletion -> {
+                    diary.upsert(undoable.date, undoable.meal)
+                }
             }
         }
     }
@@ -274,6 +353,7 @@ class DayViewModel(
                     photo = preset.photo,
                 )
             diary.upsert(day, meal)
+            presets.recordUse(preset.id)
             transient.update { it.copy(draft = "") }
             toast(DayMessage.PresetAdded(preset.name))
         }
@@ -302,7 +382,7 @@ class DayViewModel(
 
     override fun onToastTimeout(toastId: Long) {
         transient.update { if (it.toast?.id == toastId) it.copy(toast = null) else it }
-        if (transient.value.toast == null) lastRemoval = null
+        if (transient.value.toast == null) closeUndoWindow()
     }
 
     private fun updateSettings(transform: (UserSettings) -> UserSettings) {

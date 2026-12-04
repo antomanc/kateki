@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,9 +12,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +27,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +40,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -56,7 +62,12 @@ data class InputDockLabels(
  * The floating input pill over a soft scrim. The caller places it at the bottom and applies
  * `imePadding()` so it rides the keyboard 1:1. Mic and camera give way to a send button as
  * soon as there is text. [suggestions] shows above the pill while the field is focused and empty.
+ *
+ * The composer is open while the field has focus, reported through [onOpenChange] so the caller
+ * can block the page behind it. It closes on send, on the camera, and when the keyboard goes
+ * away (back gesture), so it is never left open without a keyboard.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InputDock(
     value: String,
@@ -66,21 +77,36 @@ fun InputDock(
     onCamera: () -> Unit,
     labels: InputDockLabels,
     modifier: Modifier = Modifier,
+    onOpenChange: (Boolean) -> Unit = {},
     suggestions: (@Composable () -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val typing = value.isNotBlank()
     var focused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+    var hadKeyboard by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (hadKeyboard && !imeVisible) focusManager.clearFocus()
+        hadKeyboard = imeVisible
+    }
+    val send = {
+        onSend()
+        focusManager.clearFocus()
+    }
     val fieldState = rememberSyncedTextFieldState(value, onValueChange)
+    // The paper fade behind the pill gives way to the caller's scrim while the composer is open,
+    // so the veil reads as one surface instead of a light band at the bottom.
+    val ground by animateFloatAsState(if (focused) 0f else 1f, Motion.settle(), label = "dockGround")
     Column(
         modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
                     0f to colors.canvas.copy(alpha = 0f),
-                    0.45f to colors.canvas.copy(alpha = 0.85f),
-                    0.62f to colors.canvas,
+                    0.45f to colors.canvas.copy(alpha = 0.85f * ground),
+                    0.62f to colors.canvas.copy(alpha = ground),
                 ),
             ).padding(start = 12.dp, end = 12.dp, top = 56.dp, bottom = 14.dp),
     ) {
@@ -104,12 +130,14 @@ fun InputDock(
                 textStyle = type.input.copy(color = colors.ink),
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                onKeyboardAction = { if (typing) onSend() },
+                onKeyboardAction = { if (typing) send() },
                 modifier =
                     Modifier
                         .weight(1f)
-                        .onFocusChanged { focused = it.isFocused }
-                        .semantics { contentDescription = labels.placeholder },
+                        .onFocusChanged {
+                            if (it.isFocused != focused) onOpenChange(it.isFocused)
+                            focused = it.isFocused
+                        }.semantics { contentDescription = labels.placeholder },
                 decorator = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) Text(labels.placeholder, style = type.input, color = colors.placeholder, maxLines = 1)
@@ -124,7 +152,10 @@ fun InputDock(
             ) {
                 Row {
                     DockIcon(InkIcons.Mic, labels.dictate, onDictate)
-                    DockIcon(InkIcons.Camera, labels.camera, onCamera)
+                    DockIcon(InkIcons.Camera, labels.camera) {
+                        focusManager.clearFocus()
+                        onCamera()
+                    }
                 }
             }
             AnimatedVisibility(
@@ -140,7 +171,7 @@ fun InputDock(
                         .size(42.dp)
                         .clip(CircleShape)
                         .background(colors.ink)
-                        .pressScale(onClickLabel = labels.send, onClick = onSend)
+                        .pressScale(onClickLabel = labels.send, onClick = send)
                         .semantics { contentDescription = labels.send },
                     contentAlignment = Alignment.Center,
                 ) {
