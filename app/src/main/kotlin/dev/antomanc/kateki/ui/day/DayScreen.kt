@@ -69,6 +69,7 @@ private val ToastDuration = 2400.milliseconds
 fun DayScreen(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wide =
@@ -82,7 +83,7 @@ fun DayScreen(
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
         // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
         if (!state.isLoaded) return@Box
-        if (wide) WideDay(state, actions) else CompactDay(state, actions)
+        if (wide) WideDay(state, actions, aiSettings) else CompactDay(state, actions, aiSettings)
     }
 }
 
@@ -90,6 +91,7 @@ fun DayScreen(
 private fun CompactDay(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -109,7 +111,7 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions)
+        Sheets(state, actions, aiSettings)
         Toast(state, actions, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -118,6 +120,7 @@ private fun CompactDay(
 private fun WideDay(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(LEFT_PANE_WEIGHT).fillMaxHeight()) {
@@ -145,7 +148,7 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions)
+            Sheets(state, actions, aiSettings)
             Toast(state, actions, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -328,6 +331,7 @@ private fun Toast(
 private fun Sheets(
     state: DayUiState,
     actions: DayActions,
+    aiSettings: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
     val meal = rememberLast(state.openMeal)
@@ -344,7 +348,7 @@ private fun Sheets(
         }
     }
     InkSheet(visible = state.sheet == DaySheet.Settings, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
-        SettingsSheetContent(state.settings, actions)
+        SettingsSheetContent(state.settings, actions, aiSettings)
     }
     InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
         CameraSheetContent()

@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.ai
 
+import dev.antomanc.kateki.core.ai.llm.LlmException
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
@@ -25,6 +26,15 @@ interface MealEstimationEngine {
 
 /** Language of user-facing names the engine produces. */
 enum class Language { IT, EN }
+
+/** What a provider failure means for the user. */
+fun reasonFor(kind: LlmException.Kind): EstimationException.Reason =
+    when (kind) {
+        LlmException.Kind.AUTH -> EstimationException.Reason.AUTH
+        LlmException.Kind.RATE_LIMIT -> EstimationException.Reason.RATE_LIMIT
+        LlmException.Kind.NETWORK -> EstimationException.Reason.OFFLINE
+        LlmException.Kind.BAD_REQUEST, LlmException.Kind.SERVER, LlmException.Kind.MALFORMED -> EstimationException.Reason.PROVIDER
+    }
 
 /** An estimate could not be produced. The meal moves to `ERROR` and [reason] tells the user why. */
 class EstimationException(

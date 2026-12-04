@@ -57,6 +57,7 @@ private val Gutter = 22.dp
 fun SettingsSheetContent(
     settings: UserSettings,
     actions: DayActions,
+    aiSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -69,6 +70,9 @@ fun SettingsSheetContent(
             .padding(bottom = 20.dp),
     ) {
         Text(stringResource(R.string.settings_title), style = type.title, color = colors.ink, modifier = Modifier.padding(top = 6.dp))
+
+        // First: nothing is estimated until a provider is set, and the error toast lands here.
+        aiSection()
 
         SectionTitle(stringResource(R.string.settings_theme))
         SegmentedSwitch(
@@ -107,13 +111,12 @@ fun SettingsSheetContent(
         SectionTitle(stringResource(R.string.settings_targets))
         TargetFields(settings.targets, actions::onTargetsChange)
 
-        LaterSection(stringResource(R.string.settings_provider), stringResource(R.string.settings_provider_body))
         LaterSection(stringResource(R.string.settings_health), stringResource(R.string.settings_health_body))
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text,
         style = KatekiTheme.type.sectionItalic,
@@ -129,7 +132,6 @@ private fun DietOption(
     showDivider: Boolean,
     onSelect: () -> Unit,
 ) {
-    val colors = KatekiTheme.colors
     val label =
         stringResource(
             when (profile) {
@@ -139,6 +141,18 @@ private fun DietOption(
                 DietaryProfile.PESCATARIAN -> R.string.diet_pescatarian
             },
         )
+    ChoiceRow(label, selected, showDivider, onSelect)
+}
+
+/** One option of a single-choice list: label, a check when selected, hairlines between rows. */
+@Composable
+internal fun ChoiceRow(
+    label: String,
+    selected: Boolean,
+    showDivider: Boolean,
+    onSelect: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
     Column {
         if (showDivider) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
         Row(
@@ -156,12 +170,12 @@ private fun DietOption(
 }
 
 @Composable
-private fun PillField(
+internal fun PillField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    keyboardType: KeyboardType = KeyboardType.Text,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -170,7 +184,7 @@ private fun PillField(
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = type.body.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        keyboardOptions = keyboardOptions,
         modifier = modifier.fillMaxWidth().semantics { contentDescription = placeholder },
         decorator = { field ->
             Box(

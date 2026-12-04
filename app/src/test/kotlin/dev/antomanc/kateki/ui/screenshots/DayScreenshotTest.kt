@@ -6,8 +6,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.DemoDay
+import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
@@ -18,15 +20,20 @@ import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.day.AiSection
+import dev.antomanc.kateki.ui.day.AiSettingsActions
+import dev.antomanc.kateki.ui.day.AiSettingsState
 import dev.antomanc.kateki.ui.day.DayActions
 import dev.antomanc.kateki.ui.day.DayMessage
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
+import dev.antomanc.kateki.ui.day.KeyCheck
 import dev.antomanc.kateki.ui.day.Toast
 import dev.antomanc.kateki.ui.day.ToastAction
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Rule
 import org.junit.Test
@@ -70,11 +77,12 @@ class DayScreenshotTest {
         dark: Boolean,
         state: DayUiState,
         openComposer: Boolean = false,
+        ai: AiSettingsState = AiSettingsState(),
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
-                KatekiTheme(dark = dark) { DayScreen(themed, NoActions) }
+                KatekiTheme(dark = dark) { DayScreen(themed, NoActions, aiSettings = { AiSection(ai, NoAiActions) }) }
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
@@ -184,6 +192,54 @@ class DayScreenshotTest {
     @Test
     @Config(qualifiers = COMPACT)
     fun settingsSumi() = capture("settings_360", dark = true, state { copy(sheet = DaySheet.Settings) })
+
+    /** Claude with a saved key that checked out; the half-typed model is completed from the list. */
+    private val claudeReady =
+        AiSettingsState(
+            provider = AiProvider.ANTHROPIC,
+            model = "claude-s",
+            baseUrl = AiProvider.ANTHROPIC.defaultBaseUrl.orEmpty(),
+            hasKey = true,
+            check = KeyCheck.Valid(persistentListOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5")),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsAiWashi() = capture("settings_ai_360", dark = false, state { copy(sheet = DaySheet.Settings) }, ai = claudeReady)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsAiSumi() = capture("settings_ai_360", dark = true, state { copy(sheet = DaySheet.Settings) }, ai = claudeReady)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsAiCustomWashi() =
+        capture(
+            "settings_ai_custom_360",
+            dark = false,
+            state { copy(sheet = DaySheet.Settings) },
+            ai =
+                AiSettingsState(
+                    provider = AiProvider.CUSTOM,
+                    model = "qwen3-vl",
+                    baseUrl = "http://192.168.1.20:8080/v1",
+                    check = KeyCheck.Failed(EstimationException.Reason.OFFLINE),
+                ),
+        )
+}
+
+private object NoAiActions : AiSettingsActions {
+    override fun onProviderSelect(provider: AiProvider) = Unit
+
+    override fun onApiKeySave(key: String) = Unit
+
+    override fun onApiKeyClear() = Unit
+
+    override fun onModelChange(model: String) = Unit
+
+    override fun onBaseUrlChange(baseUrl: String) = Unit
+
+    override fun onCheck() = Unit
 }
 
 private object NoActions : DayActions {
