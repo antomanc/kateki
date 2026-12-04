@@ -30,7 +30,11 @@ class AtwaterValidatorTest {
 
         val result = AtwaterValidator.validate(listOf(estimate))
 
-        assertThat(result.items.single().per100g.kcal).isWithin(1e-9).of(165.0)
+        assertThat(
+            result.items
+                .single()
+                .per100g.kcal,
+        ).isWithin(1e-9).of(165.0)
     }
 
     @Test
