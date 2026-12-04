@@ -25,6 +25,7 @@ import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
+import dev.antomanc.kateki.core.data.photos.PhotoSweeper
 import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
 import dev.antomanc.kateki.core.data.secrets.EncryptedFileKeyStore
 import dev.antomanc.kateki.core.data.secrets.KeystoreSecretCipher
@@ -84,8 +85,8 @@ class AppGraph(
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
     private val http = llmHttpClient(OkHttp.create())
 
-    /** Barcode lookups and branded search; OFF asks apps to name themselves. */
-    val openFoodFacts = OpenFoodFacts(OpenFoodFacts.httpClient(OkHttp.create(), userAgent = "Kateki/${appVersion(context)} (Android)"))
+    /** Barcode lookups and branded search; OFF asks apps to name themselves and give a contact. */
+    val openFoodFacts = OpenFoodFacts(OpenFoodFacts.httpClient(OkHttp.create(), userAgent = offUserAgent(context)))
     private val nutrition = NutritionCore({ NutritionCoreAsset.path(context) })
     private val personal =
         object : PersonalFoods {
@@ -96,6 +97,9 @@ class AppGraph(
     private val photos = ContentPhotoReader(context.contentResolver)
     private val photoDirectory = File(context.filesDir, "meal_photos")
     val photoStore = MealPhotoStore(photoDirectory)
+
+    /** Removes photos no meal or usual uses any more, so deleted meals do not keep their space. */
+    private val photoSweeper = PhotoSweeper(database, photoDirectory, clock)
 
     /** The whole notebook as one zip, out and back in; keys stay out. */
     val backup = BackupService(database, settings, photoDirectory, appVersion(context), clock)
@@ -123,11 +127,12 @@ class AppGraph(
     val widgetStates = todayWidgetStates(diary, settings, clock)
 
     /**
-     * Work for app start: meals cut off by a killed process go back in the queue, and the
-     * widget follows every change to today.
+     * Work for app start: meals cut off by a killed process go back in the queue, unused
+     * photos are deleted, and the widget follows every change to today.
      */
     fun start() {
         appScope.launch { estimator.recoverInterrupted() }
+        appScope.launch { photoSweeper.sweep() }
         appScope.launch { widgetStates.drop(1).collectLatest { TodayWidget().updateAll(context) } }
         appScope.launch { publishWidgetPreview(context, versionCode(context)) }
     }
@@ -136,6 +141,12 @@ class AppGraph(
         fun languageFor(locale: Locale): Language = if (locale.language == "it") Language.IT else Language.EN
 
         private fun versionCode(context: Context): Long = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+
+        /** `Kateki/<version> (Android; <contact>)`, the contact only when the build was given one. */
+        private fun offUserAgent(context: Context): String {
+            val details = listOf("Android", BuildConfig.OFF_CONTACT).filter { it.isNotBlank() }.joinToString("; ")
+            return "Kateki/${appVersion(context)} ($details)"
+        }
 
         private fun appVersion(context: Context): String =
             context.packageManager

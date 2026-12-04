@@ -71,9 +71,13 @@ interface FoodMemoryDao {
     suspend fun upsert(memory: FoodMemoryEntity)
 }
 
-/** Whole-table reads and writes for backup and restore. */
+/** Whole-table reads and writes for backup, restore and photo cleanup. */
 @Dao
 interface BackupDao {
+    /** Every photo a meal or a usual points to. */
+    @Query("SELECT photo_uri FROM meals WHERE photo_uri IS NOT NULL UNION SELECT photo_uri FROM food_presets WHERE photo_uri IS NOT NULL")
+    suspend fun photoUris(): List<String>
+
     @Transaction
     @Query("SELECT * FROM meals ORDER BY timestamp_ms, id")
     suspend fun meals(): List<MealWithItems>
