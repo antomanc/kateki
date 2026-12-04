@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +75,9 @@ fun SwipeToRemove(
         modifier
             .fillMaxWidth()
             .onSizeChanged { width = it.width }
+            // The row slides out to the left of these bounds: clip it, or its trailing edge
+            // would show in the gutter beside the tint as it leaves.
+            .clipToBounds()
             .drawBehind {
                 // Only the strip the row uncovers is tinted, as a rounded pill: no hard edges
                 // against the hairlines above and below.

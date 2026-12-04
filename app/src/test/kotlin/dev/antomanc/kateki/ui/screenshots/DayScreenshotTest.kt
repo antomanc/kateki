@@ -24,6 +24,7 @@ import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
 import dev.antomanc.kateki.ui.day.Toast
+import dev.antomanc.kateki.ui.day.ToastAction
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import kotlinx.collections.immutable.toImmutableList
@@ -139,7 +140,7 @@ class DayScreenshotTest {
     private fun toastState(undo: Boolean) =
         state {
             val message = if (undo) DayMessage.ItemRemoved("Olio EVO") else DayMessage.ClarificationAnswered("Avena")
-            copy(toast = Toast(id = 1, message = message, canUndo = undo))
+            copy(toast = Toast(id = 1, message = message, action = if (undo) ToastAction.UNDO else null))
         }
 
     @Test
@@ -152,7 +153,7 @@ class DayScreenshotTest {
         capture(
             "toast_grams_sheet_360",
             dark = false,
-            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name), canUndo = false)),
+            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name))),
         )
 
     @Test
@@ -161,7 +162,7 @@ class DayScreenshotTest {
         capture(
             "toast_grams_sheet_720",
             dark = false,
-            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name), canUndo = false)),
+            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name))),
         )
 
     @Test
@@ -216,7 +217,7 @@ private object NoActions : DayActions {
 
     override fun onDeleteMeal(mealId: Long) = Unit
 
-    override fun onUndo() = Unit
+    override fun onToastAction() = Unit
 
     override fun onSaveAsPreset() = Unit
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.ui.components.MacroLabels
@@ -13,13 +14,46 @@ import java.time.LocalDate
 @Composable
 fun DayMessage.text(): String =
     when (this) {
-        is DayMessage.GramsRemembered -> stringResource(R.string.toast_grams, grams, itemName.lowercaseFirst())
-        is DayMessage.ItemRemoved -> stringResource(R.string.toast_removed, itemName.lowercaseFirst())
-        is DayMessage.ClarificationAnswered -> stringResource(R.string.toast_answer, answer.lowercaseFirst())
-        is DayMessage.PresetAdded -> stringResource(R.string.toast_preset_added, name.lowercaseFirst())
-        DayMessage.MealDeleted -> stringResource(R.string.toast_meal_deleted)
-        DayMessage.SavedAsPreset -> stringResource(R.string.toast_saved_preset)
-        DayMessage.Refined -> stringResource(R.string.toast_refined)
+        is DayMessage.GramsRemembered -> {
+            stringResource(R.string.toast_grams, grams, itemName.lowercaseFirst())
+        }
+
+        is DayMessage.ItemRemoved -> {
+            stringResource(R.string.toast_removed, itemName.lowercaseFirst())
+        }
+
+        is DayMessage.ClarificationAnswered -> {
+            stringResource(R.string.toast_answer, answer.lowercaseFirst())
+        }
+
+        is DayMessage.PresetAdded -> {
+            stringResource(R.string.toast_preset_added, name.lowercaseFirst())
+        }
+
+        DayMessage.MealDeleted -> {
+            stringResource(R.string.toast_meal_deleted)
+        }
+
+        DayMessage.SavedAsPreset -> {
+            stringResource(R.string.toast_saved_preset)
+        }
+
+        DayMessage.Refined -> {
+            stringResource(R.string.toast_refined)
+        }
+
+        is DayMessage.EstimateFailed -> {
+            stringResource(
+                when (reason) {
+                    EstimationException.Reason.NOT_CONFIGURED -> R.string.error_not_configured
+                    EstimationException.Reason.AUTH -> R.string.error_auth
+                    EstimationException.Reason.RATE_LIMIT -> R.string.error_rate_limit
+                    EstimationException.Reason.OFFLINE -> R.string.error_offline
+                    EstimationException.Reason.PROVIDER -> R.string.error_provider
+                    EstimationException.Reason.UNREADABLE -> R.string.error_unreadable
+                },
+            )
+        }
     }
 
 /** Lowercases only the first letter, so "Olio EVO" reads "olio EVO" mid-sentence. */

@@ -2,9 +2,14 @@ package dev.antomanc.kateki
 
 import android.app.Application
 import android.content.Context
+import dev.antomanc.kateki.core.ai.AiSetup
+import dev.antomanc.kateki.core.ai.ConfiguredEstimationEngine
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
-import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
+import dev.antomanc.kateki.core.ai.agent.AgentMealEstimationEngine
+import dev.antomanc.kateki.core.ai.llm.LlmClient
+import dev.antomanc.kateki.core.ai.llm.LlmClients
+import dev.antomanc.kateki.core.ai.llm.llmHttpClient
 import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
@@ -14,15 +19,27 @@ import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.data.nutrition.NutritionCore
+import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
+import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
+import dev.antomanc.kateki.core.data.secrets.EncryptedFileKeyStore
+import dev.antomanc.kateki.core.data.secrets.KeystoreSecretCipher
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.IdSource
+import dev.antomanc.kateki.core.model.PersonalFoods
+import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.TimeSeededIds
+import dev.antomanc.kateki.platform.ContentPhotoReader
+import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.Clock
 import java.util.Locale
 
 /**
  * Manual dependency graph. Meals, presets and learned portions live in Room, preferences in
- * DataStore. Estimation is still the Milestone 0 fake engine until the BYOK agent (Milestone 2).
+ * DataStore, API keys encrypted with a Keystore key. Estimation runs the agent on whichever
+ * provider the user configured (SPEC §5.1); without one, meals fail with a pointer to settings.
  */
 class AppGraph(
     context: Context,
@@ -37,7 +54,30 @@ class AppGraph(
     val settings: SettingsRepository =
         DataStoreSettingsRepository.create(File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"))
     val initialSettings = DataStoreSettingsRepository.DEFAULTS
-    val engine: MealEstimationEngine = FakeMealEstimationEngine(language, ids)
+    val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
+    private val http = llmHttpClient(OkHttp.create())
+    private val nutrition = NutritionCore({ NutritionCoreAsset.path(context) })
+    private val personal =
+        object : PersonalFoods {
+            override suspend fun memories(limit: Int): List<FoodMemory> = foodMemory.top(limit)
+
+            override suspend fun presets(): List<Preset> = presets.presets.first()
+        }
+    private val photos = ContentPhotoReader(context.contentResolver)
+
+    /** The provider adapter for a configuration; settings also use it to list models and check the key. */
+    fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)
+
+    val engine: MealEstimationEngine =
+        ConfiguredEstimationEngine(
+            setup = {
+                settings.settings
+                    .first()
+                    .ai
+                    ?.let { AiSetup(it, apiKeys.read(it.provider)) }
+            },
+            build = { setup -> AgentMealEstimationEngine(llmClient(setup), nutrition, personal, ids, language, photos) },
+        )
 
     companion object {
         fun languageFor(locale: Locale): Language = if (locale.language == "it") Language.IT else Language.EN

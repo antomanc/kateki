@@ -61,7 +61,7 @@ private val WideGutter = 24.dp
 private val DockClearance = 132.dp
 private const val LEFT_PANE_WEIGHT = 0.4f
 private const val RIGHT_PANE_WEIGHT = 0.6f
-private val UndoToastDuration = 4200.milliseconds
+private val ActionToastDuration = 4200.milliseconds
 private val ToastDuration = 2400.milliseconds
 
 /** The day: hero, diary and dock. Splits 40/60 from the medium width class up (unfolded foldables, tablets). */
@@ -75,7 +75,7 @@ fun DayScreen(
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     state.toast?.let { toast ->
         LaunchedEffect(toast.id) {
-            delay(if (toast.canUndo) UndoToastDuration else ToastDuration)
+            delay(if (toast.action != null) ActionToastDuration else ToastDuration)
             actions.onToastTimeout(toast.id)
         }
     }
@@ -313,10 +313,15 @@ private fun Toast(
             InkToastContent(
                 key = it.id,
                 message = it.message.text(),
-                actionLabel = if (it.canUndo) stringResource(R.string.toast_undo) else null,
+                actionLabel =
+                    when (it.action) {
+                        ToastAction.UNDO -> stringResource(R.string.toast_undo)
+                        ToastAction.OPEN_SETTINGS -> stringResource(R.string.toast_open_settings)
+                        null -> null
+                    },
             )
         }
-    InkToast(content = content, onAction = actions::onUndo, modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp))
+    InkToast(content = content, onAction = actions::onToastAction, modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp))
 }
 
 @Composable

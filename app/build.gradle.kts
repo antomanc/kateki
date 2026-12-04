@@ -46,6 +46,7 @@ dependencies {
     implementation(libs.compose.material3.adaptive)
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.ktor.client.okhttp)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)

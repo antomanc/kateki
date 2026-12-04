@@ -20,7 +20,7 @@
     <string name="empty_today">Ancora niente, oggi.</string>
     <string name="empty_day">Nessun pasto in questo giorno.</string>
     <string name="meal_estimating">stimo…</string>
-    <string name="meal_failed">stima non riuscita</string>
+    <string name="meal_failed">tocca per riprovare</string>
     <string name="dock_placeholder">Cosa hai mangiato?</string>
     <string name="dock_dictate">Detta</string>
     <string name="dock_camera">Fotocamera</string>
@@ -87,4 +87,11 @@
         <item quantity="one">%d ingrediente</item>
         <item quantity="other">%d ingredienti</item>
     </plurals>
+    <string name="toast_open_settings">Impostazioni</string>
+    <string name="error_not_configured">Scegli un modello AI per stimare i pasti</string>
+    <string name="error_auth">Il provider ha rifiutato la chiave</string>
+    <string name="error_rate_limit">Troppe richieste: riprova tra poco</string>
+    <string name="error_offline">Nessuna connessione: tocca il pasto per riprovare</string>
+    <string name="error_provider">Il provider non ha risposto: tocca il pasto per riprovare</string>
+    <string name="error_unreadable">Non ho trovato un pasto: prova con altre parole</string>
 </resources>
