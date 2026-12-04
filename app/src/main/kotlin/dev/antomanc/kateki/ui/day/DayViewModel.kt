@@ -2,12 +2,17 @@ package dev.antomanc.kateki.ui.day
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.antomanc.kateki.core.ai.AtwaterValidator
 import dev.antomanc.kateki.core.ai.EstimationException
+import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.data.off.BarcodeLookup
+import dev.antomanc.kateki.core.data.off.BrandedProduct
+import dev.antomanc.kateki.core.data.off.ProductLookup
 import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
@@ -43,6 +48,7 @@ import java.time.temporal.ChronoUnit
 private data class Transient(
     val draft: String = "",
     val isDictating: Boolean = false,
+    val isLookingUpProduct: Boolean = false,
     val selectedMealId: Long? = null,
     val sheet: DaySheet? = null,
     val expandedItemId: Long? = null,
@@ -93,6 +99,8 @@ class DayViewModel(
     private val ids: IdSource,
     private val clock: Clock,
     private val dictation: Dictation,
+    private val barcodes: BarcodeLookup,
+    private val language: Language,
     initialSettings: UserSettings,
 ) : ViewModel(),
     DayActions {
@@ -120,6 +128,7 @@ class DayViewModel(
                 settings = settings,
                 draft = ui.draft,
                 isDictating = ui.isDictating,
+                isLookingUpProduct = ui.isLookingUpProduct,
                 selectedMealId = ui.selectedMealId,
                 sheet = ui.sheet,
                 expandedItemId = ui.expandedItemId,
@@ -232,6 +241,46 @@ class DayViewModel(
     ): String = listOf(typed, spoken.trim()).filter { it.isNotEmpty() }.joinToString(" ")
 
     override fun onOpenCamera() = transient.update { it.copy(sheet = DaySheet.Camera) }
+
+    override fun onBarcode(code: String) {
+        val ui = transient.value
+        if (ui.sheet != DaySheet.Camera || ui.isLookingUpProduct) return
+        transient.update { it.copy(isLookingUpProduct = true) }
+        viewModelScope.launch {
+            when (val lookup = barcodes.product(code)) {
+                is ProductLookup.Found -> logProduct(lookup.product)
+                ProductLookup.NotFound -> toast(DayMessage.ProductNotFound)
+                ProductLookup.Unavailable -> toast(DayMessage.ProductLookupFailed)
+            }
+            transient.update { it.copy(isLookingUpProduct = false) }
+        }
+    }
+
+    /** Logs the product at its declared serving (100 g without one) and opens it on the ruler. */
+    private suspend fun logProduct(product: BrandedProduct) {
+        val food = product.food
+        val name = food.name(italian = language == Language.IT)
+        val item =
+            MealItem(
+                id = ids.next(),
+                foodKey = food.id,
+                name = name,
+                grams = product.servingGrams ?: DEFAULT_SERVING_GRAMS,
+                per100g = food.per100g,
+                weightState = food.weightState,
+                source = food.source,
+            )
+        val checked = AtwaterValidator.validate(listOf(item)).items.singleOrNull()
+        if (checked == null) {
+            toast(DayMessage.ProductNotFound)
+            return
+        }
+        val day = today
+        date.value = day
+        val meal = Meal(ids.next(), now(), name, listOf(checked), MealStatus.READY)
+        diary.upsert(day, meal)
+        transient.update { it.copy(sheet = DaySheet.MealDetail(meal.id), selectedMealId = meal.id, expandedItemId = checked.id) }
+    }
 
     /** A failed meal retries on tap (after the user fixed the provider or came back online); others open. */
     override fun onMealClick(mealId: Long) {
@@ -456,5 +505,6 @@ class DayViewModel(
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val MAX_NOTES = 120
+        const val DEFAULT_SERVING_GRAMS = 100.0
     }
 }

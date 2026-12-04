@@ -47,6 +47,14 @@ fun DayMessage.text(): String =
             stringResource(R.string.toast_mic_denied)
         }
 
+        DayMessage.ProductNotFound -> {
+            stringResource(R.string.toast_product_not_found)
+        }
+
+        DayMessage.ProductLookupFailed -> {
+            stringResource(R.string.toast_product_lookup_failed)
+        }
+
         is DayMessage.DictationFailed -> {
             stringResource(
                 when (problem) {

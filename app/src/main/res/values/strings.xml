@@ -126,4 +126,6 @@
     <string name="dictation_unavailable">Dictation is not available on this device</string>
     <string name="dictation_offline">Dictation needs a connection</string>
     <string name="dictation_language">Dictation is not available in this language</string>
+    <string name="toast_product_not_found">Product not on Open Food Facts: take a photo instead</string>
+    <string name="toast_product_lookup_failed">Open Food Facts didn\'t answer: try again</string>
 </resources>

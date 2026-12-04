@@ -125,4 +125,6 @@
     <string name="dictation_unavailable">La dettatura non è disponibile su questo dispositivo</string>
     <string name="dictation_offline">La dettatura richiede una connessione</string>
     <string name="dictation_language">La dettatura non è disponibile in questa lingua</string>
+    <string name="toast_product_not_found">Prodotto non presente su Open Food Facts: scatta una foto</string>
+    <string name="toast_product_lookup_failed">Open Food Facts non risponde: riprova</string>
 </resources>

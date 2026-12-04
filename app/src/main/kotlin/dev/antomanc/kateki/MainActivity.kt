@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
                     ids = graph.ids,
                     clock = graph.clock,
                     dictation = SpeechDictation(applicationContext),
+                    barcodes = graph.openFoodFacts,
+                    language = graph.language,
                     initialSettings = graph.initialSettings,
                 )
             }

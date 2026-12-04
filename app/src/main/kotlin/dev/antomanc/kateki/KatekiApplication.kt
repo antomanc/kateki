@@ -21,6 +21,7 @@ import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.nutrition.NutritionCore
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
+import dev.antomanc.kateki.core.data.off.OpenFoodFacts
 import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
 import dev.antomanc.kateki.core.data.secrets.EncryptedFileKeyStore
 import dev.antomanc.kateki.core.data.secrets.KeystoreSecretCipher
@@ -43,7 +44,7 @@ import java.util.Locale
  */
 class AppGraph(
     context: Context,
-    language: Language,
+    val language: Language,
     val clock: Clock = Clock.systemDefaultZone(),
 ) {
     private val database = KatekiDatabase.open(context)
@@ -56,6 +57,9 @@ class AppGraph(
     val initialSettings = DataStoreSettingsRepository.DEFAULTS
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
     private val http = llmHttpClient(OkHttp.create())
+
+    /** Barcode lookups and branded search; OFF asks apps to name themselves. */
+    val openFoodFacts = OpenFoodFacts(OpenFoodFacts.httpClient(OkHttp.create(), userAgent = "Kateki/${appVersion(context)} (Android)"))
     private val nutrition = NutritionCore({ NutritionCoreAsset.path(context) })
     private val personal =
         object : PersonalFoods {
@@ -76,11 +80,21 @@ class AppGraph(
                     .ai
                     ?.let { AiSetup(it, apiKeys.read(it.provider)) }
             },
-            build = { setup -> AgentMealEstimationEngine(llmClient(setup), nutrition, personal, ids, language, photos) },
+            build = { setup ->
+                AgentMealEstimationEngine(llmClient(setup), nutrition, personal, ids, language, photos, branded = openFoodFacts)
+            },
         )
 
     companion object {
         fun languageFor(locale: Locale): Language = if (locale.language == "it") Language.IT else Language.EN
+
+        private fun appVersion(context: Context): String =
+            context.packageManager
+                .getPackageInfo(
+                    context.packageName,
+                    0,
+                ).versionName
+                .orEmpty()
     }
 }
 

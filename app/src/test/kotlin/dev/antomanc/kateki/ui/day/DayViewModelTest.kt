@@ -9,8 +9,12 @@ import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.data.off.BrandedProduct
+import dev.antomanc.kateki.core.data.off.ProductLookup
+import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
@@ -73,6 +77,23 @@ class DayViewModelTest {
     private val memory = InMemoryFoodMemoryRepository()
     private val diary = InMemoryDiaryRepository()
     private lateinit var viewModel: DayViewModel
+    private val fage =
+        FoodCandidate(
+            id = "off_5201054015667",
+            nameEn = "Fage Total",
+            nameIt = "Yogurt greco Fage Total",
+            category = "Packaged",
+            weightState = WeightState.AS_SERVED,
+            per100g = Nutrients(54.0, 10.3, 3.0, 0.0),
+            yieldFactor = null,
+            dietClass = DietClass.VEGETARIAN,
+            source = NutritionSource.OFF,
+        )
+    private val products =
+        mapOf(
+            "5201054015667" to ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)),
+            "80177173" to ProductLookup.Unavailable,
+        )
 
     /** Speech the test feeds in; stopping completes it like a pause would. */
     private val dictation =
@@ -122,6 +143,8 @@ class DayViewModelTest {
                 ids = ids,
                 clock = clock,
                 dictation = dictation,
+                barcodes = { code -> products[code] ?: ProductLookup.NotFound },
+                language = Language.IT,
                 initialSettings = settings,
             )
     }
@@ -536,5 +559,46 @@ class DayViewModelTest {
             assertThat(meal.status).isEqualTo(MealStatus.READY)
             assertThat(meal.items).isNotEmpty()
             assertThat(state.sheet).isNull()
+        }
+
+    @Test
+    fun `a scanned product is logged at its serving and opens on the ruler`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onBarcode("5201054015667")
+            advanceUntilIdle()
+            assertThat(state.meals).isEmpty()
+
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("5201054015667")
+            advanceUntilIdle()
+
+            val meal = state.meals.single()
+            assertThat(meal.title).isEqualTo("Yogurt greco Fage Total")
+            assertThat(meal.status).isEqualTo(MealStatus.READY)
+            val item = meal.items.single()
+            assertThat(item.grams).isEqualTo(170.0)
+            assertThat(item.source).isEqualTo(NutritionSource.OFF)
+            assertThat(state.sheet).isEqualTo(DaySheet.MealDetail(meal.id))
+            assertThat(state.expandedItemId).isEqualTo(item.id)
+            assertThat(meal.totalKcalRounded).isEqualTo(92)
+        }
+
+    @Test
+    fun `an unknown or unreachable product keeps the camera open and says so`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("0000000000000")
+            advanceUntilIdle()
+            assertThat(state.toast?.message).isEqualTo(DayMessage.ProductNotFound)
+
+            viewModel.onBarcode("80177173")
+            advanceUntilIdle()
+            assertThat(state.toast?.message).isEqualTo(DayMessage.ProductLookupFailed)
+            assertThat(state.sheet).isEqualTo(DaySheet.Camera)
+            assertThat(state.isLookingUpProduct).isFalse()
+            assertThat(state.meals).isEmpty()
         }
 }

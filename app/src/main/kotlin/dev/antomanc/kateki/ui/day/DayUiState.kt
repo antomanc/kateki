@@ -59,6 +59,11 @@ sealed interface DayMessage {
 
     data object MicrophoneDenied : DayMessage
 
+    /** The barcode is not on Open Food Facts, or its entry lacks nutrition facts. */
+    data object ProductNotFound : DayMessage
+
+    data object ProductLookupFailed : DayMessage
+
     /** A meal or a correction could not be estimated, and why. */
     data class EstimateFailed(
         val reason: EstimationException.Reason,
@@ -85,6 +90,8 @@ data class DayUiState(
     val settings: UserSettings,
     val draft: String = "",
     val isDictating: Boolean = false,
+    /** A scanned barcode is being looked up; the camera shows it and ignores further codes. */
+    val isLookingUpProduct: Boolean = false,
     val selectedMealId: Long? = null,
     val sheet: DaySheet? = null,
     val expandedItemId: Long? = null,
@@ -131,6 +138,9 @@ interface DayActions {
     fun onDictationDenied()
 
     fun onOpenCamera()
+
+    /** The camera read a barcode: look the product up and log it at its declared serving. */
+    fun onBarcode(code: String)
 
     fun onMealClick(mealId: Long)
 

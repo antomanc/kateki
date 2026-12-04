@@ -263,6 +263,8 @@ private object NoActions : DayActions {
 
     override fun onOpenCamera() = Unit
 
+    override fun onBarcode(code: String) = Unit
+
     override fun onMealClick(mealId: Long) = Unit
 
     override fun onDismissSheet() = Unit

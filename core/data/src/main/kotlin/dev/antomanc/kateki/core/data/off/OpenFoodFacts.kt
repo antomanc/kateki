@@ -34,6 +34,11 @@ data class BrandedProduct(
     val servingGrams: Double?,
 )
 
+/** One packaged product by its barcode (SPEC §5.1 fast path: no model call). */
+fun interface BarcodeLookup {
+    suspend fun product(barcode: String): ProductLookup
+}
+
 sealed interface ProductLookup {
     data class Found(
         val product: BrandedProduct,
@@ -55,8 +60,9 @@ class OpenFoodFacts(
     private val http: HttpClient,
     private val productHost: String = PRODUCT_HOST,
     private val searchHost: String = SEARCH_HOST,
-) : BrandedFoodSearch {
-    suspend fun product(barcode: String): ProductLookup {
+) : BrandedFoodSearch,
+    BarcodeLookup {
+    override suspend fun product(barcode: String): ProductLookup {
         val code = barcode.filter(Char::isDigit)
         if (code.length !in BARCODE_LENGTHS) return ProductLookup.NotFound
         val body = get("$productHost/api/v2/product/$code", "fields" to PRODUCT_FIELDS) ?: return ProductLookup.Unavailable
@@ -112,7 +118,7 @@ class OpenFoodFacts(
         return BrandedProduct(
             food =
                 FoodCandidate(
-                    id = code,
+                    id = "off_$code",
                     nameEn = withBrand(name, brand),
                     nameIt = json.string("product_name_it")?.let { withBrand(it, brand) },
                     category = "Packaged",
