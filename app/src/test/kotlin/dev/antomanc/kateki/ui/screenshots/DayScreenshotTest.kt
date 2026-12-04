@@ -144,6 +144,24 @@ class DayScreenshotTest {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun gramsToastWashi() =
+        capture(
+            "toast_grams_sheet_360",
+            dark = false,
+            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name), canUndo = false)),
+        )
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun gramsToast720Washi() =
+        capture(
+            "toast_grams_sheet_720",
+            dark = false,
+            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name), canUndo = false)),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun toastSumi() = capture("toast_360", dark = true, toastState(undo = false))
 
     @Test

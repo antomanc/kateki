@@ -104,8 +104,8 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Toast(state, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp))
         Sheets(state, actions)
+        Toast(state, actions, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -130,7 +130,6 @@ private fun WideDay(
                     UsualsSection(state.presets, actions::onQuickAdd, Modifier.padding(horizontal = 4.dp))
                 }
             }
-            Toast(state, actions, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp))
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(KatekiTheme.colors.hairline))
         Box(Modifier.weight(RIGHT_PANE_WEIGHT).fillMaxHeight()) {
@@ -142,6 +141,7 @@ private fun WideDay(
             }
             Dock(state, actions, showUsuals = false)
             Sheets(state, actions)
+            Toast(state, actions, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -279,6 +279,10 @@ private fun BoxScope.Dock(
     )
 }
 
+/**
+ * Toasts live in the pane with the diary and the sheets and draw above both, so a confirmation
+ * shows where the hand is (on the ruler in an open sheet, on a swiped row), just above the dock.
+ */
 @Composable
 private fun Toast(
     state: DayUiState,
@@ -294,7 +298,7 @@ private fun Toast(
                 actionLabel = if (it.canUndo) stringResource(R.string.toast_undo) else null,
             )
         }
-    InkToast(content = content, onAction = actions::onUndo, modifier = modifier)
+    InkToast(content = content, onAction = actions::onUndo, modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp))
 }
 
 @Composable

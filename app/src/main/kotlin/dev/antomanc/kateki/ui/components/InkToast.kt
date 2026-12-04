@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -77,6 +78,7 @@ fun InkToast(
                 .border(1.dp, colors.rule, ToastShape)
                 .animateContentSize(Motion.settle())
                 .semantics { liveRegion = LiveRegionMode.Polite },
+            contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
                 targetState = shown,
@@ -92,6 +94,9 @@ fun InkToast(
                         toast.message,
                         style = type.small,
                         color = colors.ink,
+                        // Alone, a wrapped message stays centred in the pill; next to an action it
+                        // reads left to right into it.
+                        textAlign = if (toast.actionLabel == null) TextAlign.Center else TextAlign.Start,
                         modifier = Modifier.weight(1f, fill = false).padding(vertical = 11.dp),
                     )
                     if (toast.actionLabel != null) {
