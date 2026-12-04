@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.data.health
 
+import dev.antomanc.kateki.core.data.DatedMeal
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.Meal
@@ -68,6 +69,8 @@ class MirroredDiaryRepository(
         diary.delete(date, mealId)
         mirror(date, mealId)
     }
+
+    override suspend fun withStatus(status: MealStatus): List<DatedMeal> = diary.withStatus(status)
 
     private fun mirror(
         date: LocalDate,

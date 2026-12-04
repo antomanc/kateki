@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.data
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
@@ -49,6 +50,11 @@ class InMemoryDiaryRepository(
     ) {
         days.update { all -> all + (date to all[date].orEmpty().filterNot { it.id == mealId }) }
     }
+
+    override suspend fun withStatus(status: MealStatus): List<DatedMeal> =
+        days.value
+            .toSortedMap()
+            .flatMap { (date, meals) -> meals.filter { it.status == status }.map { DatedMeal(date, it) } }
 }
 
 class InMemoryPresetRepository(

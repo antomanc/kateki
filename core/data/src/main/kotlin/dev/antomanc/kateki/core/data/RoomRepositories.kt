@@ -9,6 +9,7 @@ import dev.antomanc.kateki.core.data.db.toModel
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,9 @@ class RoomDiaryRepository(
         date: LocalDate,
         mealId: Long,
     ) = dao.delete(mealId)
+
+    override suspend fun withStatus(status: MealStatus): List<DatedMeal> =
+        dao.withStatus(status).map { DatedMeal(LocalDate.parse(it.meal.dateKey), it.toModel(clock.zone)) }
 
     private suspend fun write(block: suspend () -> Unit) =
         database.useWriterConnection { connection -> connection.immediateTransaction { block() } }

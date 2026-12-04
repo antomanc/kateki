@@ -25,6 +25,8 @@ import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
+import dev.antomanc.kateki.estimation.EstimateOutcome
+import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.MealPhotos
@@ -98,6 +100,7 @@ class DayViewModel(
     private val settings: SettingsRepository,
     private val foodMemory: FoodMemoryRepository,
     private val engine: MealEstimationEngine,
+    private val estimator: MealEstimator,
     private val ids: IdSource,
     private val clock: Clock,
     private val dictation: Dictation,
@@ -179,35 +182,16 @@ class DayViewModel(
         date.value = day
         val input = MealInput(text, photoUri = photo)
         val pending = Meal(ids.next(), now(), text, emptyList(), MealStatus.PENDING, photo = photo, input = input)
-        viewModelScope.launch {
-            diary.upsert(day, pending)
-            estimate(day, pending, input)
-        }
+        viewModelScope.launch { report(estimator.submit(day, pending)) }
     }
 
-    /** Fills a pending meal from the engine; on failure the meal turns ERROR and the toast says why. */
-    private suspend fun estimate(
-        day: LocalDate,
-        pending: Meal,
-        input: MealInput,
-    ) {
-        val diet = settings.settings.first().diet
-        val result =
-            try {
-                val estimate = engine.estimate(input, diet)
-                pending.copy(
-                    title = estimate.title,
-                    items = estimate.items,
-                    status = MealStatus.READY,
-                    photo = estimate.photo ?: pending.photo,
-                    clarification = estimate.clarification,
-                )
-            } catch (e: EstimationException) {
-                failed(e)
-                pending.copy(status = MealStatus.ERROR)
-            }
-        // Only if the pending meal is still there: the user may have deleted it meanwhile.
-        diary.updateMeal(day, pending.id) { result }
+    /** A queued meal says so once; a failure says why, with the way to fix it when there is one. */
+    private fun report(outcome: EstimateOutcome) {
+        when (outcome) {
+            EstimateOutcome.Ready -> Unit
+            EstimateOutcome.Queued -> toast(DayMessage.Queued)
+            is EstimateOutcome.Failed -> failed(outcome.error)
+        }
     }
 
     private fun failed(error: EstimationException) {
@@ -305,20 +289,16 @@ class DayViewModel(
         transient.update { it.copy(sheet = DaySheet.MealDetail(meal.id), selectedMealId = meal.id, expandedItemId = checked.id) }
     }
 
-    /** A failed meal retries on tap (after the user fixed the provider or came back online); others open. */
+    /** A failed or queued meal retries on tap (after the user fixed the provider or came back online); others open. */
     override fun onMealClick(mealId: Long) {
-        val failed = state.value.meals.firstOrNull { it.id == mealId && it.status == MealStatus.ERROR }
-        val input = failed?.input
-        if (failed == null || input == null) {
+        val stuck =
+            state.value.meals.firstOrNull { it.id == mealId && it.input != null && it.status in RETRYABLE }
+        if (stuck == null) {
             transient.update { it.copy(selectedMealId = mealId, sheet = DaySheet.MealDetail(mealId), expandedItemId = null) }
             return
         }
         val day = date.value
-        val pending = failed.copy(status = MealStatus.PENDING)
-        viewModelScope.launch {
-            diary.updateMeal(day, mealId) { pending }
-            estimate(day, pending, input)
-        }
+        viewModelScope.launch { report(estimator.retry(day, stuck)) }
     }
 
     override fun onDismissSheet() =
@@ -529,6 +509,7 @@ class DayViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED)
         const val MAX_NOTES = 120
         const val DEFAULT_SERVING_GRAMS = 100.0
     }

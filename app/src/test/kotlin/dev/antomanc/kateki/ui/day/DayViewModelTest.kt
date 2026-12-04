@@ -27,6 +27,7 @@ import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
+import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.DictationProblem
@@ -133,16 +134,21 @@ class DayViewModelTest {
             ) = failure?.let { throw it } ?: fake.refine(meal, instruction, diet)
         }
 
+    /** Background runs the queue asked for. */
+    private var queueRuns = 0
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
+        val settingsRepository = InMemorySettingsRepository(settings)
         viewModel =
             DayViewModel(
                 diary = diary,
                 presets = presets,
-                settings = InMemorySettingsRepository(settings),
+                settings = settingsRepository,
                 foodMemory = memory,
                 engine = engine,
+                estimator = MealEstimator(diary, settingsRepository, engine) { queueRuns++ },
                 ids = ids,
                 clock = clock,
                 dictation = dictation,
@@ -547,12 +553,32 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `tapping a failed meal estimates it again`() =
+    fun `an offline meal waits in the queue, and a tap estimates it now`() =
         runTest(dispatcher) {
             subscribe()
             failure = EstimationException("offline", EstimationException.Reason.OFFLINE)
             val mealId = logTofu()
+            assertThat(state.meals.single().status).isEqualTo(MealStatus.QUEUED)
+            assertThat(state.toast?.message).isEqualTo(DayMessage.Queued)
+            assertThat(queueRuns).isEqualTo(1)
+
+            failure = null
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+
+            assertThat(state.meals.single().status).isEqualTo(MealStatus.READY)
+            assertThat(state.sheet).isNull()
+        }
+
+    @Test
+    fun `tapping a failed meal estimates it again`() =
+        runTest(dispatcher) {
+            subscribe()
+            failure = EstimationException("down", EstimationException.Reason.PROVIDER)
+            val mealId = logTofu()
+            assertThat(state.meals.single().status).isEqualTo(MealStatus.ERROR)
             assertThat(state.toast?.action).isNull()
+            assertThat(queueRuns).isEqualTo(0)
 
             failure = null
             viewModel.onMealClick(mealId)

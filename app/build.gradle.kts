@@ -52,6 +52,7 @@ dependencies {
     implementation(libs.camera.compose)
     implementation(libs.camera.mlkit.vision)
     implementation(libs.mlkit.barcode)
+    implementation(libs.work.runtime)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)

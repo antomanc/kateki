@@ -34,6 +34,8 @@ import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.TimeSeededIds
 import dev.antomanc.kateki.core.nutrition.NutritionCore
 import dev.antomanc.kateki.core.nutrition.off.OpenFoodFacts
+import dev.antomanc.kateki.estimation.MealEstimator
+import dev.antomanc.kateki.estimation.WorkManagerQueueScheduler
 import dev.antomanc.kateki.platform.ContentPhotoReader
 import dev.antomanc.kateki.platform.MealPhotoStore
 import io.ktor.client.engine.okhttp.OkHttp
@@ -41,6 +43,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Clock
 import java.util.Locale
@@ -107,6 +110,14 @@ class AppGraph(
             },
         )
 
+    /** Estimates for the day screen and the offline queue; one instance knows what is in flight. */
+    val estimator = MealEstimator(diary, settings, engine, WorkManagerQueueScheduler(context))
+
+    /** Work for app start: meals cut off by a killed process go back in the queue. */
+    fun start() {
+        appScope.launch { estimator.recoverInterrupted() }
+    }
+
     companion object {
         fun languageFor(locale: Locale): Language = if (locale.language == "it") Language.IT else Language.EN
 
@@ -127,5 +138,6 @@ class KatekiApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this, AppGraph.languageFor(resources.configuration.locales[0]))
+        graph.start()
     }
 }

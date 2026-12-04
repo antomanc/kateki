@@ -63,6 +63,10 @@ fun DayMessage.text(): String =
             stringResource(R.string.toast_camera_denied)
         }
 
+        DayMessage.Queued -> {
+            stringResource(R.string.toast_queued)
+        }
+
         is DayMessage.DictationFailed -> {
             stringResource(
                 when (problem) {

@@ -166,6 +166,7 @@ private fun metaLine(
     val time = rememberFormats().time(meal.time)
     val estimating = stringResource(R.string.meal_estimating)
     val failed = stringResource(R.string.meal_failed)
+    val queued = stringResource(R.string.meal_queued)
     val letters =
         listOf(
             stringResource(R.string.macro_protein_letter) to colors.protein,
@@ -176,6 +177,7 @@ private fun metaLine(
         append(time)
         when (meal.status) {
             MealStatus.PENDING -> append(" · $estimating")
+            MealStatus.QUEUED -> append(" · $queued")
             MealStatus.ERROR -> append(" · $failed")
             MealStatus.READY -> appendMacros(meal.totals, letters)
         }

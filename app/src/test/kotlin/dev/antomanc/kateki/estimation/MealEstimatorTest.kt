@@ -1,0 +1,150 @@
+package dev.antomanc.kateki.estimation
+
+import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.ai.EstimationException
+import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
+import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealEstimate
+import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+
+class MealEstimatorTest {
+    private val monday = LocalDate.of(2026, 12, 7)
+    private val tuesday = monday.plusDays(1)
+    private val diary = InMemoryDiaryRepository()
+    private val settings =
+        InMemorySettingsRepository(UserSettings(ThemePreference.SYSTEM, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT))
+    private var schedules = 0
+
+    /** Answers for each input text; a missing one means the network is down. */
+    private val answers = mutableMapOf<String, MealEstimate>()
+    private val asked = mutableListOf<String>()
+    private val engine =
+        object : MealEstimationEngine {
+            override suspend fun estimate(
+                input: MealInput,
+                diet: DietPreferences,
+            ): MealEstimate {
+                asked += input.text
+                return answers[input.text] ?: throw EstimationException("offline", EstimationException.Reason.OFFLINE)
+            }
+
+            override suspend fun refine(
+                meal: Meal,
+                instruction: String,
+                diet: DietPreferences,
+            ) = error("not used")
+        }
+    private val estimator = MealEstimator(diary, settings, engine) { schedules++ }
+
+    private fun meal(
+        id: Long,
+        text: String,
+        status: MealStatus = MealStatus.PENDING,
+    ) = Meal(id, LocalTime.of(12, id.toInt()), text, emptyList(), status, input = MealInput(text))
+
+    private fun answer(text: String) {
+        val item = MealItem(1, text, text, 100.0, Nutrients(100.0, 1.0, 20.0, 1.0), WeightState.COOKED, NutritionSource.USDA)
+        answers[text] = MealEstimate(text.uppercase(), listOf(item))
+    }
+
+    private suspend fun statusOf(
+        day: LocalDate,
+        id: Long,
+    ) = diary
+        .meals(day)
+        .first()
+        .single { it.id == id }
+        .status
+
+    @Test
+    fun `offline meals queue, and draining estimates them oldest first once the network is back`() =
+        runTest {
+            assertThat(estimator.submit(monday, meal(1, "riso"))).isEqualTo(EstimateOutcome.Queued)
+            assertThat(estimator.submit(tuesday, meal(2, "tofu"))).isEqualTo(EstimateOutcome.Queued)
+            assertThat(schedules).isEqualTo(2)
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.QUEUED)
+
+            answer("riso")
+            assertThat(estimator.drainQueue()).isFalse()
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.READY)
+            assertThat(statusOf(tuesday, 2)).isEqualTo(MealStatus.QUEUED)
+
+            answer("tofu")
+            assertThat(estimator.drainQueue()).isTrue()
+            assertThat(
+                diary
+                    .meals(tuesday)
+                    .first()
+                    .single()
+                    .title,
+            ).isEqualTo("TOFU")
+            // The worker itself never re-schedules: it asks WorkManager to retry instead.
+            assertThat(schedules).isEqualTo(2)
+            assertThat(asked).containsExactly("riso", "tofu", "riso", "tofu", "tofu").inOrder()
+        }
+
+    @Test
+    fun `meals a killed process left pending join the queue at start`() =
+        runTest {
+            diary.upsert(monday, meal(1, "riso"))
+            diary.upsert(monday, meal(2, "pane", MealStatus.READY))
+
+            estimator.recoverInterrupted()
+
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.QUEUED)
+            assertThat(statusOf(monday, 2)).isEqualTo(MealStatus.READY)
+            assertThat(schedules).isEqualTo(1)
+        }
+
+    @Test
+    fun `other failures are errors, not queued`() =
+        runTest {
+            val outcome =
+                MealEstimator(diary, settings, FailingEngine(EstimationException.Reason.AUTH)) { schedules++ }
+                    .submit(monday, meal(1, "riso"))
+
+            assertThat(outcome).isInstanceOf(EstimateOutcome.Failed::class.java)
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.ERROR)
+            assertThat(schedules).isEqualTo(0)
+        }
+
+    @Test
+    fun `nothing to recover asks for no run`() =
+        runTest {
+            estimator.recoverInterrupted()
+
+            assertThat(schedules).isEqualTo(0)
+        }
+
+    private class FailingEngine(
+        private val reason: EstimationException.Reason,
+    ) : MealEstimationEngine {
+        override suspend fun estimate(
+            input: MealInput,
+            diet: DietPreferences,
+        ) = throw EstimationException("failed", reason)
+
+        override suspend fun refine(
+            meal: Meal,
+            instruction: String,
+            diet: DietPreferences,
+        ) = throw EstimationException("failed", reason)
+    }
+}

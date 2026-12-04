@@ -3,10 +3,17 @@ package dev.antomanc.kateki.core.data
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+
+/** A meal and the day it belongs to. */
+data class DatedMeal(
+    val date: LocalDate,
+    val meal: Meal,
+)
 
 /** Meals per day, sorted by time. */
 interface DiaryRepository {
@@ -29,6 +36,9 @@ interface DiaryRepository {
         date: LocalDate,
         mealId: Long,
     )
+
+    /** Every meal in [status], on any day, oldest first. */
+    suspend fun withStatus(status: MealStatus): List<DatedMeal>
 }
 
 /** The usuals, most used first. */

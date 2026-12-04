@@ -232,8 +232,9 @@ internal fun MealBackup.toEntity(photo: (String?) -> String?): Pair<MealEntity, 
             title = title,
             photoUri = photo(this.photo),
             rawInput = input,
-            // A meal caught mid-estimate has nothing left to finish it: it can be retried.
-            status = if (status == MealStatus.PENDING) MealStatus.ERROR else status,
+            // A meal caught mid-estimate or waiting for the network has nothing left to finish it
+            // on this phone: it comes back as failed, and a tap retries it.
+            status = if (status == MealStatus.PENDING || status == MealStatus.QUEUED) MealStatus.ERROR else status,
             errorMessage = null,
             clarificationJson = clarification?.let { StorageJson.encodeToString(ClarificationJson.serializer(), it) },
             clarificationResolved = clarificationResolved,

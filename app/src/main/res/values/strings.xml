@@ -156,4 +156,6 @@
     <string name="backup_failed_export">Couldn’t write the file.</string>
     <string name="backup_failed_restore">Couldn’t read the file.</string>
     <string name="backup_not_a_backup">This file isn’t a Kateki backup, or it comes from a newer version.</string>
+    <string name="meal_queued">waiting for network</string>
+    <string name="toast_queued">You’re offline: this meal will be estimated as soon as you’re back.</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import dev.antomanc.kateki.core.model.MealStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -28,6 +29,10 @@ interface MealDao {
 
     @Query("DELETE FROM meals WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Transaction
+    @Query("SELECT * FROM meals WHERE status = :status ORDER BY timestamp_ms, id")
+    suspend fun withStatus(status: MealStatus): List<MealWithItems>
 }
 
 @Dao

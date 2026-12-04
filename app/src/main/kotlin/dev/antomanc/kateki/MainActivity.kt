@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
                     settings = graph.settings,
                     foodMemory = graph.foodMemory,
                     engine = graph.engine,
+                    estimator = graph.estimator,
                     ids = graph.ids,
                     clock = graph.clock,
                     dictation = SpeechDictation(applicationContext),

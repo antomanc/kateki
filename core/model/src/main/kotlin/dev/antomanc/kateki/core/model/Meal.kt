@@ -22,7 +22,11 @@ data class MealItem(
     val nutrients: Nutrients get() = per100g * (grams / 100.0)
 }
 
-enum class MealStatus { PENDING, READY, ERROR }
+/**
+ * [PENDING]: being estimated. [QUEUED]: waiting for the network (or the user's own server),
+ * estimated on its own when it is back. [ERROR]: failed for another reason; tap retries.
+ */
+enum class MealStatus { PENDING, QUEUED, READY, ERROR }
 
 /** What the user typed, dictated or photographed. */
 data class MealInput(

@@ -68,6 +68,9 @@ sealed interface DayMessage {
 
     data object CameraDenied : DayMessage
 
+    /** No network (or the user's own server is down): the meal waits and is estimated later. */
+    data object Queued : DayMessage
+
     /** A meal or a correction could not be estimated, and why. */
     data class EstimateFailed(
         val reason: EstimationException.Reason,
