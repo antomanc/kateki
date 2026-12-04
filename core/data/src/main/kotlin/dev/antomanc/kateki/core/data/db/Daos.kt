@@ -49,6 +49,9 @@ interface PresetDao {
     @Upsert
     suspend fun upsert(preset: FoodPresetEntity)
 
+    @Query("DELETE FROM food_presets WHERE id = :id")
+    suspend fun delete(id: Long)
+
     @Query("UPDATE food_presets SET usage_count = usage_count + 1, last_used_ms = :nowMs WHERE id = :id")
     suspend fun recordUse(
         id: Long,

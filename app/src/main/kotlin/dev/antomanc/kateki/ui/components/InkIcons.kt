@@ -57,6 +57,9 @@ object InkIcons {
     val Close = icon("close", "M18 6L6 18", "M6 6l12 12")
     val Plus = icon("plus", "M12 5v14", "M5 12h14")
     val Trash = icon("trash", "M4.5 7h15", "M9.5 7V4.5h5V7", "M6.5 7l1 12.5h9l1-12.5", "M10.25 10.5v6", "M13.75 10.5v6")
+    val Repeat = icon("repeat", "M17 2.5l3 3-3 3", "M4 11.5v-2a4 4 0 0 1 4-4h12", "M7 21.5l-3-3 3-3", "M20 12.5v2a4 4 0 0 1-4 4H4")
+    val Portions = icon("portions", "M21 15.5A9.5 9.5 0 1 1 8.5 3.1", "M21.5 12A9.5 9.5 0 0 0 12 2.5V12z")
+    val Minus = icon("minus", "M5 12h14")
     val Star = icon("star", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
 }
 

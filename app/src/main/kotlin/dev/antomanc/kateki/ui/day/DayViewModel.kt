@@ -18,6 +18,7 @@ import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.Portions
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
@@ -90,6 +91,17 @@ private sealed interface Undoable {
     data class MealDeletion(
         val date: LocalDate,
         val meal: Meal,
+    ) : Undoable
+
+    data class Repeat(
+        val date: LocalDate,
+        val mealId: Long,
+    ) : Undoable
+
+    data class Split(
+        val date: LocalDate,
+        val meal: Meal,
+        val presetId: Long,
     ) : Undoable
 }
 
@@ -421,6 +433,15 @@ class DayViewModel(
                 is Undoable.MealDeletion -> {
                     diary.upsert(undoable.date, undoable.meal)
                 }
+
+                is Undoable.Repeat -> {
+                    diary.delete(undoable.date, undoable.mealId)
+                }
+
+                is Undoable.Split -> {
+                    diary.upsert(undoable.date, undoable.meal)
+                    presets.remove(undoable.presetId)
+                }
             }
         }
     }
@@ -430,6 +451,40 @@ class DayViewModel(
             val meal = openMeal() ?: return@launch
             presets.add(Preset(ids.next(), meal.title, meal.items.map { it.copy(id = ids.next()) }, meal.photo))
             toast(DayMessage.SavedAsPreset)
+        }
+    }
+
+    override fun onRepeatMeal() {
+        viewModelScope.launch {
+            val meal = openMeal() ?: return@launch
+            val day = today
+            val copy =
+                meal.copy(
+                    id = ids.next(),
+                    time = now(),
+                    items = meal.items.map { it.copy(id = ids.next()) },
+                    status = MealStatus.READY,
+                    clarification = null,
+                )
+            diary.upsert(day, copy)
+            date.value = day
+            transient.update { it.copy(sheet = null, selectedMealId = copy.id, expandedItemId = null) }
+            toast(DayMessage.Repeated, ToastAction.UNDO)
+            pendingUndo = Undoable.Repeat(day, copy.id)
+        }
+    }
+
+    override fun onSplitMeal(share: Double) {
+        viewModelScope.launch {
+            val meal = openMeal() ?: return@launch
+            val day = date.value
+            val portion = Portions.scale(meal.items, share)
+            val preset = Preset(ids.next(), meal.title, portion.map { it.copy(id = ids.next()) }, meal.photo)
+            diary.updateMeal(day, meal.id) { it.copy(items = portion, clarification = null) }
+            presets.add(preset)
+            transient.update { it.copy(expandedItemId = null) }
+            toast(DayMessage.Split(NutritionCalculator.mealTotals(portion).kcal), ToastAction.UNDO)
+            pendingUndo = Undoable.Split(day, meal, preset.id)
         }
     }
 

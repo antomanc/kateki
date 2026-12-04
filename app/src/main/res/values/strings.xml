@@ -158,4 +158,22 @@
     <string name="backup_not_a_backup">This file isn’t a Kateki backup, or it comes from a newer version.</string>
     <string name="meal_queued">waiting for network</string>
     <string name="toast_queued">You’re offline: this meal will be estimated as soon as you’re back.</string>
+    <string name="sheet_action_preset">Preset</string>
+    <string name="sheet_action_repeat">Repeat</string>
+    <string name="sheet_action_split">Split</string>
+    <string name="sheet_repeat">Log again today</string>
+    <string name="toast_repeated">Logged again today</string>
+    <string name="toast_split">One portion: %d kcal · saved to presets</string>
+    <string name="split_title">Split a batch</string>
+    <string name="split_body">This meal was the whole pot or tray: it becomes your portion, saved to presets for the next servings.</string>
+    <string name="split_by_servings">Servings</string>
+    <string name="split_by_weight">Weight</string>
+    <string name="split_servings">equal servings</string>
+    <string name="split_fewer">Fewer servings</string>
+    <string name="split_more">More servings</string>
+    <string name="split_total">Whole batch, g</string>
+    <string name="split_portion">Your portion, g</string>
+    <string name="split_preview">Your portion: %d kcal</string>
+    <string name="split_invalid">The portion can’t weigh more than the batch.</string>
+    <string name="split_confirm">Split and save</string>
 </resources>

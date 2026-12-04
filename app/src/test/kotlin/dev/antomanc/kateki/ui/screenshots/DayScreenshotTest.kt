@@ -87,6 +87,7 @@ class DayScreenshotTest {
         ai: AiSettingsState = AiSettingsState(),
         scrollTo: String? = null,
         backup: BackupState = BackupState.Idle,
+        click: String? = null,
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
@@ -95,6 +96,7 @@ class DayScreenshotTest {
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
+        click?.let { compose.onNodeWithText(it).performClick() }
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo() }
         compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
     }
@@ -235,6 +237,14 @@ class DayScreenshotTest {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun mealSplitWashi() = capture("meal_split_360", dark = false, sheetState(), click = "Porzioni", scrollTo = "Dividi e salva")
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun mealSplitSumi() = capture("meal_split_360", dark = true, sheetState(), click = "Porzioni", scrollTo = "Dividi e salva")
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun settingsBackupWashi() =
         capture(
             "settings_backup_360",
@@ -314,6 +324,10 @@ private object NoAiActions : AiSettingsActions {
 
 private object NoActions : DayActions {
     override fun onDraftChange(text: String) = Unit
+
+    override fun onRepeatMeal() = Unit
+
+    override fun onSplitMeal(share: Double) = Unit
 
     override fun onSubmit() = Unit
 

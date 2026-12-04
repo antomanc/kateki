@@ -63,6 +63,14 @@ fun DayMessage.text(): String =
             stringResource(R.string.toast_camera_denied)
         }
 
+        DayMessage.Repeated -> {
+            stringResource(R.string.toast_repeated)
+        }
+
+        is DayMessage.Split -> {
+            stringResource(R.string.toast_split, kcal)
+        }
+
         DayMessage.Queued -> {
             stringResource(R.string.toast_queued)
         }

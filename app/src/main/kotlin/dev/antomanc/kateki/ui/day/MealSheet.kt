@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +57,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,6 +83,7 @@ import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -184,10 +187,29 @@ fun MealSheetContent(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = Gutter - 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            SaveAsPreset(isSaved, actions::onSaveAsPreset)
-            Spacer(Modifier.weight(1f))
-            DeleteMeal(onDelete = { actions.onDeleteMeal(meal.id) })
+        var splitting by rememberSaveable(meal.id) { mutableStateOf(false) }
+        MealActionsRow(
+            isSaved = isSaved,
+            splitting = splitting,
+            onSave = actions::onSaveAsPreset,
+            onRepeat = actions::onRepeatMeal,
+            onSplit = { splitting = !splitting },
+            onDelete = { actions.onDeleteMeal(meal.id) },
+            modifier = Modifier.padding(horizontal = Gutter - 8.dp),
+        )
+        AnimatedVisibility(
+            visible = splitting,
+            enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+            exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+        ) {
+            MealSplit(
+                items = remember(meal.items) { meal.items.toImmutableList() },
+                onSplit = { share ->
+                    splitting = false
+                    actions.onSplitMeal(share)
+                },
+                modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp),
+            )
         }
         RefineField(isRefining, actions::onRefine, Modifier.padding(horizontal = Gutter, vertical = 10.dp))
     }
@@ -304,54 +326,79 @@ private fun MacroFigure(
     }
 }
 
+/**
+ * Meal-wide actions, evenly spaced: keep as a usual, log again today, split a batch, delete.
+ * Delete is a bare icon, quiet on purpose: the undo toast, not a dialog, is the safety net.
+ */
 @Composable
-private fun SaveAsPreset(
-    saved: Boolean,
+private fun MealActionsRow(
+    isSaved: Boolean,
+    splitting: Boolean,
     onSave: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KatekiTheme.colors
-    Row(
-        modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .pressScale(enabled = !saved, onClick = onSave)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            if (saved) InkIcons.StarFilled else InkIcons.Star,
-            contentDescription = null,
-            tint = if (saved) colors.accent else colors.ink,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            stringResource(if (saved) R.string.sheet_saved_preset else R.string.sheet_save_preset),
-            style = KatekiTheme.type.small,
-            color = colors.ink,
-        )
-    }
-}
-
-/** Quiet on purpose: the undo toast, not a confirmation dialog, is the safety net. */
-@Composable
-private fun DeleteMeal(
+    onRepeat: () -> Unit,
+    onSplit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        SheetAction(
+            icon = if (isSaved) InkIcons.StarFilled else InkIcons.Star,
+            label = stringResource(R.string.sheet_action_preset),
+            description = stringResource(if (isSaved) R.string.sheet_saved_preset else R.string.sheet_save_preset),
+            tint = if (isSaved) colors.accent else colors.ink,
+            enabled = !isSaved,
+            onClick = onSave,
+        )
+        SheetAction(
+            InkIcons.Repeat,
+            stringResource(R.string.sheet_action_repeat),
+            stringResource(R.string.sheet_repeat),
+            colors.ink,
+            onClick = onRepeat,
+        )
+        SheetAction(
+            icon = InkIcons.Portions,
+            label = stringResource(R.string.sheet_action_split),
+            description = stringResource(R.string.split_title),
+            tint = if (splitting) colors.accent else colors.ink,
+            onClick = onSplit,
+        )
+        SheetAction(
+            InkIcons.Trash,
+            null,
+            stringResource(R.string.meal_delete),
+            colors.inkSecondary,
+            onClick = onDelete,
+        )
+    }
+}
+
+@Composable
+private fun SheetAction(
+    icon: ImageVector,
+    label: String?,
+    description: String,
+    tint: Color,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Row(
-        modifier
+        Modifier
             .height(44.dp)
             .clip(RoundedCornerShape(8.dp))
-            .pressScale(onClick = onDelete)
-            .padding(horizontal = 4.dp),
+            .pressScale(enabled = enabled, onClickLabel = description, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = 6.dp)
+            .widthIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(InkIcons.Trash, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.meal_delete), style = KatekiTheme.type.small, color = colors.inkSecondary)
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        if (label != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = KatekiTheme.type.small, color = KatekiTheme.colors.ink, maxLines = 1)
+        }
     }
 }
 

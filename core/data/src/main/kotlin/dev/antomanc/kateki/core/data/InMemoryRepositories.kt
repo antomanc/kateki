@@ -74,6 +74,10 @@ class InMemoryPresetRepository(
         uses[presetId] = (uses[presetId] ?: 0) + 1
         state.update { current -> current.sortedByDescending { uses[it.id] ?: 0 } }
     }
+
+    override suspend fun remove(presetId: Long) {
+        state.update { current -> current.filterNot { it.id == presetId } }
+    }
 }
 
 class InMemoryFoodMemoryRepository : FoodMemoryRepository {

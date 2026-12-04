@@ -51,6 +51,13 @@ sealed interface DayMessage {
 
     data object SavedAsPreset : DayMessage
 
+    data object Repeated : DayMessage
+
+    /** The meal is now one portion of the batch, saved among the usuals. */
+    data class Split(
+        val kcal: Int,
+    ) : DayMessage
+
     data object Refined : DayMessage
 
     data class DictationFailed(
@@ -148,8 +155,22 @@ interface SettingsActions {
     fun onHealthConnectChange(enabled: Boolean)
 }
 
+/** What the meal sheet does with the open meal as a whole. */
+interface MealActions {
+    /** Logs the open meal again, today at the current time (yesterday's lunch, a second coffee). */
+    fun onRepeatMeal()
+
+    /**
+     * Batch cooking: the open meal was a whole pot or tray. It becomes one portion ([share] of
+     * it), and that portion is saved as a usual for the next servings.
+     */
+    fun onSplitMeal(share: Double)
+}
+
 /** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
-interface DayActions : SettingsActions {
+interface DayActions :
+    SettingsActions,
+    MealActions {
     fun onDraftChange(text: String)
 
     fun onSubmit()

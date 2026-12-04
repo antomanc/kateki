@@ -89,6 +89,8 @@ class RoomPresetRepository(
         }
 
     override suspend fun recordUse(presetId: Long) = dao.recordUse(presetId, clock.millis())
+
+    override suspend fun remove(presetId: Long) = dao.delete(presetId)
 }
 
 class RoomFoodMemoryRepository(

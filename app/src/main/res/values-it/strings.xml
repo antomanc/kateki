@@ -157,4 +157,22 @@
     <string name="backup_not_a_backup">Questo file non è un backup di Kateki, o viene da una versione più recente.</string>
     <string name="meal_queued">in attesa di rete</string>
     <string name="toast_queued">Sei offline: stimo il pasto appena torna la rete.</string>
+    <string name="sheet_action_preset">Preferito</string>
+    <string name="sheet_action_repeat">Ripeti</string>
+    <string name="sheet_action_split">Porzioni</string>
+    <string name="sheet_repeat">Registra di nuovo oggi</string>
+    <string name="toast_repeated">Registrato di nuovo oggi</string>
+    <string name="toast_split">Una porzione: %d kcal · salvata nei preferiti</string>
+    <string name="split_title">Dividi in porzioni</string>
+    <string name="split_body">Il pasto era la pentola o la teglia intera: diventa la tua porzione, salvata nei preferiti per le prossime volte.</string>
+    <string name="split_by_servings">Porzioni</string>
+    <string name="split_by_weight">Peso</string>
+    <string name="split_servings">porzioni uguali</string>
+    <string name="split_fewer">Meno porzioni</string>
+    <string name="split_more">Più porzioni</string>
+    <string name="split_total">Tutto, g</string>
+    <string name="split_portion">La tua porzione, g</string>
+    <string name="split_preview">La tua porzione: %d kcal</string>
+    <string name="split_invalid">La porzione non può pesare più di tutto.</string>
+    <string name="split_confirm">Dividi e salva</string>
 </resources>

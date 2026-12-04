@@ -241,7 +241,7 @@ private fun TargetFields(
                     Column(Modifier.weight(1f)) {
                         Text(label, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, maxLines = 1)
                         Spacer(Modifier.height(6.dp))
-                        NumberField(value) { onChange(update(it)) }
+                        NumberField(value, onValue = { onChange(update(it)) })
                     }
                 }
             }
@@ -249,10 +249,12 @@ private fun TargetFields(
     }
 }
 
+/** A small field for a positive whole number, in tabular figures. */
 @Composable
-private fun NumberField(
+internal fun NumberField(
     value: Int,
     onValue: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val state =
@@ -266,6 +268,7 @@ private fun NumberField(
         textStyle = KatekiTheme.type.macro.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.accent),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier,
         decorator = { field ->
             Box(
                 Modifier

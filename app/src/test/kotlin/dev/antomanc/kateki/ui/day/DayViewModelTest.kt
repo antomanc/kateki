@@ -482,6 +482,61 @@ class DayViewModelTest {
         }
 
     @Test
+    fun `a past meal is logged again today, undoably`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            val original = state.meals.single()
+            viewModel.onPreviousDay()
+            viewModel.onNextDay()
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+
+            viewModel.onRepeatMeal()
+            advanceUntilIdle()
+
+            val copy = state.meals.last()
+            assertThat(state.meals).hasSize(2)
+            assertThat(copy.id).isNotEqualTo(mealId)
+            assertThat(copy.items.map { it.grams }).isEqualTo(original.items.map { it.grams })
+            assertThat(copy.items.map { it.id }).containsNoneIn(original.items.map { it.id })
+            assertThat(copy.clarification).isNull()
+            assertThat(state.sheet).isNull()
+            assertThat(state.toast?.message).isEqualTo(DayMessage.Repeated)
+
+            viewModel.onToastAction()
+            advanceUntilIdle()
+            assertThat(state.meals).containsExactly(original)
+        }
+
+    @Test
+    fun `a batch becomes one portion and a preset, undoably`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            val batch = state.meals.single()
+            val presetsBefore = state.presets
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+
+            viewModel.onSplitMeal(0.25)
+            advanceUntilIdle()
+
+            val portion = state.meals.single()
+            assertThat(
+                portion.items.map { it.grams },
+            ).isEqualTo(batch.items.map { Math.round(it.grams * 0.25).coerceAtLeast(1).toDouble() })
+            val preset = state.presets.single { it.name == batch.title }
+            assertThat(preset.items.map { it.grams }).isEqualTo(portion.items.map { it.grams })
+            assertThat(state.toast?.message).isEqualTo(DayMessage.Split(portion.totalKcalRounded))
+
+            viewModel.onToastAction()
+            advanceUntilIdle()
+            assertThat(state.meals).containsExactly(batch)
+            assertThat(state.presets).isEqualTo(presetsBefore)
+        }
+
+    @Test
     fun `deleting a meal closes its sheet and can be undone`() =
         runTest(dispatcher) {
             subscribe()

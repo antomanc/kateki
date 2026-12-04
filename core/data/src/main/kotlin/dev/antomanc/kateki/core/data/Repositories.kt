@@ -50,6 +50,8 @@ interface PresetRepository {
 
     /** Counts one more use, which moves the preset up the list. */
     suspend fun recordUse(presetId: Long)
+
+    suspend fun remove(presetId: Long)
 }
 
 /** What the user's corrections taught about each food (SPEC §5.2, correction learning loop). */
