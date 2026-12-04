@@ -93,6 +93,7 @@ private const val REFINING_ALPHA = 0.4f
 fun MealSheetContent(
     meal: Meal,
     expandedItemId: Long?,
+    showHint: Boolean,
     isSaved: Boolean,
     isRefining: Boolean,
     actions: DayActions,
@@ -168,12 +169,21 @@ fun MealSheetContent(
                 }
             }
         }
-        Text(
-            stringResource(R.string.sheet_hint),
-            style = type.small,
-            color = colors.inkSecondary,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Gutter, vertical = 14.dp),
-        )
+        // Steps aside while a ruler is open, and for good once the user has used a gesture.
+        AnimatedVisibility(
+            visible = showHint && expandedItemId == null,
+            enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+            exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text(
+                stringResource(R.string.sheet_hint),
+                style = type.small,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(start = Gutter, end = Gutter, top = 14.dp, bottom = 2.dp),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = Gutter - 4.dp), verticalAlignment = Alignment.CenterVertically) {
             SaveAsPreset(isSaved, actions::onSaveAsPreset)
             Spacer(Modifier.weight(1f))

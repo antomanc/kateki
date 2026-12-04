@@ -9,4 +9,6 @@ data class UserSettings(
     val targets: Targets,
     /** Null until the user picks a provider: estimation needs one (and usually a key). */
     val ai: AiConfig? = null,
+    /** The user has adjusted or removed an ingredient once, so the sheet stops explaining how. */
+    val knowsItemGestures: Boolean = false,
 )

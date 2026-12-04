@@ -331,6 +331,7 @@ private fun Sheets(
             MealSheetContent(
                 meal = it,
                 expandedItemId = state.expandedItemId,
+                showHint = !state.settings.knowsItemGestures,
                 isSaved = state.isOpenMealSaved,
                 isRefining = state.isRefining,
                 actions = actions,

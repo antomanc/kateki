@@ -190,10 +190,12 @@ class DayViewModelTest {
             val items = state.openMeal!!.items
             val oil = items.last()
 
+            assertThat(state.settings.knowsItemGestures).isFalse()
             viewModel.onRemoveItem(oil.id)
             advanceUntilIdle()
             assertThat(state.openMeal!!.items).doesNotContain(oil)
             assertThat(state.toast?.canUndo).isTrue()
+            assertThat(state.settings.knowsItemGestures).isTrue()
 
             viewModel.onUndo()
             advanceUntilIdle()
@@ -306,9 +308,11 @@ class DayViewModelTest {
             ).isEqualTo(tofu.grams)
             assertThat(memory.memories.value).isEmpty()
 
+            assertThat(state.settings.knowsItemGestures).isFalse()
             viewModel.onGramsSettle(tofu.id)
             advanceUntilIdle()
 
+            assertThat(state.settings.knowsItemGestures).isTrue()
             assertThat(
                 diary
                     .meals(today)

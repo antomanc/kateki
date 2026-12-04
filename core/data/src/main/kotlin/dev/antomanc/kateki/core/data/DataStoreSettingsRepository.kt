@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -35,6 +36,7 @@ class DataStoreSettingsRepository(
             prefs[PROTEIN] = next.targets.protein
             prefs[CARBS] = next.targets.carbs
             prefs[FAT] = next.targets.fat
+            prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
             val ai = next.ai
             if (ai == null) {
                 prefs.remove(AI_PROVIDER)
@@ -64,6 +66,7 @@ class DataStoreSettingsRepository(
                     fat = this[FAT] ?: defaults.targets.fat,
                 ),
             ai = toAiConfig() ?: defaults.ai,
+            knowsItemGestures = this[KNOWS_ITEM_GESTURES] ?: defaults.knowsItemGestures,
         )
 
     private fun Preferences.toAiConfig(): AiConfig? {
@@ -99,6 +102,7 @@ class DataStoreSettingsRepository(
         private val AI_PROVIDER = stringPreferencesKey("ai_provider")
         private val AI_MODEL = stringPreferencesKey("ai_model")
         private val AI_BASE_URL = stringPreferencesKey("ai_base_url")
+        private val KNOWS_ITEM_GESTURES = booleanPreferencesKey("knows_item_gestures")
 
         private inline fun <reified E : Enum<E>> enumOr(
             name: String?,

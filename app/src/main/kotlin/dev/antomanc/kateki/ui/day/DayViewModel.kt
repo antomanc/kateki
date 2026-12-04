@@ -248,8 +248,14 @@ class DayViewModel(
             }
             val item = openMeal()?.items?.firstOrNull { it.id == itemId } ?: return@launch
             toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))
+            learnItemGestures()
             foodMemory.recordPortion(item)
         }
+    }
+
+    /** The sheet's gesture hint has done its job once the user used a gesture. */
+    private suspend fun learnItemGestures() {
+        if (!settings.settings.first().knowsItemGestures) settings.update { it.copy(knowsItemGestures = true) }
     }
 
     override fun onRemoveItem(itemId: Long) {
@@ -267,6 +273,7 @@ class DayViewModel(
                 transient.update { ui -> ui.copy(expandedItemId = ui.expandedItemId.takeUnless { id -> id == itemId }) }
                 toast(DayMessage.ItemRemoved(it.item.name), canUndo = true)
                 pendingUndo = it
+                learnItemGestures()
             }
         }
     }

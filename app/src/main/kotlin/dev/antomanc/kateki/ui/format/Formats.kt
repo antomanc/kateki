@@ -18,7 +18,7 @@ class Formats(
     private val integer = NumberFormat.getIntegerInstance(locale)
     private val oneDecimal =
         NumberFormat.getNumberInstance(locale).apply {
-            minimumFractionDigits = 1
+            minimumFractionDigits = 0
             maximumFractionDigits = 1
         }
     private val time = DateTimeFormatter.ofPattern("HH:mm", locale)
@@ -27,6 +27,7 @@ class Formats(
 
     fun integer(value: Int): String = integer.format(value)
 
+    /** At most one decimal, and none when it is zero: "24", "12,7". */
     fun decimal(value: Double): String = oneDecimal.format(value)
 
     fun time(value: LocalTime): String = time.format(value)
