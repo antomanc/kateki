@@ -301,7 +301,7 @@ class DayScreenshotTest {
         )
 }
 
-private object NoBackupActions : BackupActions {
+internal object NoBackupActions : BackupActions {
     override fun suggestedName() = "kateki-backup.zip"
 
     override fun onExport(uri: String) = Unit
@@ -309,7 +309,7 @@ private object NoBackupActions : BackupActions {
     override fun onRestore(uri: String) = Unit
 }
 
-private object NoAiActions : AiSettingsActions {
+internal object NoAiActions : AiSettingsActions {
     override fun onProviderSelect(provider: AiProvider) = Unit
 
     override fun onApiKeySave(key: String) = Unit
@@ -323,7 +323,7 @@ private object NoAiActions : AiSettingsActions {
     override fun onCheck() = Unit
 }
 
-private object NoActions : DayActions {
+internal object NoActions : DayActions {
     override fun onDraftChange(text: String) = Unit
 
     override fun onRepeatMeal() = Unit

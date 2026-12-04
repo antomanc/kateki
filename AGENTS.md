@@ -33,6 +33,7 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 - Tappable surfaces use `PressScale`.
 - Strings live in `res/values/strings.xml` (English) and `res/values-it/strings.xml` (Italian) with the same keys; a new string goes into both.
 - The widget (`app/.../widget/`) is Glance: colours still come from `ThemeTokens`, and text that needs the app's fonts is drawn to a bitmap mask and tinted (`HeroLine`). `WidgetScreenshotTest` renders it through `GlanceRemoteViews`, as a launcher does.
+- The README's pictures are goldens too: `ReadmeScreenshotTest` writes English screenshots to `docs/screenshots/`, and `uv run scripts/readme_images.py` composes the banner in `docs/images/` from them. Re-run both when the day screen, the meal sheet or the widget changes visibly.
 - Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display), in both Washi and Sumi. Goldens are committed in `app/src/test/screenshots/`. After an intended UI change run `./gradlew recordRoborazziDebug`, look at the PNGs before calling UI work done, and mention which ones changed. Tests render with `LocalReducedMotion = true` so infinite animations stay still.
 
 ## AI and data

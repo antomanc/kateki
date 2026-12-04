@@ -1,0 +1,203 @@
+package dev.antomanc.kateki.ui.screenshots
+
+import android.content.Context
+import android.os.Bundle
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.fake.DemoDay
+import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.day.AiSection
+import dev.antomanc.kateki.ui.day.AiSettingsState
+import dev.antomanc.kateki.ui.day.BackupSection
+import dev.antomanc.kateki.ui.day.BackupState
+import dev.antomanc.kateki.ui.day.DayScreen
+import dev.antomanc.kateki.ui.day.DaySheet
+import dev.antomanc.kateki.ui.day.DayUiState
+import dev.antomanc.kateki.ui.day.SettingsSlots
+import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.widget.TodayWidgetContent
+import dev.antomanc.kateki.widget.TodayWidgetState
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+private const val PHONE = "en-w360dp-h780dp-xhdpi"
+private const val UNFOLDED = "en-w720dp-h840dp-xhdpi"
+
+/**
+ * The README's pictures, in English, from the same composables as the app. They are goldens
+ * too, so the README cannot drift from the UI; `scripts/readme_images.py` composes the hero.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@OptIn(ExperimentalGlanceRemoteViewsApi::class)
+class ReadmeScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 12, 4)
+    private val ids = SequentialIds()
+    private val demo = DemoDay.meals(Language.EN, ids)
+    private val presets = DemoDay.presets(Language.EN, ids)
+    private val pasta = demo[2]
+
+    private fun state(
+        dark: Boolean,
+        build: DayUiState.() -> DayUiState = { this },
+    ) = DayUiState(
+        date = today,
+        today = today,
+        meals = demo.toImmutableList(),
+        summary = NutritionCalculator.summary(demo, Targets.DEFAULT),
+        presets = presets.toImmutableList(),
+        settings =
+            UserSettings(
+                if (dark) ThemePreference.SUMI else ThemePreference.WASHI,
+                DietPreferences(DietaryProfile.VEGAN),
+                Targets.DEFAULT,
+            ),
+    ).build()
+
+    private fun shoot(
+        name: String,
+        dark: Boolean,
+        state: DayUiState,
+        openComposer: Boolean = false,
+        click: String? = null,
+        scrollTo: String? = null,
+    ) {
+        compose.setContent {
+            CompositionLocalProvider(LocalReducedMotion provides true) {
+                KatekiTheme(dark = dark) {
+                    DayScreen(
+                        state,
+                        NoActions,
+                        settingsSlots =
+                            SettingsSlots(
+                                ai = { AiSection(AiSettingsState(), NoAiActions) },
+                                backup = { BackupSection(BackupState.Idle, NoBackupActions) },
+                            ),
+                        camera = {},
+                    )
+                }
+            }
+        }
+        if (openComposer) compose.onNode(hasSetTextAction()).performClick()
+        click?.let { compose.onNodeWithText(it).performClick() }
+        scrollTo?.let { compose.onNodeWithText(it).performScrollTo() }
+        // The focused field adds a popup root for its cursor handle; the picture is the screen.
+        compose.onAllNodes(isRoot()).onFirst().captureRoboImage(path(name, dark))
+    }
+
+    private fun path(
+        name: String,
+        dark: Boolean,
+    ) = "../docs/screenshots/${name}_${if (dark) "sumi" else "washi"}.png"
+
+    private fun mealSheet(dark: Boolean) =
+        state(dark) { copy(selectedMealId = pasta.id, sheet = DaySheet.MealDetail(pasta.id), expandedItemId = pasta.items.first().id) }
+
+    private fun typing(dark: Boolean) = state(dark) { copy(draft = "chickpea curry with rice, one bowl") }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun dayWashi() = shoot("day", dark = false, state(dark = false))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun daySumi() = shoot("day", dark = true, state(dark = true))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun mealWashi() = shoot("meal", dark = false, mealSheet(dark = false))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun mealSumi() = shoot("meal", dark = true, mealSheet(dark = true))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun logWashi() = shoot("log", dark = false, typing(dark = false), openComposer = true)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun logSumi() = shoot("log", dark = true, typing(dark = true), openComposer = true)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun portionsWashi() = shoot("portions", dark = false, mealSheet(dark = false), click = "Split", scrollTo = "Split and save")
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun portionsSumi() = shoot("portions", dark = true, mealSheet(dark = true), click = "Split", scrollTo = "Split and save")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun unfoldedWashi() = shoot("unfolded", dark = false, state(dark = false))
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun unfoldedSumi() = shoot("unfolded", dark = true, state(dark = true))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun widgetWashi() = widget(dark = false)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun widgetSumi() = widget(dark = true)
+
+    private fun widget(dark: Boolean) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val size = DpSize(330.dp, 130.dp)
+        val widget = TodayWidgetState.Sample.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI)
+        val views =
+            runBlocking {
+                GlanceRemoteViews().compose(context, size, appWidgetOptions = Bundle()) { TodayWidgetContent(widget) }.remoteViews
+            }
+        compose.setContent {
+            Box(Modifier.background(Color.Transparent).padding(0.dp)) {
+                AndroidView(
+                    factory = { parent -> FrameLayout(parent).apply { addView(views.apply(parent, this)) } },
+                    modifier = Modifier.size(size),
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage(path("widget", dark))
+    }
+}
