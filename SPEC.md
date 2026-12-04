@@ -15,47 +15,60 @@ Name: 糧記 — *kate* (nourishment, fuel) + *ki* (record, diary).
 - **Localization:** Full `values/strings.xml` (English, default) and `values-it/strings.xml` (Italian) from Day 1. Zero hardcoded UI strings. AI responses follow the language of user input.
 - **Responsive Layout (Foldable-aware):** Built with `WindowSizeClass`:
   - Compact (`360dp` narrow cover screen, single-hand use): single vertical column, all primary interactions reachable in the lower half.
-  - Expanded (`720dp+` unfolded inner display): 2-pane split (`38%` left sticky summary + input dock, `62%` right meal timeline) or centered `maxWidth = 540.dp` sheet.
+  - Expanded (`720dp+` unfolded inner display): 2-pane split: `40%` left sticky summary + `Abituali`, `60%` right meal timeline + input dock (§2.4).
 - **Private Media Storage:** Meal photos are resized (max `1024px` long edge) and compressed to WebP (~80–120 KB) in `context.filesDir/meal_photos/`. Never written to MediaStore/Gallery.
 - **Voice Input:** Native Android `SpeechRecognizer` streaming live text into the input pill (provider-agnostic, zero extra cost). `MealInput` retains an optional `audioUri: String?` field for future native-audio providers.
 
 ---
 
-## 2. Visual & Interaction Design System ("Precision Instrument" AMOLED)
+## 2. Visual & Interaction Design System ("Sumi & Washi")
+
+The visual reference is `DESIGN.md` (tokens, rules, components) and the interactive prototype `prototype/ui-mockup.html`. This section is the implementation contract for `ThemeTokens.kt`; where the two disagree, update both. Ink on paper in light (Washi), warm off-white on charcoal in dark (Sumi). No cards, no rings, no pure black.
 
 ### 2.1 Color Tokens (`ThemeTokens.kt`)
 
-Pure AMOLED monochrome hierarchy relying on hairline borders rather than drop shadows:
+| Token | Washi (light, default) | Sumi (dark) | Use |
+| --- | --- | --- | --- |
+| `canvas` | `#F6F3EC` | `#141311` | screen ground |
+| `field` | `#EFECE4` | `#1E1C19` | input dock, inline text fields |
+| `sheet` | `#FFFFFF` | `#1E1C19` | bottom sheets, suggestion chips |
+| `ink` | `#1C1B18` | `#EFECE6` | primary text, numerals, bar segments, send button |
+| `inkSecondary` | `#6E695F` | `#9C968B` | meta, units, badges, placeholders (≥ 4.5:1 on canvas and sheet) |
+| `hairline` | `rgba(28,27,24,0.09)` | `rgba(239,236,230,0.09)` | list dividers, pane divider |
+| `rule` | `rgba(28,27,24,0.15)` | `rgba(239,236,230,0.17)` | outlines of switch, badges, dock, + buttons |
+| `track` | `rgba(28,27,24,0.10)` | `rgba(239,236,230,0.12)` | empty part of the ink bar and macro underlines |
+| `fill` | `#E8E2D5` | `#2C2925` | active switch segment, selected gram chip |
+| `accent` | `#A4452C` | `#D9876C` | selection only: highlighted bar segment, ruler marker, saved star |
+| `protein` | `#3F5C7E` (indigo) | `#93A9C4` | macro letter + 2 dp underline |
+| `carbs` | `#8C6A1F` (ochre) | `#C9AC6A` | macro letter + 2 dp underline |
+| `fat` | `#9C4A34` (rust) | `#CF8A72` | macro letter + 2 dp underline |
+| `error` | `#9C3A2A` | `#E59A86` | swipe-to-delete background tint, error text |
 
-- `BgCanvas`: `#000000`
-- `BgSurface`: `#0D0D0F` (cards, bottom sheets)
-- `BgElevated`: `#16161A` (input dock, interactive chips)
-- `BorderSubtle`: `#12FFFFFF` (7% white, `0.5.dp`–`1.dp`)
-- `BorderInteractive`: `#1AFFFFFF` (10% white)
-- `TextPrimary`: `#F5F5F7`
-- `TextSecondary`: `#8E8E93`
-- `TextTertiary`: `#52525B`
-- **Semantic Macro Accents (only non-monochrome pixels):**
-  - `MacroProtein`: `#38BDF8` (Ice Cyan)
-  - `MacroCarbs`: `#F59E0B` (Warm Amber)
-  - `MacroFat`: `#FB7185` (Muted Rose)
-  - `StatusError`: `#EF4444`
+Macro colours tint letters and 2 dp lines only, never areas. The accent marks exactly one thing at a time.
 
 ### 2.2 Typography
 
-- **Display & UI:** `Inter` or `Geist` (`Medium` / `SemiBold`, `-0.02em` tracking on headings and hero numbers).
-- **Numeric & Micro-labels:** `Geist Mono` or `JetBrains Mono` for uppercase labels (`KCAL`, `PRO`, `CARB`, `FAT`), timestamps (`13:20`), and weights (`140g`).
-- **Mandatory:** `fontFeatureSettings = "tnum"` on every numeric text composable so digits never jitter during animation.
+- **Newsreader** (serif, bundled `.ttf`): Light 300 for the remaining-kcal numeral (`80.sp` compact, `64.sp` expanded) and the sheet total (`40.sp`); Regular 400 for meal titles (`17.sp`) and row kcal (`19.sp`); Italic 400 for page and section names `Oggi` / `Diario` (`26.sp`) and `Abituali` (`20.sp`).
+- **Inter** (bundled): all UI text: questions, inputs (`16.sp`), ingredient names (`14.5.sp`), buttons, toasts.
+- **JetBrains Mono** (bundled): micro-labels: meal meta line (`07:45 · 15 P · 42 C · 8 F`), date, `948 / 2.300 kcal`, macro values, source and state badges (`9.5.sp`, uppercase), gram chips, ruler labels.
+- **Mandatory:** `fontFeatureSettings = "tnum"` on every text that shows a number, so digits never jitter while animating. Numbers use the locale's grouping (`1.352` in Italian, `1,352` in English).
 
-### 2.3 Motion, Haptics & 5 Custom Primitives (`ui/components/`)
+### 2.3 Motion, Haptics & Custom Primitives (`ui/components/`)
 
-No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`). Build 5 custom primitives:
+No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`); Material 3 supplies only theming plumbing and behaviour. Motion is critically damped everywhere: `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 450f)`, no overshoot, no bounce. Tweens, where a spring does not fit, use `CubicBezierEasing(0.22f, 1f, 0.36f, 1f)`.
 
-1. `SurfaceCard`: `#0D0D0F` fill, `16.dp` radius, `1.dp` `BorderSubtle`.
-2. `PressScale`: `clickable(indication = null)` paired with spring scale-down (`0.97f`, `dampingRatio = 0.75f`, `stiffness = 500f`) + subtle haptic tick (`HapticFeedbackType.TextHandleMove`).
-3. `OdometerNumber`: vertical per-digit rolling animation (`dampingRatio = 0.82f`, `stiffness = 420f`) for kcal and macro totals.
-4. `GramRuler`: custom `Canvas` horizontal tick ruler replacing M3 `Slider` for editing ingredient grams; inertial scroll + haptic tick every `10g`.
-5. `InputDock`: floating pill anchored to the bottom edge over a vertical `#000000 -> transparent` scrim, synchronized 1:1 with keyboard via `imePadding()`. Contains text input, voice button (`SpeechRecognizer`), and camera/barcode button.
+1. `PressScale`: `clickable(indication = null)` with a scale-down to `0.97f` on the no-bounce spring and a light haptic (`HapticFeedbackType.TextHandleMove`).
+2. `OdometerNumber`: per-digit vertical roll on the no-bounce spring, tabular figures, locale grouping.
+3. `InkProgressBar`: `3.5.dp` tall segmented bar, one ink segment per meal, `3.dp` gaps, visible `track`; when a meal is selected its segment turns `accent` and the others drop to 30 % alpha.
+4. `MacroRow`: three equal columns (`weight(1f)`, fixed gap), `P 31/140` in mono, each with a `2.dp` underline in its earth tone; the row spans exactly the ink bar's width.
+5. `GramRuler`: `Canvas` horizontal ruler replacing `Slider`; ticks every 1 g, labels every 10 g, snaps to 10 g steps on release (1 g precision with the arrow keys), haptic tick per 10 g step, inertial fling; recomputes item, meal and day totals on every frame.
+6. `InputDock`: floating `field`-coloured pill over a soft vertical scrim (`canvas` → transparent), moved 1:1 with the keyboard by `imePadding()`; text input, mic (simulated dictation in M0), camera (placeholder sheet in M0), and a send button that grows in on the no-bounce spring when there is text.
+
+### 2.4 Layout
+
+- **Compact (`< 600dp`, 360dp cover screen):** header (italic `Oggi`, date, prev/next, gear), frameless hero (numeral with `kcal rimaste` on its baseline, `948 / 2.300 kcal` right-aligned above the bar, `InkProgressBar`, `MacroRow`), meal list, `InputDock`. `22.dp` side gutters; the bar, the macro row and the meal kcal column share the same right edge. All four demo meals are visible above the dock.
+- **Expanded (`≥ 600dp`, 720dp inner screen):** 40 % left pane (header, hero, quiet `Abituali` list with hairlines and round `+` buttons, no subtitle) and 60 % right pane (`Diario · N pasti`, meal list, `InputDock`), separated by one vertical hairline. Sheets open over the right pane.
+- **Meal row:** no container; grid `text | 36.dp photo | 46.dp kcal`; photo is a `6.dp`-radius square, top-aligned with the title; a meal whose macros all round to zero shows only its time; a clarification is one line with a light segmented switch.
 
 ---
 
@@ -64,11 +77,11 @@ No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButto
 ### 3.1 Main Day Screen
 
 - **Minimal Header:** Left day selector (`Today` / `Oggi` + prev/next arrows & horizontal swipe across days); right single subtle gear icon for Settings.
-- **Calorie & Macro Hero:** Large `48.sp` tabular consumed/remaining kcal figure (`OdometerNumber`), thin `4.dp` progress bar, and 3 compact inline bars for `P / C / F` (`current / target g`).
-- **Meal Timeline:** Chronological list of `SurfaceCard` entries:
-  - Left `44.dp` rounded WebP thumbnail (if photo exists), meal title, right-aligned kcal, subtitle in mono (`P · C · F` and timestamp).
-  - **Optimistic UI:** Submitting immediately inserts a `PENDING` card with spring entrance, blurred thumbnail, and monochrome shimmer; user can close the app while WorkManager/coroutine completes estimation.
-  - **Non-blocking Clarification Chip:** If triggered by the deterministic gate, a subtle inline row renders inside the card (e.g., `Cooking oil? [+1 tbsp] [+2 tbsp] [None]`). Tapping applies precomputed deltas in 0 ms and 0 tokens, animates the odometer, and dismisses the chip.
+- **Calorie & Macro Hero:** frameless remaining-kcal numeral (`OdometerNumber`, Newsreader Light `80.sp`) with `kcal rimaste` on its baseline, `consumed / target kcal` right-aligned, `InkProgressBar`, `MacroRow` (§2.3).
+- **Meal Timeline:** Chronological list of uncontained rows separated by hairlines (§2.4):
+  - Meal title, optional `36.dp` WebP photo, right-aligned kcal; mono meta line with time and `P · C · F` (zero macros hidden). Tapping a row selects it and highlights its bar segment.
+  - **Optimistic UI:** Submitting immediately inserts a `PENDING` row (title in `inkSecondary`, `stimo…`, shimmering kcal placeholder) on the no-bounce spring; user can close the app while WorkManager/coroutine completes estimation.
+  - **Non-blocking Clarification Chip:** If triggered by the deterministic gate, a single inline line renders under the meal: the question plus a light segmented switch (e.g., `Bevanda di soia o avena? [✓ Soia] [Avena −5P]`). Tapping applies precomputed deltas in 0 ms and 0 tokens, animates the odometer, and dismisses the chip.
 
 ### 3.2 Meal Detail Bottom Sheet (Tap Meal Card)
 
@@ -89,7 +102,8 @@ No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButto
 - **Secrets:** API keys stored exclusively via Android Keystore-backed encryption.
 - **Targets:** Manual daily kcal + P/C/F targets (v0.1).
 - **Health Connect:** Single write-only toggle syncing logged `NutritionRecord` entries.
-- **Diet profile:** `diet_profile` (`OMNIVORE | VEGETARIAN | VEGAN | PESCATARIAN`, default `OMNIVORE`) as a light radio selector, plus optional `diet_notes`, one line of free text (e.g. *"latte di soia senza zuccheri, yogurt di soia, olio EVO"*). First launch offers the same choice as one skippable screen. Both values live in DataStore preferences and feed `MealEstimationEngine` (§5.3).
+- **Theme:** `System` / `Washi` (light) / `Sumi` (dark).
+- **Diet profile:** `diet_profile` (`OMNIVORE | VEGETARIAN | VEGAN | PESCATARIAN`; default `VEGAN` in Milestone 0, whose mock data is plant-based) as a light radio selector, plus optional `diet_notes`, one line of free text (e.g. *"latte di soia senza zuccheri, yogurt di soia, olio EVO"*). First launch offers the same choice as one skippable screen. Both values live in DataStore preferences and feed `MealEstimationEngine` (§5.3).
 
 ---
 
@@ -184,6 +198,7 @@ interface MealEstimationEngine {
 - **`RAW` vs `COOKED` Rule:** Photos default to `COOKED`/`AS_SERVED`; text weights without cooking qualifiers (e.g., *"100g pasta"*, *"150g pollo"*) default to `RAW`. If matched DB item has opposite state and a valid `yield_factor`, Kotlin converts deterministically.
 - **Atwater Validator:** For every item, compute `expectedKcal = 4 * P + 4 * C + 9 * F`. Reject/flag corrupted OFF or AI entries where `P + C + F > 102g` per 100g; if `abs(kcal - expectedKcal) / max(kcal, 1) > 0.15` on an `AI_ESTIMATE` or `OFF` item, normalize kcal to `expectedKcal`.
 - **Zero LLM Arithmetic:** Meal totals and daily totals are computed strictly in Kotlin (`grams / 100.0 * per_100g`).
+- **Zero-Drift Rounding:** each meal's displayed total is `round(sum of its items)`; the day's consumed kcal (and each macro) is `meals.sumOf { it.totalKcalRounded }`, never the rounded sum of raw values, and `remaining = target - consumed`. What the list shows always adds up to the hero.
 - **Anti-Spam Clarification Gate:** Discard `clarification` silently if all items originate from `PRESET`/`user_food_memory`, if `options.size !in 2..3`, or if it is too small to matter: keep it only when the spread between its options is at least 120 kcal **or** at least 5 g protein (a soy vs oat drink barely moves kcal but changes protein a lot). Options that fall outside the active `diet_profile` are dropped first.
 - **Correction Learning Loop:** Every user edit via `GramRuler`, item deletion, or clarification tap updates `user_food_memory` asynchronously so personal portions converge over time.
 
@@ -214,7 +229,7 @@ The `:eval` golden set includes meals logged under `VEGAN`, and metrics are repo
 
 ## 7. Milestones & Scope Boundaries
 
-- **Milestone 0 — UI/UX Prototype (Mocked Engine):** Full AMOLED Precision Instrument design system, 5 custom primitives, Main Day Screen, Meal Detail Bottom Sheet + `GramRuler`, `FakeMealEstimationEngine` (1.2s optimistic shimmer + clarification chip demo; mock meals and keyword table are realistic plant-based meals, with the `VEGAN` prior applied to ambiguous words), diet profile selector in Settings, EN + IT strings, Roborazzi snapshots at `360dp` and `720dp`. Installable APK to validate feel on real hardware before networking.
+- **Milestone 0 — UI/UX Prototype (Mocked Engine):** Sumi & Washi design system (§2), the six custom primitives, Main Day Screen, Meal Detail Bottom Sheet + `GramRuler`, `FakeMealEstimationEngine` (1.2s optimistic shimmer + clarification chip demo; mock meals and keyword table are realistic plant-based meals, with the `VEGAN` prior applied to ambiguous words), Settings sheet (theme, diet profile + notes, manual targets; BYOK and Health Connect shown as M2 placeholders), EN + IT strings, Roborazzi snapshots in Washi and Sumi at `360dp` and `720dp`, plus the meal sheet with `GramRuler` and the `PENDING` state. Gates: ktlint, detekt, unit tests, Roborazzi verify, `assembleDebug`. Installable APK to validate feel on real hardware before networking.
 - **Milestone 1 — Local Data & Grounding Core:** Room DB, `scripts/build_nutrition_db.py` with `plant_based_staples.json`, `nutrition_core.db` FTS5 search with `diet_class` ranking, `user_food_memory` + presets, Atwater validator, deterministic calculator, unit tests.
 - **Milestone 2 — BYOK Agent, Camera/Barcode & Health Connect:** Ktor `LlmClient` adapters (Gemini, Anthropic, OpenAI-compatible/custom endpoint), bounded 2-turn `MealEstimationEngine`, CameraX + ML Kit barcode + OFF client, native `SpeechRecognizer`, Health Connect write-only toggle, `:eval` harness.
 - **Out of Scope for v0.1 (Reserved for v0.2):** Weight logging UI, Adaptive TDEE engine (MacroFactor-style expenditure solver), weekly analytics/trend charts.

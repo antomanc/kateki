@@ -1,0 +1,280 @@
+package dev.antomanc.kateki.ui.day
+
+import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
+import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
+import dev.antomanc.kateki.core.data.InMemoryPresetRepository
+import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DayViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val clock = Clock.fixed(Instant.parse("2026-12-04T16:05:00Z"), ZoneId.of("Europe/Rome"))
+    private val today = LocalDate.of(2026, 12, 4)
+    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT)
+    private val ids = SequentialIds(start = 1_000)
+    private val presetItems =
+        listOf(
+            MealItem(
+                id = 1,
+                foodKey = "bread",
+                name = "Pane",
+                grams = 60.0,
+                per100g = Nutrients(kcal = 250.0, protein = 9.0, carbs = 48.0, fat = 2.0),
+                weightState = WeightState.AS_SERVED,
+                source = NutritionSource.CREA,
+            ),
+        )
+    private val presets = InMemoryPresetRepository(listOf(Preset(id = 7, name = "Pane", items = presetItems)))
+    private lateinit var viewModel: DayViewModel
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        viewModel =
+            DayViewModel(
+                diary = InMemoryDiaryRepository(),
+                presets = presets,
+                settings = InMemorySettingsRepository(settings),
+                engine = FakeMealEstimationEngine(Language.IT, ids),
+                ids = ids,
+                clock = clock,
+                dictationPhrase = "tofu",
+                initialSettings = settings,
+            )
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.subscribe() {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+    }
+
+    private val state get() = viewModel.state.value
+
+    private fun TestScope.logTofu(): Long {
+        viewModel.onDraftChange("tofu e zucchine")
+        viewModel.onSubmit()
+        advanceUntilIdle()
+        return state.meals.single().id
+    }
+
+    @Test
+    fun `submit shows a pending meal, then the estimate`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("tofu e zucchine")
+            viewModel.onSubmit()
+            advanceTimeBy(100)
+
+            assertThat(state.draft).isEmpty()
+            assertThat(state.meals.single().status).isEqualTo(MealStatus.PENDING)
+            assertThat(state.meals.single().time).isEqualTo(LocalTime.of(17, 5))
+            assertThat(state.summary.consumed.kcal).isEqualTo(0)
+
+            advanceUntilIdle()
+            val meal = state.meals.single()
+            assertThat(meal.status).isEqualTo(MealStatus.READY)
+            assertThat(meal.clarification).isNotNull()
+            assertThat(state.summary.consumed.kcal).isEqualTo(meal.totalKcalRounded)
+            assertThat(state.summary.remainingKcal).isEqualTo(Targets.DEFAULT.kcal - meal.totalKcalRounded)
+        }
+
+    @Test
+    fun `placeholder state is replaced by loaded data`() =
+        runTest(dispatcher) {
+            assertThat(state.isLoaded).isFalse()
+            subscribe()
+            advanceUntilIdle()
+            assertThat(state.isLoaded).isTrue()
+            assertThat(state.presets).hasSize(1)
+        }
+
+    @Test
+    fun `blank draft is not submitted`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("   ")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+            assertThat(state.meals).isEmpty()
+        }
+
+    @Test
+    fun `answering a clarification swaps the items and confirms`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            val before = state.meals.single().totalKcalRounded
+
+            viewModel.onClarificationAnswer(mealId, optionIndex = 0)
+            advanceUntilIdle()
+
+            val meal = state.meals.single()
+            assertThat(meal.clarification).isNull()
+            assertThat(meal.items.none { it.isAddedFat }).isTrue()
+            assertThat(meal.totalKcalRounded).isLessThan(before)
+            assertThat(state.toast?.message).isInstanceOf(DayMessage.ClarificationAnswered::class.java)
+        }
+
+    @Test
+    fun `grams on the ruler update meal and day live`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+            val tofu = state.openMeal!!.items.first()
+
+            viewModel.onGramsChange(tofu.id, 200)
+            advanceUntilIdle()
+
+            assertThat(
+                state.openMeal!!
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(200.0)
+            assertThat(state.summary.consumed.kcal).isEqualTo(state.meals.single().totalKcalRounded)
+
+            viewModel.onGramsSettle(tofu.id)
+            advanceUntilIdle()
+            assertThat(state.toast?.message).isEqualTo(DayMessage.GramsRemembered(200, tofu.name))
+        }
+
+    @Test
+    fun `removing an item can be undone in place`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+            val items = state.openMeal!!.items
+            val oil = items.last()
+
+            viewModel.onRemoveItem(oil.id)
+            advanceUntilIdle()
+            assertThat(state.openMeal!!.items).doesNotContain(oil)
+            assertThat(state.toast?.canUndo).isTrue()
+
+            viewModel.onUndo()
+            advanceUntilIdle()
+            assertThat(state.openMeal!!.items).isEqualTo(items)
+            assertThat(state.toast).isNull()
+        }
+
+    @Test
+    fun `refine applies the engine correction`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+
+            viewModel.onRefine("senza olio")
+            advanceTimeBy(100)
+            assertThat(state.isRefining).isTrue()
+
+            advanceUntilIdle()
+            assertThat(state.isRefining).isFalse()
+            assertThat(state.openMeal!!.items.none { it.isAddedFat }).isTrue()
+            assertThat(state.toast?.message).isEqualTo(DayMessage.Refined)
+        }
+
+    @Test
+    fun `quick add logs a preset on today with fresh ids`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onPreviousDay()
+            viewModel.onQuickAdd(7)
+            advanceUntilIdle()
+
+            assertThat(state.date).isEqualTo(today)
+            val meal = state.meals.single()
+            assertThat(meal.title).isEqualTo("Pane")
+            assertThat(meal.items.single().id).isNotEqualTo(presetItems.single().id)
+            assertThat(state.summary.consumed.kcal).isEqualTo(150)
+        }
+
+    @Test
+    fun `cannot navigate past today`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onNextDay()
+            advanceUntilIdle()
+            assertThat(state.date).isEqualTo(today)
+
+            viewModel.onPreviousDay()
+            advanceUntilIdle()
+            assertThat(state.date).isEqualTo(today.minusDays(1))
+            assertThat(state.isToday).isFalse()
+        }
+
+    @Test
+    fun `dictation types the phrase into the draft`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDictate()
+            advanceUntilIdle()
+            assertThat(state.draft).isEqualTo("tofu")
+            assertThat(state.isDictating).isFalse()
+        }
+
+    @Test
+    fun `toast timeout only clears the matching toast`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onQuickAdd(7)
+            advanceUntilIdle()
+            val toast = state.toast!!
+
+            viewModel.onToastTimeout(toast.id + 1)
+            assertThat(state.toast).isEqualTo(toast)
+
+            viewModel.onToastTimeout(toast.id)
+            advanceUntilIdle()
+            assertThat(state.toast).isNull()
+        }
+
+    @Test
+    fun `diet notes stay on one line`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDietNotesChange("no glutine\npoco sale")
+            advanceUntilIdle()
+            assertThat(state.settings.diet.notes).isEqualTo("no glutine poco sale")
+        }
+}

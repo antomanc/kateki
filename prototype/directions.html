@@ -1,0 +1,143 @@
+<title>Kateki directions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* PROTOTYPE decision board, round 3: a scale from the ruled notebook (D) to Material (E).
+   VOICE work, a design decision for one person
+   IDEA three phones on a slider from character to standard
+   PICTURE the 360x800 day screens
+   COLOUR neutral board so the directions carry all colour
+   TYPE system sans for the board; each sketch brings its own face
+   LAYOUT laptop: three cards in a row; phone: one card per swipe */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe8,#18191b);--ink:light-dark(#1b1b1d,#ececea);--mut:light-dark(#5d5d62,#a3a3a8);--card:light-dark(#fff,#222326);--line:light-dark(#d9d8d4,#333438)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.top{padding:24px max(5vw,16px,env(safe-area-inset-left,0px)) 8px;max-width:1240px}
+.top h1{font-size:clamp(26px,4vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px}
+.top p{margin:0;color:var(--mut);max-width:70ch}
+.scale{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:13px;color:var(--mut);max-width:560px}
+.scale i{flex:1;height:2px;background:linear-gradient(90deg,var(--mut),var(--line))}
+.ctl{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{font:inherit;font-size:14px;border:0;background:none;color:var(--mut);padding:6px 14px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.row{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:16px max(5vw,16px) 32px}
+.card{flex:none;width:400px;max-width:calc(100vw - 32px);scroll-snap-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:22px;letter-spacing:-.02em;margin:0;line-height:1.15}
+.tag{font-size:13px;font-weight:600;color:var(--mut)}
+.tag b{color:var(--ink)}
+.card p{margin:0;font-size:14px}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chips i{width:22px;height:22px;border-radius:5px;border:1px solid var(--line)}
+.facts{font-size:13px;color:var(--mut);display:grid;gap:6px}
+.facts b{color:var(--ink);font-weight:600}
+.tg{align-self:center}
+.frame{width:360px;max-width:100%;margin:4px auto 0;border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.ph{width:360px;height:800px;position:relative;overflow:hidden;transform-origin:0 0}
+.foot{padding:0 max(5vw,16px) 40px;color:var(--mut);font-size:13px;max-width:900px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.thumb{width:40px;height:40px;border-radius:10px;overflow:hidden;flex:none;display:block}
+.thumb svg{display:block}
+.notx{width:40px;height:40px;border-radius:10px;flex:none;display:grid;place-items:center}
+
+/* shared screen pieces, themed by each sketch's variables */
+.ph .hd{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 8px 0 16px}
+.ph .hd .day{display:flex;flex-direction:column;line-height:1.2;gap:2px}
+.ph .hd .day b{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.ph .hd .day small{font-size:12px;color:var(--ink2)}
+.ph .hd .nav{display:flex;align-items:center;gap:2px;color:var(--ink2)}
+.ph .hd .nav span{width:40px;height:40px;display:grid;place-items:center;border-radius:20px}
+.ph .sum{margin:0 12px;padding:16px;border-radius:20px;background:var(--s)}
+.ph .sum .top2{display:flex;align-items:baseline;gap:8px}
+.ph .sum .v{font-weight:800;font-size:48px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ph .sum .u{font-size:14px;color:var(--ink2)}
+.ph .rail{display:flex;gap:2px;height:10px;margin-top:14px;border-radius:5px;overflow:hidden;background:var(--tr)}
+.ph .rail i{display:block;height:100%}
+.ph .rl{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:6px;font-variant-numeric:tabular-nums}
+.ph .mm{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.ph .mm b{font-size:16px;font-weight:700}
+.ph .mm .b{height:6px;border-radius:3px;background:var(--tr);margin-top:6px;overflow:hidden}
+.ph .mm .b i{display:block;height:100%;border-radius:3px}
+.ph .tl{position:relative;padding:12px 12px 0}
+.ph .ml{display:grid;grid-template-columns:52px 1fr auto;gap:0 12px;align-items:center;min-height:64px;font-variant-numeric:tabular-nums;position:relative}
+.ph .ml .t{font-size:12px;color:var(--ink2);font-weight:600;text-align:right;padding-right:8px}
+.ph .ml .body{display:flex;gap:12px;align-items:center}
+.ph .ml .n{font-size:15px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph .ml .n small{display:block;font-weight:500;font-size:12px;color:var(--ink2);margin-top:2px}
+.ph .ml .n small i{font-style:normal;font-weight:800}
+.ph .ml b{font-size:16px;font-weight:700}
+.ph .cq{grid-column:2/-1;margin:-4px 0 10px;padding:10px 12px;border-radius:14px;background:var(--q);font-size:13px;color:var(--ink2)}
+.ph .cq .chs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ph .cq em{font-style:normal;color:var(--ink);background:var(--s);border:1px solid var(--ln);border-radius:9px;padding:5px 10px;font-weight:600;font-size:13px}
+.ph .cq em span{font-weight:500;color:var(--ink2);margin-left:4px}
+.ph .dockw{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 16px;background:linear-gradient(to top,var(--g) 60%,transparent)}
+.ph .dock{height:56px;border-radius:28px;background:var(--s);display:flex;align-items:center;gap:4px;padding:0 6px 0 20px;font-size:15px;color:var(--ink2);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.ph .dock .sp{flex:1}
+.ph .dock .ib{width:40px;height:40px;display:grid;place-items:center;color:var(--ink)}
+.ph .dock .go{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:var(--pr);color:var(--onpr)}
+
+/* ---------- D3: notebook with Material structure ---------- */
+.qd{--g:#FAFAF6;--s:#FFFFFF;--q:#F1F3F8;--tr:#E7EBF1;--rl:#E3E8EF;--mg:#E6A19D;--ln:#E1E4EA;--ink:#1F2024;--ink2:#646A76;--pr:#2449B8;--onpr:#fff;--P:#1F8A4F;--C:#2449B8;--F:#D33F3F;font-family:Manrope,sans-serif;color:var(--ink);background-color:var(--g);background-image:linear-gradient(var(--rl) 1px,transparent 1px);background-size:100% 32px;background-position:0 -1px}
+.dark .qd{--g:#232833;--s:#2B313D;--q:#303746;--tr:#3A4250;--rl:#2B3240;--mg:#94575C;--ln:#3A4250;--ink:#ECEEF2;--ink2:#A0A8B6;--pr:#93AEFF;--onpr:#141B2E;--P:#66CC90;--C:#93AEFF;--F:#FF8D85}
+.qd .tl::before{content:"";position:absolute;left:63px;top:0;bottom:-400px;width:1.5px;background:var(--mg)}
+.qd .sum{box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.qd .tl .ml .t{padding-right:12px}
+
+/* ---------- H: Material with the notebook's margin ---------- */
+.hy{--g:#F5F5F1;--s:#FFFFFF;--q:#EEF0F5;--tr:#E6E7EA;--ln:#E2E3E6;--mg:#E6A19D;--ink:#1C1D20;--ink2:#63656C;--pr:#2449B8;--onpr:#fff;--P:#1F8A4F;--C:#2449B8;--F:#D33F3F;font-family:Manrope,sans-serif;color:var(--ink);background:var(--g)}
+.dark .hy{--g:#1F2126;--s:#282A30;--q:#2F323A;--tr:#363941;--ln:#363941;--mg:#8C5458;--ink:#ECEDF0;--ink2:#A2A5AD;--pr:#93AEFF;--onpr:#141B2E;--P:#66CC90;--C:#93AEFF;--F:#FF8D85}
+.hy .tl::before{content:"";position:absolute;left:66px;top:12px;bottom:0;width:1.5px;background:var(--mg)}
+
+/* ---------- E2: Material, refined ---------- */
+.mx{--g:#F6F5F2;--s:#FFFFFF;--q:#EDF3F0;--tr:#E6E5E1;--ln:#E2E0DA;--ink:#1C1C1E;--ink2:#64646A;--pr:#2F6B5A;--onpr:#fff;--P:#2F7FD0;--C:#D99A1E;--F:#D9536A;font-family:Figtree,sans-serif;background:var(--g);color:var(--ink)}
+.dark .mx{--g:#1E1F22;--s:#27282C;--q:#26302C;--tr:#34353A;--ln:#36373C;--ink:#ECECEE;--ink2:#A4A5AB;--pr:#8FD3BB;--onpr:#10382C;--P:#7AB6F5;--C:#F0C060;--F:#F48FA2}
+.mx .tl::before{content:"";position:absolute;left:69px;top:36px;bottom:60px;width:2px;background:var(--ln)}
+.mx .ml .dt{position:absolute;left:52px;width:10px;height:10px;border-radius:5px;background:var(--pr);top:27px}
+</style>
+
+<header class="top">
+  <h1>Kateki: terzo giro</h1>
+  <p>Tre punti sulla scala tra il quaderno e Material, sulla stessa giornata. Tutte e tre hanno ora le stesse rifiniture: data sotto «Oggi», barra delle kcal divisa per pasto, foto dei piatti, domanda sul pesto in un riquadro suo, casella di inserimento più grande. Cambia quanto quaderno resta.</p>
+  <div class="scale"><span>più carattere</span><i></i><span>più standard</span></div>
+  <div class="ctl"><span class="tag">Tutti i telefoni:</span><div class="seg" id="all"><button data-t="light">Chiaro</button><button data-t="dark" class="on">Scuro</button></div></div>
+</header>
+<div class="row" id="row"></div>
+<p class="foot">Mockup usa e getta. I giri precedenti restano nella cronologia git del branch <code>prototype/ui-mockup</code>.</p>
+
+<script>
+{
+const D={left:1417,eat:883,tgt:2300,P:[39,140],C:[127,260],F:[24,75],meals:[
+ {t:'07:45',n:'Yogurt greco, avena e mirtilli',k:286,p:23,c:41,f:3,ph:['#f4f2ee','#c9a56b','#3b4a8c']},
+ {t:'10:30',n:'Caffè macchiato',k:7,p:0,c:1,f:0},
+ {t:'13:20',n:'Pasta al pesto con parmigiano',k:495,p:15,c:61,f:20,ph:['#e9c97c','#5f8f3a','#f3e7c4'],clar:1},
+ {t:'16:40',n:'Mela',k:95,p:0,c:25,f:0}]};
+const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const I={l:'<path d="m15 18-6-6 6-6"/>',r:'<path d="m9 18 6-6-6-6"/>',up:'<path d="M12 19V5M5 12l7-7 7 7"/>',mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',cam:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',cup:'<path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/>',leaf:'<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>'};
+const ic=(n,s=20)=>`<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${I[n]}</svg>`;
+const plate=c=>`<span class="thumb"><svg width="40" height="40" viewBox="0 0 44 44"><rect width="44" height="44" fill="#3a2c20"/><circle cx="22" cy="22" r="20" fill="#dedad2"/><circle cx="22" cy="22" r="15.5" fill="#f1eee8"/><ellipse cx="19" cy="21" rx="8" ry="6" fill="${c[0]}"/><ellipse cx="26" cy="25" rx="5" ry="4" fill="${c[1]}"/><ellipse cx="23" cy="16" rx="4" ry="3" fill="${c[2]}"/></svg></span>`;
+const thumb=(m,i)=>m.ph?plate(m.ph):`<span class="notx" style="background:var(--q);color:var(--ink2)">${ic(i===1?'cup':'leaf',18)}</span>`;
+const MAC=[['P','Proteine',D.P],['C','Carboidrati',D.C],['F','Grassi',D.F]];
+const hd=()=>`<div class="hd"><div class="day"><b>Oggi</b><small>venerdì 4 dicembre</small></div><div class="nav"><span>${ic('l')}</span><span style="opacity:.4">${ic('r')}</span><span>${ic('set')}</span></div></div>`;
+const rail=tone=>{const segs=D.meals.map((m,i)=>`<i style="width:calc(${m.k/D.tgt*100}% - 2px);background:${tone(i)}"></i>`).join('');return `<div class="rail">${segs}</div><div class="rl"><span>${fmt(D.eat)} mangiate</span><span>obiettivo ${fmt(D.tgt)}</span></div>`};
+const sum=tone=>`<div class="sum"><div class="top2"><span class="v">${fmt(D.left)}</span><span class="u">kcal rimaste</span></div>${rail(tone)}<div class="mm">${MAC.map(([k,l,v])=>`<div><b style="color:var(--${k})">${v[0]}</b> / ${v[1]} g<div>${l}</div><div class="b"><i style="width:${v[0]/v[1]*100}%;background:var(--${k})"></i></div></div>`).join('')}</div></div>`;
+const meals=(withDot)=>D.meals.map((m,i)=>`<div class="ml"><span class="t">${m.t}</span>${withDot?'<span class="dt"></span>':''}<div class="body">${thumb(m,i)}<span class="n">${m.n}<small><i style="color:var(--P)">P</i> ${m.p} · <i style="color:var(--C)">C</i> ${m.c} · <i style="color:var(--F)">F</i> ${m.f}</small></span></div><b>${m.k}</b>${m.clar?`<div class="cq">Quanto pesto? Cambia la stima del pasto.<div class="chs"><em>Poco<span>−70</span></em><em>Giusto<span>±0</span></em><em>Abbondante<span>+110</span></em></div></div>`:''}</div>`).join('');
+const dock=()=>`<div class="dockw"><div class="dock">Cosa hai mangiato?<span class="sp"></span><span class="ib">${ic('mic')}</span><span class="ib">${ic('cam')}</span><span class="go">${ic('up',20)}</span></div></div>`;
+const macTone=i=>{const m=D.meals[i];return m.p*4>=m.c*4&&m.p*4>=m.f*9?'var(--P)':m.c*4>=m.f*9?'var(--C)':'var(--F)'};
+const prTone=i=>`color-mix(in srgb,var(--pr) ${[100,70,85,60][i]}%,var(--s))`;
+
+const CARDS=[
+ {tag:'<b>1</b> · Quaderno, struttura Material',name:'Quaderno ordinato',thesis:'La carta a righe e il margine rosso restano lo sfondo; sopra ci sono componenti normali: un riquadro per il totale, righe dei pasti con foto, una casella di inserimento standard.',pal:['#FAFAF6','#E3E8EF','#E6A19D','#2449B8','#1F8A4F','#D33F3F','#232833'],facts:[['Dal quaderno','righe, margine rosso con gli orari, colori della Bic, font Manrope'],['Da Material','superfici, casella di inserimento, scelte della domanda'],['Barra delle kcal','ogni pasto colorato col suo macro principale']],fn:()=>`<div class="qd ph">${hd()}${sum(macTone)}<div class="tl">${meals(false)}</div>${dock()}</div>`},
+ {tag:'<b>2</b> · A metà',name:'Material con il margine',thesis:'Superfici lisce di Material, senza carta. Del quaderno restano solo il margine rosso, che fa da linea del tempo, e l\'inchiostro blu Bic come colore principale.',pal:['#F5F5F1','#FFFFFF','#E6A19D','#2449B8','#1F8A4F','#D33F3F','#1F2126'],facts:[['Dal quaderno','margine rosso come linea del tempo, colori Bic, Manrope'],['Da Material','sfondo liscio e tutto il resto'],['Barra delle kcal','ogni pasto colorato col suo macro principale']],fn:()=>`<div class="hy ph">${hd()}${sum(macTone)}<div class="tl">${meals(false)}</div>${dock()}</div>`},
+ {tag:'<b>3</b> · Material, rifinito',name:'Material con carattere, v2',thesis:'La E del secondo giro con le rifiniture: data sotto il titolo, barra delle kcal divisa per pasto in toni di salvia, foto dei piatti, la domanda in un riquadro e una casella più grande.',pal:['#F6F5F2','#FFFFFF','#2F6B5A','#8FD3BB','#2F7FD0','#D99A1E','#D9536A','#1E1F22'],facts:[['Colore principale','verde salvia, solo per barra delle kcal, linea del tempo e invio'],['Font','Figtree'],['Barra delle kcal','un tratto per pasto, toni dello stesso verde']],fn:()=>`<div class="mx ph">${hd()}${sum(prTone)}<div class="tl">${meals(true)}</div>${dock()}</div>`}];
+const row=document.getElementById('row');
+row.innerHTML=CARDS.map(c=>`<article class="card"><span class="tag">${c.tag}</span><h2>${c.name}</h2><p>${c.thesis}</p><div class="chips">${c.pal.map(x=>`<i style="background:${x}"></i>`).join('')}</div><div class="facts">${c.facts.map(([a,b])=>`<span><b>${a}:</b> ${b}</span>`).join('')}</div><div class="seg tg"><button data-t="light">Chiaro</button><button data-t="dark" class="on">Scuro</button></div><div class="frame dark">${c.fn()}</div></article>`).join('');
+const setT=(card,t)=>{card.querySelector('.frame').className='frame '+t;card.querySelectorAll('.tg button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))};
+row.addEventListener('click',e=>{const b=e.target.closest('.tg button');if(b)setT(b.closest('.card'),b.dataset.t)});
+document.getElementById('all').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#all button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.card').forEach(c=>setT(c,b.dataset.t))});
+const fit=()=>document.querySelectorAll('.frame').forEach(f=>{const s=Math.min(1,f.clientWidth/360);f.firstElementChild.style.transform=`scale(${s})`;f.style.height=800*s+'px'});
+addEventListener('resize',fit);fit();
+}
+</script>

@@ -1,10 +1,10 @@
 # Kateki
 
-Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Product and technical spec: `SPEC.md`. Read the sections your task touches: §2 for any UI work, §4 for persistence, §5 for anything in `:core:ai`, §7 for milestone scope.
+Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Product and technical spec: `SPEC.md`. Visual system: Sumi & Washi, specified in SPEC §2 (tokens, fonts, motion, primitives, layout) and `DESIGN.md` (rules and component character), with `prototype/ui-mockup.html` as the interactive reference. Read the SPEC sections your task touches: §2 for any UI work, §4 for persistence, §5 for anything in `:core:ai`, §7 for milestone scope.
 
 Package root and application id: `dev.antomanc.kateki`, debug suffix `.debug`.
 
-Sibling apps on the same toolchain: `~/dev/ameki`, `~/dev/tameki`. Reuse their Gradle, build-logic, version catalog, Roborazzi and `scripts/verify.sh` setup before writing a new one.
+Toolchain: Gradle 9.9 with AGP 9.5 (built-in Kotlin), Kotlin 2.5, Compose BOM 2026.11; compileSdk 37.2, targetSdk 37, minSdk 34. Versions live only in `gradle/libs.versions.toml`; module setup lives in the `build-logic` convention plugins (`kateki.jvm.library`, `kateki.android.library`, `kateki.android.compose`, `kateki.android.application`). Prefer the current stable API over a deprecated one: warnings are errors.
 
 ## Scope
 
@@ -24,16 +24,18 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 
 ## UI
 
-- Screens are built from the five primitives in `app/.../ui/components/` (SPEC §2.3). Material 3 supplies theming and behaviour; its visible chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`) each has a custom counterpart to use instead.
-- Colors come from `ThemeTokens`. Spacing is a multiple of 4dp. Surfaces are flat and separated by hairline borders.
-- Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style, so digits stay put while animating.
+- Screens are built from the primitives in `app/.../ui/components/` (SPEC §2.3: `PressScale`, `OdometerNumber`, `InkProgressBar`, `MacroRow`, `GramRuler`, `InputDock`) and follow `DESIGN.md`. Material 3 supplies theming and behaviour; its visible chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`) each has a custom counterpart to use instead.
+- Colors come from `ThemeTokens` (Washi light, Sumi dark; never `#000000`). Spacing is a multiple of 2dp, mostly 4dp. Nothing on the page is boxed: rows are separated by hairlines; only the dock, sheets and toasts float.
+- Fonts are bundled in `res/font/`: Newsreader for numerals and titles, Inter for UI text, JetBrains Mono for micro-labels.
+- Motion uses the shared no-bounce spring (`Spring.DampingRatioNoBouncy`, `stiffness = 450f`) or the `(0.22, 1, 0.36, 1)` easing. Never a bouncy spring or overshoot.
+- Numeric text (kcal, macros, grams, times) uses the shared tabular-figures style (`fontFeatureSettings = "tnum"`), so digits stay put while animating.
 - Tappable surfaces use `PressScale`.
 - Strings live in `res/values/strings.xml` (English) and `res/values-it/strings.xml` (Italian) with the same keys; a new string goes into both.
-- Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display). Look at the PNGs under `build/outputs/roborazzi` before calling UI work done, and mention which ones changed.
+- Every screen has a Roborazzi test at 360×800dp (cover display) and 720×840dp (inner display), in both Washi and Sumi. Goldens are committed in `app/src/test/screenshots/`. After an intended UI change run `./gradlew recordRoborazziDebug`, look at the PNGs before calling UI work done, and mention which ones changed. Tests render with `LocalReducedMotion = true` so infinite animations stay still.
 
 ## AI and data
 
-- Meal and daily totals are computed in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`). Totals an LLM returns are ignored.
+- Meal and daily totals are computed in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`). Totals an LLM returns are ignored. Day totals are the sum of the rounded meal totals, and `remaining = target - consumed` (SPEC §5.2), so the list always adds up to the hero.
 - `MealEstimationEngine` runs at most 2 LLM turns, executes tool calls in parallel, and every HTTP call has a timeout that ends in the meal's `ERROR` state.
 - Every `MealEstimate`, from an LLM or Open Food Facts, passes `AtwaterValidator` and `ClarificationGate` before it is saved.
 - Oils, butter and dressings are separate `MealItem` rows with `is_added_fat = true`, in prompts and JSON schemas alike.
@@ -42,7 +44,8 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 
 ## Checks
 
-- `scripts/verify.sh` runs every check (ktlint, detekt, unit tests, Roborazzi, `assembleDebug`); CI runs the same command. It is created with the Milestone 0 scaffolding. Run it before calling work done.
+- `scripts/verify.sh` runs the four gates in order: `ktlintCheck detekt`, `testDebugUnitTest` (every module, JVM ones included), `verifyRoborazziDebug`, `assembleDebug`. Run it before calling work done.
+- ktlint runs as the pinned CLI (`./gradlew ktlintFormat` fixes style) and detekt 2 on top of its defaults; both load the Compose rules (`io.nlopez.compose.rules`). Each deviation in `config/detekt/detekt.yml` and `.editorconfig` carries its reason; add the reason when you add one.
 - After changing prompts, tool schemas or FTS5 scoring, run `./gradlew :eval:run` when a golden set and a key are configured, and report the `MAE_kcal` and `Grounding_Rate_%` deltas.
 - If a test contradicts the task, stop and report the conflict. Never change an expected value, skip a test or re-record a snapshot just to get a green build.
 - The machine has limited RAM: one Gradle build at a time per checkout.

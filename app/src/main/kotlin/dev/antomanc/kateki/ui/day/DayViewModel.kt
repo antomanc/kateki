@@ -1,0 +1,316 @@
+package dev.antomanc.kateki.ui.day
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.antomanc.kateki.core.ai.EstimationException
+import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.data.DiaryRepository
+import dev.antomanc.kateki.core.data.PresetRepository
+import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.IdSource
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+/** UI-only state the repositories do not own. */
+private data class Transient(
+    val draft: String = "",
+    val isDictating: Boolean = false,
+    val selectedMealId: Long? = null,
+    val sheet: DaySheet? = null,
+    val expandedItemId: Long? = null,
+    val isRefining: Boolean = false,
+    val toast: Toast? = null,
+)
+
+private data class Removal(
+    val date: LocalDate,
+    val mealId: Long,
+    val index: Int,
+    val item: MealItem,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DayViewModel(
+    private val diary: DiaryRepository,
+    private val presets: PresetRepository,
+    private val settings: SettingsRepository,
+    private val engine: MealEstimationEngine,
+    private val ids: IdSource,
+    private val clock: Clock,
+    private val dictationPhrase: String,
+    initialSettings: UserSettings,
+    private val dictationStep: Duration = 45.milliseconds,
+) : ViewModel(),
+    DayActions {
+    private val today: LocalDate get() = LocalDate.now(clock)
+    private val date = MutableStateFlow(today)
+    private val transient = MutableStateFlow(Transient())
+    private var lastRemoval: Removal? = null
+
+    val state: StateFlow<DayUiState> =
+        combine(
+            date,
+            date.flatMapLatest { diary.meals(it) },
+            presets.presets,
+            settings.settings,
+            transient,
+        ) { day, meals, presets, settings, ui ->
+            DayUiState(
+                date = day,
+                today = today,
+                meals = meals.toImmutableList(),
+                summary = NutritionCalculator.summary(meals, settings.targets),
+                presets = presets.toImmutableList(),
+                settings = settings,
+                draft = ui.draft,
+                isDictating = ui.isDictating,
+                selectedMealId = ui.selectedMealId,
+                sheet = ui.sheet,
+                expandedItemId = ui.expandedItemId,
+                isRefining = ui.isRefining,
+                toast = ui.toast,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today, initialSettings))
+
+    private fun now(): LocalTime = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
+
+    private fun toast(
+        message: DayMessage,
+        canUndo: Boolean = false,
+    ) {
+        transient.update { it.copy(toast = Toast(ids.next(), message, canUndo)) }
+    }
+
+    private suspend fun openMeal(): Meal? {
+        val open = transient.value.sheet as? DaySheet.MealDetail ?: return null
+        return diary.meals(date.value).first().firstOrNull { it.id == open.mealId }
+    }
+
+    override fun onDraftChange(text: String) = transient.update { it.copy(draft = text) }
+
+    override fun onSubmit() {
+        val text = transient.value.draft.trim()
+        if (text.isEmpty()) return
+        transient.update { it.copy(draft = "") }
+        val day = today
+        date.value = day
+        val input = MealInput(text)
+        val pending = Meal(ids.next(), now(), text, emptyList(), MealStatus.PENDING, input = input)
+        viewModelScope.launch {
+            diary.upsert(day, pending)
+            val diet = settings.settings.first().diet
+            val result =
+                try {
+                    val estimate = engine.estimate(input, diet)
+                    pending.copy(
+                        title = estimate.title,
+                        items = estimate.items,
+                        status = MealStatus.READY,
+                        photo = estimate.photo,
+                        clarification = estimate.clarification,
+                    )
+                } catch (_: EstimationException) {
+                    pending.copy(status = MealStatus.ERROR)
+                }
+            diary.upsert(day, result)
+        }
+    }
+
+    override fun onDictate() {
+        if (transient.value.isDictating) return
+        transient.update { it.copy(isDictating = true, draft = "") }
+        viewModelScope.launch {
+            for (length in 1..dictationPhrase.length) {
+                delay(dictationStep)
+                transient.update { it.copy(draft = dictationPhrase.take(length)) }
+            }
+            transient.update { it.copy(isDictating = false) }
+        }
+    }
+
+    override fun onOpenCamera() = transient.update { it.copy(sheet = DaySheet.Camera) }
+
+    override fun onMealClick(mealId: Long) =
+        transient.update { it.copy(selectedMealId = mealId, sheet = DaySheet.MealDetail(mealId), expandedItemId = null) }
+
+    override fun onDismissSheet() =
+        transient.update { it.copy(sheet = null, selectedMealId = null, expandedItemId = null, isRefining = false) }
+
+    override fun onClarificationAnswer(
+        mealId: Long,
+        optionIndex: Int,
+    ) {
+        viewModelScope.launch {
+            var answer: String? = null
+            diary.updateMeal(date.value, mealId) { meal ->
+                val option = meal.clarification?.options?.getOrNull(optionIndex) ?: return@updateMeal meal
+                answer = option.label
+                meal.copy(items = option.items, clarification = null)
+            }
+            answer?.let { toast(DayMessage.ClarificationAnswered(it)) }
+        }
+    }
+
+    override fun onItemClick(itemId: Long) =
+        transient.update { it.copy(expandedItemId = if (it.expandedItemId == itemId) null else itemId) }
+
+    override fun onGramsChange(
+        itemId: Long,
+        grams: Int,
+    ) {
+        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
+        viewModelScope.launch {
+            diary.updateMeal(date.value, mealId) { meal ->
+                meal.copy(items = meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
+            }
+        }
+    }
+
+    override fun onGramsSettle(itemId: Long) {
+        viewModelScope.launch {
+            val item = openMeal()?.items?.firstOrNull { it.id == itemId } ?: return@launch
+            toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))
+        }
+    }
+
+    override fun onRemoveItem(itemId: Long) {
+        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
+        val day = date.value
+        viewModelScope.launch {
+            var removed: Removal? = null
+            diary.updateMeal(day, mealId) { meal ->
+                val index = meal.items.indexOfFirst { it.id == itemId }
+                if (index < 0) return@updateMeal meal
+                removed = Removal(day, mealId, index, meal.items[index])
+                meal.copy(items = meal.items.filterNot { it.id == itemId })
+            }
+            removed?.let {
+                lastRemoval = it
+                transient.update { ui -> ui.copy(expandedItemId = ui.expandedItemId.takeUnless { id -> id == itemId }) }
+                toast(DayMessage.ItemRemoved(it.item.name), canUndo = true)
+            }
+        }
+    }
+
+    override fun onUndo() {
+        val removal = lastRemoval ?: return
+        lastRemoval = null
+        transient.update { it.copy(toast = null) }
+        viewModelScope.launch {
+            diary.updateMeal(removal.date, removal.mealId) { meal ->
+                val items = meal.items.toMutableList()
+                items.add(removal.index.coerceAtMost(items.size), removal.item)
+                meal.copy(items = items)
+            }
+        }
+    }
+
+    override fun onSaveAsPreset() {
+        viewModelScope.launch {
+            val meal = openMeal() ?: return@launch
+            presets.add(Preset(ids.next(), meal.title, meal.items.map { it.copy(id = ids.next()) }, meal.photo))
+            toast(DayMessage.SavedAsPreset)
+        }
+    }
+
+    override fun onRefine(instruction: String) {
+        val text = instruction.trim()
+        if (text.isEmpty() || transient.value.isRefining) return
+        transient.update { it.copy(isRefining = true) }
+        viewModelScope.launch {
+            val meal = openMeal()
+            if (meal != null) {
+                val diet = settings.settings.first().diet
+                try {
+                    val refined = engine.refine(meal, text, diet)
+                    diary.updateMeal(date.value, meal.id) { it.copy(items = refined.items, clarification = null) }
+                    toast(DayMessage.Refined)
+                } catch (_: EstimationException) {
+                    // The meal stays as it was; the user can try other words.
+                }
+            }
+            transient.update { it.copy(isRefining = false) }
+        }
+    }
+
+    override fun onQuickAdd(presetId: Long) {
+        viewModelScope.launch {
+            val preset = presets.presets.first().firstOrNull { it.id == presetId } ?: return@launch
+            val day = today
+            date.value = day
+            val meal =
+                Meal(
+                    id = ids.next(),
+                    time = now(),
+                    title = preset.name,
+                    items = preset.items.map { it.copy(id = ids.next()) },
+                    status = MealStatus.READY,
+                    photo = preset.photo,
+                )
+            diary.upsert(day, meal)
+            transient.update { it.copy(draft = "") }
+            toast(DayMessage.PresetAdded(preset.name))
+        }
+    }
+
+    override fun onPreviousDay() {
+        date.update { it.minusDays(1) }
+        transient.update { it.copy(selectedMealId = null, sheet = null) }
+    }
+
+    override fun onNextDay() {
+        date.update { if (it < today) it.plusDays(1) else it }
+        transient.update { it.copy(selectedMealId = null, sheet = null) }
+    }
+
+    override fun onOpenSettings() = transient.update { it.copy(sheet = DaySheet.Settings) }
+
+    override fun onThemeChange(theme: ThemePreference) = updateSettings { it.copy(theme = theme) }
+
+    override fun onDietProfileChange(profile: DietaryProfile) = updateSettings { it.copy(diet = it.diet.copy(profile = profile)) }
+
+    override fun onDietNotesChange(notes: String) =
+        updateSettings { it.copy(diet = it.diet.copy(notes = notes.replace('\n', ' ').take(MAX_NOTES))) }
+
+    override fun onTargetsChange(targets: Targets) = updateSettings { it.copy(targets = targets) }
+
+    override fun onToastTimeout(toastId: Long) {
+        transient.update { if (it.toast?.id == toastId) it.copy(toast = null) else it }
+        if (transient.value.toast == null) lastRemoval = null
+    }
+
+    private fun updateSettings(transform: (UserSettings) -> UserSettings) {
+        viewModelScope.launch { settings.update(transform) }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+        const val MAX_NOTES = 120
+    }
+}

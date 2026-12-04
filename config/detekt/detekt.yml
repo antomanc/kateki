@@ -1,0 +1,70 @@
+# Built on top of detekt's default config (buildUponDefaultConfig = true).
+# Only deviations live here, each with its reason.
+
+complexity:
+  LongParameterList:
+    # Composables take state, callbacks and a modifier by design.
+    ignoreAnnotated: ['Composable']
+    allowedConstructorParameters: 10
+  LongMethod:
+    # Compose layouts read top to bottom; splitting them for line counts hurts more than it helps.
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    # DayActions declares one function per user intent and DayViewModel implements them.
+    allowedFunctionsPerInterface: 30
+    ignoreOverridden: true
+    ignoreAnnotatedFunctions: ['Composable']
+  CyclomaticComplexMethod:
+    ignoreAnnotated: ['Composable']
+
+naming:
+  MatchingDeclarationName:
+    # ktlint's filename rule already covers this; detekt's variant flags a composable file
+    # (InputDock.kt) that also declares its small labels class.
+    active: false
+  FunctionNaming:
+    # Composables are PascalCase.
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    # Compose dimension and duration constants read as PascalCase (e.g. `Gutter = 22.dp`).
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+    propertyPattern: '[A-Za-z][A-Za-z0-9]*'
+    privatePropertyPattern: '_?[A-Za-z][A-Za-z0-9]*'
+
+style:
+  MaxLineLength:
+    # ktlint owns line length (.editorconfig max_line_length = 140); keep the two in agreement.
+    maxLineLength: 140
+  MagicNumber:
+    # Design tokens (dp, sp, colours, durations) are literal by nature; they live in named
+    # vals in ui/theme and in each composable's parameters. Tests use literal fixtures.
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreNamedArgument: true
+    ignoreAnnotated: ['Composable', 'Preview']
+    ignoreExtensionFunctions: true
+    excludes: ['**/test/**', '**/ui/theme/**', '**/fake/**']
+  ReturnCount:
+    max: 3
+    excludeGuardClauses: true
+
+Compose:
+  ModifierMissing:
+    active: true
+  ModifierWithoutDefault:
+    active: true
+  ModifierNotUsedAtRoot:
+    active: true
+  ParameterNaming:
+    active: true
+  ViewModelForwarding:
+    active: true
+  UnstableCollections:
+    active: true
+  CompositionLocalAllowlist:
+    active: true
+    allowedCompositionLocals:
+      - LocalKatekiColors
+      - LocalKatekiTypography
+      - LocalReducedMotion
+      - LocalInkHaptics

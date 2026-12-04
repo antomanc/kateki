@@ -1,0 +1,65 @@
+package dev.antomanc.kateki
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.ui.day.DayScreen
+import dev.antomanc.kateki.ui.day.DayViewModel
+import dev.antomanc.kateki.ui.theme.KatekiTheme
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: DayViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val graph = (application as KatekiApplication).graph
+                DayViewModel(
+                    diary = graph.diary,
+                    presets = graph.presets,
+                    settings = graph.settings,
+                    engine = graph.engine,
+                    ids = graph.ids,
+                    clock = graph.clock,
+                    dictationPhrase = getString(R.string.dictation_phrase),
+                    initialSettings = graph.initialSettings,
+                )
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContent {
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            val dark =
+                when (state.settings.theme) {
+                    ThemePreference.SYSTEM -> isSystemInDarkTheme()
+                    ThemePreference.WASHI -> false
+                    ThemePreference.SUMI -> true
+                }
+            DisposableEffect(dark) {
+                val style =
+                    if (dark) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            KatekiTheme(dark = dark) {
+                DayScreen(state, viewModel)
+            }
+        }
+    }
+}

@@ -1,0 +1,58 @@
+plugins {
+    id("kateki.android.application")
+    id("kateki.android.compose")
+    alias(libs.plugins.roborazzi)
+}
+
+android {
+    namespace = "dev.antomanc.kateki"
+
+    defaultConfig {
+        applicationId = "dev.antomanc.kateki"
+        versionCode = 1
+        versionName = "0.1.0-m0"
+    }
+
+    androidResources {
+        localeFilters += listOf("en", "it")
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+
+dependencies {
+    implementation(projects.core.model)
+    implementation(projects.core.ai)
+    implementation(projects.core.data)
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.compose.material3.adaptive)
+    implementation(libs.kotlinx.collections.immutable)
+    implementation(libs.kotlinx.coroutines.core)
+
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.turbine)
+    debugImplementation(libs.compose.ui.test.manifest)
+}
