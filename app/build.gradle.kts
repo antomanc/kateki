@@ -47,6 +47,11 @@ dependencies {
     implementation(libs.kotlinx.collections.immutable)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose)
+    implementation(libs.camera.mlkit.vision)
+    implementation(libs.mlkit.barcode)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)

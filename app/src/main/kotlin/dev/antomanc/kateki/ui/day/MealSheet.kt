@@ -106,7 +106,7 @@ fun MealSheetContent(
     Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
         Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(meal.title, style = type.title, color = colors.ink)
+                Text(meal.title.ifBlank { stringResource(R.string.meal_photo_title) }, style = type.title, color = colors.ink)
                 Text(
                     formats.time(meal.time) + " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
                     style = type.label,

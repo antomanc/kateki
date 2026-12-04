@@ -31,6 +31,7 @@ import dev.antomanc.kateki.core.model.PersonalFoods
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.TimeSeededIds
 import dev.antomanc.kateki.platform.ContentPhotoReader
+import dev.antomanc.kateki.platform.MealPhotoStore
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.first
 import java.io.File
@@ -68,6 +69,7 @@ class AppGraph(
             override suspend fun presets(): List<Preset> = presets.presets.first()
         }
     private val photos = ContentPhotoReader(context.contentResolver)
+    val photoStore = MealPhotoStore(File(context.filesDir, "meal_photos"))
 
     /** The provider adapter for a configuration; settings also use it to list models and check the key. */
     fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)

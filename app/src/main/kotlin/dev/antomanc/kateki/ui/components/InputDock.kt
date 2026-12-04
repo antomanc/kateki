@@ -65,6 +65,8 @@ data class InputDockLabels(
     val send: String,
     val listening: String,
     val stopDictation: String,
+    val photoNote: String,
+    val removePhoto: String,
 )
 
 /**
@@ -72,7 +74,8 @@ data class InputDockLabels(
  * `imePadding()` so it rides the keyboard 1:1. Mic and camera give way to a send button as
  * soon as there is text. [suggestions] shows above the pill while the field is focused and empty.
  * While [listening], spoken words stream into the field and a breathing accent mic replaces
- * every other button: tapping it ends dictation.
+ * every other button: tapping it ends dictation. An attached [photo] sits at the start of the
+ * pill (tap to remove it) and can be sent alone or with a note.
  *
  * The composer is open while the field has focus, reported through [onOpenChange] so the caller
  * can block the page behind it. It closes on send, on the camera, and when the keyboard goes
@@ -89,12 +92,15 @@ fun InputDock(
     labels: InputDockLabels,
     modifier: Modifier = Modifier,
     listening: Boolean = false,
+    photo: String? = null,
+    onRemovePhoto: () -> Unit = {},
     onOpenChange: (Boolean) -> Unit = {},
     suggestions: (@Composable () -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val typing = value.isNotBlank()
+    val sendable = typing || photo != null
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val imeVisible = WindowInsets.isImeVisible
@@ -133,16 +139,37 @@ fun InputDock(
                 .clip(CircleShape)
                 .background(colors.field)
                 .border(1.dp, colors.rule, CircleShape)
-                .padding(start = 20.dp, end = 6.dp),
+                .padding(start = if (photo != null) 8.dp else 20.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (photo != null) {
+                Box(
+                    Modifier
+                        .padding(end = 12.dp)
+                        .pressScale(onClickLabel = labels.removePhoto, onClick = onRemovePhoto)
+                        .semantics { contentDescription = labels.removePhoto },
+                ) {
+                    MealPhoto(photo, size = 40.dp)
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(colors.ink),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(InkIcons.Close, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(9.dp))
+                    }
+                }
+            }
             BasicTextField(
                 state = fieldState,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = type.input.copy(color = colors.ink),
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                onKeyboardAction = { if (typing) send() },
+                onKeyboardAction = { if (sendable) send() },
                 modifier =
                     Modifier
                         .weight(1f)
@@ -154,7 +181,11 @@ fun InputDock(
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) {
                             Text(
-                                if (listening) labels.listening else labels.placeholder,
+                                when {
+                                    listening -> labels.listening
+                                    photo != null -> labels.photoNote
+                                    else -> labels.placeholder
+                                },
                                 style = type.input,
                                 color = colors.placeholder,
                                 maxLines = 1,
@@ -174,7 +205,7 @@ fun InputDock(
                 ListeningButton(labels.stopDictation, onDictate)
             }
             AnimatedVisibility(
-                visible = !typing && !listening,
+                visible = !sendable && !listening,
                 enter = fadeIn(Motion.settle()) + expandHorizontally(Motion.settle<IntSize>()),
                 exit = fadeOut(Motion.settle()) + shrinkHorizontally(Motion.settle<IntSize>()),
             ) {
@@ -187,7 +218,7 @@ fun InputDock(
                 }
             }
             AnimatedVisibility(
-                visible = typing && !listening,
+                visible = sendable && !listening,
                 enter =
                     fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
                 exit =

@@ -55,6 +55,14 @@ fun DayMessage.text(): String =
             stringResource(R.string.toast_product_lookup_failed)
         }
 
+        DayMessage.PhotoFailed -> {
+            stringResource(R.string.toast_photo_failed)
+        }
+
+        DayMessage.CameraDenied -> {
+            stringResource(R.string.toast_camera_denied)
+        }
+
         is DayMessage.DictationFailed -> {
             stringResource(
                 when (problem) {

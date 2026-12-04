@@ -75,6 +75,7 @@ fun DayScreen(
     state: DayUiState,
     actions: DayActions,
     aiSettings: @Composable () -> Unit,
+    camera: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wide =
@@ -88,7 +89,7 @@ fun DayScreen(
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
         // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
         if (!state.isLoaded) return@Box
-        if (wide) WideDay(state, actions, aiSettings) else CompactDay(state, actions, aiSettings)
+        if (wide) WideDay(state, actions, aiSettings, camera) else CompactDay(state, actions, aiSettings, camera)
     }
 }
 
@@ -97,6 +98,7 @@ private fun CompactDay(
     state: DayUiState,
     actions: DayActions,
     aiSettings: @Composable () -> Unit,
+    camera: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -116,7 +118,7 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions, aiSettings)
+        Sheets(state, actions, aiSettings, camera)
         Toast(state, actions, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -126,6 +128,7 @@ private fun WideDay(
     state: DayUiState,
     actions: DayActions,
     aiSettings: @Composable () -> Unit,
+    camera: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(LEFT_PANE_WEIGHT).fillMaxHeight()) {
@@ -153,7 +156,7 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions, aiSettings)
+            Sheets(state, actions, aiSettings, camera)
             Toast(state, actions, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -277,6 +280,17 @@ private fun BoxScope.Dock(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) actions.onDictate() else actions.onDictationDenied()
         }
+    val cameraPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) actions.onOpenCamera() else actions.onCameraDenied()
+        }
+    val openCamera = {
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            actions.onOpenCamera()
+        } else {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
     val dictate = {
         val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (allowed || state.isDictating) actions.onDictate() else microphone.launch(Manifest.permission.RECORD_AUDIO)
@@ -287,7 +301,7 @@ private fun BoxScope.Dock(
         onValueChange = actions::onDraftChange,
         onSend = actions::onSubmit,
         onDictate = dictate,
-        onCamera = actions::onOpenCamera,
+        onCamera = openCamera,
         labels =
             InputDockLabels(
                 placeholder = stringResource(R.string.dock_placeholder),
@@ -296,8 +310,12 @@ private fun BoxScope.Dock(
                 send = stringResource(R.string.dock_send),
                 listening = stringResource(R.string.dock_listening),
                 stopDictation = stringResource(R.string.dock_stop_dictation),
+                photoNote = stringResource(R.string.dock_photo_note),
+                removePhoto = stringResource(R.string.dock_photo_remove),
             ),
         listening = state.isDictating,
+        photo = state.draftPhoto,
+        onRemovePhoto = actions::onRemovePhoto,
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         onOpenChange = { composing = it },
         suggestions =
@@ -349,6 +367,7 @@ private fun Sheets(
     state: DayUiState,
     actions: DayActions,
     aiSettings: @Composable () -> Unit,
+    camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
     val meal = rememberLast(state.openMeal)
@@ -367,8 +386,8 @@ private fun Sheets(
     InkSheet(visible = state.sheet == DaySheet.Settings, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         SettingsSheetContent(state.settings, actions, aiSettings)
     }
-    InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
-        CameraSheetContent()
+    InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
+        camera()
     }
 }
 

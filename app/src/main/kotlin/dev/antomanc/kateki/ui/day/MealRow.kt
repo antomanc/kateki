@@ -38,7 +38,6 @@ import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.ShimmerBlock
 import dev.antomanc.kateki.ui.components.SwipeToRemove
-import dev.antomanc.kateki.ui.components.photoResource
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiColors
@@ -109,7 +108,7 @@ private fun MealRowContent(
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    meal.title,
+                    meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
                     style = type.rowTitle,
                     color = if (pending) colors.inkSecondary else colors.ink,
                     maxLines = 3,
@@ -119,7 +118,7 @@ private fun MealRowContent(
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.width(36.dp).padding(top = 2.dp)) {
-                photoResource(meal.photo)?.let { MealPhoto(it) }
+                meal.photo?.let { MealPhoto(it) }
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.width(46.dp), contentAlignment = Alignment.TopEnd) {

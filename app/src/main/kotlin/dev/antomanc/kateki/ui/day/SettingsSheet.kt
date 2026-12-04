@@ -284,17 +284,3 @@ private fun LaterSection(
         Text(body, style = KatekiTheme.type.small, color = colors.inkSecondary, modifier = Modifier.padding(top = 6.dp))
     }
 }
-
-@Composable
-fun CameraSheetContent(modifier: Modifier = Modifier) {
-    val colors = KatekiTheme.colors
-    Column(modifier.navigationBarsPadding().padding(horizontal = Gutter).padding(top = 6.dp, bottom = 28.dp)) {
-        Text(stringResource(R.string.camera_title), style = KatekiTheme.type.title, color = colors.ink)
-        Text(
-            stringResource(R.string.camera_body),
-            style = KatekiTheme.type.body,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-    }
-}

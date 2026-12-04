@@ -30,6 +30,7 @@ import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.DictationProblem
+import dev.antomanc.kateki.platform.MealPhotos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -77,6 +78,8 @@ class DayViewModelTest {
     private val memory = InMemoryFoodMemoryRepository()
     private val diary = InMemoryDiaryRepository()
     private lateinit var viewModel: DayViewModel
+    private val deletedPhotos = mutableListOf<String>()
+    private val photos = MealPhotos { deletedPhotos += it }
     private val fage =
         FoodCandidate(
             id = "off_5201054015667",
@@ -144,6 +147,7 @@ class DayViewModelTest {
                 clock = clock,
                 dictation = dictation,
                 barcodes = { code -> products[code] ?: ProductLookup.NotFound },
+                photos = photos,
                 language = Language.IT,
                 initialSettings = settings,
             )
@@ -600,5 +604,39 @@ class DayViewModelTest {
             assertThat(state.sheet).isEqualTo(DaySheet.Camera)
             assertThat(state.isLookingUpProduct).isFalse()
             assertThat(state.meals).isEmpty()
+        }
+
+    @Test
+    fun `a photo waits in the dock and is sent with its note`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onOpenCamera()
+            viewModel.onPhotoTaken("file:///photos/a.webp")
+            advanceUntilIdle()
+            assertThat(state.sheet).isNull()
+            assertThat(state.draftPhoto).isEqualTo("file:///photos/a.webp")
+
+            viewModel.onDraftChange("tofu e zucchine")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+
+            val meal = state.meals.single()
+            assertThat(meal.input?.photoUri).isEqualTo("file:///photos/a.webp")
+            assertThat(meal.photo).isEqualTo("file:///photos/a.webp")
+            assertThat(state.draftPhoto).isNull()
+            assertThat(deletedPhotos).isEmpty()
+        }
+
+    @Test
+    fun `a removed or replaced photo is deleted`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onPhotoTaken("file:///photos/a.webp")
+            viewModel.onPhotoTaken("file:///photos/b.webp")
+            viewModel.onRemovePhoto()
+            advanceUntilIdle()
+
+            assertThat(state.draftPhoto).isNull()
+            assertThat(deletedPhotos).containsExactly("file:///photos/a.webp", "file:///photos/b.webp").inOrder()
         }
 }

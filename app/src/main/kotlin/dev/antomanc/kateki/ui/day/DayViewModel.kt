@@ -27,6 +27,7 @@ import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
+import dev.antomanc.kateki.platform.MealPhotos
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -47,6 +48,7 @@ import java.time.temporal.ChronoUnit
 /** UI-only state the repositories do not own. */
 private data class Transient(
     val draft: String = "",
+    val draftPhoto: String? = null,
     val isDictating: Boolean = false,
     val isLookingUpProduct: Boolean = false,
     val selectedMealId: Long? = null,
@@ -100,6 +102,7 @@ class DayViewModel(
     private val clock: Clock,
     private val dictation: Dictation,
     private val barcodes: BarcodeLookup,
+    private val photos: MealPhotos,
     private val language: Language,
     initialSettings: UserSettings,
 ) : ViewModel(),
@@ -127,6 +130,7 @@ class DayViewModel(
                 presets = presets.toImmutableList(),
                 settings = settings,
                 draft = ui.draft,
+                draftPhoto = ui.draftPhoto,
                 isDictating = ui.isDictating,
                 isLookingUpProduct = ui.isLookingUpProduct,
                 selectedMealId = ui.selectedMealId,
@@ -164,15 +168,17 @@ class DayViewModel(
 
     override fun onDraftChange(text: String) = transient.update { it.copy(draft = text) }
 
+    /** Sends the draft: words, a photo, or both. A photo-only meal is titled by the engine. */
     override fun onSubmit() {
         val text = transient.value.draft.trim()
-        if (text.isEmpty()) return
+        val photo = transient.value.draftPhoto
+        if (text.isEmpty() && photo == null) return
         dictationJob?.cancel()
-        transient.update { it.copy(draft = "") }
+        transient.update { it.copy(draft = "", draftPhoto = null) }
         val day = today
         date.value = day
-        val input = MealInput(text)
-        val pending = Meal(ids.next(), now(), text, emptyList(), MealStatus.PENDING, input = input)
+        val input = MealInput(text, photoUri = photo)
+        val pending = Meal(ids.next(), now(), text, emptyList(), MealStatus.PENDING, photo = photo, input = input)
         viewModelScope.launch {
             diary.upsert(day, pending)
             estimate(day, pending, input)
@@ -193,7 +199,7 @@ class DayViewModel(
                     title = estimate.title,
                     items = estimate.items,
                     status = MealStatus.READY,
-                    photo = estimate.photo,
+                    photo = estimate.photo ?: pending.photo,
                     clarification = estimate.clarification,
                 )
             } catch (e: EstimationException) {
@@ -241,6 +247,23 @@ class DayViewModel(
     ): String = listOf(typed, spoken.trim()).filter { it.isNotEmpty() }.joinToString(" ")
 
     override fun onOpenCamera() = transient.update { it.copy(sheet = DaySheet.Camera) }
+
+    /** A photo from the camera waits in the dock for an optional note (SPEC §3.3). */
+    override fun onPhotoTaken(uri: String) {
+        val replaced = transient.value.draftPhoto
+        transient.update { it.copy(draftPhoto = uri, sheet = if (it.sheet == DaySheet.Camera) null else it.sheet) }
+        replaced?.let { viewModelScope.launch { photos.delete(it) } }
+    }
+
+    override fun onPhotoFailed() = toast(DayMessage.PhotoFailed)
+
+    override fun onRemovePhoto() {
+        val photo = transient.value.draftPhoto ?: return
+        transient.update { it.copy(draftPhoto = null) }
+        viewModelScope.launch { photos.delete(photo) }
+    }
+
+    override fun onCameraDenied() = toast(DayMessage.CameraDenied)
 
     override fun onBarcode(code: String) {
         val ui = transient.value

@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.platform.SpeechDictation
+import dev.antomanc.kateki.ui.camera.CameraSheetContent
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsViewModel
 import dev.antomanc.kateki.ui.day.DayScreen
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
                     clock = graph.clock,
                     dictation = SpeechDictation(applicationContext),
                     barcodes = graph.openFoodFacts,
+                    photos = graph.photoStore,
                     language = graph.language,
                     initialSettings = graph.initialSettings,
                 )
@@ -76,10 +78,23 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             KatekiTheme(dark = dark) {
-                DayScreen(state, viewModel, aiSettings = {
-                    val ai by aiSettings.state.collectAsStateWithLifecycle()
-                    AiSection(ai, aiSettings)
-                })
+                DayScreen(
+                    state,
+                    viewModel,
+                    aiSettings = {
+                        val ai by aiSettings.state.collectAsStateWithLifecycle()
+                        AiSection(ai, aiSettings)
+                    },
+                    camera = {
+                        CameraSheetContent(
+                            isLookingUp = state.isLookingUpProduct,
+                            photos = (application as KatekiApplication).graph.photoStore,
+                            onBarcode = viewModel::onBarcode,
+                            onPhoto = viewModel::onPhotoTaken,
+                            onPhotoError = viewModel::onPhotoFailed,
+                        )
+                    },
+                )
             }
         }
     }

@@ -82,7 +82,7 @@ class DayScreenshotTest {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
-                KatekiTheme(dark = dark) { DayScreen(themed, NoActions, aiSettings = { AiSection(ai, NoAiActions) }) }
+                KatekiTheme(dark = dark) { DayScreen(themed, NoActions, aiSettings = { AiSection(ai, NoAiActions) }, camera = {}) }
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
@@ -193,6 +193,16 @@ class DayScreenshotTest {
     @Config(qualifiers = COMPACT)
     fun settingsSumi() = capture("settings_360", dark = true, state { copy(sheet = DaySheet.Settings) })
 
+    private val photoDraft = state { copy(draftPhoto = "demo:pesto", draft = "piatto fondo, un filo d'olio") }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun photoDraftWashi() = capture("photo_draft_360", dark = false, photoDraft)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun photoDraftSumi() = capture("photo_draft_360", dark = true, photoDraft)
+
     private val listening = state { copy(isDictating = true, draft = "tofu affumicato con zucchine") }
 
     @Test
@@ -264,6 +274,14 @@ private object NoActions : DayActions {
     override fun onOpenCamera() = Unit
 
     override fun onBarcode(code: String) = Unit
+
+    override fun onPhotoTaken(uri: String) = Unit
+
+    override fun onPhotoFailed() = Unit
+
+    override fun onRemovePhoto() = Unit
+
+    override fun onCameraDenied() = Unit
 
     override fun onMealClick(mealId: Long) = Unit
 

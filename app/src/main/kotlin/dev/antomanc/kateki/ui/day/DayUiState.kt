@@ -64,6 +64,10 @@ sealed interface DayMessage {
 
     data object ProductLookupFailed : DayMessage
 
+    data object PhotoFailed : DayMessage
+
+    data object CameraDenied : DayMessage
+
     /** A meal or a correction could not be estimated, and why. */
     data class EstimateFailed(
         val reason: EstimationException.Reason,
@@ -89,6 +93,8 @@ data class DayUiState(
     val presets: ImmutableList<Preset>,
     val settings: UserSettings,
     val draft: String = "",
+    /** A photo attached to the draft, sent with it. */
+    val draftPhoto: String? = null,
     val isDictating: Boolean = false,
     /** A scanned barcode is being looked up; the camera shows it and ignores further codes. */
     val isLookingUpProduct: Boolean = false,
@@ -138,6 +144,15 @@ interface DayActions {
     fun onDictationDenied()
 
     fun onOpenCamera()
+
+    fun onPhotoTaken(uri: String)
+
+    fun onPhotoFailed()
+
+    fun onRemovePhoto()
+
+    /** The user declined the camera permission. */
+    fun onCameraDenied()
 
     /** The camera read a barcode: look the product up and log it at its declared serving. */
     fun onBarcode(code: String)
