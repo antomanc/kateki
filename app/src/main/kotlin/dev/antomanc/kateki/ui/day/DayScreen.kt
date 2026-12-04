@@ -26,10 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -40,6 +44,7 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.InkScrim
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.InkToast
 import dev.antomanc.kateki.ui.components.InkToastContent
@@ -256,6 +261,10 @@ private fun BoxScope.Dock(
     actions: DayActions,
     showUsuals: Boolean,
 ) {
+    // While the composer is open the page behind it is veiled and inert; a tap closes it.
+    var composing by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    InkScrim(visible = composing, onDismiss = { focusManager.clearFocus() }, dismissLabel = stringResource(R.string.sheet_close))
     InputDock(
         value = state.draft,
         onValueChange = actions::onDraftChange,
@@ -270,9 +279,18 @@ private fun BoxScope.Dock(
                 send = stringResource(R.string.dock_send),
             ),
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
+        onOpenChange = { composing = it },
         suggestions =
             if (showUsuals && state.presets.isNotEmpty()) {
-                { UsualChips(state.presets, actions::onQuickAdd) }
+                {
+                    UsualChips(
+                        state.presets,
+                        onQuickAdd = { presetId ->
+                            actions.onQuickAdd(presetId)
+                            focusManager.clearFocus()
+                        },
+                    )
+                }
             } else {
                 null
             },

@@ -103,14 +103,7 @@ fun InkSheet(
     val colors = KatekiTheme.colors
     BackHandler(enabled = visible, onBack = onDismiss)
     BoxWithConstraints(modifier.fillMaxSize()) {
-        AnimatedVisibility(visible, enter = fadeIn(Motion.settle()), exit = fadeOut(Motion.settle())) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(colors.scrim.copy(alpha = colors.scrim.alpha * 0.15f), colors.scrim)))
-                    .clickable(interactionSource = null, indication = null, onClickLabel = dismissLabel, onClick = onDismiss),
-            )
-        }
+        InkScrim(visible, onDismiss, dismissLabel)
         AnimatedVisibility(
             visible,
             enter = slideInVertically(Motion.settle()) { it },
