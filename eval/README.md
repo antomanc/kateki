@@ -1,0 +1,38 @@
+# `:eval`: measuring the estimator
+
+`./gradlew :eval:run` sends golden meals through the same `AgentMealEstimationEngine` the app uses (same prompts, `nutrition_core.db`, live Open Food Facts) and compares each estimate with the truth. It starts cold: no personal memory, no presets. Run `./gradlew :eval:run --args=--help` for every flag.
+
+## Golden sets
+
+A set is a JSON file in the format of [`golden_meals.example.json`](golden_meals.example.json); photos are relative to the file. Sets live in `eval/sets/` and `eval/golden_meals.json`, all ignored by Git.
+
+| Set | How to get it | Input | Truth |
+| --- | --- | --- | --- |
+| `mine` | your meals, see below | what you typed or photographed | weighed, corrected in the app |
+| `nutribench` | `uv run scripts/eval_import.py nutribench` | text, quantities in grams or words | national food tables (CC BY-NC-SA 4.0) |
+| `nutrition5k` | `uv run scripts/eval_import.py nutrition5k` | overhead photo only | weighed per ingredient, USDA values (CC BY 4.0) |
+
+The public sets take their values from food tables, as Kateki's database does, so they mostly measure how a meal is split into items and portions. Only your own meals measure the whole thing, Italian dishes and your habits included.
+
+### Your own meals, from the phone
+
+1. Log the meal as you always do, text or photo, without the weighed grams in the text.
+2. Weigh what you eat. When the estimate is ready, open the meal and set each item to the weighed grams with the ruler; add or fix items in words ("aggiungi 10 g di olio").
+3. Export a backup from Settings and copy the zip to the computer.
+4. `uv run scripts/eval_import.py kateki path/to/backup.zip` lists the meals; pick the weighed ones (or pass `--from`/`--to` if you weighed everything in a period). Check the keywords it writes: each must be a word the estimate will use for that item.
+
+## Metrics
+
+`MAE_kcal` and `MAPE_%` (kcal per meal), macro MAE in grams, `Grounding_Rate_%` (items with values from a table or Open Food Facts rather than the model), `RawCooked_Accuracy_%` and `Grams_MAPE_%` (on the items the truth lists), `Atwater_Violations` (should stay 0), `Kcal_Spread_%` (run-to-run noise, with `--repeat`), latency p50/p95, tokens and USD per meal (`--price-in`/`--price-out`, USD per million tokens). Reported overall, per set and per dietary profile; every case's items are in `eval/build/eval-report.json`.
+
+## Optimizing against the eval
+
+For a person or a coding agent tuning prompts (`core/ai/.../agent/Prompts.kt`), tool and output schemas, grounding, or FTS5 ranking (`core/nutrition`):
+
+- **Fixed:** the golden sets, `scripts/eval_import.py`, the metrics and the rest of `eval/`. Changing how the score is computed is not an improvement.
+- **Tune on `--split=dev`.** `--split=holdout` (a fixed 30 % of each set) is run once at the end, to confirm; never tune against its numbers.
+- **Noise first.** Run the baseline with `--repeat=3` and read `Kcal_Spread_%`: a change in `MAPE_%` smaller than that is noise. Use `--sample=N` for cheap iterations, then confirm on the full dev split.
+- **Objective:** lower `MAPE_%` (your own set weighs most), while `Grounding_Rate_%` does not drop, `Atwater_Violations` stays 0, and latency and USD per meal stay within 20 % of the baseline.
+- **One change per run.** Record each attempt (change, command, metrics) in the commit message or a notes file, keep what wins, revert what does not.
+- **Budget:** every run spends the key owner's money (meals × repeats × about 2 calls). Agree on a cap before starting.
+- `scripts/verify.sh` still passes after every kept change.
