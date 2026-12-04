@@ -89,6 +89,7 @@ No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButto
 - **Secrets:** API keys stored exclusively via Android Keystore-backed encryption.
 - **Targets:** Manual daily kcal + P/C/F targets (v0.1).
 - **Health Connect:** Single write-only toggle syncing logged `NutritionRecord` entries.
+- **Diet profile:** `diet_profile` (`OMNIVORE | VEGETARIAN | VEGAN | PESCATARIAN`, default `OMNIVORE`) as a light radio selector, plus optional `diet_notes`, one line of free text (e.g. *"latte di soia senza zuccheri, yogurt di soia, olio EVO"*). First launch offers the same choice as one skippable screen. Both values live in DataStore preferences and feed `MealEstimationEngine` (§5.3).
 
 ---
 
@@ -99,7 +100,7 @@ No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButto
 All v0.1 and v0.2 tables are defined from Day 1 to avoid disruptive schema churn:
 
 - `meals`: `id`, `timestamp_ms`, `date_key` (`YYYY-MM-DD`), `title`, `photo_uri`, `raw_input`, `status` (`PENDING | READY | ERROR`), `error_message`, `clarification_json`, `clarification_resolved`.
-- `meal_items`: `id`, `meal_id` (FK cascade), `name`, `food_db_id` (nullable), `grams`, `weight_state` (`RAW | COOKED | AS_SERVED`), `kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `is_added_fat`, `source` (`PRESET | CREA | USDA | OFF | AI_ESTIMATE`).
+- `meal_items`: `id`, `meal_id` (FK cascade), `name`, `food_db_id` (nullable), `grams`, `weight_state` (`RAW | COOKED | AS_SERVED`), `kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `is_added_fat`, `source` (`PRESET | CREA | USDA | CURATED | OFF | AI_ESTIMATE`).
 - `food_presets`: `id`, `alias`, `items_json`, `usage_count`, `last_used_ms`.
 - `user_food_memory`: `id`, `canonical_key`, `preferred_name`, `typical_grams`, `weight_state`, `food_db_id`, `macros_per_100g_json`, `correction_count`, `updated_ms`.
 - *(v0.2-ready)* `weight_logs`: `date_key` (PK), `weight_kg`, `timestamp_ms`.
@@ -109,7 +110,8 @@ All v0.1 and v0.2 tables are defined from Day 1 to avoid disruptive schema churn
 
 - Generated reproducibly via `scripts/build_nutrition_db.py` (never manually edited binary).
 - Combines **CREA** (official Italian food composition tables) and **USDA Foundation / SR Legacy** into an FTS5-indexed SQLite DB (~2–4 MB).
-- Schema: `foods(id, name_en, name_it, category, weight_state, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, yield_factor, source)` + `foods_fts` virtual table (unicode61 tokenizer, diacritics removed).
+- CREA is thin on modern plant-based staples, so the script also merges `scripts/data/plant_based_staples.json`, a small curated file (values from USDA or verified labels, source cited per row, `source = CURATED`). It covers at least: tofu (plain, smoked, silken), tempeh, seitan, textured soy protein, soy yogurt (plain and Greek-style), plant drinks (soy, oat, almond; unsweetened and sweetened), nutritional yeast, pea and soy protein powder, hummus, peanut and almond butter, vegan pesto, and dried vs cooked legumes (chickpeas, lentils, beans) with an explicit `yield_factor` on each pair.
+- Schema: `foods(id, name_en, name_it, category, weight_state, kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, yield_factor, diet_class, source)` + `foods_fts` virtual table (unicode61 tokenizer, diacritics removed). `diet_class` is the narrowest profile that allows the food: `PLANT` (all profiles), `VEGETARIAN` (dairy, eggs, honey), `PESCATARIAN` (fish and seafood), `OMNIVORE` (meat). The script assigns it from the source category and the curated file.
 
 ---
 
@@ -133,7 +135,7 @@ interface MealEstimationEngine {
    - Input: compressed WebP photo (optional) + text/transcribed voice + top 15 `user_food_memory`/`food_presets` entries injected in system prompt.
    - Model decomposes the meal into discrete ingredients (always separating cooking fats/oils/sauces as independent items) and emits **one parallel batch** of local tool calls:
      - `search_user_memory(queries: List<String>)` — Room lookup (<5 ms).
-     - `search_nutrition_db(queries: List<String>, weightStateHint: String?)` — local FTS5 lookup returning top 5 verified CREA/USDA candidates with `id`, `weight_state`, and macros/100g (<15 ms).
+     - `search_nutrition_db(queries: List<String>, weightStateHint: String?)` — local FTS5 lookup returning top 5 verified CREA/USDA/CURATED candidates with `id`, `weight_state`, `diet_class`, and macros/100g (<15 ms). Ranking is diet-aware (§5.3).
      - `search_branded_off(query: String)` — invoked *only* when an explicit commercial brand/packaged product is detected (~250 ms).
    - Hard cap: if the model emits no tool calls, proceed directly to validation; **never exceed 2 LLM turns**.
 3. **Turn 2 — Grounding, Portion Calibration & Structured Output:**
@@ -182,8 +184,18 @@ interface MealEstimationEngine {
 - **`RAW` vs `COOKED` Rule:** Photos default to `COOKED`/`AS_SERVED`; text weights without cooking qualifiers (e.g., *"100g pasta"*, *"150g pollo"*) default to `RAW`. If matched DB item has opposite state and a valid `yield_factor`, Kotlin converts deterministically.
 - **Atwater Validator:** For every item, compute `expectedKcal = 4 * P + 4 * C + 9 * F`. Reject/flag corrupted OFF or AI entries where `P + C + F > 102g` per 100g; if `abs(kcal - expectedKcal) / max(kcal, 1) > 0.15` on an `AI_ESTIMATE` or `OFF` item, normalize kcal to `expectedKcal`.
 - **Zero LLM Arithmetic:** Meal totals and daily totals are computed strictly in Kotlin (`grams / 100.0 * per_100g`).
-- **Anti-Spam Clarification Gate:** Discard `clarification` silently if `max_kcal_swing < 120`, if all items originate from `PRESET`/`user_food_memory`, or if `options.size !in 2..3`.
+- **Anti-Spam Clarification Gate:** Discard `clarification` silently if all items originate from `PRESET`/`user_food_memory`, if `options.size !in 2..3`, or if it is too small to matter: keep it only when the spread between its options is at least 120 kcal **or** at least 5 g protein (a soy vs oat drink barely moves kcal but changes protein a lot). Options that fall outside the active `diet_profile` are dropped first.
 - **Correction Learning Loop:** Every user edit via `GramRuler`, item deletion, or clarification tap updates `user_food_memory` asynchronously so personal portions converge over time.
+
+### 5.3 Diet Profile
+
+`diet_profile` and `diet_notes` (§3.4) shape estimation at three points:
+
+- **Prompt prior (Turn 1 and Turn 2):** the system prompt states the profile and the notes. Ambiguous items resolve to the version the profile allows unless the user explicitly says otherwise. With `VEGAN`: *"caffè macchiato"* → soy drink, *"yogurt greco"* → Greek-style soy yogurt, *"pesto"* → vegan pesto without cheese, *"ragù"* or *"burger"* → soy, legumes or seitan, cooking fat → plant oil, never butter. `VEGETARIAN` and `PESCATARIAN` apply the same rule to meat (and, for vegetarians, fish).
+- **FTS5 ranking:** candidates whose `diet_class` the profile allows are boosted; the others are demoted and flagged `diet_conflict: true`, not removed, so a food the user names explicitly still grounds.
+- **Clarifications:** never ask what the profile already answers (no *"Butter or oil?"* for `VEGAN`). Ask what changes the macros instead: *"Soy or oat drink?"*, *"Olive oil? [0] [1 tbsp] [2 tbsp]"*.
+
+The `:eval` golden set includes meals logged under `VEGAN`, and metrics are reported per profile.
 
 ---
 
@@ -193,7 +205,7 @@ interface MealEstimationEngine {
 - CLI command: `./gradlew :eval:run --args="--provider=gemini --model=gemini-2.5-flash"`
 - Metrics reported:
   - `MAE_kcal` and `MAPE_%`
-  - `Grounding_Rate_%` (items resolved to `PRESET`/`CREA`/`USDA`/`OFF`)
+  - `Grounding_Rate_%` (items resolved to `PRESET`/`CREA`/`USDA`/`CURATED`/`OFF`)
   - `RawCooked_Accuracy_%`
   - `Atwater_Violations`
   - `Latency_p50_ms` / `Latency_p95_ms` and estimated USD/meal
@@ -202,7 +214,7 @@ interface MealEstimationEngine {
 
 ## 7. Milestones & Scope Boundaries
 
-- **Milestone 0 — UI/UX Prototype (Mocked Engine):** Full AMOLED Precision Instrument design system, 5 custom primitives, Main Day Screen, Meal Detail Bottom Sheet + `GramRuler`, `FakeMealEstimationEngine` (1.2s optimistic shimmer + clarification chip demo), EN + IT strings, Roborazzi snapshots at `360dp` and `720dp`. Installable APK to validate feel on real hardware before networking.
-- **Milestone 1 — Local Data & Grounding Core:** Room DB, `scripts/build_nutrition_db.py`, `nutrition_core.db` FTS5 search, `user_food_memory` + presets, Atwater validator, deterministic calculator, unit tests.
+- **Milestone 0 — UI/UX Prototype (Mocked Engine):** Full AMOLED Precision Instrument design system, 5 custom primitives, Main Day Screen, Meal Detail Bottom Sheet + `GramRuler`, `FakeMealEstimationEngine` (1.2s optimistic shimmer + clarification chip demo; mock meals and keyword table are realistic plant-based meals, with the `VEGAN` prior applied to ambiguous words), diet profile selector in Settings, EN + IT strings, Roborazzi snapshots at `360dp` and `720dp`. Installable APK to validate feel on real hardware before networking.
+- **Milestone 1 — Local Data & Grounding Core:** Room DB, `scripts/build_nutrition_db.py` with `plant_based_staples.json`, `nutrition_core.db` FTS5 search with `diet_class` ranking, `user_food_memory` + presets, Atwater validator, deterministic calculator, unit tests.
 - **Milestone 2 — BYOK Agent, Camera/Barcode & Health Connect:** Ktor `LlmClient` adapters (Gemini, Anthropic, OpenAI-compatible/custom endpoint), bounded 2-turn `MealEstimationEngine`, CameraX + ML Kit barcode + OFF client, native `SpeechRecognizer`, Health Connect write-only toggle, `:eval` harness.
 - **Out of Scope for v0.1 (Reserved for v0.2):** Weight logging UI, Adaptive TDEE engine (MacroFactor-style expenditure solver), weekly analytics/trend charts.
