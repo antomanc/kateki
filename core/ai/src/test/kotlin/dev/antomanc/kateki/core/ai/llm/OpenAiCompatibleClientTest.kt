@@ -79,7 +79,35 @@ class OpenAiCompatibleClientTest {
             OpenAiCompatibleClient(provider.http, null, "local", "http://10.0.0.2:8080/v1", structuredOutputs = false)
                 .complete(LlmRequest("s", listOf(LlmMessage.User("x")), outputSchema = mealSchema))
 
-            assertThat(provider.body()).doesNotContainKey("response_format")
+            val body = provider.body()
+            assertThat(body).doesNotContainKey("response_format")
+            val system =
+                body["messages"]!!
+                    .jsonArray[0]
+                    .jsonObject["content"]!!
+                    .jsonPrimitive.content
+            assertThat(system).startsWith("s\n\n## Answer")
+            assertThat(system).endsWith(mealSchema.toString())
             assertThat(provider.requests.single().headers["Authorization"]).isNull()
+        }
+
+    @Test
+    fun `low effort reaches the reasoning models that accept it, and only those`() =
+        runTest {
+            val provider = MockProvider(finalTurn, finalTurn, finalTurn)
+            val request = LlmRequest("s", listOf(LlmMessage.User("x")), effort = Effort.LOW)
+
+            OpenAiCompatibleClient(provider.http, "key", "subq-savant-1.4", "https://api.subq.ai/v1").complete(request)
+            OpenAiCompatibleClient(provider.http, "key", "gpt-4o-mini", "https://api.openai.com/v1").complete(request)
+            OpenAiCompatibleClient(
+                provider.http,
+                "key",
+                "gpt-5-mini",
+                "https://api.openai.com/v1",
+            ).complete(request.copy(effort = Effort.DEFAULT))
+
+            assertThat(provider.body(0)["reasoning_effort"]).isEqualTo(JsonPrimitive("low"))
+            assertThat(provider.body(1)).doesNotContainKey("reasoning_effort")
+            assertThat(provider.body(2)).doesNotContainKey("reasoning_effort")
         }
 }

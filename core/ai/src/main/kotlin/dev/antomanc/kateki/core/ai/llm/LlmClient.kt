@@ -19,7 +19,8 @@ interface LlmClient {
  * [conversation] starts with the user's message and alternates model turns with the tool results
  * they asked for. [tools] stay declared on every request (providers require it once tool calls
  * are in the history); [toolsEnabled] false makes the model answer without calling them.
- * [outputSchema], when set, constrains the final text to that JSON schema.
+ * [outputSchema], when set, constrains the final text to that JSON schema. [effort] asks for less
+ * reasoning on a simple step; adapters apply it where the model accepts it and ignore it elsewhere.
  */
 data class LlmRequest(
     val system: String,
@@ -28,11 +29,15 @@ data class LlmRequest(
     val toolsEnabled: Boolean = true,
     val outputSchema: JsonObject? = null,
     val maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
+    val effort: Effort = Effort.DEFAULT,
 ) {
     companion object {
         const val DEFAULT_MAX_OUTPUT_TOKENS = 16_000
     }
 }
+
+/** How much a reasoning model should think: its own default, or as little as it allows. */
+enum class Effort { DEFAULT, LOW }
 
 sealed interface LlmMessage {
     data class User(

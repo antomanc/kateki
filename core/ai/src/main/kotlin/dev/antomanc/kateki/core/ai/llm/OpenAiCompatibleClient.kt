@@ -21,8 +21,10 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * Any server speaking the OpenAI Chat Completions format (`POST {baseUrl}/chat/completions`):
  * OpenAI, OpenRouter, and self-hosted or local runtimes. [structuredOutputs] sends a strict JSON
- * schema; turn it off for servers that do not support `response_format: json_schema`, where the
- * prompt alone asks for JSON. [apiKey] is optional for local servers.
+ * schema; turn it off for servers that do not support `response_format: json_schema`, and the
+ * schema is written into the system prompt instead. [apiKey] is optional for local servers.
+ * [Effort.LOW] becomes `reasoning_effort: "low"` for the reasoning models known to accept it;
+ * others would reject the parameter, so it is left out.
  */
 class OpenAiCompatibleClient(
     private val http: HttpClient,
@@ -52,6 +54,7 @@ class OpenAiCompatibleClient(
         buildJsonObject {
             put("model", model)
             put("messages", messages(request))
+            if (request.effort == Effort.LOW && acceptsReasoningEffort(model)) put("reasoning_effort", "low")
             if (request.tools.isNotEmpty()) {
                 putJsonArray("tools") {
                     request.tools.forEach { spec ->
@@ -86,7 +89,7 @@ class OpenAiCompatibleClient(
         buildJsonArray {
             addJsonObject {
                 put("role", "system")
-                put("content", request.system)
+                put("content", system(request))
             }
             request.conversation.forEach { message ->
                 when (message) {
@@ -124,6 +127,11 @@ class OpenAiCompatibleClient(
                 }
             }
         }
+
+    private fun system(request: LlmRequest): String {
+        val schema = request.outputSchema?.takeUnless { structuredOutputs } ?: return request.system
+        return request.system + SCHEMA_PROMPT + schema
+    }
 
     private fun parse(response: JsonObject): LlmTurn {
         val choice =
@@ -168,7 +176,15 @@ class OpenAiCompatibleClient(
             JsonObject(emptyMap())
         }
 
-    private companion object {
+    internal companion object {
         const val SCHEMA_NAME = "meal_estimate"
+
+        private val SCHEMA_PROMPT =
+            listOf("", "", "## Answer", "Answer with only a JSON object that follows this JSON schema, no prose:", "").joinToString("\n")
+
+        /** OpenAI's o-series and GPT-5 families, and SubQ Savant. */
+        private val REASONING_EFFORT_MODELS = Regex("^(o[1-9]|gpt-5|subq-savant)")
+
+        fun acceptsReasoningEffort(model: String): Boolean = REASONING_EFFORT_MODELS.containsMatchIn(model)
     }
 }
