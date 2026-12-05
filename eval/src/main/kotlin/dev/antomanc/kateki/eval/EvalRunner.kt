@@ -24,12 +24,14 @@ class EvalRunner(
     private val branded: BrandedFoodSearch?,
     private val photos: PhotoReader = FilePhotoReader(),
     private val nanoTime: () -> Long = System::nanoTime,
+    private val traceFolder: File? = System.getenv(TRACE_VARIABLE)?.let(::File)?.also { it.mkdirs() },
 ) {
     suspend fun run(
         meal: GoldenMeal,
         folder: File,
     ): EvalCase {
-        val metered = MeteredLlmClient(llm)
+        val traced = traceFolder?.let { folder -> TracingLlmClient(llm, File(folder, "${meal.id}.txt")) }
+        val metered = MeteredLlmClient(traced ?: llm)
         val engine = AgentMealEstimationEngine(metered, foods, NoPersonalFoods, SequentialIds(), meal.language, photos, branded)
         val input = MealInput(text = meal.text, photoUri = meal.photo?.let { File(folder, it).path })
         val start = nanoTime()
@@ -51,5 +53,8 @@ class EvalRunner(
 
     private companion object {
         const val NANOS_PER_MS = 1_000_000L
+
+        /** A folder for one trace file per meal; unset, nothing is written. */
+        const val TRACE_VARIABLE = "KATEKI_EVAL_TRACE"
     }
 }
