@@ -20,8 +20,6 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightConversion
-import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.estimation.EstimateOutcome
@@ -56,8 +54,6 @@ private data class Transient(
     val sheet: DaySheet? = null,
     val expandedItemId: Long? = null,
     val isRefining: Boolean = false,
-    val foodSearchQuery: String = "",
-    val foodSearchResults: ImmutableList<FoodSearchCandidate> = persistentListOf(),
     val toast: Toast? = null,
     val gramsDraft: GramsDraft? = null,
     val quickLog: QuickLog? = null,
@@ -101,7 +97,6 @@ class DayViewModel(
     private val date = MutableStateFlow(today)
     private val transient = MutableStateFlow(Transient())
     private val undoController = DayUndoController(repos.diary, repos.presets, repos.foodMemory)
-    private val foodSearch = DayFoodSearch(repos.foodMemory, repos.foods, language)
     private val settingsController =
         DaySettingsController(
             scope = viewModelScope,
@@ -115,7 +110,6 @@ class DayViewModel(
             showToast = { toast(it) },
         )
     private var dictationJob: Job? = null
-    private var searchJob: Job? = null
 
     private val daySnapshot =
         date.flatMapLatest { day ->
@@ -156,8 +150,6 @@ class DayViewModel(
                 sheet = ui.sheet,
                 expandedItemId = ui.expandedItemId,
                 isRefining = ui.isRefining,
-                foodSearchQuery = ui.foodSearchQuery,
-                foodSearchResults = ui.foodSearchResults,
                 toast = ui.toast,
                 quickLog = ui.quickLog,
             )
@@ -176,12 +168,7 @@ class DayViewModel(
     }
 
     private suspend fun openMeal(): Meal? {
-        val mealId =
-            when (val sheet = transient.value.sheet) {
-                is DaySheet.MealDetail -> sheet.mealId
-                is DaySheet.FoodSearch -> sheet.mealId
-                else -> return null
-            }
+        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return null
         return repos.diary
             .meals(date.value)
             .first()
@@ -308,18 +295,7 @@ class DayViewModel(
     }
 
     override fun onDismissSheet() {
-        searchJob?.cancel()
-        transient.update {
-            it.copy(
-                sheet = null,
-                selectedMealId = null,
-                expandedItemId = null,
-                isRefining = false,
-                gramsDraft = null,
-                foodSearchQuery = "",
-                foodSearchResults = persistentListOf(),
-            )
-        }
+        transient.update { it.copy(sheet = null, selectedMealId = null, expandedItemId = null, isRefining = false, gramsDraft = null) }
     }
 
     override fun onClarificationAnswer(
@@ -365,36 +341,6 @@ class DayViewModel(
             toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))
             settingsController.learnItemGestures()
             repos.foodMemory.recordPortion(item)
-        }
-    }
-
-    override fun onToggleItemWeightState(itemId: Long) {
-        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
-        val day = date.value
-        viewModelScope.launch {
-            val meal = openMeal() ?: return@launch
-            val item = meal.items.firstOrNull { it.id == itemId } ?: return@launch
-            val targetState =
-                when (item.weightState) {
-                    WeightState.RAW -> WeightState.COOKED
-                    WeightState.COOKED -> WeightState.RAW
-                    WeightState.AS_SERVED -> return@launch
-                }
-            val yieldFactor = repos.foods.find(item.foodKey)?.yieldFactor
-            val converted = WeightConversion.per100g(item.per100g, item.weightState, targetState, yieldFactor)
-            if (converted == null) {
-                toast(DayMessage.WeightStateUnavailable(item.name))
-                return@launch
-            }
-            repos.diary.updateMeal(day, mealId) { current ->
-                current.copy(
-                    items =
-                        current.items.map {
-                            if (it.id == itemId) it.copy(weightState = targetState, per100g = converted) else it
-                        },
-                )
-            }
-            toast(DayMessage.WeightStateConverted(item.name, targetState))
         }
     }
 
@@ -499,44 +445,6 @@ class DayViewModel(
         viewModelScope.launch {
             repos.diary.updateMeal(date.value, mealId) { it.copy(time = normalized) }
             toast(DayMessage.TimeUpdated(normalized))
-        }
-    }
-
-    override fun onOpenFoodSearch() {
-        val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
-        transient.update { it.copy(sheet = DaySheet.FoodSearch(mealId), foodSearchQuery = "") }
-        runFoodSearch("")
-    }
-
-    override fun onFoodSearchQueryChange(query: String) {
-        transient.update { it.copy(foodSearchQuery = query) }
-        runFoodSearch(query)
-    }
-
-    override fun onAddIngredient(candidate: FoodSearchCandidate) {
-        val mealId = (transient.value.sheet as? DaySheet.FoodSearch)?.mealId ?: return
-        val day = date.value
-        val item = candidate.toMealItem(ids.next())
-        searchJob?.cancel()
-        viewModelScope.launch {
-            repos.diary.updateMeal(day, mealId) { meal -> meal.copy(items = meal.items + item) }
-            transient.update {
-                it.copy(
-                    sheet = DaySheet.MealDetail(mealId),
-                    expandedItemId = item.id,
-                    foodSearchQuery = "",
-                    foodSearchResults = persistentListOf(),
-                )
-            }
-            toast(DayMessage.IngredientAdded(candidate.name))
-        }
-    }
-
-    override fun onCloseFoodSearch() {
-        val mealId = (transient.value.sheet as? DaySheet.FoodSearch)?.mealId ?: return
-        searchJob?.cancel()
-        transient.update {
-            it.copy(sheet = DaySheet.MealDetail(mealId), foodSearchQuery = "", foodSearchResults = persistentListOf())
         }
     }
 
@@ -697,19 +605,6 @@ class DayViewModel(
             val finalized = undoController.rotate(null)
             if (finalized != null) viewModelScope.launch { undoController.recordFinalized(finalized) }
         }
-    }
-
-    private fun runFoodSearch(query: String) {
-        searchJob?.cancel()
-        searchJob =
-            viewModelScope.launch {
-                val diet =
-                    repos.settings.settings
-                        .first()
-                        .diet.profile
-                val results = foodSearch.search(query, diet)
-                transient.update { it.copy(foodSearchResults = results.toImmutableList()) }
-            }
     }
 
     private companion object {

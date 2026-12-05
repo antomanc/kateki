@@ -41,19 +41,6 @@ fun DayMessage.text(): String =
             stringResource(R.string.toast_preset_renamed, name)
         }
 
-        is DayMessage.IngredientAdded -> {
-            stringResource(R.string.toast_ingredient_added, name.lowercaseFirst())
-        }
-
-        is DayMessage.WeightStateConverted -> {
-            val stateLabel = state.badge().orEmpty()
-            stringResource(R.string.toast_weight_state_converted, itemName, stateLabel)
-        }
-
-        is DayMessage.WeightStateUnavailable -> {
-            stringResource(R.string.toast_weight_state_unavailable, itemName.lowercaseFirst())
-        }
-
         DayMessage.DayCopied -> {
             stringResource(R.string.toast_day_copied)
         }

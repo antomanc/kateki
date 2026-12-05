@@ -4,10 +4,11 @@ import dev.antomanc.kateki.core.ai.MealEstimationEngine
 import dev.antomanc.kateki.core.data.DailyTargetRepository
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
+import dev.antomanc.kateki.core.data.InMemoryDailyTargetRepository
+import dev.antomanc.kateki.core.data.InMemoryWeightRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.WeightRepository
-import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
 import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
@@ -19,13 +20,10 @@ class DayRepositories(
     val presets: PresetRepository,
     val settings: SettingsRepository,
     val foodMemory: FoodMemoryRepository,
-    val foods: FoodSearch,
     val dailyTargets: DailyTargetRepository =
-        dev.antomanc.kateki.core.data
-            .InMemoryDailyTargetRepository(),
+        InMemoryDailyTargetRepository(),
     val weights: WeightRepository =
-        dev.antomanc.kateki.core.data
-            .InMemoryWeightRepository(),
+        InMemoryWeightRepository(),
 )
 
 /** Estimation, dictation, barcode and photo services for [DayViewModel]. */

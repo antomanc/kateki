@@ -563,14 +563,6 @@ private fun Sheets(
             )
         }
     }
-    InkSheet(
-        visible = state.sheet is DaySheet.FoodSearch,
-        onDismiss = actions::onCloseFoodSearch,
-        dismissLabel = dismiss,
-        topInset = 72.dp,
-    ) {
-        FoodSearchSheetContent(state.foodSearchQuery, state.foodSearchResults, actions)
-    }
     InkSheet(visible = state.sheet == DaySheet.Settings, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         SettingsSheetContent(
             settings = state.settings,

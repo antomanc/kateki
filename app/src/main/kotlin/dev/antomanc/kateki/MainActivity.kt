@@ -43,7 +43,6 @@ class MainActivity : ComponentActivity() {
                             presets = graph.presets,
                             settings = graph.settings,
                             foodMemory = graph.foodMemory,
-                            foods = graph.nutrition,
                             dailyTargets = graph.dailyTargets,
                             weights = graph.weights,
                         ),

@@ -171,11 +171,9 @@ fun MealSheetContent(
                         onRemove = { actions.onRemoveItem(item.id) },
                         onGramsChange = { actions.onGramsChange(item.id, it) },
                         onGramsSettle = { actions.onGramsSettle(item.id) },
-                        onToggleWeightState = { actions.onToggleItemWeightState(item.id) },
                     )
                 }
             }
-            AddIngredientRow(onClick = actions::onOpenFoodSearch)
         }
         // Steps aside while a ruler is open, and for good once the user has used a gesture.
         AnimatedVisibility(
@@ -274,35 +272,6 @@ private fun TimeStepButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(15.dp))
-    }
-}
-
-@Composable
-private fun AddIngredientRow(onClick: () -> Unit) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val label = stringResource(R.string.meal_add_ingredient)
-    Column {
-        Box(
-            Modifier
-                .padding(horizontal = Gutter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.hairline),
-        )
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .pressScale(onClickLabel = label, onClick = onClick)
-                .padding(horizontal = Gutter, vertical = 10.dp)
-                .testTag("add_ingredient_button"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(label, style = type.small, color = colors.inkSecondary)
-        }
     }
 }
 

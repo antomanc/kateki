@@ -194,16 +194,6 @@
     <string name="dock_placeholder_day">What did you eat? · %1$s</string>
     <string name="empty_copy_yesterday">Copy yesterday</string>
     <string name="toast_day_copied">Copied yesterday’s meals</string>
-    <string name="meal_add_ingredient">Add ingredient</string>
-    <string name="food_search_title">Add ingredient</string>
-    <string name="food_search_placeholder">Search foods…</string>
-    <string name="food_search_recent">Recently adjusted</string>
-    <string name="food_search_empty">No matching foods offline.</string>
-    <string name="food_search_per_100g">%1$d kcal / 100 g</string>
-    <string name="toast_ingredient_added">Added: %1$s</string>
-    <string name="toast_weight_state_converted">%1$s: now %2$s</string>
-    <string name="toast_weight_state_unavailable">No raw/cooked conversion for %1$s</string>
-    <string name="item_toggle_state">Switch between raw and cooked</string>
     <string name="item_grams_input">Exact grams for %1$s</string>
     <string name="meal_time_edit">Edit meal time</string>
     <string name="meal_time_earlier">15 minutes earlier</string>

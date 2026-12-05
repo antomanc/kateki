@@ -82,14 +82,12 @@ internal fun IngredientRow(
     onRemove: () -> Unit,
     onGramsChange: (Int) -> Unit,
     onGramsSettle: () -> Unit,
-    onToggleWeightState: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val removeLabel = stringResource(R.string.item_remove)
-    val toggleStateLabel = stringResource(R.string.item_toggle_state)
     val chip by animateColorAsState(if (expanded) colors.fill else colors.fill.copy(alpha = 0f), Motion.settle(), label = "chip")
     var editingGrams by remember(item.id, expanded) { mutableStateOf(false) }
 
@@ -115,21 +113,7 @@ internal fun IngredientRow(
                 Column(Modifier.weight(1f)) {
                     Text(item.name, style = type.body, color = colors.ink)
                     Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        item.weightState.badge()?.let { stateText ->
-                            val canToggle = expanded && item.weightState != WeightState.AS_SERVED
-                            SourceBadge(
-                                text = stateText,
-                                modifier =
-                                    if (canToggle) {
-                                        Modifier
-                                            .pressScale(onClickLabel = toggleStateLabel, onClick = onToggleWeightState)
-                                            .testTag("weight_state_badge_${item.id}")
-                                    } else {
-                                        Modifier
-                                    },
-                            )
-                        }
-                        SourceBadge(item.source.badge())
+                        listOfNotNull(item.weightState.badge(), item.source.badge()).forEach { SourceBadge(it) }
                     }
                 }
                 if (expanded && editingGrams) {

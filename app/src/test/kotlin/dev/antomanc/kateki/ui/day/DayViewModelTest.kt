@@ -135,48 +135,6 @@ class DayViewModelTest {
             ) = failure?.let { throw it } ?: fake.refine(meal, instruction, diet)
         }
 
-    private val pastaFood =
-        FoodCandidate(
-            id = "crea_pasta_raw",
-            nameEn = "Durum wheat pasta",
-            nameIt = "Pasta di semola",
-            category = "Cereals",
-            weightState = WeightState.RAW,
-            per100g = Nutrients(kcal = 353.0, protein = 10.9, carbs = 72.2, fat = 1.4),
-            yieldFactor = 2.4,
-            dietClass = DietClass.PLANT,
-            source = NutritionSource.CREA,
-        )
-    private val oliveOilFood =
-        FoodCandidate(
-            id = "crea_olive_oil",
-            nameEn = "Extra virgin olive oil",
-            nameIt = "Olio EVO",
-            category = "Oils and fats",
-            weightState = WeightState.AS_SERVED,
-            per100g = Nutrients(kcal = 899.0, protein = 0.0, carbs = 0.0, fat = 99.9),
-            yieldFactor = null,
-            dietClass = DietClass.PLANT,
-            source = NutritionSource.CREA,
-        )
-    private val localFoods = listOf(pastaFood, oliveOilFood)
-    private val foods =
-        object : FoodSearch {
-            override suspend fun search(
-                queries: List<String>,
-                diet: DietaryProfile,
-                weightStateHint: WeightState?,
-                limit: Int,
-            ): Map<String, List<FoodCandidate>> =
-                queries.associateWith { query ->
-                    localFoods.filter {
-                        it.nameEn.contains(query, ignoreCase = true) || (it.nameIt?.contains(query, ignoreCase = true) == true)
-                    }
-                }
-
-            override suspend fun find(id: String): FoodCandidate? = localFoods.firstOrNull { it.id == id }
-        }
-
     /** Background runs the queue asked for. */
     private var queueRuns = 0
 
@@ -192,7 +150,6 @@ class DayViewModelTest {
                         presets = presets,
                         settings = settingsRepository,
                         foodMemory = memory,
-                        foods = foods,
                     ),
                 services =
                     DayServices(

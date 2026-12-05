@@ -193,16 +193,6 @@
     <string name="dock_placeholder_day">Cosa hai mangiato? · %1$s</string>
     <string name="empty_copy_yesterday">Copia da ieri</string>
     <string name="toast_day_copied">Pasti di ieri copiati</string>
-    <string name="meal_add_ingredient">Aggiungi ingrediente</string>
-    <string name="food_search_title">Aggiungi ingrediente</string>
-    <string name="food_search_placeholder">Cerca alimento…</string>
-    <string name="food_search_recent">Modificati di recente</string>
-    <string name="food_search_empty">Nessun alimento trovato offline.</string>
-    <string name="food_search_per_100g">%1$d kcal / 100 g</string>
-    <string name="toast_ingredient_added">Aggiunto: %1$s</string>
-    <string name="toast_weight_state_converted">%1$s: ora %2$s</string>
-    <string name="toast_weight_state_unavailable">Nessuna conversione crudo/cotto per %1$s</string>
-    <string name="item_toggle_state">Cambia tra crudo e cotto</string>
     <string name="item_grams_input">Grammi esatti per %1$s</string>
     <string name="meal_time_edit">Modifica ora del pasto</string>
     <string name="meal_time_earlier">15 minuti prima</string>

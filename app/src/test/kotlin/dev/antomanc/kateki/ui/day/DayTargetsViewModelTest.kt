@@ -77,17 +77,6 @@ class DayTargetsViewModelTest {
                         presets = InMemoryPresetRepository(),
                         settings = settingsRepo,
                         foodMemory = InMemoryFoodMemoryRepository(),
-                        foods =
-                            object : FoodSearch {
-                                override suspend fun search(
-                                    queries: List<String>,
-                                    diet: DietaryProfile,
-                                    weightStateHint: WeightState?,
-                                    limit: Int,
-                                ) = emptyMap<String, List<FoodCandidate>>()
-
-                                override suspend fun find(id: String) = null
-                            },
                         dailyTargets = dailyTargets,
                         weights = weights,
                     ),

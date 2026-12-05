@@ -47,7 +47,6 @@ import dev.antomanc.kateki.ui.day.DayMessage
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
-import dev.antomanc.kateki.ui.day.FoodSearchCandidate
 import dev.antomanc.kateki.ui.day.KeyCheck
 import dev.antomanc.kateki.ui.day.QuickLog
 import dev.antomanc.kateki.ui.day.SettingsSlots
@@ -314,62 +313,6 @@ class DayScreenshotTest {
                 ),
         )
 
-    private val searchCandidates =
-        persistentListOf(
-            FoodSearchCandidate(
-                foodKey = "crea_pasta_raw",
-                name = "Pasta di semola",
-                defaultGrams = 80,
-                per100g =
-                    dev.antomanc.kateki.core.model
-                        .Nutrients(353.0, 10.9, 72.2, 1.4),
-                weightState = WeightState.RAW,
-                source = NutritionSource.CREA,
-                fromMemory = true,
-            ),
-            FoodSearchCandidate(
-                foodKey = "crea_olive_oil",
-                name = "Olio EVO",
-                defaultGrams = 10,
-                per100g =
-                    dev.antomanc.kateki.core.model
-                        .Nutrients(899.0, 0.0, 0.0, 99.9),
-                weightState = WeightState.AS_SERVED,
-                source = NutritionSource.CREA,
-                isAddedFat = true,
-            ),
-        )
-
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun foodSearchWashi() =
-        capture(
-            "food_search_360",
-            dark = false,
-            state {
-                copy(
-                    sheet = DaySheet.FoodSearch(pasta.id),
-                    foodSearchQuery = "pasta",
-                    foodSearchResults = searchCandidates,
-                )
-            },
-        )
-
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun foodSearchSumi() =
-        capture(
-            "food_search_360",
-            dark = true,
-            state {
-                copy(
-                    sheet = DaySheet.FoodSearch(pasta.id),
-                    foodSearchQuery = "pasta",
-                    foodSearchResults = searchCandidates,
-                )
-            },
-        )
-
     @Test
     @Config(qualifiers = COMPACT)
     fun onboardingWashi() =
@@ -543,8 +486,6 @@ internal object NoActions : DayActions {
 
     override fun onUpdateMealTime(time: LocalTime) = Unit
 
-    override fun onOpenFoodSearch() = Unit
-
     override fun onSubmit() = Unit
 
     override fun onDictate() = Unit
@@ -583,8 +524,6 @@ internal object NoActions : DayActions {
 
     override fun onRemoveItem(itemId: Long) = Unit
 
-    override fun onToggleItemWeightState(itemId: Long) = Unit
-
     override fun onDeleteMeal(mealId: Long) = Unit
 
     override fun onToastAction() = Unit
@@ -601,12 +540,6 @@ internal object NoActions : DayActions {
         presetId: Long,
         name: String,
     ) = Unit
-
-    override fun onFoodSearchQueryChange(query: String) = Unit
-
-    override fun onAddIngredient(candidate: FoodSearchCandidate) = Unit
-
-    override fun onCloseFoodSearch() = Unit
 
     override fun onPreviousDay() = Unit
 

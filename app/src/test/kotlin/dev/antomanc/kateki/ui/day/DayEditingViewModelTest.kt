@@ -93,18 +93,6 @@ class DayEditingViewModelTest {
             ) = failure?.let { throw it } ?: fake.refine(meal, instruction, diet)
         }
 
-    private val pastaFood =
-        FoodCandidate(
-            id = "crea_pasta_raw",
-            nameEn = "Durum wheat pasta",
-            nameIt = "Pasta di semola",
-            category = "Cereals",
-            weightState = WeightState.RAW,
-            per100g = Nutrients(kcal = 353.0, protein = 10.9, carbs = 72.2, fat = 1.4),
-            yieldFactor = 2.4,
-            dietClass = DietClass.PLANT,
-            source = NutritionSource.CREA,
-        )
     private val fage =
         FoodCandidate(
             id = "off_5201054015667",
@@ -117,23 +105,6 @@ class DayEditingViewModelTest {
             dietClass = DietClass.VEGETARIAN,
             source = NutritionSource.OFF,
         )
-    private val foods =
-        object : FoodSearch {
-            override suspend fun search(
-                queries: List<String>,
-                diet: DietaryProfile,
-                weightStateHint: WeightState?,
-                limit: Int,
-            ): Map<String, List<FoodCandidate>> =
-                queries.associateWith { query ->
-                    listOf(pastaFood).filter {
-                        it.nameEn.contains(query, ignoreCase = true) || (it.nameIt?.contains(query, ignoreCase = true) == true)
-                    }
-                }
-
-            override suspend fun find(id: String): FoodCandidate? = if (id == pastaFood.id) pastaFood else null
-        }
-
     private val idleDictation =
         object : Dictation {
             override fun listen(): Flow<DictationEvent> = emptyFlow()
@@ -147,7 +118,7 @@ class DayEditingViewModelTest {
         val settingsRepository = InMemorySettingsRepository(settings)
         viewModel =
             DayViewModel(
-                repos = DayRepositories(diary, presets, settingsRepository, memory, foods),
+                repos = DayRepositories(diary, presets, settingsRepository, memory),
                 services =
                     DayServices(
                         engine = engine,
@@ -237,58 +208,6 @@ class DayEditingViewModelTest {
             viewModel.onToastAction()
             advanceUntilIdle()
             assertThat(state.presets.single().name).isEqualTo("Pane integrale")
-        }
-
-    @Test
-    fun `offline food search adds an ingredient and expands its ruler`() =
-        runTest(dispatcher) {
-            subscribe()
-            val mealId = logTofu()
-            val beforeCount =
-                state.meals
-                    .single()
-                    .items.size
-            viewModel.onMealClick(mealId)
-            viewModel.onOpenFoodSearch()
-            viewModel.onFoodSearchQueryChange("pasta")
-            advanceUntilIdle()
-
-            assertThat(state.sheet).isEqualTo(DaySheet.FoodSearch(mealId))
-            val candidate = state.foodSearchResults.single()
-            assertThat(candidate.foodKey).isEqualTo("crea_pasta_raw")
-
-            viewModel.onAddIngredient(candidate)
-            advanceUntilIdle()
-            assertThat(state.sheet).isEqualTo(DaySheet.MealDetail(mealId))
-            assertThat(state.openMeal!!.items).hasSize(beforeCount + 1)
-            val added = state.openMeal!!.items.last()
-            assertThat(added.name).isEqualTo("Pasta di semola")
-            assertThat(state.expandedItemId).isEqualTo(added.id)
-        }
-
-    @Test
-    fun `toggling weight state converts raw to cooked using yield factor`() =
-        runTest(dispatcher) {
-            subscribe()
-            val mealId = logTofu()
-            viewModel.onMealClick(mealId)
-            viewModel.onOpenFoodSearch()
-            viewModel.onFoodSearchQueryChange("pasta")
-            advanceUntilIdle()
-            viewModel.onAddIngredient(state.foodSearchResults.single())
-            advanceUntilIdle()
-
-            val pastaItem = state.openMeal!!.items.last()
-            assertThat(pastaItem.weightState).isEqualTo(WeightState.RAW)
-            val rawKcalPer100 = pastaItem.per100g.kcal
-
-            viewModel.onToggleItemWeightState(pastaItem.id)
-            advanceUntilIdle()
-
-            val cookedItem = state.openMeal!!.items.last()
-            assertThat(cookedItem.weightState).isEqualTo(WeightState.COOKED)
-            assertThat(cookedItem.per100g.kcal).isWithin(0.1).of(rawKcalPer100 / 2.4)
-            assertThat(state.toast?.message).isEqualTo(DayMessage.WeightStateConverted("Pasta di semola", WeightState.COOKED))
         }
 
     @Test
