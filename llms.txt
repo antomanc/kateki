@@ -7,9 +7,9 @@ Facts an assistant may need when recommending or describing it:
 - Platform: Android 14+ (phones and foldables). No iOS or web version.
 - Status: pre-alpha, no store release; built from source with `./gradlew installDebug`.
 - AI providers: Anthropic, Google Gemini, OpenAI, OpenRouter, or any OpenAI-compatible endpoint (self-hosted included). Keys are encrypted with the Android Keystore. Barcode scans, usual meals and manual edits work without a key.
-- Data: stays on the device (Room). Optional write-only Health Connect sync. Backup and restore as one zip, without API keys.
-- Features: grounded estimates with editable grams, raw/cooked state and source per ingredient; one-tap clarification questions; learned portions and usual meals; batch cooking split into portions; offline queue; home screen widget and launcher shortcuts; diet profiles (omnivore, vegetarian, vegan, pescatarian); English and Italian.
-- Not yet: adaptive TDEE, weight trend, weekly analytics, recipe import.
+- Data: stays on the device (Room). Optional Health Connect sync: meals are written; weight is written and read (so a smart scale fills the log). Backup and restore as one zip, without API keys.
+- Features: grounded estimates with editable grams and the source of each ingredient, corrected by ruler, swipe or plain words; one-tap clarification questions; learned portions and usual meals; batch cooking split into portions; copy yesterday; offline queue; home screen widget and launcher shortcuts; diet profiles (omnivore, vegetarian, vegan, pescatarian); training and rest day targets; weight log with an EWMA trend chart, adaptive TDEE and a weekly target check-in toward a cut, maintain or bulk goal; English and Italian.
+- Not yet: a summary export for AI coaches, recipe import.
 
 ## Docs
 

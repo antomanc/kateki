@@ -41,7 +41,7 @@
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/meal_sumi.png">
         <img src="docs/screenshots/meal_washi.png" alt="A meal opened, with the gram ruler on the pasta">
       </picture>
-      <p><b>Fix it to the gram.</b> Each ingredient has its grams, raw or cooked state and source. Drag the ruler, swipe away the oil, or correct in words.</p>
+      <p><b>Fix it to the gram.</b> Each ingredient shows its grams, raw or cooked state and source. Drag the ruler, swipe away the oil, or correct in words.</p>
     </td>
     <td width="33%" valign="top">
       <picture>
@@ -58,7 +58,9 @@
   <img src="docs/images/more-washi.png" alt="Left: the two-pane layout on an unfolded foldable, hero and usual meals beside the diary. Right: the home screen widget in its 4x2 and one-row sizes, with buttons to write, dictate or open the camera.">
 </picture>
 
-Made for phones and foldables (a two-pane layout on the inner screen), with a home screen widget, a light theme on warm paper and a dark one on charcoal, in English and Italian.
+**Watch the trend, not the scale.** The Trend tab turns morning weigh-ins into a smoothed trend line you can scrub day by day, estimates what you actually burn (TDEE) from your log and your weight, and, once you set a goal to cut, maintain or bulk, proposes new targets each week. Training days can have their own targets, and weigh-ins sync with Health Connect, so a smart scale fills the log for you.
+
+Made for phones and foldables (a bottom bar on the cover screen, a rail and a two-pane diary on the inner one), with a home screen widget, a light theme on warm paper and a dark one on charcoal, in English and Italian.
 
 ## How an estimate works
 
@@ -141,7 +143,7 @@ As accurate as the grams. The calories per gram come from food tables, so the re
 <details>
 <summary><b>How is it different from MyFitnessPal, Cronometer, MacroFactor or Cal AI?</b></summary>
 
-Kateki is a small, open-source alternative focused on logging quickly with numbers you can trace: no account, no subscription, your own AI key, and data that stays on the device. It has no social features or recipe library, and no adaptive TDEE yet.
+Kateki is a small, open-source alternative focused on logging quickly with numbers you can trace: no account, no subscription, your own AI key, and data that stays on the device. It has an adaptive TDEE from your weight trend, but no social features or recipe library.
 </details>
 
 <details>
@@ -158,7 +160,7 @@ No, Kateki is Android only.
 
 ## Roadmap
 
-Next, tracked in the [issues](https://github.com/antomanc/kateki/issues): an opt-in adaptive TDEE with a smoothed weight trend, a one-tap summary to paste into an AI coach, and separate targets for training and rest days. Ideas and bug reports are welcome there.
+Next, tracked in the [issues](https://github.com/antomanc/kateki/issues): a one-tap summary to paste into an AI coach. Ideas and bug reports are welcome there.
 
 ## Contributing
 
