@@ -55,7 +55,7 @@ Macro colours tint letters and 2 dp lines only, never areas. The accent marks ex
 
 ### 2.3 Motion, Haptics & Custom Primitives (`ui/components/`)
 
-No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`); Material 3 supplies only theming plumbing and behaviour. Motion is critically damped everywhere: `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 450f)`, no overshoot, no bounce. Tweens, where a spring does not fit, use `CubicBezierEasing(0.22f, 1f, 0.36f, 1f)`.
+No default Material 3 chrome (`TopAppBar`, `FloatingActionButton`, `ElevatedCard`, `OutlinedTextField`, `Slider`); Material 3 supplies only theming plumbing and behaviour. The one exception is navigation: `NavigationBar` and `NavigationRail` are used, restyled in Washi and Sumi (§2.4). Motion is critically damped everywhere: `spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 450f)`, no overshoot, no bounce. Tweens, where a spring does not fit, use `CubicBezierEasing(0.22f, 1f, 0.36f, 1f)`.
 
 1. `PressScale`: `clickable(indication = null)` with a scale-down to `0.97f` on the no-bounce spring and a light haptic (`HapticFeedbackType.TextHandleMove`).
 2. `OdometerNumber`: per-digit vertical roll on the no-bounce spring, tabular figures, locale grouping.
@@ -66,26 +66,28 @@ No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButto
 
 ### 2.4 Layout
 
-- **Compact (`< 600dp`, 360dp cover screen):** header (italic `Oggi`, date, prev/next, gear), frameless hero (numeral with `kcal rimaste` on its baseline, `948 / 2.300 kcal` right-aligned above the bar, `InkProgressBar`, `MacroRow`), meal list, `InputDock`. `22.dp` side gutters; the bar, the macro row and the meal kcal column share the same right edge. All four demo meals are visible above the dock.
-- **Expanded (`≥ 600dp`, 720dp inner screen):** 40 % left pane (header, hero, quiet `Abituali` list with hairlines and round `+` buttons, no subtitle) and 60 % right pane (`Diario · N pasti`, meal list, `InputDock`), separated by one vertical hairline. Sheets open over the right pane.
+- **Navigation:** three tabs, `Diario` (home), `Andamento` and `Impostazioni`. Below the medium width class (`< 600dp`) a Material 3 `NavigationBar` sits at the bottom; from `600dp` up a `NavigationRail` (`104.dp`, wide enough for the longest label) sits at the left. Both are restyled: `canvas` background, a hairline instead of elevation, a `fill` pill as the indicator, `ink` for the selected tab and `inkSecondary` for the others, labels in the mono label face. The bar steps aside while the keyboard is up, so the dock rides the keyboard. The `InputDock` appears only on `Diario`.
+- **Compact (`< 600dp`, 360dp cover screen):** header (italic `Oggi`, date, prev/next), frameless hero (numeral with `kcal rimaste` on its baseline, `948 / 2.300 kcal` right-aligned above the bar, `InkProgressBar`, `MacroRow`), meal list, `InputDock`. `22.dp` side gutters; the bar, the macro row and the meal kcal column share the same right edge. All four demo meals are visible above the dock.
+- **Expanded (`≥ 600dp`, 720dp inner screen):** next to the rail, a 45 % left pane (header, hero, quiet `Abituali` list with hairlines and round `+` buttons, no subtitle) and 55 % right pane (`Diario · N pasti`, meal list, `InputDock`), separated by one vertical hairline. Sheets open over the right pane.
 - **Meal row:** no container; grid `text | 36.dp photo | 46.dp kcal`; photo is a `6.dp`-radius square, top-aligned with the title; a meal whose macros all round to zero shows only its time; a clarification is one line with a light segmented switch.
 
 ---
 
-## 3. Single-Screen UX & Flows (v0.1)
+## 3. Screens & Flows
 
 ### 3.1 Main Day Screen
 
-- **Minimal Header:** Left day selector (`Today` / `Oggi` + prev/next arrows & horizontal swipe across days); right single subtle gear icon for Settings.
+- **Minimal Header:** day selector (`Today` / `Oggi` + prev/next arrows and horizontal swipe across days, never past today; tapping the title jumps back to today). With training targets on, a small mono `ALL` / `RIP` label flips the viewed day in one tap (a per-day override in `daily_targets`).
 - **Calorie & Macro Hero:** frameless remaining-kcal numeral (`OdometerNumber`, Newsreader Light `80.sp`) with `kcal rimaste` on its baseline, `consumed / target kcal` right-aligned, `InkProgressBar`, `MacroRow` (§2.3).
 - **Meal Timeline:** Chronological list of uncontained rows separated by hairlines (§2.4):
   - Meal title, optional `36.dp` WebP photo, right-aligned kcal; mono meta line with time and `P · C · F` (zero macros hidden). Tapping a row selects it and highlights its bar segment.
   - **Optimistic UI:** Submitting immediately inserts a `PENDING` row (title in `inkSecondary`, `stimo…`, shimmering kcal placeholder) on the no-bounce spring. Without a network (or with the user's own server down) the meal becomes `QUEUED` (`in attesa di rete`) and a WorkManager job with a network constraint estimates every queued meal when the connection is back; a process killed mid-estimate puts its meals back in the queue at the next start. Tapping a queued or failed meal retries it now.
+  - **Copy yesterday:** an empty day whose previous day has ready meals offers to copy them, undoable from the toast.
   - **Non-blocking Clarification Chip:** If triggered by the deterministic gate, a single inline line renders under the meal: the question plus a light segmented switch (e.g., `Bevanda di soia o avena? [✓ Soia] [Avena −5P]`). Tapping applies precomputed deltas in 0 ms and 0 tokens, animates the odometer, and dismisses the chip.
 
 ### 3.2 Meal Detail Bottom Sheet (Tap Meal Card)
 
-- Itemized ingredient list showing name, weight (`grams`), `weight_state` badge (`RAW`/`COOKED`), source badge (`Preset`/`CREA`/`USDA`/`OFF`/`Est`), and kcal.
+- Itemized ingredient list (editable only through the ruler, swipe-to-delete and the Refine field: there is no manual food search) showing name, weight (`grams`), `weight_state` badge (`RAW`/`COOKED`), source badge (`Preset`/`CREA`/`USDA`/`OFF`/`Est`), and kcal.
 - Tap any ingredient → inline `GramRuler` adjusts grams with instant deterministic macro recalculation in Kotlin.
 - Swipe-to-delete any ingredient (primary UX for removing estimated cooking oil/butter).
 - Quick actions: **Save as Preset** (1 tap), **Repeat** (the same meal again today, now), **Portions** and an icon-only **Delete**, all undoable from the toast, plus the **Conversational Refine** input (e.g., *"it was chicken breast, not thigh"*).
@@ -97,20 +99,32 @@ No default Material 3 chrome (`TopAppBar`, `NavigationBar`, `FloatingActionButto
 - Barcode detected → immediate Open Food Facts lookup (0 LLM tokens, editable serving size).
 - Photo captured → attaches compressed WebP to `InputDock` so user can either hit Send immediately or add a 3–5 word note/voice dictation (*"deep bowl, 1 tbsp olive oil"*).
 
-### 3.4 Settings Sheet
+### 3.4 Andamento (Trend Tab)
+
+Always reachable, whether or not a goal is set:
+
+- **Weigh-in:** a `0.1 kg` ruler starting at the last weight and a `Registra peso` button; the weigh-in always lands on today. Header shows the EWMA trend weight (6-day half-life), the weekly rate and the last scale reading.
+- **Weight curve:** the EWMA line over the raw weigh-ins (dots).
+- **Estimated expenditure (TDEE):** solved from the trend's slope against logged intake (Huber-weighted), with a confidence label (`Stima iniziale` / `Calibrato`). Only complete days count: today's unfinished intake and days under 40 % of the target or 500 kcal are left out.
+- **Weekly check-in:** shown only when a goal (`Cut`, `Maintain`, `Bulk` with a weekly rate) is set in Settings. Proposes new targets toward the goal rate, at most ±250 kcal per week, protein from `protein_per_kg`; `Applica obiettivo` replaces the daily targets in one tap.
+- **Last 7 days:** average kcal and macros and one bar per day, ending yesterday.
+- Coming back to the tab re-reads the clock (the window follows midnight) and syncs Health Connect weights.
+
+### 3.5 Settings Tab
 
 - **BYOK Provider Config:** Gemini, Anthropic, OpenAI, OpenRouter, and **Custom OpenAI-compatible Endpoint** (custom `baseUrl`, `model`, optional `apiKey` — supports self-hosted bridges/local servers).
 - **Secrets:** API keys stored exclusively via Android Keystore-backed encryption.
-- **Targets:** Manual daily kcal + P/C/F targets (v0.1).
-- **Health Connect:** Single write-only toggle syncing logged `NutritionRecord` entries.
+- **Targets:** manual daily kcal + P/C/F targets; optional training-day targets with their weekdays (`trainingTargets`), applied by schedule and overridable per day from the day header.
+- **Goal:** none, `Cut`, `Maintain` or `Bulk` with a weekly rate and protein per kg; drives the weekly check-in (§3.4).
+- **Health Connect:** two switches. *Meals* writes each ready meal as one `NutritionRecord` (write-only). *Weight* reads and writes `WeightRecord`: it reads the last 90 days of weigh-ins written by other apps and scales (at app start and when `Andamento` opens), skips the records Kateki wrote, and on a day with two weigh-ins keeps the later one; weigh-ins logged in Kateki are written with client record id `weight-<date>`. A revoked permission turns its switch off.
 - **Theme:** `System` / `Washi` (light) / `Sumi` (dark).
 - **Backup:** export the whole notebook as one zip through the system file picker, and restore it (replacing everything, after an inline confirmation). Format in §4.3.
 - **Diet profile:** `diet_profile` (`OMNIVORE | VEGETARIAN | VEGAN | PESCATARIAN`; default `VEGAN` in Milestone 0, whose mock data is plant-based) as a light radio selector, plus optional `diet_notes`, one line of free text (e.g. *"latte di soia senza zuccheri, yogurt di soia, olio EVO"*). First launch offers the same choice as one skippable screen. Both values live in DataStore preferences and feed `MealEstimationEngine` (§5.3).
 
-### 3.5 Home Screen Widget & Shortcuts
+### 3.6 Home Screen Widget & Shortcuts
 
 - **Widget (Glance):** 4×2 by default, resizable down to one row. The hero line (remaining kcal in Newsreader with its unit on the baseline, drawn as tinted masks because widgets cannot load app fonts), the ink bar with one segment per meal, the macro row, and a field-coloured pill with write, dictate (from 290dp wide) and camera. Anywhere else opens the day. It follows the app's theme (`System` uses the launcher's day/night), updates on every change while the app runs, and a worker turns it to the new day at midnight. Android 15+ pickers get a generated preview.
-- **Launcher shortcuts:** write, dictate, camera (dynamic, so they always target the installed package). Shortcuts and the widget's pill open today with nothing on top, then the dock focuses the field, starts dictation or opens the camera sheet.
+- **Launcher shortcuts:** write, dictate, camera (dynamic, so they always target the installed package). Shortcuts and the widget's pill open the `Diario` tab on today with nothing on top, then the dock focuses the field, starts dictation or opens the camera sheet.
 
 ---
 
@@ -124,10 +138,11 @@ All v0.1 and v0.2 tables are defined from Day 1 to avoid disruptive schema churn
 - `meal_items`: `id`, `meal_id` (FK cascade), `position` (display order), `name`, `food_db_id` (nullable), `grams`, `weight_state` (`RAW | COOKED | AS_SERVED`), `kcal_per_100g`, `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`, `is_added_fat`, `source` (`PRESET | CREA | USDA | CURATED | OFF | AI_ESTIMATE`).
 - `food_presets`: `id`, `alias`, `items_json`, `usage_count`, `last_used_ms`, `photo_uri`. The usuals list is ordered by `usage_count`, then `last_used_ms`.
 - `user_food_memory`: `id`, `canonical_key`, `preferred_name`, `typical_grams`, `weight_state`, `food_db_id`, `macros_per_100g_json`, `correction_count`, `updated_ms`.
-- *(v0.2-ready)* `weight_logs`: `date_key` (PK), `weight_kg`, `timestamp_ms`.
-- *(v0.2-ready)* `daily_targets`: `date_key` (PK), `kcal`, `protein_g`, `carbs_g`, `fat_g`, `source` (`MANUAL | ADAPTIVE_TDEE`).
+- `weight_logs`: `date_key` (PK), `weight_kg`, `timestamp_ms` (one weigh-in per day; the later one wins).
+- `daily_targets`: `date_key` (PK), `kcal`, `protein_g`, `carbs_g`, `fat_g`, `source` (`MANUAL | ADAPTIVE_TDEE`); per-day overrides of the scheduled targets.
+- `off_cache` (version 2): Open Food Facts products by `barcode`, kept 30 days, so a product scanned before resolves offline.
 
-Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every device); the exported schema lives in `core/data/schemas/`. Settings (theme, diet profile and notes, targets) live in DataStore preferences.
+Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every device); the exported schema lives in `core/data/schemas/`. Settings (theme, diet profile and notes, targets, training targets, goal, the Health Connect switches) live in DataStore preferences.
 
 ### 4.2 Read-Only Nutrition Core (`assets/nutrition_core.db`)
 
@@ -140,8 +155,8 @@ Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every d
 
 ### 4.3 Backup (`kateki-backup-<date>.zip`)
 
-- `kateki-backup.json` (`format = "kateki-backup"`, `version = 1`): app version, export time, settings, meals with their items and what was typed, presets, learned portions. Photos sit in `photos/` and the JSON refers to them by that path.
-- Never in a backup: API keys and the Health Connect switch (it needs this device's permission).
+- `kateki-backup.json` (`format = "kateki-backup"`, `version = 2`): app version, export time, settings (with training targets and goal), meals with their items and what was typed, presets, learned portions, daily target overrides and the weight log. Version 1 files still restore. Photos sit in `photos/` and the JSON refers to them by that path.
+- Never in a backup: API keys and the Health Connect switches (they need this device's permission).
 - Restore refuses foreign files and newer versions, ignores zip entries that would leave `photos/`, and replaces meals, presets, memories and settings in one transaction. Meals that were `PENDING` or `QUEUED` come back as `ERROR`, ready to retry.
 
 ---
@@ -221,7 +236,7 @@ interface MealEstimationEngine {
 
 ### 5.3 Diet Profile
 
-`diet_profile` and `diet_notes` (§3.4) shape estimation at three points:
+`diet_profile` and `diet_notes` (§3.5) shape estimation at three points:
 
 - **Prompt prior (Turn 1 and Turn 2):** the system prompt states the profile and the notes. Ambiguous items resolve to the version the profile allows unless the user explicitly says otherwise. With `VEGAN`: *"caffè macchiato"* → soy drink, *"yogurt greco"* → Greek-style soy yogurt, *"pesto"* → vegan pesto without cheese, *"ragù"* or *"burger"* → soy, legumes or seitan, cooking fat → plant oil, never butter. `VEGETARIAN` and `PESCATARIAN` apply the same rule to meat (and, for vegetarians, fish).
 - **FTS5 ranking:** candidates whose `diet_class` the profile allows are boosted; the others are demoted and flagged `diet_conflict: true`, not removed, so a food the user names explicitly still grounds.
@@ -250,5 +265,4 @@ The `:eval` golden set includes meals logged under `VEGAN`, and metrics are repo
 - **Milestone 0 — UI/UX Prototype (Mocked Engine):** Sumi & Washi design system (§2), the six custom primitives, Main Day Screen, Meal Detail Bottom Sheet + `GramRuler`, `FakeMealEstimationEngine` (1.2s optimistic shimmer + clarification chip demo; mock meals and keyword table are realistic plant-based meals, with the `VEGAN` prior applied to ambiguous words), Settings sheet (theme, diet profile + notes, manual targets; BYOK and Health Connect shown as M2 placeholders), EN + IT strings, Roborazzi snapshots in Washi and Sumi at `360dp` and `720dp`, plus the meal sheet with `GramRuler` and the `PENDING` state. Gates: ktlint, detekt, unit tests, Roborazzi verify, `assembleDebug`. Installable APK to validate feel on real hardware before networking.
 - **Milestone 1 — Local Data & Grounding Core:** Room DB, `scripts/build_nutrition_db.py` with `plant_based_staples.json`, `nutrition_core.db` FTS5 search with `diet_class` ranking, `user_food_memory` + presets, Atwater validator, deterministic calculator, unit tests.
 - **Milestone 2 — BYOK Agent, Camera/Barcode & Health Connect:** Ktor `LlmClient` adapters (Gemini, Anthropic, OpenAI-compatible/custom endpoint), bounded 2-turn `MealEstimationEngine`, CameraX + ML Kit barcode + OFF client, native `SpeechRecognizer`, Health Connect write-only toggle, `:eval` harness.
-- **v0.2 (in progress):** whole-notebook backup and restore, the offline estimation queue, repeat and batch portions, the home screen widget and launcher shortcuts (built); adaptive TDEE with a weight trend, a coach export for AI assistants, training and rest day targets and native audio input are open GitHub issues.
-- **Out of Scope for v0.1 (Reserved for v0.2):** Weight logging UI, Adaptive TDEE engine (MacroFactor-style expenditure solver), weekly analytics/trend charts.
+- **v0.2 (in progress):** built: whole-notebook backup and restore, the offline estimation queue, repeat and batch portions, the home screen widget and launcher shortcuts, the three-tab navigation, day navigation and copy-yesterday, training and rest day targets, the weight log with the EWMA trend, adaptive TDEE and the goal check-in, Health Connect weight sync, the Open Food Facts cache. Every meal is estimated by the agent (no local estimator, no manual food search). Open GitHub issues track the rest.

@@ -82,13 +82,14 @@ Barcodes skip the model entirely and go straight to Open Food Facts.
 
 - Logging by text, system dictation, photo or barcode, plus usual meals, repeat and batch portions
 - Grounded estimates: food database on the device (SQLite full-text search), Open Food Facts, deterministic totals
-- Editable ingredients: gram ruler, raw/cooked state, source badges, swipe to remove, refine in words
+- Editable ingredients: gram ruler, source badges, swipe to remove, refine in words
 - Learns your typical portions from the corrections you make
 - Diet profiles (omnivore, vegetarian, vegan, pescatarian) with free-text notes
-- Daily calorie and macro targets, the day as an ink progress bar, browsing past days
+- Daily calorie and macro targets, separate targets for training days, the day as an ink progress bar, browsing past days and copying yesterday
+- Weight trend: morning weigh-ins smoothed into a trend line, an estimated daily expenditure (TDEE) from your log, and a weekly target check-in once you set a goal
 - Offline queue, estimated automatically when the network is back
 - Home screen widget and launcher shortcuts (write, dictate, camera)
-- Optional Health Connect sync, write-only
+- Optional Health Connect sync: meals written out, weight read and written
 - Backup and restore of the whole notebook as one zip (API keys never included)
 - Light and dark themes, English and Italian, compact and two-pane layouts
 
@@ -99,7 +100,8 @@ Barcodes skip the model entirely and go straight to Open Food Facts.
 | Your diary, photos, usual meals, learned portions, settings | Stay on the phone (Room database, app-private files) |
 | The meal you log (text or photo) | Only to the AI provider you chose, with your key |
 | Barcodes and packaged-product searches | Open Food Facts |
-| Logged meals, if you turn it on | Health Connect on the phone (Kateki never reads it) |
+| Logged meals, if you turn it on | Health Connect on the phone (written, never read) |
+| Weigh-ins, if you turn it on | Health Connect on the phone (Kateki writes yours and reads the last 90 days from your scale or other apps) |
 | API keys | Encrypted with the Android Keystore, never in logs or backups |
 
 There is no Kateki server, account or telemetry.

@@ -236,7 +236,9 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 
 At 360dp the screen is a single column. It holds the header (54px), the hero, the bar, the macro row, and the meal list with 22px gutters; rows have 10px inner padding inside a 12px list inset. All four demo meals fit above the floating dock. The dock floats 12px from the edges over a 60px fade into the ground.
 
-At 720dp (unfolded foldable) the screen splits 40/60 with one vertical hairline. The left pane holds the header, the hero (numeral at 64px), the bar, the macros and "Abituali" (quick-add rows with a round + button). The right pane holds "Diario · N pasti", the meal list, and the dock. The bottom sheet opens over the right pane only.
+Three tabs, Diario, Andamento and Impostazioni, sit in a navigation bar at the bottom below 600dp and in a 104px rail on the left from 600dp up. Diario is home and the only tab with the dock.
+
+At 720dp (unfolded foldable) the rail takes the left edge and the rest splits 45/55 with one vertical hairline. The left pane holds the header, the hero (numeral at 64px), the bar, the macros and "Abituali" (quick-add rows with a round + button). The right pane holds "Diario · N pasti", the meal list, and the dock. The bottom sheet opens over the right pane only.
 
 Rhythm is built from 14px vertical steps. Meal rows use the grid "text, 36px photo, 46px kcal", so the left and right edges stay straight whether or not a row has a photo.
 
@@ -286,6 +288,11 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Behaviour:** tapping an ingredient unfolds a horizontal canvas ruler. Ticks mark every 1g, 5g and 10g, labels every 10g, and a haptic fires every 10g. The edges fade out with a mask and the marker is Seal Vermilion. It responds to drag with inertia, the wheel, and the arrow keys (Shift for 10g).
 - **Live updates:** the ingredient kcal, the meal total, the hero numeral and the bar all recompute while dragging. On release, a toast confirms "Ricorderò N g per …".
 
+### Navigation Bar and Rail
+- **Character:** part of the page, not a toolbar over it. Material 3's bar and rail for their behaviour, none of their chrome.
+- **Style:** Paper ground, a 1px hairline toward the content instead of elevation or tonal colour. The selected tab's icon sits on a Warm Stone Fill pill and it and its label are in Ink; the others are Muted Ink. Labels are mono Label type.
+- **Keyboard:** the bar steps aside while the keyboard is up, so the dock rides the keyboard.
+
 ### Source Badge
 - **Style:** uppercase Badge type in Muted Ink, inside a 1px rule ring with 4px corners. It never uses colour.
 
@@ -300,6 +307,7 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 
 ### Don't:
 - **Don't** put meals, the hero or the macros in cards, rings or boxed tiles.
+- **Don't** give the navigation bar a surface colour, elevation or a vermilion indicator; selection there is ink on stone.
 - **Don't** use bounce or overshoot easing anywhere.
 - **Don't** use pure black (#000) or cool blue-grey neutrals in Sumi.
 - **Don't** use a solid ink pill for an answer chip; the clarification is a light segmented switch.
