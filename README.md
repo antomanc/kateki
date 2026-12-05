@@ -74,7 +74,7 @@ flowchart LR
 ```
 
 1. The model gets your meal, your diet profile ("vegan, unsweetened soy milk") and the portions Kateki has learned from your past corrections.
-2. It searches the food tables with tool calls and answers with foods, grams and the table row each one matched. Kateki reads the values from that row itself, so a number the model copies wrong never reaches your diary. At most two model turns per meal.
+2. The model lists each food with its grams and a search query; Kateki searches the food tables for all of them at once, and a second, short call picks the matching row for each food. Kateki reads the values from that row itself, so a number the model copies wrong never reaches your diary. At most two model calls per meal.
 3. Kateki computes every total from grams and per-100 g values. Impossible values are rejected, and for estimated or packaged items the calories are brought back in line with the macros (Atwater factors).
 4. If one detail would change the numbers (soy or oat drink?), the meal asks you inline with both answers precomputed: one tap, no tokens.
 

@@ -5,6 +5,7 @@ import dev.antomanc.kateki.core.ai.ClarificationGate
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.ai.llm.Effort
 import dev.antomanc.kateki.core.ai.llm.ImageInput
 import dev.antomanc.kateki.core.ai.llm.LlmClient
 import dev.antomanc.kateki.core.ai.llm.LlmException
@@ -22,6 +23,7 @@ import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.PersonalFoods
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -32,11 +34,14 @@ fun interface PhotoReader {
 }
 
 /**
- * The bounded agentic loop of SPEC §5.1. A preset named exactly costs no call. Otherwise the
- * first turn decomposes the meal and asks for every lookup in one parallel batch; the second
- * turn sees the results and answers in the meal schema with tools off. Two turns at most: a
- * first turn that already answers ends there. Values are grounded in Kotlin, then checked by
- * [AtwaterValidator] and [ClarificationGate].
+ * The two-call estimate of SPEC §5.1. A preset named exactly costs no call. Otherwise the first
+ * call reads the meal (words, photo or both) into items with their state, grams and a database
+ * query; the engine looks every item up itself, in parallel; the second call, text only, picks
+ * each item's row among those candidates. Items the first call already tied to a personal food
+ * or a current item skip the lookup, and with nothing to match the second call is skipped too.
+ * Both calls answer in a JSON schema and neither uses provider tools, so every provider behaves
+ * the same. Values are grounded in Kotlin, then checked by [AtwaterValidator] and
+ * [ClarificationGate].
  */
 class AgentMealEstimationEngine(
     private val llm: LlmClient,
@@ -101,19 +106,12 @@ class AgentMealEstimationEngine(
         title: String? = null,
         client: LlmClient = llm,
     ): MealEstimate {
-        val tools = MealTools(foods, personal, branded, diet.profile, language, registry)
-        val personalFoods = personal.memories(PROMPT_MEMORIES).map(tools::memory)
-        val system = Prompts.system(diet, language, personalFoods, hasBrandedSearch = branded != null)
-        val first = complete(client, LlmRequest(system, listOf(message), tools.specs, outputSchema = MealSchema.schema))
-        val final =
-            if (first.toolCalls.isEmpty()) {
-                first
-            } else {
-                val results = LlmMessage.ToolResults(tools.run(first.toolCalls))
-                val conversation = listOf(message, LlmMessage.Model(first), results)
-                complete(client, LlmRequest(system, conversation, tools.specs, toolsEnabled = false, outputSchema = MealSchema.schema))
-            }
-        val draft = DraftParser.parse(final.text) ?: throw EstimationException("The answer was not a meal")
+        val lookup = FoodLookup(foods, personal, branded, diet.profile, language, registry)
+        val personalFoods = personal.memories(PROMPT_MEMORIES).map(lookup::memory)
+        val system = Prompts.read(diet, language, personalFoods)
+        val read = complete(client, LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema))
+        val plan = DraftParser.parse(read.text) ?: throw EstimationException("The answer was not a meal")
+        val draft = match(client, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
         val checked = AtwaterValidator.validate(grounder.items(draft)).items
         if (checked.isEmpty() && current.isEmpty()) throw EstimationException("No food recognised")
@@ -131,6 +129,52 @@ class AgentMealEstimationEngine(
             photo = photo,
         )
     }
+
+    /**
+     * The second call: every item (and clarification option) without a ref that grounds gets
+     * candidates, and the model picks one per distinct food. A ref the model did not get from a
+     * candidate list or the prompt is dropped, so the item stays the model's own estimate.
+     */
+    private suspend fun match(
+        client: LlmClient,
+        plan: Draft,
+        lookup: FoodLookup,
+        registry: FoodRegistry,
+    ): Draft {
+        val targets = plan.items + plan.options.map { it.item }
+        val open = targets.filter { registry[it.ref] == null }.distinctBy(::matchKey)
+        val refs = targets.associateWith { it.ref.takeIf { ref -> registry[ref] != null }.orEmpty() }.toMutableMap()
+        if (open.isNotEmpty()) {
+            val candidates = lookup.candidates(open)
+            if (candidates.any { it.isNotEmpty() }) {
+                // Picking among a few named rows is a simple step: little reasoning, much less latency.
+                val request =
+                    LlmRequest(
+                        system = Prompts.match(),
+                        conversation = listOf(LlmMessage.User(matchInput(open, candidates))),
+                        outputSchema = MatchSchema.schema,
+                        effort = Effort.LOW,
+                    )
+                val chosen = MatchParser.parse(complete(client, request).text)
+                val byKey =
+                    open.indices.associate { index ->
+                        val ref = chosen[index].orEmpty()
+                        val offered = candidates[index].any { (it["ref"] as? JsonPrimitive)?.content == ref }
+                        matchKey(open[index]) to if (offered) ref else ""
+                    }
+                targets.filter { registry[it.ref] == null }.forEach { refs[it] = byKey[matchKey(it)].orEmpty() }
+            } else {
+                targets.filter { registry[it.ref] == null }.forEach { refs[it] = "" }
+            }
+        }
+        return plan.copy(
+            items = plan.items.map { it.copy(ref = refs[it].orEmpty()) },
+            options = plan.options.map { it.copy(item = it.item.copy(ref = refs[it.item].orEmpty())) },
+        )
+    }
+
+    /** Items asking for the same food in the same state share one match. */
+    private fun matchKey(item: DraftItem): String = "${item.search.lowercase()}|${item.name.lowercase()}|${item.weightState}"
 
     private suspend fun complete(
         client: LlmClient,

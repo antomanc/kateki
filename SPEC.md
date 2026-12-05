@@ -161,7 +161,7 @@ Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every d
 
 ---
 
-## 5. Meal Estimation Engine (Bounded 2-Turn Agentic Loop)
+## 5. Meal Estimation Engine (Read, Look Up, Match: Two Calls)
 
 All AI logic lives in `:core:ai` behind a single interface:
 
@@ -177,15 +177,13 @@ interface MealEstimationEngine {
 1. **Fast-Path (0 LLM calls):**
    - Barcode present → query Open Food Facts API → validate via Atwater check → return immediately.
    - Exact preset alias match → load from `food_presets` → return immediately.
-2. **Turn 1 — Multimodal Decomposition & Parallel Tool Dispatch:**
-   - Input: compressed WebP photo (optional) + text/transcribed voice + top 15 `user_food_memory`/`food_presets` entries injected in system prompt.
-   - Model decomposes the meal into discrete ingredients (always separating cooking fats/oils/sauces as independent items) and emits **one parallel batch** of local tool calls:
-     - `search_user_memory(queries: List<String>)` — Room lookup (<5 ms).
-     - `search_nutrition_db(queries: List<String>, weightStateHint: String?)` — local FTS5 lookup returning top 5 verified CREA/USDA/CURATED candidates with `id`, `weight_state`, `diet_class`, and macros/100g (<15 ms). Ranking is diet-aware (§5.3).
-     - `search_branded_off(query: String)` — invoked *only* when an explicit commercial brand/packaged product is detected (~250 ms).
-   - Hard cap: if the model emits no tool calls, proceed directly to validation; **never exceed 2 LLM turns**.
-3. **Turn 2 — Grounding, Portion Calibration & Structured Output:**
-   - Model inspects returned verified rows, selects exact `food_db_id` matches (falling back to AI estimates only when no verified candidate fits), and outputs strict JSON:
+2. **Call 1 — Read the meal** (multimodal, JSON schema, no tools):
+   - Input: compressed WebP photo (optional) + text/transcribed voice + top 15 `user_food_memory` entries (with refs) and the diet profile in the system prompt.
+   - The model lists every food as an item (cooking fats, oils and sauces always separate, `is_added_fat = true`) with: display `name`, an English `search` query written the way USDA names foods ("rice white long-grain cooked"), `brand` when a packaged product is named, `ref` when it is one of this person's foods (or, when refining, a current item), `weight_state`, `portion_reasoning`, `grams`, its own `per_100g` estimate (the fallback), and at most one clarification.
+3. **Lookup (Kotlin, 0 LLM calls):** every item without a ref that grounds is looked up in parallel: `nutrition_core.db` by its `search` query and by its name (diet-aware ranking, §5.3, up to 8 candidates), this person's foods and saved-meal items by shared words, and Open Food Facts when the item names a brand. Each candidate is registered under the ref the model will see (`db:`, `mem:`, `preset:`, `off:`). Items and clarification options asking for the same food share one lookup.
+4. **Call 2 — Match** (text only, JSON schema, low reasoning effort where the model accepts it): the model gets each item with its own estimate and its candidates, and returns one ref per item, or an empty ref when no candidate is the same food. A ref that was not among that item's candidates is dropped. With nothing to match (all items tied to personal foods, or no candidates at all) this call is skipped.
+   - The model never sees tools, so every provider behaves the same; adapters that cannot enforce a JSON schema write it into the system prompt instead.
+   - The JSON the two calls return, after grounding, becomes items like these:
 
 ```json
 {
@@ -238,7 +236,7 @@ interface MealEstimationEngine {
 
 `diet_profile` and `diet_notes` (§3.5) shape estimation at three points:
 
-- **Prompt prior (Turn 1 and Turn 2):** the system prompt states the profile and the notes. Ambiguous items resolve to the version the profile allows unless the user explicitly says otherwise. With `VEGAN`: *"caffè macchiato"* → soy drink, *"yogurt greco"* → Greek-style soy yogurt, *"pesto"* → vegan pesto without cheese, *"ragù"* or *"burger"* → soy, legumes or seitan, cooking fat → plant oil, never butter. `VEGETARIAN` and `PESCATARIAN` apply the same rule to meat (and, for vegetarians, fish).
+- **Prompt prior (Call 1):** the system prompt states the profile and the notes. Ambiguous items resolve to the version the profile allows unless the user explicitly says otherwise. With `VEGAN`: *"caffè macchiato"* → soy drink, *"yogurt greco"* → Greek-style soy yogurt, *"pesto"* → vegan pesto without cheese, *"ragù"* or *"burger"* → soy, legumes or seitan, cooking fat → plant oil, never butter. `VEGETARIAN` and `PESCATARIAN` apply the same rule to meat (and, for vegetarians, fish).
 - **FTS5 ranking:** candidates whose `diet_class` the profile allows are boosted; the others are demoted and flagged `diet_conflict: true`, not removed, so a food the user names explicitly still grounds.
 - **Clarifications:** never ask what the profile already answers (no *"Butter or oil?"* for `VEGAN`). Ask what changes the macros instead: *"Soy or oat drink?"*, *"Olive oil? [0] [1 tbsp] [2 tbsp]"*.
 

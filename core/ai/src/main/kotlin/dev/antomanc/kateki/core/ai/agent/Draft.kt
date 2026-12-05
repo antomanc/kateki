@@ -11,7 +11,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
 
 /** The model's answer as it came, before grounding: refs still unresolved, values unchecked. */
 internal data class Draft(
@@ -24,6 +23,8 @@ internal data class Draft(
 internal data class DraftItem(
     val name: String,
     val ref: String,
+    val search: String,
+    val brand: String,
     val weightState: WeightState,
     val grams: Double,
     val per100g: Nutrients,
@@ -43,17 +44,7 @@ internal data class DraftOption(
  */
 internal object DraftParser {
     fun parse(text: String): Draft? {
-        val start = text.indexOf('{')
-        val end = text.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        val root =
-            try {
-                WireJson.parseToJsonElement(text.substring(start, end + 1)).jsonObject
-            } catch (_: SerializationException) {
-                return null
-            } catch (_: IllegalArgumentException) {
-                return null
-            }
+        val root = outermostObject(text) ?: return null
         val clarification = root["clarification"] as? JsonObject
         return Draft(
             title = root.text("meal_title"),
@@ -69,6 +60,8 @@ internal object DraftParser {
         return DraftItem(
             name = name,
             ref = json.text("ref"),
+            search = json.text("search").ifBlank { name },
+            brand = json.text("brand"),
             weightState = json.text("weight_state").toWeightState(),
             grams = json.number("grams").coerceIn(0.0, MAX_GRAMS),
             per100g = nutrients(json["per_100g"] as? JsonObject),
@@ -99,6 +92,34 @@ internal object DraftParser {
 
     /** A single dish never weighs more than this; anything above is a unit mistake. */
     private const val MAX_GRAMS = 3_000.0
+}
+
+/** Reads the second call's answer into the ref chosen for each item index. */
+internal object MatchParser {
+    fun parse(text: String): Map<Int, String> {
+        val root = outermostObject(text) ?: return emptyMap()
+        return (root["matches"] as? JsonArray)
+            .orEmpty()
+            .mapNotNull { element ->
+                val match = element as? JsonObject ?: return@mapNotNull null
+                val index = (match["index"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
+                index to match.text("ref")
+            }.toMap()
+    }
+}
+
+/** The outermost JSON object in [text], which may come wrapped in prose or a code fence. */
+private fun outermostObject(text: String): JsonObject? {
+    val start = text.indexOf('{')
+    val end = text.lastIndexOf('}')
+    if (start < 0 || end <= start) return null
+    return try {
+        WireJson.parseToJsonElement(text.substring(start, end + 1)) as? JsonObject
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 }
 
 private fun JsonObject.text(key: String): String = ((this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content).orEmpty().trim()

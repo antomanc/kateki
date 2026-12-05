@@ -10,11 +10,11 @@ import kotlinx.serialization.json.JsonObject
  * prefix caches across meals.
  */
 internal object Prompts {
-    fun system(
+    /** The first call: reading the meal into items. */
+    fun read(
         diet: DietPreferences,
         language: Language,
         personalFoods: List<JsonObject>,
-        hasBrandedSearch: Boolean,
     ): String {
         val dietText =
             buildString {
@@ -24,13 +24,15 @@ internal object Prompts {
         val personal =
             if (personalFoods.isEmpty()) "" else load("personal") + personalFoods.joinToString("\n")
         return fill(
-            load("system"),
-            "brands" to if (hasBrandedSearch) load("brands") else "",
+            load("read"),
             "fallback_language" to if (language == Language.IT) "Italian" else "English",
             "diet" to dietText,
             "personal" to personal,
         )
     }
+
+    /** The second call: choosing each item's database row. */
+    fun match(): String = load("match").trimEnd()
 
     fun refine(
         itemsJson: String,

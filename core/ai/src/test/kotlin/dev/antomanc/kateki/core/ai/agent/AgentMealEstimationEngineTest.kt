@@ -3,13 +3,13 @@ package dev.antomanc.kateki.core.ai.agent
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.llm.Effort
 import dev.antomanc.kateki.core.ai.llm.LlmClient
 import dev.antomanc.kateki.core.ai.llm.LlmException
 import dev.antomanc.kateki.core.ai.llm.LlmMessage
 import dev.antomanc.kateki.core.ai.llm.LlmRequest
 import dev.antomanc.kateki.core.ai.llm.LlmTurn
 import dev.antomanc.kateki.core.ai.llm.StopReason
-import dev.antomanc.kateki.core.ai.llm.ToolCall
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
@@ -29,10 +29,6 @@ import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.LocalTime
@@ -111,41 +107,27 @@ class AgentMealEstimationEngineTest {
 
     private fun answer(json: String) = LlmTurn(json, emptyList(), StopReason.DONE, JsonArray(emptyList()))
 
-    private fun toolTurn(vararg queries: String) =
-        LlmTurn(
-            "",
-            listOf(
-                ToolCall(
-                    "c1",
-                    MealTools.SEARCH_DB,
-                    buildJsonObject {
-                        putJsonArray("queries") { queries.forEach { add(JsonPrimitive(it)) } }
-                        put("weight_state_hint", "ANY")
-                    },
-                ),
-            ),
-            StopReason.TOOL_CALLS,
-            JsonArray(emptyList()),
-        )
-
     private fun engine(llm: LlmClient) = AgentMealEstimationEngine(llm, foods, personal, SequentialIds(100), Language.IT, photos = { null })
 
     private val vegan = DietPreferences(DietaryProfile.VEGAN)
 
-    private val pastaAnswer =
+    private val pastaPlan =
         """
         {"meal_title":"Pasta all'olio","items":[
-          {"name":"Pasta di semola","ref":"db:usda_169736","weight_state":"COOKED","portion_reasoning":"one plate","grams":200,
+          {"name":"Pasta di semola","search":"pasta","brand":"","ref":"","weight_state":"COOKED","portion_reasoning":"one plate","grams":200,
            "per_100g":{"kcal":999,"protein":0,"carbs":0,"fat":0},"is_added_fat":false},
-          {"name":"Olio EVO","ref":"db:usda_171413","weight_state":"AS_SERVED","portion_reasoning":"glossy","grams":10,
+          {"name":"Olio EVO","search":"olive oil","brand":"","ref":"","weight_state":"AS_SERVED","portion_reasoning":"glossy","grams":10,
            "per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0},"is_added_fat":true}
         ],"clarification":{"question":"","options":[]}}
         """.trimIndent()
 
+    private fun matches(vararg refs: String) =
+        answer(refs.mapIndexed { index, ref -> """{"index":$index,"ref":"$ref"}""" }.joinToString(",", """{"matches":[""", "]}"))
+
     @Test
-    fun `two turns ground every item in the database, converting raw values to cooked grams`() =
+    fun `the meal is read, every item is looked up, and the second call picks database rows`() =
         runTest {
-            val llm = ScriptedLlm(toolTurn("pasta", "olive oil"), answer(pastaAnswer))
+            val llm = ScriptedLlm(answer(pastaPlan), matches("db:usda_169736", "db:usda_171413"))
 
             val estimate = engine(llm).estimate(MealInput("pasta all'olio"), vegan)
 
@@ -159,29 +141,57 @@ class AgentMealEstimationEngineTest {
             assertThat(oilItem.isAddedFat).isTrue()
             assertThat(estimate.title).isEqualTo("Pasta all'olio")
 
-            val second = llm.requests[1]
-            assertThat(second.toolsEnabled).isFalse()
-            val results = second.conversation.last() as LlmMessage.ToolResults
-            assertThat(results.results.single().content).contains(""""ref":"db:usda_169736"""")
-            assertThat(llm.requests[0].system).contains("mem:soy_drink")
+            val (read, match) = llm.requests
+            assertThat(read.tools).isEmpty()
+            assertThat(read.outputSchema).isEqualTo(PlanSchema.schema)
+            assertThat(read.system).contains("mem:soy_drink")
+            assertThat(match.tools).isEmpty()
+            assertThat(match.outputSchema).isEqualTo(MatchSchema.schema)
+            assertThat(match.effort).isEqualTo(Effort.LOW)
+            assertThat(read.effort).isEqualTo(Effort.DEFAULT)
+            val candidates = (match.conversation.single() as LlmMessage.User)
+            assertThat(candidates.image).isNull()
+            assertThat(candidates.text).contains(""""ref":"db:usda_169736"""")
         }
 
     @Test
-    fun `a first turn that already answers ends the loop`() =
+    fun `a ref that was not among the item's candidates is dropped`() =
         runTest {
-            val llm = ScriptedLlm(answer(pastaAnswer))
-            engine(llm).estimate(MealInput("pasta"), vegan)
-            assertThat(llm.requests).hasSize(1)
+            val llm = ScriptedLlm(answer(pastaPlan), matches("db:usda_171413", "db:usda_999"))
+
+            val (pasta, oilItem) = engine(llm).estimate(MealInput("pasta all'olio"), vegan).items
+
+            assertThat(pasta.source).isEqualTo(NutritionSource.AI_ESTIMATE)
+            assertThat(oilItem.source).isEqualTo(NutritionSource.AI_ESTIMATE)
         }
 
     @Test
-    fun `an item without a ref is an AI estimate with Atwater-checked kcal`() =
+    fun `items tied to a personal food skip the lookup, and nothing to match skips the second call`() =
+        runTest {
+            val plan =
+                """{"meal_title":"Latte","items":[{"name":"Bevanda di soia","search":"soy drink","brand":"","ref":"mem:soy_drink",
+                "weight_state":"AS_SERVED","portion_reasoning":"usual","grams":220,"per_100g":{"kcal":1,"protein":1,"carbs":1,"fat":1},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(plan))
+
+            val item = engine(llm).estimate(MealInput("il mio latte"), vegan).items.single()
+
+            assertThat(llm.requests).hasSize(1)
+            assertThat(item.source).isEqualTo(NutritionSource.PRESET)
+            assertThat(item.per100g.kcal).isEqualTo(33.0)
+        }
+
+    @Test
+    fun `an item no row matches is an AI estimate with Atwater-checked kcal`() =
         runTest {
             val json =
-                """{"meal_title":"Torta","items":[{"name":"Torta della nonna","ref":"","weight_state":"AS_SERVED","portion_reasoning":"slice",
-                "grams":120,"per_100g":{"kcal":900,"protein":5,"carbs":50,"fat":15},"is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
-            val item = engine(ScriptedLlm(answer(json))).estimate(MealInput("torta"), vegan).items.single()
+                """{"meal_title":"Torta","items":[{"name":"Torta della nonna","search":"custard tart","brand":"","ref":"",
+                "weight_state":"AS_SERVED","portion_reasoning":"slice","grams":120,"per_100g":{"kcal":900,"protein":5,"carbs":50,"fat":15},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(json))
+            val item = engine(llm).estimate(MealInput("torta"), vegan).items.single()
 
+            assertThat(llm.requests).hasSize(1)
             assertThat(item.source).isEqualTo(NutritionSource.AI_ESTIMATE)
             assertThat(item.per100g.kcal).isEqualTo(4 * 5.0 + 4 * 50.0 + 9 * 15.0)
             assertThat(item.foodKey).isEqualTo("ai:torta_della_nonna")
@@ -198,39 +208,43 @@ class AgentMealEstimationEngineTest {
         }
 
     @Test
-    fun `clarification options become full item lists and the diet drops what it rules out`() =
+    fun `clarification options are matched with the items and the diet drops what it rules out`() =
         runTest {
             val json =
-                """{"meal_title":"Pasta","items":[{"name":"Olio EVO","ref":"db:usda_171413","weight_state":"AS_SERVED","portion_reasoning":"",
-                "grams":10,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0},"is_added_fat":true}],
+                """{"meal_title":"Pasta","items":[{"name":"Olio EVO","search":"olive oil","brand":"","ref":"","weight_state":"AS_SERVED",
+                "portion_reasoning":"","grams":10,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0},"is_added_fat":true}],
                 "clarification":{"question":"Quanto olio?","options":[
-                  {"label":"Poco","is_current":true,"item_index":0,"name":"Olio EVO","ref":"db:usda_171413","weight_state":"AS_SERVED","grams":10,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}},
-                  {"label":"Tanto","is_current":false,"item_index":0,"name":"Olio EVO","ref":"db:usda_171413","weight_state":"AS_SERVED","grams":30,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}},
-                  {"label":"Parmigiano","is_current":false,"item_index":0,"name":"Parmigiano","ref":"db:usda_170848","weight_state":"AS_SERVED","grams":40,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}}
+                  {"label":"Poco","is_current":true,"item_index":0,"name":"Olio EVO","search":"olive oil","ref":"","weight_state":"AS_SERVED","grams":10,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}},
+                  {"label":"Tanto","is_current":false,"item_index":0,"name":"Olio EVO","search":"olive oil","ref":"","weight_state":"AS_SERVED","grams":30,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}},
+                  {"label":"Parmigiano","is_current":false,"item_index":0,"name":"Parmigiano","search":"parmesan","ref":"","weight_state":"AS_SERVED","grams":40,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}}
                 ]}}"""
+            val llm = ScriptedLlm(answer(json), matches("db:usda_171413", "db:usda_170848"))
 
-            val clarification = engine(ScriptedLlm(answer(json))).estimate(MealInput("pasta"), vegan).clarification!!
+            val clarification = engine(llm).estimate(MealInput("pasta"), vegan).clarification!!
 
+            // The oil options ask for the same food as the item: one match serves all three.
+            assertThat((llm.requests[1].conversation.single() as LlmMessage.User).text).contains(""""index":1""")
+            assertThat((llm.requests[1].conversation.single() as LlmMessage.User).text).doesNotContain(""""index":2""")
             assertThat(clarification.options.map { it.label }).containsExactly("Poco", "Tanto").inOrder()
-            assertThat(
-                clarification.options[1]
-                    .items
-                    .single()
-                    .grams,
-            ).isEqualTo(30.0)
+            val tanto = clarification.options[1].items.single()
+            assertThat(tanto.grams).isEqualTo(30.0)
+            assertThat(tanto.source).isEqualTo(NutritionSource.USDA)
             assertThat(clarification.options[0].isCurrent).isTrue()
         }
 
     @Test
-    fun `a refinement keeps untouched items by ref`() =
+    fun `a refinement keeps untouched items by ref without a second call`() =
         runTest {
             val meal = Meal(1, LocalTime.NOON, "Pane", listOf(bread), MealStatus.READY)
             val json =
-                """{"meal_title":"Pane","items":[{"name":"Pane","ref":"item:0","weight_state":"AS_SERVED","portion_reasoning":"",
-                "grams":90,"per_100g":{"kcal":1,"protein":1,"carbs":1,"fat":1},"is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+                """{"meal_title":"Pane","items":[{"name":"Pane","search":"bread","brand":"","ref":"item:0","weight_state":"AS_SERVED",
+                "portion_reasoning":"","grams":90,"per_100g":{"kcal":1,"protein":1,"carbs":1,"fat":1},"is_added_fat":false}],
+                "clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(json))
 
-            val item = engine(ScriptedLlm(answer(json))).refine(meal, "90 g di pane", vegan).items.single()
+            val item = engine(llm).refine(meal, "90 g di pane", vegan).items.single()
 
+            assertThat(llm.requests).hasSize(1)
             assertThat(item.per100g).isEqualTo(bread.per100g)
             assertThat(item.source).isEqualTo(NutritionSource.CURATED)
             assertThat(item.grams).isEqualTo(90.0)

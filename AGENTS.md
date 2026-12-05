@@ -41,7 +41,7 @@ The UI reaches AI only through `MealEstimationEngine` and domain models; wire DT
 - Meal and daily totals are computed in Kotlin from `MealItem` rows (`grams / 100.0 * per_100g`). Totals an LLM returns are ignored. Day totals are the sum of the rounded meal totals, and `remaining = target - consumed` (SPEC §5.2), so the list always adds up to the hero.
 - Diary estimates go through `MealEstimator` (submit, retry, the offline queue), which knows what is in flight; the UI does not call the engine for new meals.
 - A backup never holds API keys or the Health Connect switches. A change to its JSON bumps `BackupService.VERSION`, and restore keeps reading the older versions.
-- `MealEstimationEngine` runs at most 2 LLM turns, executes tool calls in parallel, and every HTTP call has a timeout that ends in the meal's `ERROR` state.
+- `MealEstimationEngine` makes at most 2 LLM calls: one reads the meal into items, Kotlin looks every item up in parallel, one picks each item's row among the candidates. Neither call uses provider tools. Every HTTP call has a timeout (socket included: reasoning models stay silent while they think) that ends in the meal's `ERROR` state.
 - Every `MealEstimate`, from an LLM or Open Food Facts, passes `AtwaterValidator` and `ClarificationGate` before it is saved.
 - Oils, butter and dressings are separate `MealItem` rows with `is_added_fat = true`, in prompts and JSON schemas alike.
 - Meal photos are WebP files in `filesDir/meal_photos/`, private to the app. API keys live in Keystore-backed storage. Logs carry no keys, auth headers, prompts or photos.

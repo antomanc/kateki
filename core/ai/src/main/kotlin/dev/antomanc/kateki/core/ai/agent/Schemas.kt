@@ -1,7 +1,6 @@
 package dev.antomanc.kateki.core.ai.agent
 
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -55,8 +54,8 @@ internal object Schema {
         }
 }
 
-/** The answer the engine asks for (SPEC §5.1, Turn 2), in the order the model should think. */
-internal object MealSchema {
+/** The first call's answer (SPEC §5.1): the meal read into items, in the order the model should think. */
+internal object PlanSchema {
     private val weightState = Schema.enum(listOf("RAW", "COOKED", "AS_SERVED"))
 
     private val per100g =
@@ -70,7 +69,9 @@ internal object MealSchema {
     private val item =
         Schema.obj(
             "name" to Schema.string("Short display name in the user's language."),
-            "ref" to Schema.string("The ref of the chosen candidate, or empty when none fits."),
+            "search" to Schema.string("English database query: plain food first, then qualifiers."),
+            "brand" to Schema.string("Brand and product when a packaged product is named, else empty."),
+            "ref" to Schema.string("The ref of a personal food or current item it is, else empty."),
             "weight_state" to weightState,
             "portion_reasoning" to Schema.string("One short sentence on how the grams were judged."),
             "grams" to Schema.number("Grams of the item in weight_state."),
@@ -84,6 +85,7 @@ internal object MealSchema {
             "is_current" to Schema.boolean("True for the option the items already describe."),
             "item_index" to Schema.integer("Index in items of the item this option replaces."),
             "name" to Schema.string(),
+            "search" to Schema.string(),
             "ref" to Schema.string(),
             "weight_state" to weightState,
             "grams" to Schema.number(),
@@ -102,5 +104,16 @@ internal object MealSchema {
         )
 }
 
-internal fun JsonElement?.asStringList(): List<String> =
-    (this as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content?.trim() }.orEmpty()
+/** The second call's answer: one database ref per item, by index. */
+internal object MatchSchema {
+    val schema: JsonObject =
+        Schema.obj(
+            "matches" to
+                Schema.array(
+                    Schema.obj(
+                        "index" to Schema.integer(),
+                        "ref" to Schema.string("The chosen candidate's ref, or empty when none is the same food."),
+                    ),
+                ),
+        )
+}
