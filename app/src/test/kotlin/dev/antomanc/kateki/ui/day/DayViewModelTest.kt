@@ -13,6 +13,7 @@ import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodCandidate
+import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
@@ -160,7 +161,7 @@ class DayViewModelTest {
         )
     private val localFoods = listOf(pastaFood, oliveOilFood)
     private val foods =
-        object : dev.antomanc.kateki.core.model.FoodSearch {
+        object : FoodSearch {
             override suspend fun search(
                 queries: List<String>,
                 diet: DietaryProfile,

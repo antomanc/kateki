@@ -17,8 +17,6 @@ data class UserSettings(
     val healthConnect: Boolean = false,
     /** First-launch setup sheet has been completed or skipped. */
     val onboardingDone: Boolean = true,
-    /** Resolve explicit-gram inputs locally (0 tokens, offline) before calling the AI provider. */
-    val localFastPath: Boolean = true,
     /** Opt-in Training vs Rest day target cycling (Issue #7). */
     val trainingTargets: TrainingTargets = TrainingTargets(),
     /** Opt-in Adaptive TDEE and weight-trend preferences (Issue #1). */

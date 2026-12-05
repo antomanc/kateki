@@ -230,10 +230,6 @@
     <string name="ai_fast_model">Fast model (text only)</string>
     <string name="ai_fast_model_hint">Optional · uses main model</string>
     <string name="ai_fast_model_body">Speeds up text-only estimates and edits; photos always use the main model.</string>
-    <string name="ai_local_fast_path">Instant local matching</string>
-    <string name="ai_local_fast_path_body">Resolves exact grams (e.g. 100g pasta, 10g olive oil) offline with zero tokens before calling AI.</string>
-    <string name="ai_local_fast_path_off">AI only</string>
-    <string name="ai_local_fast_path_on">Local first</string>
 
     <!-- Fase 3: Training vs Rest day target cycling. -->
     <string name="day_kind_training">TRN</string>

@@ -16,14 +16,17 @@ import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
+import dev.antomanc.kateki.core.data.RoomDailyTargetRepository
 import dev.antomanc.kateki.core.data.RoomDiaryRepository
 import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
+import dev.antomanc.kateki.core.data.RoomWeightRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.backup.BackupService
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
+import dev.antomanc.kateki.core.data.nutrition.CachedBarcodeLookup
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
 import dev.antomanc.kateki.core.data.photos.PhotoSweeper
 import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
@@ -83,19 +86,16 @@ class AppGraph(
             scope = appScope,
         )
     val dailyTargets =
-        dev.antomanc.kateki.core.data
-            .RoomDailyTargetRepository(database)
+        RoomDailyTargetRepository(database)
     val weights =
-        dev.antomanc.kateki.core.data
-            .RoomWeightRepository(database, clock)
+        RoomWeightRepository(database, clock)
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
     private val http = llmHttpClient(OkHttp.create())
 
     /** Barcode lookups (cached in Room for offline reuse) and branded search. */
     val openFoodFacts = OpenFoodFacts(OpenFoodFacts.httpClient(OkHttp.create(), userAgent = offUserAgent(context)))
     val barcodes =
-        dev.antomanc.kateki.core.data.nutrition
-            .CachedBarcodeLookup(openFoodFacts, database, clock)
+        CachedBarcodeLookup(openFoodFacts, database, clock)
     val nutrition: NutritionCore = NutritionCore({ NutritionCoreAsset.path(context) })
     private val personal =
         object : PersonalFoods {
@@ -116,7 +116,7 @@ class AppGraph(
     /** The provider adapter for a configuration; settings also use it to list models and check the key. */
     fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)
 
-    private val aiEngine: MealEstimationEngine =
+    val engine: MealEstimationEngine =
         ConfiguredEstimationEngine(
             setup = {
                 settings.settings
@@ -136,17 +136,6 @@ class AppGraph(
                     fastLlm = LlmClients.createFast(setup.config, setup.apiKey, http),
                 )
             },
-        )
-
-    private val localResolver =
-        dev.antomanc.kateki.core.ai
-            .LocalMealResolver(nutrition, personal, ids, language)
-
-    val engine: MealEstimationEngine =
-        dev.antomanc.kateki.core.ai.LocalFirstEstimationEngine(
-            resolver = localResolver,
-            delegate = aiEngine,
-            isFastPathEnabled = { settings.settings.first().localFastPath },
         )
 
     /** Estimates for the day screen and the offline queue; one instance knows what is in flight. */

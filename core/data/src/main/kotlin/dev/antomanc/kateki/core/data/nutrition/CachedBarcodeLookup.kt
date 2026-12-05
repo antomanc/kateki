@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.data.nutrition
 
+import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.db.OffCacheDao
 import dev.antomanc.kateki.core.data.db.OffCacheEntity
 import dev.antomanc.kateki.core.model.FoodCandidate
@@ -18,7 +19,7 @@ import java.time.Duration
  */
 class CachedBarcodeLookup(
     private val remote: BarcodeLookup,
-    database: dev.antomanc.kateki.core.data.db.KatekiDatabase,
+    database: KatekiDatabase,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val ttl: Duration = DEFAULT_TTL,
 ) : BarcodeLookup {

@@ -13,6 +13,8 @@ import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodCandidate
+import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.GoalMode
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
@@ -28,6 +30,7 @@ import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
+import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.MealPhotos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,13 +78,13 @@ class DayTargetsViewModelTest {
                         settings = settingsRepo,
                         foodMemory = InMemoryFoodMemoryRepository(),
                         foods =
-                            object : dev.antomanc.kateki.core.model.FoodSearch {
+                            object : FoodSearch {
                                 override suspend fun search(
                                     queries: List<String>,
                                     diet: DietaryProfile,
-                                    weightStateHint: dev.antomanc.kateki.core.model.WeightState?,
+                                    weightStateHint: WeightState?,
                                     limit: Int,
-                                ) = emptyMap<String, List<dev.antomanc.kateki.core.model.FoodCandidate>>()
+                                ) = emptyMap<String, List<FoodCandidate>>()
 
                                 override suspend fun find(id: String) = null
                             },
@@ -94,7 +97,7 @@ class DayTargetsViewModelTest {
                         estimator = MealEstimator(diary, settingsRepo, engine) {},
                         dictation =
                             object : Dictation {
-                                override fun listen() = emptyFlow<dev.antomanc.kateki.platform.DictationEvent>()
+                                override fun listen() = emptyFlow<DictationEvent>()
 
                                 override fun stop() = Unit
                             },

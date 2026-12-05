@@ -5,6 +5,8 @@ import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.TargetOrigin
+import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
@@ -91,18 +93,18 @@ interface SettingsRepository {
 /** A per-day target override stored in `daily_targets`. */
 data class DatedTarget(
     val date: LocalDate,
-    val targets: dev.antomanc.kateki.core.model.Targets,
-    val origin: dev.antomanc.kateki.core.model.TargetOrigin = dev.antomanc.kateki.core.model.TargetOrigin.MANUAL,
+    val targets: Targets,
+    val origin: TargetOrigin = TargetOrigin.MANUAL,
 )
 
 /** Per-day target overrides (Training/Rest toggles and Adaptive TDEE updates). */
 interface DailyTargetRepository {
-    fun observe(date: LocalDate): Flow<dev.antomanc.kateki.core.model.Targets?>
+    fun observe(date: LocalDate): Flow<Targets?>
 
     suspend fun set(
         date: LocalDate,
-        targets: dev.antomanc.kateki.core.model.Targets,
-        origin: dev.antomanc.kateki.core.model.TargetOrigin = dev.antomanc.kateki.core.model.TargetOrigin.MANUAL,
+        targets: Targets,
+        origin: TargetOrigin = TargetOrigin.MANUAL,
     )
 
     suspend fun clear(date: LocalDate)

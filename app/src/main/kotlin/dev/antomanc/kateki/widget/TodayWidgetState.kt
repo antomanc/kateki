@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.widget
 
+import dev.antomanc.kateki.core.data.DailyTargetRepository
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.DaySummary
@@ -64,7 +65,7 @@ fun todayWidgetStates(
     diary: DiaryRepository,
     settings: SettingsRepository,
     clock: Clock,
-    dailyTargets: dev.antomanc.kateki.core.data.DailyTargetRepository? = null,
+    dailyTargets: DailyTargetRepository? = null,
 ): Flow<TodayWidgetState> =
     days(clock)
         .flatMapLatest { day ->

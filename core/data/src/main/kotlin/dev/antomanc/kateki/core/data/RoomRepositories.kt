@@ -2,7 +2,9 @@ package dev.antomanc.kateki.core.data
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import dev.antomanc.kateki.core.data.db.DailyTargetEntity
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.data.db.TargetSource
 import dev.antomanc.kateki.core.data.db.WeightLogEntity
 import dev.antomanc.kateki.core.data.db.toEntity
 import dev.antomanc.kateki.core.data.db.toKey
@@ -13,6 +15,8 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.TargetOrigin
+import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -141,7 +145,7 @@ class RoomDailyTargetRepository(
 ) : DailyTargetRepository {
     private val dao = database.dailyTargets()
 
-    override fun observe(date: LocalDate): Flow<dev.antomanc.kateki.core.model.Targets?> =
+    override fun observe(date: LocalDate): Flow<Targets?> =
         dao
             .observe(date.toKey())
             .map { entity ->
@@ -153,16 +157,16 @@ class RoomDailyTargetRepository(
 
     override suspend fun set(
         date: LocalDate,
-        targets: dev.antomanc.kateki.core.model.Targets,
-        origin: dev.antomanc.kateki.core.model.TargetOrigin,
+        targets: Targets,
+        origin: TargetOrigin,
     ) {
         val source =
             when (origin) {
-                dev.antomanc.kateki.core.model.TargetOrigin.MANUAL -> dev.antomanc.kateki.core.data.db.TargetSource.MANUAL
-                dev.antomanc.kateki.core.model.TargetOrigin.ADAPTIVE_TDEE -> dev.antomanc.kateki.core.data.db.TargetSource.ADAPTIVE_TDEE
+                TargetOrigin.MANUAL -> TargetSource.MANUAL
+                TargetOrigin.ADAPTIVE_TDEE -> TargetSource.ADAPTIVE_TDEE
             }
         dao.upsert(
-            dev.antomanc.kateki.core.data.db.DailyTargetEntity(
+            DailyTargetEntity(
                 dateKey = date.toKey(),
                 kcal = targets.kcal,
                 proteinG = targets.protein,
@@ -184,12 +188,12 @@ class RoomDailyTargetRepository(
                         .Targets(entity.kcal, entity.proteinG, entity.carbsG, entity.fatG),
                 origin =
                     when (entity.source) {
-                        dev.antomanc.kateki.core.data.db.TargetSource.MANUAL -> {
-                            dev.antomanc.kateki.core.model.TargetOrigin.MANUAL
+                        TargetSource.MANUAL -> {
+                            TargetOrigin.MANUAL
                         }
 
-                        dev.antomanc.kateki.core.data.db.TargetSource.ADAPTIVE_TDEE -> {
-                            dev.antomanc.kateki.core.model.TargetOrigin.ADAPTIVE_TDEE
+                        TargetSource.ADAPTIVE_TDEE -> {
+                            TargetOrigin.ADAPTIVE_TDEE
                         }
                     },
             )

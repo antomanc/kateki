@@ -24,7 +24,6 @@ internal fun UserSettings.toBackup() =
         targets = TargetsBackup(targets.kcal, targets.protein, targets.carbs, targets.fat),
         ai = ai?.let { AiBackup(it.provider, it.model, it.baseUrl, it.fastModel) },
         knowsItemGestures = knowsItemGestures,
-        localFastPath = localFastPath,
         trainingTargets =
             TrainingTargetsBackup(
                 enabled = trainingTargets.enabled,

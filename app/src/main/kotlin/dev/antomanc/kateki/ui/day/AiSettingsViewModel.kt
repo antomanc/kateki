@@ -48,7 +48,6 @@ data class AiSettingsState(
     val fastModel: String = "",
     val baseUrl: String = "",
     val hasKey: Boolean = false,
-    val localFastPath: Boolean = true,
     val check: KeyCheck = KeyCheck.Idle,
 )
 
@@ -66,8 +65,6 @@ interface AiSettingsActions {
 
     fun onBaseUrlChange(baseUrl: String)
 
-    fun onLocalFastPathToggle(enabled: Boolean)
-
     fun onCheck()
 }
 
@@ -83,17 +80,16 @@ class AiSettingsViewModel(
 
     val state: StateFlow<AiSettingsState> =
         combine(
-            settings.settings.map { it.ai to it.localFastPath }.distinctUntilChanged(),
+            settings.settings.map { it.ai }.distinctUntilChanged(),
             keys.providersWithKey,
             check,
-        ) { (ai, localFastPath), withKey, check ->
+        ) { ai, withKey, check ->
             AiSettingsState(
                 provider = ai?.provider,
                 model = ai?.model.orEmpty(),
                 fastModel = ai?.fastModel.orEmpty(),
                 baseUrl = ai?.baseUrl.orEmpty(),
                 hasKey = ai != null && ai.provider in withKey,
-                localFastPath = localFastPath,
                 check = check,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AiSettingsState())
@@ -134,10 +130,6 @@ class AiSettingsViewModel(
     override fun onBaseUrlChange(baseUrl: String) {
         updateConfig { it.copy(baseUrl = baseUrl.trim()) }
         resetCheck()
-    }
-
-    override fun onLocalFastPathToggle(enabled: Boolean) {
-        viewModelScope.launch { settings.update { it.copy(localFastPath = enabled) } }
     }
 
     override fun onCheck() {

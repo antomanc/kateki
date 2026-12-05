@@ -106,23 +106,6 @@ fun AiSection(
             )
             CheckLine(state, provider, actions::onCheck)
         }
-        FieldLabel(stringResource(R.string.ai_local_fast_path))
-        Text(
-            stringResource(R.string.ai_local_fast_path_body),
-            style = KatekiTheme.type.small,
-            color = colors.inkSecondary,
-        )
-        SegmentedSwitch(
-            segments =
-                persistentListOf(
-                    Segment(stringResource(R.string.ai_local_fast_path_off)),
-                    Segment(stringResource(R.string.ai_local_fast_path_on)),
-                ),
-            selectedIndex = if (state.localFastPath) 1 else 0,
-            onSelect = { actions.onLocalFastPathToggle(it == 1) },
-            showCheck = false,
-            modifier = Modifier.padding(top = 10.dp),
-        )
     }
 }
 

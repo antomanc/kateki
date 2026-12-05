@@ -24,6 +24,7 @@ import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.TargetProposal
@@ -33,6 +34,7 @@ import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
+import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.model.WeightTrendPoint
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsActions
@@ -45,6 +47,7 @@ import dev.antomanc.kateki.ui.day.DayMessage
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
+import dev.antomanc.kateki.ui.day.FoodSearchCandidate
 import dev.antomanc.kateki.ui.day.KeyCheck
 import dev.antomanc.kateki.ui.day.QuickLog
 import dev.antomanc.kateki.ui.day.SettingsSlots
@@ -313,26 +316,26 @@ class DayScreenshotTest {
 
     private val searchCandidates =
         persistentListOf(
-            dev.antomanc.kateki.ui.day.FoodSearchCandidate(
+            FoodSearchCandidate(
                 foodKey = "crea_pasta_raw",
                 name = "Pasta di semola",
                 defaultGrams = 80,
                 per100g =
                     dev.antomanc.kateki.core.model
                         .Nutrients(353.0, 10.9, 72.2, 1.4),
-                weightState = dev.antomanc.kateki.core.model.WeightState.RAW,
-                source = dev.antomanc.kateki.core.model.NutritionSource.CREA,
+                weightState = WeightState.RAW,
+                source = NutritionSource.CREA,
                 fromMemory = true,
             ),
-            dev.antomanc.kateki.ui.day.FoodSearchCandidate(
+            FoodSearchCandidate(
                 foodKey = "crea_olive_oil",
                 name = "Olio EVO",
                 defaultGrams = 10,
                 per100g =
                     dev.antomanc.kateki.core.model
                         .Nutrients(899.0, 0.0, 0.0, 99.9),
-                weightState = dev.antomanc.kateki.core.model.WeightState.AS_SERVED,
-                source = dev.antomanc.kateki.core.model.NutritionSource.CREA,
+                weightState = WeightState.AS_SERVED,
+                source = NutritionSource.CREA,
                 isAddedFat = true,
             ),
         )
@@ -528,8 +531,6 @@ internal object NoAiActions : AiSettingsActions {
 
     override fun onBaseUrlChange(baseUrl: String) = Unit
 
-    override fun onLocalFastPathToggle(enabled: Boolean) = Unit
-
     override fun onCheck() = Unit
 }
 
@@ -603,7 +604,7 @@ internal object NoActions : DayActions {
 
     override fun onFoodSearchQueryChange(query: String) = Unit
 
-    override fun onAddIngredient(candidate: dev.antomanc.kateki.ui.day.FoodSearchCandidate) = Unit
+    override fun onAddIngredient(candidate: FoodSearchCandidate) = Unit
 
     override fun onCloseFoodSearch() = Unit
 

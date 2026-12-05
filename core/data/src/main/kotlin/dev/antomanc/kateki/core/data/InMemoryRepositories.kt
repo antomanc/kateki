@@ -6,6 +6,8 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.TargetOrigin
+import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
@@ -133,13 +135,13 @@ class InMemoryDailyTargetRepository(
 ) : DailyTargetRepository {
     private val state = MutableStateFlow(initial)
 
-    override fun observe(date: LocalDate): Flow<dev.antomanc.kateki.core.model.Targets?> =
+    override fun observe(date: LocalDate): Flow<Targets?> =
         state.map { it[date]?.targets }.distinctUntilChanged()
 
     override suspend fun set(
         date: LocalDate,
-        targets: dev.antomanc.kateki.core.model.Targets,
-        origin: dev.antomanc.kateki.core.model.TargetOrigin,
+        targets: Targets,
+        origin: TargetOrigin,
     ) {
         state.update { all -> all + (date to DatedTarget(date, targets, origin)) }
     }

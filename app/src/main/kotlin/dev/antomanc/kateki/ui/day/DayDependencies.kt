@@ -1,10 +1,12 @@
 package dev.antomanc.kateki.ui.day
 
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.data.DailyTargetRepository
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.data.WeightRepository
 import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
 import dev.antomanc.kateki.estimation.MealEstimator
@@ -18,10 +20,10 @@ class DayRepositories(
     val settings: SettingsRepository,
     val foodMemory: FoodMemoryRepository,
     val foods: FoodSearch,
-    val dailyTargets: dev.antomanc.kateki.core.data.DailyTargetRepository =
+    val dailyTargets: DailyTargetRepository =
         dev.antomanc.kateki.core.data
             .InMemoryDailyTargetRepository(),
-    val weights: dev.antomanc.kateki.core.data.WeightRepository =
+    val weights: WeightRepository =
         dev.antomanc.kateki.core.data
             .InMemoryWeightRepository(),
 )

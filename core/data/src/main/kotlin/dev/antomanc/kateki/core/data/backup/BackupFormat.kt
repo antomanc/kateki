@@ -43,7 +43,6 @@ internal data class SettingsBackup(
     val targets: TargetsBackup,
     val ai: AiBackup? = null,
     val knowsItemGestures: Boolean = false,
-    val localFastPath: Boolean = true,
     val trainingTargets: TrainingTargetsBackup? = null,
     val adaptive: AdaptiveBackup? = null,
 ) {
@@ -55,7 +54,6 @@ internal data class SettingsBackup(
             ai = ai?.let { AiConfig(it.provider, it.model, it.baseUrl, it.fastModel) },
             knowsItemGestures = knowsItemGestures || current.knowsItemGestures,
             onboardingDone = true,
-            localFastPath = localFastPath,
             trainingTargets =
                 trainingTargets?.let {
                     TrainingTargets(

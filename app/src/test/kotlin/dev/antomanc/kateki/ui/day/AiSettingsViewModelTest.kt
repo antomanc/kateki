@@ -112,16 +112,14 @@ class AiSettingsViewModelTest {
         }
 
     @Test
-    fun `fast model and instant local resolution toggle persist cleanly`() =
+    fun `fast model persists trimmed and clears when blank`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.onProviderSelect(AiProvider.ANTHROPIC)
             viewModel.onFastModelChange(" claude-haiku-4-5 ")
-            viewModel.onLocalFastPathToggle(false)
             advanceUntilIdle()
 
             assertThat(state.fastModel).isEqualTo("claude-haiku-4-5")
-            assertThat(state.localFastPath).isFalse()
 
             viewModel.onFastModelChange("   ")
             advanceUntilIdle()

@@ -7,6 +7,7 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Relation
+import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
@@ -120,6 +121,6 @@ data class OffCacheEntity(
     @ColumnInfo(name = "fat_per_100g") val fatPer100g: Double,
     @ColumnInfo(name = "fiber_per_100g") val fiberPer100g: Double?,
     @ColumnInfo(name = "serving_grams") val servingGrams: Double?,
-    @ColumnInfo(name = "diet_class") val dietClass: dev.antomanc.kateki.core.model.DietClass,
+    @ColumnInfo(name = "diet_class") val dietClass: DietClass,
     @ColumnInfo(name = "cached_ms") val cachedMs: Long,
 )

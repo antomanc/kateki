@@ -16,6 +16,7 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalMode
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -42,7 +43,6 @@ class DataStoreSettingsRepository(
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
             prefs[HEALTH_CONNECT] = next.healthConnect
             prefs[ONBOARDING_DONE] = next.onboardingDone
-            prefs[LOCAL_FAST_PATH] = next.localFastPath
             prefs[TRAINING_ENABLED] = next.trainingTargets.enabled
             prefs[TRAINING_KCAL] = next.trainingTargets.training.kcal
             prefs[TRAINING_PROTEIN] = next.trainingTargets.training.protein
@@ -92,7 +92,6 @@ class DataStoreSettingsRepository(
             knowsItemGestures = this[KNOWS_ITEM_GESTURES] ?: defaults.knowsItemGestures,
             healthConnect = this[HEALTH_CONNECT] ?: defaults.healthConnect,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
-            localFastPath = this[LOCAL_FAST_PATH] ?: defaults.localFastPath,
             trainingTargets = toTrainingTargets(),
             adaptive = toAdaptiveSettings(),
         )
@@ -108,7 +107,7 @@ class DataStoreSettingsRepository(
         )
     }
 
-    private fun Preferences.toTrainingTargets(): dev.antomanc.kateki.core.model.TrainingTargets {
+    private fun Preferences.toTrainingTargets(): TrainingTargets {
         val base = defaults.trainingTargets
         val days =
             this[TRAINING_DAYS]
@@ -116,7 +115,7 @@ class DataStoreSettingsRepository(
                 ?.mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..DAYS_IN_WEEK } }
                 ?.toSet()
                 ?: base.trainingDays
-        return dev.antomanc.kateki.core.model.TrainingTargets(
+        return TrainingTargets(
             enabled = this[TRAINING_ENABLED] ?: base.enabled,
             training =
                 Targets(
@@ -169,7 +168,6 @@ class DataStoreSettingsRepository(
         private val KNOWS_ITEM_GESTURES = booleanPreferencesKey("knows_item_gestures")
         private val HEALTH_CONNECT = booleanPreferencesKey("health_connect")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
-        private val LOCAL_FAST_PATH = booleanPreferencesKey("local_fast_path")
         private val TRAINING_ENABLED = booleanPreferencesKey("training_enabled")
         private val TRAINING_KCAL = intPreferencesKey("training_kcal")
         private val TRAINING_PROTEIN = intPreferencesKey("training_protein_g")

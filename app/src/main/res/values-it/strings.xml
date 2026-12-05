@@ -229,10 +229,6 @@
     <string name="ai_fast_model">Modello veloce (solo testo)</string>
     <string name="ai_fast_model_hint">Opzionale · usa il modello principale</string>
     <string name="ai_fast_model_body">Accelera stime e modifiche testuali; le foto usano sempre il modello principale.</string>
-    <string name="ai_local_fast_path">Risoluzione locale istantanea</string>
-    <string name="ai_local_fast_path_body">Risolve dosi esatte (es. 100g pasta, 10g olio evo) offline e a zero token prima di chiamare l’AI.</string>
-    <string name="ai_local_fast_path_off">Solo AI</string>
-    <string name="ai_local_fast_path_on">Prima locale</string>
 
     <!-- Fase 3: Training vs Rest day target cycling. -->
     <string name="day_kind_training">ALL</string>
