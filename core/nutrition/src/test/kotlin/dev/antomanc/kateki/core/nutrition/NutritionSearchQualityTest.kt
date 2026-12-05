@@ -56,6 +56,11 @@ class NutritionSearchQualityTest {
             assertThat(first("pizza")).doesNotContain("PIZZA HUT")
             assertThat(first("water")).contains("ater")
             assertThat(first("pomodori", WeightState.RAW)).startsWith("Tomatoes, red, ripe, raw")
+            assertThat(first("parsley raw", WeightState.RAW)).isEqualTo("Parsley, fresh")
+            assertThat(first("egg white cooked", WeightState.COOKED)).startsWith("Egg, white, raw")
+            assertThat(first("eggs scrambled", WeightState.COOKED)).isEqualTo("Egg, whole, cooked, scrambled")
+            assertThat(first("cheese cottage whole milk", WeightState.AS_SERVED)).startsWith("Cheese, cottage")
+            assertThat(first("bacon cooked", WeightState.COOKED)).doesNotContain("rendered fat")
         }
 
     @Test

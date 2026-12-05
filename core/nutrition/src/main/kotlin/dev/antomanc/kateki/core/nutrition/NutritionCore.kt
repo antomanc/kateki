@@ -68,19 +68,38 @@ class NutritionCore(
     private fun SQLiteConnection.matches(query: String): Pair<List<FoodMatch>, List<String>> {
         val terms = FtsQuery.terms(query)
         if (terms.isEmpty()) return emptyList<FoodMatch>() to emptyList()
-        val precise = match(FtsQuery.all(terms))
-        if (precise.isNotEmpty()) return precise to terms
-        val expanded = FtsQuery.expand(terms)
-        if (expanded != terms && expanded.isNotEmpty()) {
-            val expandedPrecise = match(FtsQuery.all(expanded))
-            if (expandedPrecise.isNotEmpty()) return expandedPrecise to expanded
-            if (expanded.size > 1) {
-                val expandedAny = match(FtsQuery.any(expanded))
-                if (expandedAny.isNotEmpty()) return expandedAny to expanded
-            }
+        val expanded = FtsQuery.expand(terms).ifEmpty { terms }
+        val pool = LinkedHashMap<String, FoodMatch>()
+
+        fun addAll(rows: List<FoodMatch>) {
+            for (row in rows) pool.putIfAbsent(row.candidate.id, row)
         }
-        val fallback = if (terms.size > 1) match(FtsQuery.any(terms)) else emptyList()
-        return fallback to terms
+
+        // Tier 1: all singularized/expanded terms (and raw terms if different).
+        addAll(match(FtsQuery.all(expanded)))
+        if (terms != expanded) addAll(match(FtsQuery.all(terms)))
+
+        // Tier 2: drop state/cooking modifiers ("egg white cooked" -> "egg white", "parsley raw" -> "parsley")
+        // when the strict query finds too few rows, before an OR query floods the pool with generic words.
+        val core = expanded.filterNot(FtsQuery::isRelaxableModifier)
+        if (pool.size < MIN_POOL && core.isNotEmpty() && core != expanded) {
+            addAll(match(FtsQuery.all(core)))
+        }
+
+        // Tier 3: head-first prefix relaxation (USDA queries put the main food first: "cheese cottage whole milk").
+        if (pool.size < MIN_POOL && core.size > 2) {
+            addAll(match(FtsQuery.all(core.take(2))))
+        }
+        if (pool.size < MIN_POOL && core.size >= 2) {
+            addAll(match(FtsQuery.all(listOf(core.first()))))
+        }
+
+        // Tier 4: OR fallback over core terms (never raw/cooked alone).
+        if (pool.isEmpty()) {
+            val fallbackTerms = core.ifEmpty { expanded }
+            if (fallbackTerms.size > 1) addAll(match(FtsQuery.any(fallbackTerms)))
+        }
+        return pool.values.toList() to expanded
     }
 
     private fun SQLiteConnection.match(expression: String): List<FoodMatch> =
@@ -108,6 +127,7 @@ class NutritionCore(
 
     private companion object {
         const val SCORE_COLUMN = 13
+        const val MIN_POOL = 6
 
         const val COLUMNS =
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +

@@ -101,7 +101,49 @@ internal object FtsQuery {
             listOf("fiocchi", "avena") to listOf("avena"),
         )
 
+    /** State, cooking and generic modifiers dropped before falling back to an OR query. */
+    private val RELAXABLE_MODIFIERS =
+        setOf(
+            "raw",
+            "cooked",
+            "boiled",
+            "roasted",
+            "baked",
+            "grilled",
+            "fried",
+            "steamed",
+            "braised",
+            "sauteed",
+            "stewed",
+            "poached",
+            "fresh",
+            "dry",
+            "dried",
+            "whole",
+            "plain",
+            "regular",
+            "mixed",
+            "unsweetened",
+            "sweetened",
+            "reduced",
+            "lowfat",
+            "fatfree",
+            "soft",
+            "drink",
+            "crudo",
+            "cruda",
+            "cotto",
+            "cotta",
+            "lessato",
+            "lessati",
+            "arrostito",
+            "fresco",
+            "fresca",
+        )
+
     fun isStopWord(word: String): Boolean = word in STOP_WORDS
+
+    fun isRelaxableModifier(word: String): Boolean = word in RELAXABLE_MODIFIERS
 
     fun terms(text: String): List<String> =
         WORD
