@@ -26,7 +26,7 @@ class FakeMealEstimationEngineTest {
 
     @Test
     fun `demo day totals 948 kcal and leaves 1352`() {
-        val summary = NutritionCalculator.summary(DemoDay.meals(Language.IT, ids), Targets.DEFAULT)
+        val summary = NutritionCalculator.summary(DemoDay.meals(Language.IT, ids), Targets(2300, 140, 260, 75))
 
         assertThat(summary.consumed.kcal).isEqualTo(948)
         assertThat(summary.consumed.protein).isEqualTo(31)

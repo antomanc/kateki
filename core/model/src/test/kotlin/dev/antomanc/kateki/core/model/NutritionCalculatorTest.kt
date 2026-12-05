@@ -76,7 +76,7 @@ class NutritionCalculatorTest {
 
     @Test
     fun `remaining goes negative when over target`() {
-        val summary = NutritionCalculator.summary(listOf(meal(item(100.0, 2500.0))), Targets.DEFAULT)
+        val summary = NutritionCalculator.summary(listOf(meal(item(100.0, 2500.0))), Targets(2300, 140, 264, 76))
 
         assertThat(summary.remainingKcal).isEqualTo(-200)
     }

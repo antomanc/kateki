@@ -41,7 +41,7 @@ data class RoundedNutrients(
     }
 }
 
-/** Manual daily targets (v0.1). */
+/** One day's targets; macros add up to the kcal (see [MacroPlanner]). */
 data class Targets(
     val kcal: Int,
     val protein: Int,
@@ -49,13 +49,11 @@ data class Targets(
     val fat: Int,
 ) {
     companion object {
-        val DEFAULT = Targets(kcal = 2300, protein = 140, carbs = 260, fat = 75)
+        /** A fresh install: 2,000 kcal, balanced, at the fallback weight. */
+        val DEFAULT = Targets(kcal = 2000, protein = 126, carbs = 223, fat = 67)
         val DEFAULT_TRAINING = Targets(kcal = 2600, protein = 150, carbs = 320, fat = 75)
     }
 }
-
-/** Whether a day uses the baseline (rest) or training target profile. */
-enum class DayKind { REST, TRAINING }
 
 /** How a per-day target override was produced. */
 enum class TargetOrigin { MANUAL, ADAPTIVE_TDEE }
