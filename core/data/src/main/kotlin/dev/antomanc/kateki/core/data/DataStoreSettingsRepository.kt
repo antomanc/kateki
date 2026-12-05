@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
@@ -18,6 +17,7 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightGoal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -42,6 +42,7 @@ class DataStoreSettingsRepository(
             prefs[FAT] = next.targets.fat
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
             prefs[HEALTH_CONNECT] = next.healthConnect
+            prefs[HEALTH_WEIGHT] = next.healthWeight
             prefs[ONBOARDING_DONE] = next.onboardingDone
             prefs[TRAINING_ENABLED] = next.trainingTargets.enabled
             prefs[TRAINING_KCAL] = next.trainingTargets.training.kcal
@@ -52,11 +53,9 @@ class DataStoreSettingsRepository(
                 next.trainingTargets.trainingDays
                     .sorted()
                     .joinToString(",")
-            prefs[ADAPTIVE_ENABLED] = next.adaptive.enabled
-            prefs[ADAPTIVE_SHOW_ON_DAY] = next.adaptive.showTrendOnDay
-            prefs[ADAPTIVE_GOAL_MODE] = next.adaptive.goalMode.name
-            prefs[ADAPTIVE_WEEKLY_RATE] = next.adaptive.weeklyRateKg
-            prefs[ADAPTIVE_PROTEIN_PER_KG] = next.adaptive.proteinPerKg
+            next.goal.mode?.let { prefs[GOAL_MODE] = it.name } ?: prefs.remove(GOAL_MODE)
+            prefs[GOAL_WEEKLY_RATE] = next.goal.weeklyRateKg
+            prefs[GOAL_PROTEIN_PER_KG] = next.goal.proteinPerKg
             val ai = next.ai
             if (ai == null) {
                 prefs.remove(AI_PROVIDER)
@@ -91,19 +90,18 @@ class DataStoreSettingsRepository(
             ai = toAiConfig() ?: defaults.ai,
             knowsItemGestures = this[KNOWS_ITEM_GESTURES] ?: defaults.knowsItemGestures,
             healthConnect = this[HEALTH_CONNECT] ?: defaults.healthConnect,
+            healthWeight = this[HEALTH_WEIGHT] ?: defaults.healthWeight,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
             trainingTargets = toTrainingTargets(),
-            adaptive = toAdaptiveSettings(),
+            goal = toWeightGoal(),
         )
 
-    private fun Preferences.toAdaptiveSettings(): AdaptiveSettings {
-        val base = defaults.adaptive
-        return AdaptiveSettings(
-            enabled = this[ADAPTIVE_ENABLED] ?: base.enabled,
-            showTrendOnDay = this[ADAPTIVE_SHOW_ON_DAY] ?: base.showTrendOnDay,
-            goalMode = enumOr(this[ADAPTIVE_GOAL_MODE], base.goalMode),
-            weeklyRateKg = this[ADAPTIVE_WEEKLY_RATE] ?: base.weeklyRateKg,
-            proteinPerKg = this[ADAPTIVE_PROTEIN_PER_KG] ?: base.proteinPerKg,
+    private fun Preferences.toWeightGoal(): WeightGoal {
+        val base = defaults.goal
+        return WeightGoal(
+            mode = this[GOAL_MODE]?.let { name -> GoalMode.entries.firstOrNull { it.name == name } },
+            weeklyRateKg = this[GOAL_WEEKLY_RATE] ?: base.weeklyRateKg,
+            proteinPerKg = this[GOAL_PROTEIN_PER_KG] ?: base.proteinPerKg,
         )
     }
 
@@ -167,6 +165,7 @@ class DataStoreSettingsRepository(
         private val AI_FAST_MODEL = stringPreferencesKey("ai_fast_model")
         private val KNOWS_ITEM_GESTURES = booleanPreferencesKey("knows_item_gestures")
         private val HEALTH_CONNECT = booleanPreferencesKey("health_connect")
+        private val HEALTH_WEIGHT = booleanPreferencesKey("health_weight")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val TRAINING_ENABLED = booleanPreferencesKey("training_enabled")
         private val TRAINING_KCAL = intPreferencesKey("training_kcal")
@@ -174,11 +173,9 @@ class DataStoreSettingsRepository(
         private val TRAINING_CARBS = intPreferencesKey("training_carbs_g")
         private val TRAINING_FAT = intPreferencesKey("training_fat_g")
         private val TRAINING_DAYS = stringPreferencesKey("training_days")
-        private val ADAPTIVE_ENABLED = booleanPreferencesKey("adaptive_enabled")
-        private val ADAPTIVE_SHOW_ON_DAY = booleanPreferencesKey("adaptive_show_on_day")
-        private val ADAPTIVE_GOAL_MODE = stringPreferencesKey("adaptive_goal_mode")
-        private val ADAPTIVE_WEEKLY_RATE = doublePreferencesKey("adaptive_weekly_rate_kg")
-        private val ADAPTIVE_PROTEIN_PER_KG = doublePreferencesKey("adaptive_protein_per_kg")
+        private val GOAL_MODE = stringPreferencesKey("goal_mode")
+        private val GOAL_WEEKLY_RATE = doublePreferencesKey("goal_weekly_rate_kg")
+        private val GOAL_PROTEIN_PER_KG = doublePreferencesKey("goal_protein_per_kg")
 
         private inline fun <reified E : Enum<E>> enumOr(
             name: String?,

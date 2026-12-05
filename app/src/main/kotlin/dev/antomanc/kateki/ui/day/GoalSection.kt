@@ -22,8 +22,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
-import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.GoalMode
+import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
@@ -39,115 +39,76 @@ private val ProteinRates = persistentListOf(1.6, 1.8, 2.0, 2.2)
 private const val DOUBLE_EPSILON = 0.01
 
 /**
- * Opt-in Adaptive TDEE & Weight Trend configuration in Settings (Issue #1).
- * Keeps both day-screen visibility and weekly check-in proposals fully customizable.
+ * The weight goal in Settings. Without one, Andamento still shows the trend and the TDEE; with
+ * one, it also proposes new targets each week (never applied without a tap).
  */
 @Composable
-internal fun AdaptiveSection(
-    adaptive: AdaptiveSettings,
-    onChange: (AdaptiveSettings) -> Unit,
+internal fun GoalSection(
+    goal: WeightGoal,
+    onChange: (WeightGoal) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     Column(modifier) {
-        SectionTitle(stringResource(R.string.settings_adaptive))
-        Text(stringResource(R.string.settings_adaptive_body), style = type.small, color = colors.inkSecondary)
-
-        Text(
-            stringResource(R.string.settings_adaptive_day_shortcut),
-            style = type.label,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
-        )
+        SectionTitle(stringResource(R.string.settings_goal))
+        Text(stringResource(R.string.settings_goal_body), style = type.small, color = colors.inkSecondary)
         SegmentedSwitch(
             segments =
                 persistentListOf(
-                    Segment(stringResource(R.string.settings_adaptive_hidden)),
-                    Segment(stringResource(R.string.settings_adaptive_visible)),
-                ),
-            selectedIndex = if (adaptive.showTrendOnDay) 1 else 0,
-            onSelect = { onChange(adaptive.copy(showTrendOnDay = it == 1)) },
-            showCheck = false,
-        )
-
-        Text(
-            stringResource(R.string.settings_adaptive_checkin),
-            style = type.label,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-        )
-        SegmentedSwitch(
-            segments =
-                persistentListOf(
-                    Segment(stringResource(R.string.settings_adaptive_manual)),
-                    Segment(stringResource(R.string.settings_adaptive_auto)),
-                ),
-            selectedIndex = if (adaptive.enabled) 1 else 0,
-            onSelect = { onChange(adaptive.copy(enabled = it == 1)) },
-            showCheck = false,
-        )
-        if (!adaptive.enabled) return@Column
-
-        Text(
-            stringResource(R.string.settings_adaptive_goal),
-            style = type.label,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-        )
-        SegmentedSwitch(
-            segments =
-                persistentListOf(
+                    Segment(stringResource(R.string.goal_none)),
                     Segment(stringResource(R.string.goal_cut)),
                     Segment(stringResource(R.string.goal_maintain)),
                     Segment(stringResource(R.string.goal_bulk)),
                 ),
-            selectedIndex = adaptive.goalMode.ordinal,
+            selectedIndex = goal.mode?.let { it.ordinal + 1 } ?: 0,
             onSelect = { index ->
-                val mode = GoalMode.entries[index]
+                val mode = GoalMode.entries.getOrNull(index - 1)
                 val defaultRate =
                     when (mode) {
-                        GoalMode.CUT -> AdaptiveSettings.DEFAULT_CUT_RATE_KG
-                        GoalMode.MAINTAIN -> 0.0
-                        GoalMode.BULK -> AdaptiveSettings.DEFAULT_BULK_RATE_KG
+                        GoalMode.CUT -> WeightGoal.DEFAULT_CUT_RATE_KG
+                        GoalMode.BULK -> WeightGoal.DEFAULT_BULK_RATE_KG
+                        GoalMode.MAINTAIN, null -> 0.0
                     }
-                onChange(adaptive.copy(goalMode = mode, weeklyRateKg = defaultRate))
+                onChange(goal.copy(mode = mode, weeklyRateKg = defaultRate))
             },
             showCheck = false,
+            modifier = Modifier.padding(top = 12.dp),
         )
+        val mode = goal.mode ?: return@Column
 
-        if (adaptive.goalMode != GoalMode.MAINTAIN) {
-            val options = if (adaptive.goalMode == GoalMode.CUT) CutRates else BulkRates
+        if (mode != GoalMode.MAINTAIN) {
+            val options = if (mode == GoalMode.CUT) CutRates else BulkRates
             Text(
-                stringResource(R.string.settings_adaptive_rate),
+                stringResource(R.string.settings_goal_rate),
                 style = type.label,
                 color = colors.inkSecondary,
                 modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
             )
             DoublePillRow(
                 options = options,
-                selected = adaptive.weeklyRateKg,
+                selected = goal.weeklyRateKg,
                 format = { rate ->
                     val sign = if (rate > 0) "+" else "−"
                     "$sign${String.format(Locale.getDefault(), "%.2f", abs(rate))} kg"
                 },
-                onSelect = { onChange(adaptive.copy(weeklyRateKg = it)) },
-                tagPrefix = "adaptive_rate",
+                onSelect = { onChange(goal.copy(weeklyRateKg = it)) },
+                tagPrefix = "goal_rate",
             )
         }
 
         Text(
-            stringResource(R.string.settings_adaptive_protein),
+            stringResource(R.string.settings_goal_protein),
             style = type.label,
             color = colors.inkSecondary,
             modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
         )
         DoublePillRow(
             options = ProteinRates,
-            selected = adaptive.proteinPerKg,
+            selected = goal.proteinPerKg,
             format = { String.format(Locale.getDefault(), "%.1f g/kg", it) },
-            onSelect = { onChange(adaptive.copy(proteinPerKg = it)) },
-            tagPrefix = "adaptive_protein",
+            onSelect = { onChange(goal.copy(proteinPerKg = it)) },
+            tagPrefix = "goal_protein",
         )
     }
 }

@@ -4,7 +4,6 @@ import dev.antomanc.kateki.core.data.db.ClarificationJson
 import dev.antomanc.kateki.core.data.db.DailyTargetEntity
 import dev.antomanc.kateki.core.data.db.TargetSource
 import dev.antomanc.kateki.core.data.db.WeightLogEntity
-import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
@@ -16,6 +15,7 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.serialization.Serializable
 
@@ -44,7 +44,7 @@ internal data class SettingsBackup(
     val ai: AiBackup? = null,
     val knowsItemGestures: Boolean = false,
     val trainingTargets: TrainingTargetsBackup? = null,
-    val adaptive: AdaptiveBackup? = null,
+    val goal: GoalBackup? = null,
 ) {
     fun applyTo(current: UserSettings) =
         current.copy(
@@ -62,26 +62,22 @@ internal data class SettingsBackup(
                         trainingDays = it.trainingDays.toSet(),
                     )
                 } ?: TrainingTargets(),
-            adaptive =
-                adaptive?.let {
-                    AdaptiveSettings(
-                        enabled = it.enabled,
-                        showTrendOnDay = it.showTrendOnDay,
-                        goalMode = it.goalMode,
+            goal =
+                goal?.let {
+                    WeightGoal(
+                        mode = it.mode,
                         weeklyRateKg = it.weeklyRateKg,
                         proteinPerKg = it.proteinPerKg,
                     )
-                } ?: AdaptiveSettings(),
+                } ?: WeightGoal(),
         )
 }
 
 @Serializable
-internal data class AdaptiveBackup(
-    val enabled: Boolean = false,
-    val showTrendOnDay: Boolean = true,
-    val goalMode: GoalMode = GoalMode.MAINTAIN,
+internal data class GoalBackup(
+    val mode: GoalMode? = null,
     val weeklyRateKg: Double = 0.0,
-    val proteinPerKg: Double = AdaptiveSettings.DEFAULT_PROTEIN_PER_KG,
+    val proteinPerKg: Double = WeightGoal.DEFAULT_PROTEIN_PER_KG,
 )
 
 @Serializable

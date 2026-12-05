@@ -5,7 +5,6 @@
     <string name="day_yesterday">Yesterday</string>
     <string name="day_previous">Previous day</string>
     <string name="day_next">Next day</string>
-    <string name="settings_open">Settings</string>
     <string name="kcal_left">kcal left</string>
     <string name="kcal_over">kcal over</string>
     <string name="kcal_unit">kcal</string>
@@ -75,7 +74,7 @@
     <string name="macro_carbs_name">Carbs</string>
     <string name="macro_fat_name">Fat</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Writes each logged meal to Health Connect as a nutrition record. Kateki never reads your health data.</string>
+    <string name="settings_health_body">Writes each logged meal to Health Connect as a nutrition record, and syncs body weight both ways. Kateki reads nothing else.</string>
     <plurals name="meal_count">
         <item quantity="one">· %d meal</item>
         <item quantity="other">· %d meals</item>
@@ -240,8 +239,6 @@
     <string name="weekday_sun">S</string>
 
     <!-- Fase 4: EWMA weight trend, Adaptive TDEE and weekly overview. -->
-    <string name="hero_trend">Trend</string>
-    <string name="hero_trend_cd">Open weight and energy trend</string>
     <string name="toast_weight_logged">Weight logged: %1$s kg</string>
     <string name="toast_adaptive_applied">Target updated: %1$s kcal</string>
     <string name="trend_title">Trend</string>
@@ -264,18 +261,17 @@
     <string name="trend_proposal_apply">Apply new target</string>
     <string name="trend_weekly_section">Last 7 days</string>
     <string name="trend_weekly_empty">No meals logged in the last 7 days.</string>
-    <string name="settings_adaptive">Weight &amp; Adaptive TDEE</string>
-    <string name="settings_adaptive_body">Smooths daily scale noise with an EWMA trend and calibrates your real energy expenditure locally.</string>
-    <string name="settings_adaptive_day_shortcut">Trend link on day screen</string>
-    <string name="settings_adaptive_hidden">Hidden</string>
-    <string name="settings_adaptive_visible">Visible</string>
-    <string name="settings_adaptive_checkin">Weekly target proposals</string>
-    <string name="settings_adaptive_manual">Manual</string>
-    <string name="settings_adaptive_auto">Adaptive</string>
-    <string name="settings_adaptive_goal">Goal</string>
     <string name="goal_cut">Cut</string>
     <string name="goal_maintain">Maintain</string>
     <string name="goal_bulk">Bulk</string>
-    <string name="settings_adaptive_rate">Weekly pace</string>
-    <string name="settings_adaptive_protein">Protein target</string>
+    <string name="settings_goal">Weight goal</string>
+    <string name="settings_goal_body">Set one and Trend proposes new targets each week from your real expenditure. You apply them with a tap.</string>
+    <string name="settings_goal_rate">Weekly pace</string>
+    <string name="settings_goal_protein">Protein target</string>
+    <string name="goal_none">None</string>
+    <string name="health_meals">Meals (written)</string>
+    <string name="health_weight">Weight (read and written)</string>
+    <string name="tab_diary">Diary</string>
+    <string name="tab_trend">Trend</string>
+    <string name="tab_settings">Settings</string>
 </resources>

@@ -217,5 +217,8 @@ class RoomWeightRepository(
         weightKg: Double,
     ) = dao.upsert(WeightLogEntity(dateKey = date.toKey(), weightKg = weightKg, timestampMs = clock.millis()))
 
+    override suspend fun put(entry: WeightEntry) =
+        dao.upsert(WeightLogEntity(dateKey = entry.date.toKey(), weightKg = entry.weightKg, timestampMs = entry.timestampMs))
+
     override suspend fun delete(date: LocalDate) = dao.delete(date.toKey())
 }

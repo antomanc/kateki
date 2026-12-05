@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,34 +78,35 @@ import kotlin.time.Duration.Companion.milliseconds
 private val CompactGutter = 22.dp
 private val WideGutter = 24.dp
 private val DockClearance = 132.dp
-private const val LEFT_PANE_WEIGHT = 0.4f
-private const val RIGHT_PANE_WEIGHT = 0.6f
+private const val LEFT_PANE_WEIGHT = 0.45f
+private const val RIGHT_PANE_WEIGHT = 0.55f
 private val ActionToastDuration = 4200.milliseconds
 private val ToastDuration = 2400.milliseconds
 private val DaySwipeThreshold = 72.dp
 private const val DAY_SWIPE_HORIZONTAL_RATIO = 1.5f
+
+/** What the day screen reaches outside itself: settings for the onboarding, and the settings tab. */
+@Immutable
+class DayLinks(
+    val settings: SettingsActions,
+    val openSettings: () -> Unit,
+)
 
 /** The day: hero, diary and dock. Splits 40/60 from the medium width class up (unfolded foldables, tablets). */
 @Composable
 fun DayScreen(
     state: DayUiState,
     actions: DayActions,
-    settingsSlots: SettingsSlots,
+    links: DayLinks,
     camera: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val wide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    state.toast?.let { toast ->
-        LaunchedEffect(toast.id) {
-            delay(if (toast.action != null) ActionToastDuration else ToastDuration)
-            actions.onToastTimeout(toast.id)
-        }
-    }
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
         // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
         if (!state.isLoaded) return@Box
-        if (wide) WideDay(state, actions, settingsSlots, camera) else CompactDay(state, actions, settingsSlots, camera)
+        if (wide) WideDay(state, actions, links, camera) else CompactDay(state, actions, links, camera)
     }
 }
 
@@ -112,7 +114,7 @@ fun DayScreen(
 private fun CompactDay(
     state: DayUiState,
     actions: DayActions,
-    settingsSlots: SettingsSlots,
+    links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
     Box(
@@ -131,18 +133,14 @@ private fun CompactDay(
                         wide = false,
                         gutter = CompactGutter,
                         onSegmentClick = actions::onMealClick,
-                        showTrend = state.settings.adaptive.showTrendOnDay,
-                        trendWeightKg = state.metabolic?.latestEwmaKg,
-                        hasProposal = state.metabolic?.proposal != null,
-                        onOpenTrend = actions::onOpenTrend,
                     )
                 }
                 diary(state, actions)
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions, settingsSlots, camera)
-        Toast(state, actions, Modifier.align(Alignment.BottomCenter))
+        Sheets(state, actions, links, camera)
+        DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -150,7 +148,7 @@ private fun CompactDay(
 private fun WideDay(
     state: DayUiState,
     actions: DayActions,
-    settingsSlots: SettingsSlots,
+    links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxSize()) {
@@ -169,10 +167,6 @@ private fun WideDay(
                     wide = true,
                     gutter = WideGutter,
                     onSegmentClick = actions::onMealClick,
-                    showTrend = state.settings.adaptive.showTrendOnDay,
-                    trendWeightKg = state.metabolic?.latestEwmaKg,
-                    hasProposal = state.metabolic?.proposal != null,
-                    onOpenTrend = actions::onOpenTrend,
                 )
                 if (state.presets.isNotEmpty()) {
                     UsualsSection(
@@ -193,8 +187,8 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions, settingsSlots, camera)
-            Toast(state, actions, Modifier.align(Alignment.BottomCenter))
+            Sheets(state, actions, links, camera)
+            DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -354,7 +348,6 @@ private fun DayHeader(
         state.dayKind?.let { kind -> DayKindChip(kind, actions::onToggleDayKind) }
         HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
         HeaderButton(InkIcons.ChevronRight, stringResource(R.string.day_next), enabled = !state.isToday, onClick = actions::onNextDay)
-        HeaderButton(InkIcons.Settings, stringResource(R.string.settings_open), onClick = actions::onOpenSettings)
     }
 }
 
@@ -520,11 +513,19 @@ private fun BoxScope.Dock(
  * shows where the hand is (on the ruler in an open sheet, on a swiped row), just above the dock.
  */
 @Composable
-private fun Toast(
+fun DayToast(
     state: DayUiState,
     actions: DayActions,
+    links: DayLinks,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 84.dp,
 ) {
+    state.toast?.let { toast ->
+        LaunchedEffect(toast.id) {
+            delay(if (toast.action != null) ActionToastDuration else ToastDuration)
+            actions.onToastTimeout(toast.id)
+        }
+    }
     val toast = state.toast
     val content =
         toast?.let {
@@ -539,14 +540,18 @@ private fun Toast(
                     },
             )
         }
-    InkToast(content = content, onAction = actions::onToastAction, modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp))
+    val onAction = {
+        if (toast?.action == ToastAction.OPEN_SETTINGS) links.openSettings()
+        actions.onToastAction()
+    }
+    InkToast(content = content, onAction = onAction, modifier = modifier.navigationBarsPadding().padding(bottom = bottomPadding))
 }
 
 @Composable
 private fun Sheets(
     state: DayUiState,
     actions: DayActions,
-    settingsSlots: SettingsSlots,
+    links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
@@ -563,26 +568,6 @@ private fun Sheets(
             )
         }
     }
-    InkSheet(visible = state.sheet == DaySheet.Settings, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
-        SettingsSheetContent(
-            settings = state.settings,
-            actions = actions,
-            slots = settingsSlots,
-            presets = state.presets,
-            onRenamePreset = actions::onRenamePreset,
-            onDeletePreset = actions::onDeletePreset,
-        )
-    }
-    InkSheet(visible = state.sheet == DaySheet.Trend, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
-        state.metabolic?.let { snapshot ->
-            TrendSheetContent(
-                snapshot = snapshot,
-                targetKcal = state.summary.targets.kcal,
-                onLogWeight = actions::onLogWeight,
-                onApplyProposal = actions::onApplyTargetProposal,
-            )
-        }
-    }
     InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         camera()
     }
@@ -592,7 +577,14 @@ private fun Sheets(
         dismissLabel = dismiss,
         topInset = 72.dp,
     ) {
-        OnboardingSheetContent(state.settings, actions, actions)
+        OnboardingSheetContent(
+            settings = state.settings,
+            settingsActions = links.settings,
+            onboardingActions = { openSettings ->
+                actions.onCompleteOnboarding(openSettings)
+                if (openSettings) links.openSettings()
+            },
+        )
     }
 }
 

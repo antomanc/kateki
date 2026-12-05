@@ -10,8 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -19,16 +22,20 @@ import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.platform.ContentDocuments
 import dev.antomanc.kateki.platform.QuickLogLaunch
 import dev.antomanc.kateki.platform.SpeechDictation
+import dev.antomanc.kateki.ui.app.KatekiApp
+import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.app.SettingsTab
 import dev.antomanc.kateki.ui.camera.CameraSheetContent
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsViewModel
 import dev.antomanc.kateki.ui.day.BackupSection
 import dev.antomanc.kateki.ui.day.BackupViewModel
 import dev.antomanc.kateki.ui.day.DayRepositories
-import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DayServices
 import dev.antomanc.kateki.ui.day.DayViewModel
 import dev.antomanc.kateki.ui.day.SettingsSlots
+import dev.antomanc.kateki.ui.day.SettingsViewModel
+import dev.antomanc.kateki.ui.day.TrendViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
 class MainActivity : ComponentActivity() {
@@ -44,7 +51,6 @@ class MainActivity : ComponentActivity() {
                             settings = graph.settings,
                             foodMemory = graph.foodMemory,
                             dailyTargets = graph.dailyTargets,
-                            weights = graph.weights,
                         ),
                     services =
                         DayServices(
@@ -62,6 +68,27 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private val trend: TrendViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val graph = (application as KatekiApplication).graph
+                TrendViewModel(graph.settings, graph.weights, graph.diary, graph.ids, graph.clock, graph.weights::sync)
+            }
+        }
+    }
+
+    private val settings: SettingsViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val graph = (application as KatekiApplication).graph
+                SettingsViewModel(graph.settings, graph.initialSettings)
+            }
+        }
+    }
+
+    /** The open tab; saved with the activity, and a launcher shortcut always lands on the diary. */
+    private var tab by mutableStateOf(KatekiTab.DIARY)
 
     private val aiSettings: AiSettingsViewModel by viewModels {
         viewModelFactory {
@@ -86,6 +113,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         keepSplashUntilLoaded()
         QuickLogLaunch.publishShortcuts(this)
+        savedInstanceState?.getString(TAB_KEY)?.let { saved -> KatekiTab.entries.firstOrNull { it.name == saved }?.let { tab = it } }
         if (savedInstanceState == null) quickLog(intent)
         addOnNewIntentListener(::quickLog)
         setContent {
@@ -96,30 +124,32 @@ class MainActivity : ComponentActivity() {
                     ThemePreference.WASHI -> false
                     ThemePreference.SUMI -> true
                 }
-            DisposableEffect(dark) {
-                val style =
-                    if (dark) {
-                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-                    }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                onDispose {}
-            }
+            EdgeToEdgeBars(dark)
+            val trendState by trend.state.collectAsStateWithLifecycle()
+            val settingsState by settings.state.collectAsStateWithLifecycle()
             KatekiTheme(dark = dark) {
-                DayScreen(
-                    state,
-                    viewModel,
-                    settingsSlots =
-                        SettingsSlots(
-                            ai = {
-                                val ai by aiSettings.state.collectAsStateWithLifecycle()
-                                AiSection(ai, aiSettings)
-                            },
-                            backup = {
-                                val backupState by backup.state.collectAsStateWithLifecycle()
-                                BackupSection(backupState, backup)
-                            },
+                KatekiApp(
+                    tab = tab,
+                    onTabSelect = { tab = it },
+                    day = state,
+                    dayActions = viewModel,
+                    trend = trendState,
+                    trendActions = trend,
+                    settings =
+                        SettingsTab(
+                            settings = settingsState,
+                            actions = settings,
+                            slots =
+                                SettingsSlots(
+                                    ai = {
+                                        val ai by aiSettings.state.collectAsStateWithLifecycle()
+                                        AiSection(ai, aiSettings)
+                                    },
+                                    backup = {
+                                        val backupState by backup.state.collectAsStateWithLifecycle()
+                                        BackupSection(backupState, backup)
+                                    },
+                                ),
                         ),
                     camera = {
                         CameraSheetContent(
@@ -135,11 +165,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Status and navigation bar icons follow the app theme, not the system one. */
+    @Composable
+    private fun EdgeToEdgeBars(dark: Boolean) {
+        DisposableEffect(dark) {
+            val style =
+                if (dark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            onDispose {}
+        }
+    }
+
     /** A launcher shortcut or the widget asked to start logging right away. */
     private fun quickLog(intent: Intent) {
         val request = QuickLogLaunch.parse(intent) ?: return
         QuickLogLaunch.reportUsed(this, request)
+        tab = KatekiTab.DIARY
         viewModel.onQuickLog(request)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(TAB_KEY, tab.name)
+    }
+
+    private companion object {
+        const val TAB_KEY = "tab"
     }
 
     /**

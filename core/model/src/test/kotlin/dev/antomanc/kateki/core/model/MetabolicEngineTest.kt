@@ -10,12 +10,12 @@ class MetabolicEngineTest {
 
     private fun settings(
         kcal: Int = 2300,
-        adaptive: AdaptiveSettings = AdaptiveSettings(enabled = true, goalMode = GoalMode.CUT, weeklyRateKg = -0.4),
+        goal: WeightGoal = WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.4),
     ) = UserSettings(
         theme = ThemePreference.WASHI,
         diet = DietPreferences(DietaryProfile.OMNIVORE),
         targets = Targets(kcal = kcal, protein = 150, carbs = 250, fat = 75),
-        adaptive = adaptive,
+        goal = goal,
     )
 
     @Test
@@ -68,7 +68,7 @@ class MetabolicEngineTest {
             (0..21 step 3).map { day ->
                 WeightEntry(start.plusDays(day.toLong()), weightKg = 70.0)
             }
-        // Two days have incomplete logs (300 kcal < 40% of 2200) and should be excluded.
+        // Two days have incomplete logs (300 kcal < 40% of 2200) and should be excluded, and so is today (day 21).
         val intakes =
             (0..21).associate { day ->
                 val kcal = if (day == 5 || day == 12) 300 else 2200
@@ -77,7 +77,7 @@ class MetabolicEngineTest {
 
         val snapshot = MetabolicEngine.analyze(today, weights, intakes, settings(kcal = 2200))
 
-        assertThat(snapshot.validIntakeDays).isEqualTo(20)
+        assertThat(snapshot.validIntakeDays).isEqualTo(19)
         assertThat(snapshot.confidence).isEqualTo(TdeeConfidence.CONFIDENT)
         assertThat(snapshot.estimatedTdee).isEqualTo(2200)
     }
@@ -96,7 +96,7 @@ class MetabolicEngineTest {
                 today,
                 weights,
                 intakes,
-                settings(kcal = 2100, adaptive = AdaptiveSettings(enabled = true, goalMode = GoalMode.CUT, weeklyRateKg = -0.4)),
+                settings(kcal = 2100, goal = WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.4)),
             )
 
         assertThat(snapshot.estimatedTdee).isEqualTo(2100)
@@ -108,7 +108,7 @@ class MetabolicEngineTest {
     }
 
     @Test
-    fun `disabled adaptive mode suppresses target proposals while still computing EWMA`() {
+    fun `no goal set suppresses target proposals while still computing EWMA and TDEE`() {
         val start = today.minusDays(14)
         val weights = (0..14).map { WeightEntry(start.plusDays(it.toLong()), weightKg = 72.0) }
         val intakes =
@@ -121,11 +121,28 @@ class MetabolicEngineTest {
                 today,
                 weights,
                 intakes,
-                settings(kcal = 2300, adaptive = AdaptiveSettings(enabled = false)),
+                settings(kcal = 2300, goal = WeightGoal()),
             )
 
         assertThat(snapshot.latestEwmaKg).isWithin(1e-6).of(72.0)
         assertThat(snapshot.estimatedTdee).isEqualTo(2000)
         assertThat(snapshot.proposal).isNull()
+    }
+
+    @Test
+    fun `today's unfinished intake counts in neither the TDEE nor the weekly average`() {
+        val start = today.minusDays(14)
+        val weights = (0..14).map { WeightEntry(start.plusDays(it.toLong()), weightKg = 72.0) }
+        val finished =
+            (0..13).associate {
+                start.plusDays(it.toLong()) to RoundedNutrients(kcal = 2000, protein = 130, carbs = 210, fat = 70)
+            }
+        val halfDay = RoundedNutrients(kcal = 1100, protein = 60, carbs = 120, fat = 40)
+
+        val snapshot = MetabolicEngine.analyze(today, weights, finished + (today to halfDay), settings(kcal = 2300))
+
+        assertThat(snapshot.estimatedTdee).isEqualTo(2000)
+        assertThat(snapshot.weeklySummary.avgKcal).isEqualTo(2000)
+        assertThat(snapshot.weeklySummary.dailyBars.map { it.date }).doesNotContain(today)
     }
 }

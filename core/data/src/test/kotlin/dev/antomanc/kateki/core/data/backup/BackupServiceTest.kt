@@ -9,7 +9,6 @@ import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
 import dev.antomanc.kateki.core.data.RoomWeightRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
-import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
@@ -27,6 +26,7 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -69,7 +69,7 @@ class BackupServiceTest {
             ai = AiConfig(AiProvider.ANTHROPIC, "claude-opus-5-5"),
             healthConnect = true,
             trainingTargets = TrainingTargets(enabled = true, training = Targets(2650, 145, 340, 72), trainingDays = setOf(2, 4, 6)),
-            adaptive = AdaptiveSettings(enabled = true, goalMode = GoalMode.CUT, weeklyRateKg = -0.5, proteinPerKg = 2.0),
+            goal = WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.5, proteinPerKg = 2.0),
         )
     private val settings = InMemorySettingsRepository(mine)
 

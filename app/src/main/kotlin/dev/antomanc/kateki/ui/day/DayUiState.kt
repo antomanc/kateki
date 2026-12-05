@@ -2,18 +2,17 @@ package dev.antomanc.kateki.ui.day
 
 import androidx.compose.runtime.Immutable
 import dev.antomanc.kateki.core.ai.EstimationException
-import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.platform.DictationProblem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -27,11 +26,7 @@ sealed interface DaySheet {
         val mealId: Long,
     ) : DaySheet
 
-    data object Settings : DaySheet
-
     data object Camera : DaySheet
-
-    data object Trend : DaySheet
 }
 
 /** Confirmations, resolved to localized text by the UI. */
@@ -133,7 +128,6 @@ data class DayUiState(
     val meals: ImmutableList<Meal>,
     val summary: DaySummary,
     val dayKind: DayKind? = null,
-    val metabolic: MetabolicSnapshot? = null,
     val presets: ImmutableList<Preset>,
     val settings: UserSettings,
     val hasPreviousDayMeals: Boolean = false,
@@ -194,10 +188,13 @@ interface SettingsActions {
 
     fun onTrainingTargetsChange(trainingTargets: TrainingTargets)
 
-    fun onAdaptiveSettingsChange(adaptive: AdaptiveSettings)
+    fun onWeightGoalChange(goal: WeightGoal)
 
-    /** Turns the Health Connect mirror on (permission already granted) or off. */
+    /** Turns the Health Connect meal mirror on (permission already granted) or off. */
     fun onHealthConnectChange(enabled: Boolean)
+
+    /** Turns weight sync with Health Connect (read and write) on (permissions granted) or off. */
+    fun onHealthWeightChange(enabled: Boolean)
 }
 
 /** What the meal sheet does with the open meal as a whole. */
@@ -259,28 +256,17 @@ interface DayNavigationActions {
 }
 
 /** First-launch setup dismissal. */
-interface OnboardingActions {
+fun interface OnboardingActions {
     fun onCompleteOnboarding(openSettings: Boolean)
-}
-
-/** Weight trend and Adaptive TDEE check-in actions. */
-interface TrendActions {
-    fun onOpenTrend()
-
-    fun onLogWeight(weightKg: Double)
-
-    fun onApplyTargetProposal()
 }
 
 /** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
 interface DayActions :
-    SettingsActions,
     MealActions,
     IngredientActions,
     PresetActions,
     DayNavigationActions,
-    OnboardingActions,
-    TrendActions {
+    OnboardingActions {
     fun onDraftChange(text: String)
 
     fun onSubmit()
@@ -317,10 +303,8 @@ interface DayActions :
     /** Deletes a whole meal, undoable from the toast. */
     fun onDeleteMeal(mealId: Long)
 
-    /** The toast's button: undo, or open settings to fix the provider. */
+    /** The toast's button: undo, or (with the screen opening the settings tab) dismiss. */
     fun onToastAction()
-
-    fun onOpenSettings()
 
     fun onToastTimeout(toastId: Long)
 

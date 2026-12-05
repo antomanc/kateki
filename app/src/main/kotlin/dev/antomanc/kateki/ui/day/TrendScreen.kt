@@ -8,17 +8,21 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
@@ -28,30 +32,73 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.TargetProposal
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
+import dev.antomanc.kateki.ui.components.InkToast
+import dev.antomanc.kateki.ui.components.InkToastContent
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
 
 private val TrendGutter = 22.dp
 private const val DEFAULT_WEIGHT_KG = 70.0
 private const val BAR_MAX_HEIGHT_DP = 36
+private const val TOAST_MS = 2_400L
+private val MaxContentWidth = 640.dp
 
 /**
- * Editorial "Andamento" sheet (Issue #1): morning weigh-in ruler (`0.1 kg`), EWMA weight chart,
- * Adaptive TDEE expenditure + 1-tap weekly check-in, and 7-day rolling intake summary.
+ * The Andamento tab: morning weigh-in ruler (`0.1 kg`), the EWMA weight chart, the estimated
+ * TDEE with the weekly proposal when a goal is set, and the last seven finished days.
  */
 @Composable
-fun TrendSheetContent(
+fun TrendScreen(
+    state: TrendUiState,
+    actions: TrendActions,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    LifecycleResumeEffect(Unit) {
+        actions.onShown()
+        onPauseOrDispose {}
+    }
+    state.toast?.let { toast ->
+        LaunchedEffect(toast.id) {
+            delay(TOAST_MS)
+            actions.onToastTimeout(toast.id)
+        }
+    }
+    Box(modifier.fillMaxSize().background(colors.canvas)) {
+        state.snapshot?.let { snapshot ->
+            TrendContent(
+                snapshot = snapshot,
+                targetKcal = state.targets.kcal,
+                onLogWeight = actions::onLogWeight,
+                onApplyProposal = actions::onApplyTargetProposal,
+                modifier = Modifier.align(Alignment.TopCenter).widthIn(max = MaxContentWidth),
+            )
+        }
+        InkToast(
+            content = state.toast?.let { InkToastContent(key = it.id, message = it.message.text(), actionLabel = null) },
+            onAction = {},
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun TrendContent(
     snapshot: MetabolicSnapshot,
     targetKcal: Int,
     onLogWeight: (Double) -> Unit,
@@ -64,16 +111,18 @@ fun TrendSheetContent(
 
     Column(
         modifier
+            .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = TrendGutter)
-            .padding(bottom = 24.dp),
+            .padding(top = 10.dp, bottom = 24.dp),
     ) {
         Text(
             stringResource(R.string.trend_title),
             style = type.titleItalic,
             color = colors.ink,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.semantics { heading() },
         )
 
         WeightHeaderAndRuler(
@@ -83,38 +132,28 @@ fun TrendSheetContent(
             onSave = { onLogWeight(draftKg) },
         )
 
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
-                .height(1.dp)
-                .background(colors.hairline),
-        )
-
+        Hairline()
         Text(stringResource(R.string.trend_weight_section), style = type.sectionItalic, color = colors.ink)
         Spacer(Modifier.height(6.dp))
         TrendChart(snapshot.trendPoints.toImmutableList())
 
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
-                .height(1.dp)
-                .background(colors.hairline),
-        )
-
+        Hairline()
         TdeeBlock(snapshot, onApplyProposal)
 
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
-                .height(1.dp)
-                .background(colors.hairline),
-        )
-
+        Hairline()
         WeeklySummaryBlock(snapshot.weeklySummary, targetKcal)
     }
+}
+
+@Composable
+private fun Hairline() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp)
+            .height(1.dp)
+            .background(KatekiTheme.colors.hairline),
+    )
 }
 
 @Composable

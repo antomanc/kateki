@@ -70,6 +70,8 @@ object InkIcons {
         )
     val Edit = icon("edit", "M16.5 4.5l3 3L8 19H5v-3L16.5 4.5z")
     val Trend = icon("trend", "M3.5 17.5L9 12l4 3.5 7.5-9", "M16.5 6.5h4v4")
+    val Diary =
+        icon("diary", "M6 3.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z", "M9.5 3.5v17", "M12.5 8.5h3.5", "M12.5 12h3.5")
 }
 
 /** The star, filled: "saved as preset". */

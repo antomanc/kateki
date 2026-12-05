@@ -168,6 +168,10 @@ class InMemoryWeightRepository(
         state.update { all -> all + (date to WeightEntry(date, weightKg, timestampMs = System.currentTimeMillis())) }
     }
 
+    override suspend fun put(entry: WeightEntry) {
+        state.update { all -> all + (entry.date to entry) }
+    }
+
     override suspend fun delete(date: LocalDate) {
         state.update { all -> all - date }
     }

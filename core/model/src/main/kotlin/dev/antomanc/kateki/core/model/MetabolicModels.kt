@@ -9,17 +9,16 @@ data class WeightEntry(
     val timestampMs: Long = 0L,
 )
 
-/** High-level goal for the opt-in Adaptive TDEE weekly check-in. */
+/** Which way the weight should go; the weekly check-in proposes targets for it. */
 enum class GoalMode { CUT, MAINTAIN, BULK }
 
 /**
- * Opt-in Adaptive TDEE and trend preferences (Issue #1).
- * [weeklyRateKg] is signed: negative for cut (e.g. `-0.4`), `0.0` for maintain, positive for bulk.
+ * The weight goal behind the weekly check-in. With no [mode] the trend and TDEE still show,
+ * but no target change is ever proposed. [weeklyRateKg] is signed: negative for a cut
+ * (e.g. `-0.4`), `0.0` to maintain, positive for a bulk.
  */
-data class AdaptiveSettings(
-    val enabled: Boolean = false,
-    val showTrendOnDay: Boolean = true,
-    val goalMode: GoalMode = GoalMode.MAINTAIN,
+data class WeightGoal(
+    val mode: GoalMode? = null,
     val weeklyRateKg: Double = 0.0,
     val proteinPerKg: Double = DEFAULT_PROTEIN_PER_KG,
 ) {

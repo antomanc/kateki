@@ -30,6 +30,9 @@ import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.app.KatekiApp
+import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.app.SettingsTab
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsState
 import dev.antomanc.kateki.ui.day.BackupSection
@@ -38,6 +41,7 @@ import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
 import dev.antomanc.kateki.ui.day.SettingsSlots
+import dev.antomanc.kateki.ui.day.TrendUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.widget.TodayWidgetContent
@@ -101,13 +105,21 @@ class ReadmeScreenshotTest {
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
                 KatekiTheme(dark = dark) {
-                    DayScreen(
-                        state,
-                        NoActions,
-                        settingsSlots =
-                            SettingsSlots(
-                                ai = { AiSection(AiSettingsState(), NoAiActions) },
-                                backup = { BackupSection(BackupState.Idle, NoBackupActions) },
+                    KatekiApp(
+                        tab = KatekiTab.DIARY,
+                        onTabSelect = {},
+                        day = state,
+                        dayActions = NoActions,
+                        trend = TrendUiState(),
+                        trendActions = NoTrendActions,
+                        settings =
+                            SettingsTab(
+                                state.settings,
+                                NoSettingsActions,
+                                SettingsSlots(
+                                    ai = { AiSection(AiSettingsState(), NoAiActions) },
+                                    backup = { BackupSection(BackupState.Idle, NoBackupActions) },
+                                ),
                             ),
                         camera = {},
                     )

@@ -8,25 +8,14 @@ import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
-import dev.antomanc.kateki.core.data.InMemoryWeightRepository
-import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.FoodCandidate
-import dev.antomanc.kateki.core.model.FoodSearch
-import dev.antomanc.kateki.core.model.GoalMode
-import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
-import dev.antomanc.kateki.core.model.Nutrients
-import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
@@ -49,7 +38,6 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,13 +49,12 @@ class DayTargetsViewModelTest {
     private val ids = SequentialIds(start = 1_000)
     private val diary = InMemoryDiaryRepository()
     private val dailyTargets = InMemoryDailyTargetRepository()
-    private val weights = InMemoryWeightRepository()
+    private val settingsRepo = InMemorySettingsRepository(settings)
     private lateinit var viewModel: DayViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        val settingsRepo = InMemorySettingsRepository(settings)
         val engine = FakeMealEstimationEngine(Language.IT, ids)
         viewModel =
             DayViewModel(
@@ -78,7 +65,6 @@ class DayTargetsViewModelTest {
                         settings = settingsRepo,
                         foodMemory = InMemoryFoodMemoryRepository(),
                         dailyTargets = dailyTargets,
-                        weights = weights,
                     ),
                 services =
                     DayServices(
@@ -118,7 +104,11 @@ class DayTargetsViewModelTest {
 
             // 2026-12-04 is a Friday (ISO day 5) -> scheduled TRAINING day by default (1, 3, 5).
             val training = Targets(2700, 150, 350, 75)
-            viewModel.onTrainingTargetsChange(TrainingTargets(enabled = true, training = training, trainingDays = setOf(1, 3, 5)))
+            settingsRepo.update {
+                it.copy(
+                    trainingTargets = TrainingTargets(enabled = true, training = training, trainingDays = setOf(1, 3, 5)),
+                )
+            }
             advanceUntilIdle()
 
             assertThat(state.dayKind).isEqualTo(DayKind.TRAINING)
@@ -135,41 +125,5 @@ class DayTargetsViewModelTest {
             advanceUntilIdle()
             assertThat(state.dayKind).isEqualTo(DayKind.TRAINING)
             assertThat(state.summary.targets).isEqualTo(training)
-        }
-
-    @Test
-    fun `logging weight updates EWMA snapshot and applying adaptive proposal updates daily targets`() =
-        runTest(dispatcher) {
-            subscribe()
-            advanceUntilIdle()
-
-            // Seed 14 days of steady 2200 kcal intake with flat weight (75.0 kg -> TDEE ~ 2200 kcal).
-            for (d in 14 downTo 1) {
-                val date = today.minusDays(d.toLong())
-                val item =
-                    MealItem(
-                        ids.next(),
-                        "base",
-                        "Meal",
-                        100.0,
-                        Nutrients(2200.0, 140.0, 260.0, 65.0),
-                        WeightState.COOKED,
-                        NutritionSource.CREA,
-                    )
-                diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", listOf(item), MealStatus.READY))
-                weights.log(date, 75.0)
-            }
-            viewModel.onAdaptiveSettingsChange(AdaptiveSettings(enabled = true, goalMode = GoalMode.CUT, weeklyRateKg = -0.4))
-            viewModel.onLogWeight(75.0)
-            advanceUntilIdle()
-
-            assertThat(state.metabolic?.latestEwmaKg).isWithin(0.05).of(75.0)
-            val proposal = state.metabolic?.proposal
-            assertThat(proposal).isNotNull()
-            assertThat(proposal!!.targets.kcal).isLessThan(Targets.DEFAULT.kcal)
-
-            viewModel.onApplyTargetProposal()
-            advanceUntilIdle()
-            assertThat(state.settings.targets).isEqualTo(proposal.targets)
         }
 }

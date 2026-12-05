@@ -4,7 +4,6 @@
     <string name="day_yesterday">Ieri</string>
     <string name="day_previous">Giorno precedente</string>
     <string name="day_next">Giorno successivo</string>
-    <string name="settings_open">Impostazioni</string>
     <string name="kcal_left">kcal rimaste</string>
     <string name="kcal_over">kcal oltre</string>
     <string name="kcal_unit">kcal</string>
@@ -74,7 +73,7 @@
     <string name="macro_carbs_name">Carboidrati</string>
     <string name="macro_fat_name">Grassi</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Scrive ogni pasto registrato in Health Connect come dato nutrizionale. Kateki non legge mai i tuoi dati di salute.</string>
+    <string name="settings_health_body">Scrive ogni pasto registrato in Health Connect come dato nutrizionale e sincronizza il peso in entrambe le direzioni. Kateki non legge nient’altro.</string>
     <plurals name="meal_count">
         <item quantity="one">· %d pasto</item>
         <item quantity="other">· %d pasti</item>
@@ -239,8 +238,6 @@
     <string name="weekday_sun">D</string>
 
     <!-- Fase 4: EWMA weight trend, Adaptive TDEE and weekly overview. -->
-    <string name="hero_trend">Andamento</string>
-    <string name="hero_trend_cd">Apri andamento peso ed energia</string>
     <string name="toast_weight_logged">Peso registrato: %1$s kg</string>
     <string name="toast_adaptive_applied">Obiettivo aggiornato: %1$s kcal</string>
     <string name="trend_title">Andamento</string>
@@ -263,18 +260,17 @@
     <string name="trend_proposal_apply">Applica obiettivo</string>
     <string name="trend_weekly_section">Ultimi 7 giorni</string>
     <string name="trend_weekly_empty">Nessun pasto registrato negli ultimi 7 giorni.</string>
-    <string name="settings_adaptive">Peso e TDEE Adattivo</string>
-    <string name="settings_adaptive_body">Filtra il rumore della bilancia con una media EWMA e calibra il tuo dispendio reale in locale.</string>
-    <string name="settings_adaptive_day_shortcut">Scorciatoia andamento nel giorno</string>
-    <string name="settings_adaptive_hidden">Nascosta</string>
-    <string name="settings_adaptive_visible">Visibile</string>
-    <string name="settings_adaptive_checkin">Proposte settimanali obiettivo</string>
-    <string name="settings_adaptive_manual">Manuale</string>
-    <string name="settings_adaptive_auto">Adattivo</string>
-    <string name="settings_adaptive_goal">Obiettivo</string>
     <string name="goal_cut">Definizione</string>
     <string name="goal_maintain">Mantenimento</string>
     <string name="goal_bulk">Massa</string>
-    <string name="settings_adaptive_rate">Ritmo settimanale</string>
-    <string name="settings_adaptive_protein">Proteine per kg</string>
+    <string name="settings_goal">Obiettivo di peso</string>
+    <string name="settings_goal_body">Se lo imposti, Andamento propone ogni settimana nuovi obiettivi dal tuo dispendio reale. Li applichi tu con un tocco.</string>
+    <string name="settings_goal_rate">Ritmo settimanale</string>
+    <string name="settings_goal_protein">Proteine per kg</string>
+    <string name="goal_none">Nessuno</string>
+    <string name="health_meals">Pasti (scritti)</string>
+    <string name="health_weight">Peso (letto e scritto)</string>
+    <string name="tab_diary">Diario</string>
+    <string name="tab_trend">Andamento</string>
+    <string name="tab_settings">Impostazioni</string>
 </resources>

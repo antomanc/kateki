@@ -326,7 +326,7 @@ class DayViewModelTest {
         runTest(dispatcher) {
             subscribe()
             viewModel.onPreviousDay()
-            viewModel.onOpenSettings()
+            viewModel.onOpenCamera()
             viewModel.onQuickLog(QuickLog.CAMERA)
             advanceUntilIdle()
 
@@ -400,15 +400,6 @@ class DayViewModelTest {
             viewModel.onToastTimeout(toast.id)
             advanceUntilIdle()
             assertThat(state.toast).isNull()
-        }
-
-    @Test
-    fun `diet notes stay on one line`() =
-        runTest(dispatcher) {
-            subscribe()
-            viewModel.onDietNotesChange("no glutine\npoco sale")
-            advanceUntilIdle()
-            assertThat(state.settings.diet.notes).isEqualTo("no glutine poco sale")
         }
 
     @Test
@@ -627,7 +618,7 @@ class DayViewModelTest {
 
             viewModel.onToastAction()
             advanceUntilIdle()
-            assertThat(state.sheet).isEqualTo(DaySheet.Settings)
+            assertThat(state.sheet).isNull()
             assertThat(state.toast).isNull()
             assertThat(state.meals.single().id).isEqualTo(mealId)
         }

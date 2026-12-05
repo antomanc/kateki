@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +54,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
+import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.Targets
@@ -62,9 +67,12 @@ import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableSet
 
 private val Gutter = 22.dp
+private val MaxContentWidth = 640.dp
 
 /** Settings sections that own their state: the AI provider first, backup last. */
 @Immutable
@@ -73,8 +81,9 @@ class SettingsSlots(
     val backup: @Composable () -> Unit,
 )
 
+/** The settings tab, one scrolling column (centred and capped in width on the inner display). */
 @Composable
-fun SettingsSheetContent(
+fun SettingsScreen(
     settings: UserSettings,
     actions: SettingsActions,
     slots: SettingsSlots,
@@ -85,15 +94,40 @@ fun SettingsSheetContent(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    Column(
-        modifier
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(horizontal = Gutter)
-            .padding(bottom = 20.dp),
-    ) {
-        Text(stringResource(R.string.settings_title), style = type.title, color = colors.ink, modifier = Modifier.padding(top = 6.dp))
+    Box(modifier.fillMaxSize().background(colors.canvas), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier
+                .widthIn(max = MaxContentWidth)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = Gutter)
+                .padding(top = 10.dp, bottom = 20.dp),
+        ) {
+            Text(
+                stringResource(R.string.settings_title),
+                style = type.titleItalic,
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() },
+            )
+            SettingsSections(settings, actions, slots, presets, onRenamePreset, onDeletePreset)
+        }
+    }
+}
 
+@Composable
+private fun SettingsSections(
+    settings: UserSettings,
+    actions: SettingsActions,
+    slots: SettingsSlots,
+    presets: ImmutableList<Preset>,
+    onRenamePreset: (Long, String) -> Unit,
+    onDeletePreset: (Long) -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Column {
         // First: nothing is estimated until a provider is set, and the error toast lands here.
         slots.ai()
 
@@ -134,9 +168,9 @@ fun SettingsSheetContent(
         SectionTitle(stringResource(R.string.settings_targets))
         TargetFields(settings.targets, actions::onTargetsChange)
         TrainingTargetsSection(settings.trainingTargets, actions::onTrainingTargetsChange)
-        AdaptiveSection(settings.adaptive, actions::onAdaptiveSettingsChange)
+        GoalSection(settings.goal, actions::onWeightGoalChange)
 
-        HealthSection(settings.healthConnect, actions::onHealthConnectChange)
+        HealthSection(settings, actions)
 
         if (presets.isNotEmpty()) {
             UsualsManagementSection(presets, onRenamePreset, onDeletePreset)
@@ -382,44 +416,32 @@ private val DigitsOnly =
     }
 
 /**
- * Write-only mirror of logged meals. Turning it on checks that Health Connect is there and asks
- * for the one write permission; a refusal leaves it off and says why.
+ * Health Connect, two switches: meals mirrored out (write-only), and body weight synced both ways.
+ * Turning one on checks that Health Connect is there and asks for its permissions; a refusal
+ * leaves it off and says why.
  */
 @Composable
 private fun HealthSection(
-    enabled: Boolean,
-    onChange: (Boolean) -> Unit,
+    settings: UserSettings,
+    actions: SettingsActions,
 ) {
-    val context = LocalContext.current
     var problem by remember { mutableStateOf<Int?>(null) }
-    val request =
-        rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
-            if (granted.containsAll(HealthConnectSink.PERMISSIONS)) {
-                problem = null
-                onChange(true)
-            } else {
-                problem = R.string.health_denied
-            }
-        }
     Column {
         SectionTitle(stringResource(R.string.settings_health))
         Text(stringResource(R.string.settings_health_body), style = KatekiTheme.type.small, color = KatekiTheme.colors.inkSecondary)
-        SegmentedSwitch(
-            segments = persistentListOf(Segment(stringResource(R.string.health_off)), Segment(stringResource(R.string.health_on))),
-            selectedIndex = if (enabled) 1 else 0,
-            onSelect = { index ->
-                when {
-                    index == 0 -> onChange(false)
-
-                    HealthConnectClient.getSdkStatus(
-                        context,
-                    ) == HealthConnectClient.SDK_AVAILABLE -> request.launch(HealthConnectSink.PERMISSIONS)
-
-                    else -> problem = R.string.health_unavailable
-                }
-            },
-            showCheck = false,
-            modifier = Modifier.padding(top = 12.dp),
+        HealthSwitch(
+            label = stringResource(R.string.health_meals),
+            enabled = settings.healthConnect,
+            permissions = HealthConnectSink.PERMISSIONS.toImmutableSet(),
+            onChange = actions::onHealthConnectChange,
+            onProblem = { problem = it },
+        )
+        HealthSwitch(
+            label = stringResource(R.string.health_weight),
+            enabled = settings.healthWeight,
+            permissions = HealthConnectWeights.PERMISSIONS.toImmutableSet(),
+            onChange = actions::onHealthWeightChange,
+            onProblem = { problem = it },
         )
         problem?.let {
             Text(
@@ -430,4 +452,42 @@ private fun HealthSection(
             )
         }
     }
+}
+
+@Composable
+private fun HealthSwitch(
+    label: String,
+    enabled: Boolean,
+    permissions: ImmutableSet<String>,
+    onChange: (Boolean) -> Unit,
+    onProblem: (Int?) -> Unit,
+) {
+    val context = LocalContext.current
+    val request =
+        rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+            if (granted.containsAll(permissions)) {
+                onProblem(null)
+                onChange(true)
+            } else {
+                onProblem(R.string.health_denied)
+            }
+        }
+    Text(
+        label,
+        style = KatekiTheme.type.label,
+        color = KatekiTheme.colors.inkSecondary,
+        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+    )
+    SegmentedSwitch(
+        segments = persistentListOf(Segment(stringResource(R.string.health_off)), Segment(stringResource(R.string.health_on))),
+        selectedIndex = if (enabled) 1 else 0,
+        onSelect = { index ->
+            when {
+                index == 0 -> onChange(false)
+                HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE -> request.launch(permissions)
+                else -> onProblem(R.string.health_unavailable)
+            }
+        },
+        showCheck = false,
+    )
 }

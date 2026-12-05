@@ -252,14 +252,14 @@ class DayEditingViewModelTest {
         }
 
     @Test
-    fun `completing onboarding persists flag and optionally opens settings`() =
+    fun `completing onboarding persists the flag`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.onCompleteOnboarding(openSettings = true)
             advanceUntilIdle()
 
             assertThat(state.settings.onboardingDone).isTrue()
-            assertThat(state.sheet).isEqualTo(DaySheet.Settings)
+            assertThat(state.sheet).isNull()
         }
 
     @Test

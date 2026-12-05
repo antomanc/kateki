@@ -15,8 +15,11 @@ import kotlin.math.roundToInt
  *   filtering water/glycogen fluctuations while staying responsive when weigh-ins are missed.
  * - **Adaptive TDEE:** energy-balance solver over a 14–28 day window using `7700 kcal/kg`, automatically excluding
  *   clearly incomplete intake days (`< 40%` of target or `< 500 kcal`).
- * - **Weekly Check-in:** computes a conservative target proposal (max ±250 kcal step) only when `adaptive.enabled`
- *   is true and the change is meaningful (`>= 30 kcal`).
+ * - **Weekly Check-in:** computes a conservative target proposal (max ±250 kcal step) only when a goal
+ *   mode is set and the change is meaningful (`>= 30 kcal`).
+ *
+ * Intake counts only finished days: today is still being logged, so it would drag the average down.
+ * Today's weigh-in does count.
  */
 object MetabolicEngine {
     private const val EWMA_HALF_LIFE_DAYS = 6.0
@@ -100,18 +103,19 @@ object MetabolicEngine {
         val windowTrend = trend.filter { !it.date.isBefore(windowStart) && !it.date.isAfter(today) }
         val minValidKcal = max(INCOMPLETE_DAY_FLOOR_KCAL, (settings.targets.kcal * INCOMPLETE_DAY_RATIO).roundToInt())
 
+        val lastFullDay = today.minusDays(1)
         val validIntakes =
             intakes
                 .filter { (date, nutrients) ->
-                    !date.isBefore(windowStart) && !date.isAfter(today) && nutrients.kcal >= minValidKcal
+                    !date.isBefore(windowStart) && !date.isAfter(lastFullDay) && nutrients.kcal >= minValidKcal
                 }
-        val weekly = computeWeeklySummary(today, intakes, settings.targets.kcal, minValidKcal)
+        val weekly = computeWeeklySummary(lastFullDay, intakes, settings.targets.kcal, minValidKcal)
         val latest = trend.lastOrNull()
         val weeklyDelta = computeWeeklyWeightDelta(trend)
         val (tdee, confidence) = estimateTdee(today, windowTrend, validIntakes, settings.targets.kcal)
         val proposal =
-            if (settings.adaptive.enabled && tdee != null && latest != null) {
-                proposeTargets(tdee, latest.ewmaKg, settings.targets, settings.adaptive)
+            if (settings.goal.mode != null && tdee != null && latest != null) {
+                proposeTargets(tdee, latest.ewmaKg, settings.targets, settings.goal)
             } else {
                 null
             }
@@ -235,14 +239,14 @@ object MetabolicEngine {
     }
 
     private fun computeWeeklySummary(
-        today: LocalDate,
+        lastDay: LocalDate,
         intakes: Map<LocalDate, RoundedNutrients>,
         targetKcal: Int,
         minValidKcal: Int,
     ): WeeklyIntakeSummary {
         val bars =
             (WEEK_DAYS - 1 downTo 0).map { offset ->
-                val day = today.minusDays(offset.toLong())
+                val day = lastDay.minusDays(offset.toLong())
                 DayIntake(day, intakes[day] ?: RoundedNutrients.ZERO)
             }
         val valid = bars.filter { it.nutrients.kcal >= minValidKcal }
@@ -266,13 +270,14 @@ object MetabolicEngine {
         estimatedTdee: Int,
         latestEwmaKg: Double,
         current: Targets,
-        adaptive: AdaptiveSettings,
+        goal: WeightGoal,
     ): TargetProposal? {
         val signedRate =
-            when (adaptive.goalMode) {
-                GoalMode.CUT -> -abs(adaptive.weeklyRateKg.takeIf { it != 0.0 } ?: AdaptiveSettings.DEFAULT_CUT_RATE_KG)
+            when (goal.mode) {
+                null -> return null
+                GoalMode.CUT -> -abs(goal.weeklyRateKg.takeIf { it != 0.0 } ?: WeightGoal.DEFAULT_CUT_RATE_KG)
                 GoalMode.MAINTAIN -> 0.0
-                GoalMode.BULK -> abs(adaptive.weeklyRateKg.takeIf { it != 0.0 } ?: AdaptiveSettings.DEFAULT_BULK_RATE_KG)
+                GoalMode.BULK -> abs(goal.weeklyRateKg.takeIf { it != 0.0 } ?: WeightGoal.DEFAULT_BULK_RATE_KG)
             }
         val dailyAdjustment = (signedRate * KCAL_PER_KG) / WEEK_DAYS.toDouble()
         val rawGoalKcal = (estimatedTdee + dailyAdjustment).roundToInt().coerceIn(MIN_TARGET_KCAL, MAX_TARGET_KCAL)
@@ -285,7 +290,7 @@ object MetabolicEngine {
         val delta = roundedKcal - current.kcal
         if (abs(delta) < MIN_PROPOSAL_DELTA_KCAL) return null
 
-        val protein = (latestEwmaKg * adaptive.proteinPerKg).roundToInt().coerceIn(MIN_PROTEIN_G, MAX_PROTEIN_G)
+        val protein = (latestEwmaKg * goal.proteinPerKg).roundToInt().coerceIn(MIN_PROTEIN_G, MAX_PROTEIN_G)
         val nonProteinKcal = (roundedKcal - protein * KCAL_PER_G_PROTEIN).coerceAtLeast(0.0)
         val currentCarbKcal = current.carbs * KCAL_PER_G_CARB
         val currentFatKcal = current.fat * KCAL_PER_G_FAT

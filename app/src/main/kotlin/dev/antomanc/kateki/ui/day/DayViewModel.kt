@@ -2,23 +2,14 @@ package dev.antomanc.kateki.ui.day
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.antomanc.kateki.core.ai.AtwaterValidator
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
-import dev.antomanc.kateki.core.model.AdaptiveSettings
-import dev.antomanc.kateki.core.model.ClarificationOption
-import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
-import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionCalculator
-import dev.antomanc.kateki.core.model.Portions
-import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.Targets
-import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
@@ -44,45 +35,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
-/** UI-only state the repositories do not own. */
-private data class Transient(
-    val draft: String = "",
-    val draftPhoto: String? = null,
-    val isDictating: Boolean = false,
-    val isLookingUpProduct: Boolean = false,
-    val selectedMealId: Long? = null,
-    val sheet: DaySheet? = null,
-    val expandedItemId: Long? = null,
-    val isRefining: Boolean = false,
-    val toast: Toast? = null,
-    val gramsDraft: GramsDraft? = null,
-    val quickLog: QuickLog? = null,
-)
-
-/** The ruler's value while it moves: shown live, saved once when the ruler settles. */
-private data class GramsDraft(
-    val itemId: Long,
-    val grams: Int,
-)
-
-private fun List<Meal>.withDraft(draft: GramsDraft?): List<Meal> {
-    if (draft == null) return this
-    return map { meal ->
-        if (meal.items.none { it.id == draft.itemId }) {
-            meal
-        } else {
-            meal.copy(items = meal.items.map { if (it.id == draft.itemId) it.copy(grams = draft.grams.toDouble()) else it })
-        }
-    }
-}
-
-private data class DaySnapshot(
-    val day: LocalDate,
-    val meals: List<Meal>,
-    val hasPreviousDayMeals: Boolean,
-    val targetOverride: Targets?,
-)
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayViewModel(
     private val repos: DayRepositories,
@@ -97,18 +49,7 @@ class DayViewModel(
     private val date = MutableStateFlow(today)
     private val transient = MutableStateFlow(Transient())
     private val undoController = DayUndoController(repos.diary, repos.presets, repos.foodMemory)
-    private val settingsController =
-        DaySettingsController(
-            scope = viewModelScope,
-            settings = repos.settings,
-            dailyTargets = repos.dailyTargets,
-            weights = repos.weights,
-            diary = repos.diary,
-            currentDay = { date.value },
-            currentSnapshot = { state.value.metabolic },
-            openTrendSheet = { transient.update { it.copy(sheet = DaySheet.Trend) } },
-            showToast = { toast(it) },
-        )
+    private val edits = DayEdits(repos, ids)
     private var dictationJob: Job? = null
 
     private val daySnapshot =
@@ -120,16 +61,13 @@ class DayViewModel(
             ) { meals, hasPrev, targetOverride -> DaySnapshot(day, meals, hasPrev, targetOverride) }
         }
 
-    private val metabolicSnapshot = settingsController.observeMetabolic(today)
-
     val state: StateFlow<DayUiState> =
         combine(
             daySnapshot,
             repos.presets.presets,
             repos.settings.settings,
-            metabolicSnapshot,
             transient,
-        ) { snapshot, presets, settings, metabolic, ui ->
+        ) { snapshot, presets, settings, ui ->
             val meals = snapshot.meals.withDraft(ui.gramsDraft)
             val (dayTargets, dayKind) = settings.resolveDayTargets(snapshot.day, snapshot.targetOverride)
             DayUiState(
@@ -138,7 +76,6 @@ class DayViewModel(
                 meals = meals.toImmutableList(),
                 summary = NutritionCalculator.summary(meals, dayTargets),
                 dayKind = dayKind,
-                metabolic = metabolic,
                 presets = presets.toImmutableList(),
                 settings = settings,
                 hasPreviousDayMeals = snapshot.hasPreviousDayMeals,
@@ -261,27 +198,13 @@ class DayViewModel(
     }
 
     private suspend fun logProduct(product: BrandedProduct) {
-        val food = product.food
-        val name = food.name(italian = language == Language.IT)
-        val item =
-            MealItem(
-                id = ids.next(),
-                foodKey = food.id,
-                name = name,
-                grams = product.servingGrams ?: DEFAULT_SERVING_GRAMS,
-                per100g = food.per100g,
-                weightState = food.weightState,
-                source = food.source,
-            )
-        val checked = AtwaterValidator.validate(listOf(item)).items.singleOrNull()
-        if (checked == null) {
+        val meal = edits.logProduct(product, date.value, now(), italian = language == Language.IT)
+        if (meal == null) {
             toast(DayMessage.ProductNotFound)
             return
         }
-        val day = date.value
-        val meal = Meal(ids.next(), now(), name, listOf(checked), MealStatus.READY)
-        repos.diary.upsert(day, meal)
-        transient.update { it.copy(sheet = DaySheet.MealDetail(meal.id), selectedMealId = meal.id, expandedItemId = checked.id) }
+        val itemId = meal.items.single().id
+        transient.update { it.copy(sheet = DaySheet.MealDetail(meal.id), selectedMealId = meal.id, expandedItemId = itemId) }
     }
 
     override fun onMealClick(mealId: Long) {
@@ -303,16 +226,8 @@ class DayViewModel(
         optionIndex: Int,
     ) {
         viewModelScope.launch {
-            var chosen: ClarificationOption? = null
-            repos.diary.updateMeal(date.value, mealId) { meal ->
-                val option = meal.clarification?.options?.getOrNull(optionIndex) ?: return@updateMeal meal
-                chosen = option
-                meal.copy(items = option.items, clarification = null)
-            }
-            chosen?.let { option ->
-                toast(DayMessage.ClarificationAnswered(option.label))
-                option.items.forEach { repos.foodMemory.recordPortion(it) }
-            }
+            val option = edits.answerClarification(date.value, mealId, optionIndex) ?: return@launch
+            toast(DayMessage.ClarificationAnswered(option.label))
         }
     }
 
@@ -339,7 +254,7 @@ class DayViewModel(
             }
             val item = openMeal()?.items?.firstOrNull { it.id == itemId } ?: return@launch
             toast(DayMessage.GramsRemembered(item.grams.toInt(), item.name))
-            settingsController.learnItemGestures()
+            learnItemGestures()
             repos.foodMemory.recordPortion(item)
         }
     }
@@ -348,18 +263,10 @@ class DayViewModel(
         val mealId = (transient.value.sheet as? DaySheet.MealDetail)?.mealId ?: return
         val day = date.value
         viewModelScope.launch {
-            var removed: Undoable.ItemRemoval? = null
-            repos.diary.updateMeal(day, mealId) { meal ->
-                val index = meal.items.indexOfFirst { it.id == itemId }
-                if (index < 0) return@updateMeal meal
-                removed = Undoable.ItemRemoval(day, mealId, index, meal.items[index])
-                meal.copy(items = meal.items.filterNot { it.id == itemId })
-            }
-            removed?.let {
-                transient.update { ui -> ui.copy(expandedItemId = ui.expandedItemId.takeUnless { id -> id == itemId }) }
-                toast(DayMessage.ItemRemoved(it.item.name), ToastAction.UNDO, it)
-                settingsController.learnItemGestures()
-            }
+            val removed = edits.removeItem(day, mealId, itemId) ?: return@launch
+            transient.update { ui -> ui.copy(expandedItemId = ui.expandedItemId.takeUnless { id -> id == itemId }) }
+            toast(DayMessage.ItemRemoved(removed.item.name), ToastAction.UNDO, removed)
+            learnItemGestures()
         }
     }
 
@@ -392,8 +299,9 @@ class DayViewModel(
                 viewModelScope.launch { undoController.undo() }
             }
 
+            // The screen switches to the settings tab; here the toast just goes.
             ToastAction.OPEN_SETTINGS -> {
-                transient.update { it.copy(toast = null, sheet = DaySheet.Settings, selectedMealId = null) }
+                transient.update { it.copy(toast = null, selectedMealId = null) }
             }
         }
     }
@@ -401,7 +309,7 @@ class DayViewModel(
     override fun onSaveAsPreset() {
         viewModelScope.launch {
             val meal = openMeal() ?: return@launch
-            repos.presets.add(Preset(ids.next(), meal.title, meal.items.map { it.copy(id = ids.next()) }, meal.photo))
+            edits.saveAsPreset(meal)
             toast(DayMessage.SavedAsPreset)
         }
     }
@@ -410,16 +318,7 @@ class DayViewModel(
         viewModelScope.launch {
             val meal = openMeal() ?: return@launch
             val day = today
-            val copy =
-                meal.copy(
-                    id = ids.next(),
-                    time = now(),
-                    items = meal.items.map { it.copy(id = ids.next()) },
-                    status = MealStatus.READY,
-                    clarification = null,
-                    errorMessage = null,
-                )
-            repos.diary.upsert(day, copy)
+            val copy = edits.repeat(meal, day, now())
             date.value = day
             transient.update { it.copy(sheet = null, selectedMealId = copy.id, expandedItemId = null) }
             toast(DayMessage.Repeated, ToastAction.UNDO, Undoable.Repeat(day, copy.id))
@@ -430,12 +329,9 @@ class DayViewModel(
         viewModelScope.launch {
             val meal = openMeal() ?: return@launch
             val day = date.value
-            val portion = Portions.scale(meal.items, share)
-            val preset = Preset(ids.next(), meal.title, portion.map { it.copy(id = ids.next()) }, meal.photo)
-            repos.diary.updateMeal(day, meal.id) { it.copy(items = portion, clarification = null) }
-            repos.presets.add(preset)
+            val (kept, preset) = edits.split(meal, day, share)
             transient.update { it.copy(expandedItemId = null) }
-            toast(DayMessage.Split(NutritionCalculator.mealTotals(portion).kcal), ToastAction.UNDO, Undoable.Split(day, meal, preset.id))
+            toast(DayMessage.Split(NutritionCalculator.mealTotals(kept.items).kcal), ToastAction.UNDO, Undoable.Split(day, meal, preset.id))
         }
     }
 
@@ -473,22 +369,7 @@ class DayViewModel(
 
     override fun onQuickAdd(presetId: Long) {
         viewModelScope.launch {
-            val preset =
-                repos.presets.presets
-                    .first()
-                    .firstOrNull { it.id == presetId } ?: return@launch
-            val day = date.value
-            val meal =
-                Meal(
-                    id = ids.next(),
-                    time = now(),
-                    title = preset.name,
-                    items = preset.items.map { it.copy(id = ids.next()) },
-                    status = MealStatus.READY,
-                    photo = preset.photo,
-                )
-            repos.diary.upsert(day, meal)
-            repos.presets.recordUse(preset.id)
+            val preset = edits.addPreset(presetId, date.value, now()) ?: return@launch
             transient.update { it.copy(draft = "") }
             toast(DayMessage.PresetAdded(preset.name))
         }
@@ -536,34 +417,13 @@ class DayViewModel(
     override fun onCopyPreviousDay() {
         val targetDay = date.value
         viewModelScope.launch {
-            val sourceMeals =
-                repos.diary
-                    .meals(targetDay.minusDays(1))
-                    .first()
-                    .filter { it.status == MealStatus.READY }
-            if (sourceMeals.isEmpty()) return@launch
-            val createdIds = mutableListOf<Long>()
-            sourceMeals.forEach { meal ->
-                val copyId = ids.next()
-                createdIds += copyId
-                repos.diary.upsert(
-                    targetDay,
-                    meal.copy(
-                        id = copyId,
-                        items = meal.items.map { it.copy(id = ids.next()) },
-                        status = MealStatus.READY,
-                        clarification = null,
-                        errorMessage = null,
-                    ),
-                )
-            }
-            toast(DayMessage.DayCopied, ToastAction.UNDO, Undoable.DayCopy(targetDay, createdIds))
+            val created = edits.copyPreviousDay(targetDay)
+            if (created.isNotEmpty()) toast(DayMessage.DayCopied, ToastAction.UNDO, Undoable.DayCopy(targetDay, created))
         }
     }
 
     override fun onCompleteOnboarding(openSettings: Boolean) {
-        settingsController.completeOnboarding()
-        if (openSettings) transient.update { it.copy(sheet = DaySheet.Settings) }
+        viewModelScope.launch { repos.settings.update { it.copy(onboardingDone = true) } }
     }
 
     override fun onQuickLog(request: QuickLog) {
@@ -575,29 +435,20 @@ class DayViewModel(
 
     override fun onQuickLogHandled() = transient.update { it.copy(quickLog = null) }
 
-    override fun onOpenSettings() = transient.update { it.copy(sheet = DaySheet.Settings) }
+    /** Flips the viewed day between training and rest; back to the schedule clears the override. */
+    override fun onToggleDayKind() {
+        val day = date.value
+        viewModelScope.launch { edits.toggleDayKind(day) }
+    }
 
-    override fun onThemeChange(theme: ThemePreference) = settingsController.onThemeChange(theme)
-
-    override fun onDietProfileChange(profile: DietaryProfile) = settingsController.onDietProfileChange(profile)
-
-    override fun onDietNotesChange(notes: String) = settingsController.onDietNotesChange(notes)
-
-    override fun onTargetsChange(targets: Targets) = settingsController.onTargetsChange(targets)
-
-    override fun onTrainingTargetsChange(trainingTargets: TrainingTargets) = settingsController.onTrainingTargetsChange(trainingTargets)
-
-    override fun onAdaptiveSettingsChange(adaptive: AdaptiveSettings) = settingsController.onAdaptiveSettingsChange(adaptive)
-
-    override fun onHealthConnectChange(enabled: Boolean) = settingsController.onHealthConnectChange(enabled)
-
-    override fun onOpenTrend() = settingsController.onOpenTrend()
-
-    override fun onLogWeight(weightKg: Double) = settingsController.onLogWeight(weightKg)
-
-    override fun onApplyTargetProposal() = settingsController.onApplyTargetProposal()
-
-    override fun onToggleDayKind() = settingsController.toggleDayKind()
+    private suspend fun learnItemGestures() {
+        if (!repos.settings.settings
+                .first()
+                .knowsItemGestures
+        ) {
+            repos.settings.update { it.copy(knowsItemGestures = true) }
+        }
+    }
 
     override fun onToastTimeout(toastId: Long) {
         transient.update { if (it.toast?.id == toastId) it.copy(toast = null) else it }
@@ -610,7 +461,6 @@ class DayViewModel(
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED)
-        const val DEFAULT_SERVING_GRAMS = 100.0
 
         fun joinWords(
             typed: String,

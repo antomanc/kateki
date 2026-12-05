@@ -15,12 +15,14 @@ data class UserSettings(
     val knowsItemGestures: Boolean = false,
     /** Logged meals are written to Health Connect as nutrition records (write-only). */
     val healthConnect: Boolean = false,
+    /** Weight is read from Health Connect, and weigh-ins logged in Kateki are written there. */
+    val healthWeight: Boolean = false,
     /** First-launch setup sheet has been completed or skipped. */
     val onboardingDone: Boolean = true,
     /** Opt-in Training vs Rest day target cycling (Issue #7). */
     val trainingTargets: TrainingTargets = TrainingTargets(),
     /** Opt-in Adaptive TDEE and weight-trend preferences (Issue #1). */
-    val adaptive: AdaptiveSettings = AdaptiveSettings(),
+    val goal: WeightGoal = WeightGoal(),
 ) {
     /**
      * Resolves the effective daily [Targets] and optional [DayKind] badge for [date].

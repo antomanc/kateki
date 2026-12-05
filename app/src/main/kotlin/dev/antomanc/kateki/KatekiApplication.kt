@@ -25,7 +25,9 @@ import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.backup.BackupService
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
+import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
+import dev.antomanc.kateki.core.data.health.SyncedWeightRepository
 import dev.antomanc.kateki.core.data.nutrition.CachedBarcodeLookup
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
 import dev.antomanc.kateki.core.data.photos.PhotoSweeper
@@ -85,10 +87,15 @@ class AppGraph(
             settings = settings,
             scope = appScope,
         )
-    val dailyTargets =
-        RoomDailyTargetRepository(database)
+    val dailyTargets = RoomDailyTargetRepository(database)
     val weights =
-        RoomWeightRepository(database, clock)
+        SyncedWeightRepository(
+            local = RoomWeightRepository(database, clock),
+            health = HealthConnectWeights({ HealthConnectClient.getOrCreate(context) }, clock, context.packageName),
+            settings = settings,
+            scope = appScope,
+            clock = clock,
+        )
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
     private val http = llmHttpClient(OkHttp.create())
 
@@ -151,6 +158,7 @@ class AppGraph(
     fun start() {
         appScope.launch { estimator.recoverInterrupted() }
         appScope.launch { photoSweeper.sweep() }
+        appScope.launch { weights.sync() }
         appScope.launch { widgetStates.drop(1).collectLatest { TodayWidget().updateAll(context) } }
         appScope.launch { publishWidgetPreview(context, versionCode(context)) }
     }

@@ -116,10 +116,14 @@ interface DailyTargetRepository {
 interface WeightRepository {
     val weights: Flow<List<WeightEntry>>
 
+    /** A weigh-in made now, in Kateki. */
     suspend fun log(
         date: LocalDate,
         weightKg: Double,
     )
+
+    /** A weigh-in with its own time, such as one read from Health Connect; it replaces that day's. */
+    suspend fun put(entry: WeightEntry)
 
     suspend fun delete(date: LocalDate)
 }

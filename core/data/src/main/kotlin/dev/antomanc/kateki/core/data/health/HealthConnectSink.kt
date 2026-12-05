@@ -78,7 +78,7 @@ class HealthConnectSink(
         private val DINNER_START = LocalTime.parse("18:30")
         private val DINNER_END = LocalTime.parse("22:30")
 
-        /** The only permission Kateki asks for: it never reads health data. */
+        /** Writing nutrition records; meals are never read back. */
         val PERMISSIONS: Set<String> = setOf(HealthPermission.getWritePermission(NutritionRecord::class))
     }
 }

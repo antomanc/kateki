@@ -36,13 +36,11 @@ internal fun UserSettings.toBackup() =
                     ),
                 trainingDays = trainingTargets.trainingDays.sorted(),
             ),
-        adaptive =
-            AdaptiveBackup(
-                enabled = adaptive.enabled,
-                showTrendOnDay = adaptive.showTrendOnDay,
-                goalMode = adaptive.goalMode,
-                weeklyRateKg = adaptive.weeklyRateKg,
-                proteinPerKg = adaptive.proteinPerKg,
+        goal =
+            GoalBackup(
+                mode = goal.mode,
+                weeklyRateKg = goal.weeklyRateKg,
+                proteinPerKg = goal.proteinPerKg,
             ),
     )
 

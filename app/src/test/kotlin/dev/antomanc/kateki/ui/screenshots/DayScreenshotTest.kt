@@ -12,7 +12,6 @@ import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.DemoDay
 import dev.antomanc.kateki.core.data.backup.BackupSummary
-import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DayKind
@@ -34,8 +33,12 @@ import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
+import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.model.WeightTrendPoint
+import dev.antomanc.kateki.ui.app.KatekiApp
+import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.app.SettingsTab
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsActions
 import dev.antomanc.kateki.ui.day.AiSettingsState
@@ -49,9 +52,12 @@ import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
 import dev.antomanc.kateki.ui.day.KeyCheck
 import dev.antomanc.kateki.ui.day.QuickLog
+import dev.antomanc.kateki.ui.day.SettingsActions
 import dev.antomanc.kateki.ui.day.SettingsSlots
 import dev.antomanc.kateki.ui.day.Toast
 import dev.antomanc.kateki.ui.day.ToastAction
+import dev.antomanc.kateki.ui.day.TrendActions
+import dev.antomanc.kateki.ui.day.TrendUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import kotlinx.collections.immutable.persistentListOf
@@ -102,11 +108,24 @@ class DayScreenshotTest {
         scrollTo: String? = null,
         backup: BackupState = BackupState.Idle,
         click: String? = null,
+        tab: KatekiTab = KatekiTab.DIARY,
+        trend: TrendUiState = TrendUiState(),
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
-                KatekiTheme(dark = dark) { DayScreen(themed, NoActions, settingsSlots = slots(ai, backup), camera = {}) }
+                KatekiTheme(dark = dark) {
+                    KatekiApp(
+                        tab = tab,
+                        onTabSelect = {},
+                        day = themed,
+                        dayActions = NoActions,
+                        trend = trend,
+                        trendActions = NoTrendActions,
+                        settings = SettingsTab(themed.settings, NoSettingsActions, slots(ai, backup)),
+                        camera = {},
+                    )
+                }
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
@@ -218,11 +237,19 @@ class DayScreenshotTest {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsWashi() = capture("settings_360", dark = false, state { copy(sheet = DaySheet.Settings) })
+    fun settingsWashi() = capture("settings_360", dark = false, state(), tab = KatekiTab.SETTINGS)
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsSumi() = capture("settings_360", dark = true, state { copy(sheet = DaySheet.Settings) })
+    fun settingsSumi() = capture("settings_360", dark = true, state(), tab = KatekiTab.SETTINGS)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun settings720Washi() = capture("settings_720", dark = false, state(), tab = KatekiTab.SETTINGS)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun settings720Sumi() = capture("settings_720", dark = true, state(), tab = KatekiTab.SETTINGS)
 
     private val photoDraft = state { copy(draftPhoto = "demo:pesto", draft = "piatto fondo, un filo d'olio") }
 
@@ -247,7 +274,7 @@ class DayScreenshotTest {
     @Test
     @Config(qualifiers = COMPACT)
     fun settingsHealthWashi() =
-        capture("settings_health_360", dark = false, state { copy(sheet = DaySheet.Settings) }, scrollTo = "Spento")
+        capture("settings_health_360", dark = false, state(), tab = KatekiTab.SETTINGS, scrollTo = "Peso (letto e scritto)")
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -263,7 +290,8 @@ class DayScreenshotTest {
         capture(
             "settings_backup_360",
             dark = false,
-            state { copy(sheet = DaySheet.Settings) },
+            state(),
+            tab = KatekiTab.SETTINGS,
             scrollTo = "Backup salvato: 124 pasti.",
             backup = BackupState.Exported(BackupSummary(meals = 124, presets = 6, photos = 31)),
         )
@@ -274,7 +302,8 @@ class DayScreenshotTest {
         capture(
             "settings_backup_360",
             dark = true,
-            state { copy(sheet = DaySheet.Settings) },
+            state(),
+            tab = KatekiTab.SETTINGS,
             scrollTo = "Questo file non è un backup di Kateki, o viene da una versione più recente.",
             backup = BackupState.Failed(restoring = true, notABackup = true),
         )
@@ -291,11 +320,11 @@ class DayScreenshotTest {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsAiWashi() = capture("settings_ai_360", dark = false, state { copy(sheet = DaySheet.Settings) }, ai = claudeReady)
+    fun settingsAiWashi() = capture("settings_ai_360", dark = false, state(), tab = KatekiTab.SETTINGS, ai = claudeReady)
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsAiSumi() = capture("settings_ai_360", dark = true, state { copy(sheet = DaySheet.Settings) }, ai = claudeReady)
+    fun settingsAiSumi() = capture("settings_ai_360", dark = true, state(), tab = KatekiTab.SETTINGS, ai = claudeReady)
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -303,7 +332,8 @@ class DayScreenshotTest {
         capture(
             "settings_ai_custom_360",
             dark = false,
-            state { copy(sheet = DaySheet.Settings) },
+            state(),
+            tab = KatekiTab.SETTINGS,
             ai =
                 AiSettingsState(
                     provider = AiProvider.CUSTOM,
@@ -370,7 +400,8 @@ class DayScreenshotTest {
         capture(
             "settings_training_360",
             dark = false,
-            state { copy(sheet = DaySheet.Settings, settings = trainingSettings) },
+            state { copy(settings = trainingSettings) },
+            tab = KatekiTab.SETTINGS,
             scrollTo = "Obiettivi giorno di allenamento",
         )
 
@@ -380,7 +411,8 @@ class DayScreenshotTest {
         capture(
             "settings_training_360",
             dark = true,
-            state { copy(sheet = DaySheet.Settings, settings = trainingSettings) },
+            state { copy(settings = trainingSettings) },
+            tab = KatekiTab.SETTINGS,
             scrollTo = "Obiettivi giorno di allenamento",
         )
 
@@ -414,13 +446,13 @@ class DayScreenshotTest {
                     adherencePct = 91,
                     dailyBars =
                         listOf(
-                            DayIntake(today.minusDays(6), RoundedNutrients(2120, 150, 240, 60)),
-                            DayIntake(today.minusDays(5), RoundedNutrients(1980, 145, 225, 55)),
-                            DayIntake(today.minusDays(4), RoundedNutrients(2210, 155, 260, 62)),
-                            DayIntake(today.minusDays(3), RoundedNutrients(1940, 142, 218, 54)),
-                            DayIntake(today.minusDays(2), RoundedNutrients(2080, 148, 240, 58)),
-                            DayIntake(today.minusDays(1), RoundedNutrients(2020, 146, 230, 57)),
-                            DayIntake(today, RoundedNutrients(2000, 150, 232, 58)),
+                            DayIntake(today.minusDays(7), RoundedNutrients(2120, 150, 240, 60)),
+                            DayIntake(today.minusDays(6), RoundedNutrients(1980, 145, 225, 55)),
+                            DayIntake(today.minusDays(5), RoundedNutrients(2210, 155, 260, 62)),
+                            DayIntake(today.minusDays(4), RoundedNutrients(1940, 142, 218, 54)),
+                            DayIntake(today.minusDays(3), RoundedNutrients(2080, 148, 240, 58)),
+                            DayIntake(today.minusDays(2), RoundedNutrients(2020, 146, 230, 57)),
+                            DayIntake(today.minusDays(1), RoundedNutrients(2000, 150, 232, 58)),
                         ),
                 ),
             proposal =
@@ -431,26 +463,23 @@ class DayScreenshotTest {
                 ),
         )
 
-    private fun trendState() =
-        state {
-            copy(
-                sheet = DaySheet.Trend,
-                metabolic = demoSnapshot,
-                settings = settings.copy(adaptive = AdaptiveSettings(enabled = true, goalMode = GoalMode.CUT)),
-            )
-        }
+    private val trend = TrendUiState(snapshot = demoSnapshot, targets = settings.targets)
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun trend360Washi() = capture("trend_360", dark = false, trendState())
+    fun trend360Washi() = capture("trend_360", dark = false, state(), tab = KatekiTab.TREND, trend = trend)
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun trend360Sumi() = capture("trend_360", dark = true, trendState())
+    fun trend360Sumi() = capture("trend_360", dark = true, state(), tab = KatekiTab.TREND, trend = trend)
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun trend720Washi() = capture("trend_720", dark = false, trendState())
+    fun trend720Washi() = capture("trend_720", dark = false, state(), tab = KatekiTab.TREND, trend = trend)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun trend720Sumi() = capture("trend_720", dark = true, state(), tab = KatekiTab.TREND, trend = trend)
 }
 
 internal object NoBackupActions : BackupActions {
@@ -553,8 +582,14 @@ internal object NoActions : DayActions {
 
     override fun onCompleteOnboarding(openSettings: Boolean) = Unit
 
-    override fun onOpenSettings() = Unit
+    override fun onToastTimeout(toastId: Long) = Unit
 
+    override fun onQuickLog(request: QuickLog) = Unit
+
+    override fun onQuickLogHandled() = Unit
+}
+
+internal object NoSettingsActions : SettingsActions {
     override fun onThemeChange(theme: ThemePreference) = Unit
 
     override fun onDietProfileChange(profile: DietaryProfile) = Unit
@@ -565,19 +600,19 @@ internal object NoActions : DayActions {
 
     override fun onTrainingTargetsChange(trainingTargets: TrainingTargets) = Unit
 
-    override fun onAdaptiveSettingsChange(adaptive: AdaptiveSettings) = Unit
+    override fun onWeightGoalChange(goal: WeightGoal) = Unit
 
     override fun onHealthConnectChange(enabled: Boolean) = Unit
 
-    override fun onOpenTrend() = Unit
+    override fun onHealthWeightChange(enabled: Boolean) = Unit
+}
+
+internal object NoTrendActions : TrendActions {
+    override fun onShown() = Unit
 
     override fun onLogWeight(weightKg: Double) = Unit
 
     override fun onApplyTargetProposal() = Unit
 
     override fun onToastTimeout(toastId: Long) = Unit
-
-    override fun onQuickLog(request: QuickLog) = Unit
-
-    override fun onQuickLogHandled() = Unit
 }
