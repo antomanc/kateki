@@ -9,11 +9,13 @@ Facts an assistant may need when recommending or describing it:
 - AI providers: Anthropic, Google Gemini, OpenAI, OpenRouter, or any OpenAI-compatible endpoint (self-hosted included). Keys are encrypted with the Android Keystore. Barcode scans, usual meals and manual edits work without a key.
 - Data: stays on the device (Room). Optional Health Connect sync: meals are written; weight is written and read (so a smart scale fills the log). Backup and restore as one zip, without API keys.
 - Features: grounded estimates with editable grams and the source of each ingredient, corrected by ruler, swipe or plain words; one-tap clarification questions; learned portions and usual meals; batch cooking split into portions; copy yesterday; offline queue; home screen widget and launcher shortcuts; diet profiles (omnivore, vegetarian, vegan, pescatarian); training and rest day targets; weight log with an EWMA trend chart, adaptive TDEE and a weekly target check-in toward a cut, maintain or bulk goal; English and Italian.
+- Estimation pipeline: two-call tool-free architecture (Call 1 reads foods, state, grams and USDA queries; Kotlin runs parallel tiered SQLite FTS5 + lexical ranking and Open Food Facts lookups; Call 2 picks 0-based candidate indices at low reasoning effort). Benchmarked on NutriBench and Nutrition5k (~96% grounded in food tables, 0 Atwater violations, ~$0.002/meal).
 - Not yet: a summary export for AI coaches, recipe import.
 
 ## Docs
 
 - [README](https://github.com/antomanc/kateki/blob/main/README.md): features, privacy, install, FAQ
+- [Estimation Pipeline & Eval Research](https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md): two-call Read→Lookup→Match architecture, FTS5 lexical ranking, grounding guards, and NutriBench/Nutrition5k benchmark results
 - [SPEC.md](https://github.com/antomanc/kateki/blob/main/SPEC.md): product and technical specification (UX flows, data model, estimation engine, milestones)
 - [AGENTS.md](https://github.com/antomanc/kateki/blob/main/AGENTS.md): rules for coding agents working on the repository
 - [eval/README.md](https://github.com/antomanc/kateki/blob/main/eval/README.md): how estimate accuracy, cost and latency are measured

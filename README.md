@@ -66,19 +66,19 @@ Made for phones and foldables (a bottom bar on the cover screen, a rail and a tw
 
 ```mermaid
 flowchart LR
-    A["Your words, voice or photo"] --> B["AI model on your key<br/>names foods, estimates grams"]
-    B <-->|"search"| C[("Food database on the phone<br/>USDA · curated staples")]
-    B <-->|"search"| D["Open Food Facts<br/>packaged products"]
-    B --> E["Kotlin computes totals<br/>and checks Atwater"]
+    A["Your words, voice or photo"] --> B["Call 1: Read<br/>foods, grams, USDA queries"]
+    B --> C["On-device lookup (Kotlin)<br/>SQLite FTS5 · Open Food Facts"]
+    C --> D["Call 2: Match (low effort)<br/>picks candidate index"]
+    D --> E["Kotlin computes totals<br/>and checks Atwater"]
     E --> F["Your diary, editable"]
 ```
 
 1. The model gets your meal, your diet profile ("vegan, unsweetened soy milk") and the portions Kateki has learned from your past corrections.
-2. The model lists each food with its grams and a search query; Kateki searches the food tables for all of them at once, and a second, short call picks the matching row for each food. Kateki reads the values from that row itself, so a number the model copies wrong never reaches your diary. At most two model calls per meal.
-3. Kateki computes every total from grams and per-100 g values. Impossible values are rejected, and for estimated or packaged items the calories are brought back in line with the macros (Atwater factors).
+2. Call 1 lists each food with its grams, raw/cooked state and a USDA-style search query (no provider tool calls, so every AI endpoint works the same). Kateki searches the on-device food database and Open Food Facts for all items in parallel, and a short second call picks each food's candidate by index. Kateki reads the values from that row itself, so a number the model copies wrong never reaches your diary.
+3. Kateki computes every total from grams and per-100 g values. Impossible values are rejected, unconvertible raw/cooked mismatches are guarded, and estimated or packaged items are checked against the Atwater factors.
 4. If one detail would change the numbers (soy or oat drink?), the meal asks you inline with both answers precomputed: one tap, no tokens.
 
-Barcodes skip the model entirely and go straight to Open Food Facts.
+Barcodes skip the model entirely and go straight to Open Food Facts. For the full architecture, FTS5 ranking design, and benchmark results on NutriBench and Nutrition5k (96% grounded in food tables, 0 Atwater violations, ~$0.002/meal), see [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
 
 ## Features
 
@@ -169,6 +169,7 @@ Next, tracked in the [issues](https://github.com/antomanc/kateki/issues): a one-
 ```
 
 - [`SPEC.md`](SPEC.md): product and technical specification; [`DESIGN.md`](DESIGN.md): the visual system
+- [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md): the two-call grounded estimation architecture, FTS5 ranking, and NutriBench/Nutrition5k eval results
 - [`AGENTS.md`](AGENTS.md): rules for contributors and coding agents; [`llms.txt`](llms.txt): a summary for language models
 - [`eval/README.md`](eval/README.md): measuring and improving the estimator
 
