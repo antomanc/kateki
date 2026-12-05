@@ -23,7 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Every provider call ends within these bounds; a timeout becomes the meal's ERROR state. */
 object LlmTimeouts {
     const val CONNECT_MS = 10_000L
-    const val REQUEST_MS = 90_000L
+    const val REQUEST_MS = 120_000L
 }
 
 /**

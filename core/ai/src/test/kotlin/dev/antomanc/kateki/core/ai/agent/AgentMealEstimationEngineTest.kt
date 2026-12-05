@@ -121,13 +121,13 @@ class AgentMealEstimationEngineTest {
         ],"clarification":{"question":"","options":[]}}
         """.trimIndent()
 
-    private fun matches(vararg refs: String) =
-        answer(refs.mapIndexed { index, ref -> """{"index":$index,"ref":"$ref"}""" }.joinToString(",", """{"matches":[""", "]}"))
+    private fun matches(vararg choices: Int) =
+        answer(choices.mapIndexed { index, choice -> """{"index":$index,"choice":$choice}""" }.joinToString(",", """{"matches":[""", "]}"))
 
     @Test
     fun `the meal is read, every item is looked up, and the second call picks database rows`() =
         runTest {
-            val llm = ScriptedLlm(answer(pastaPlan), matches("db:usda_169736", "db:usda_171413"))
+            val llm = ScriptedLlm(answer(pastaPlan), matches(0, 0))
 
             val estimate = engine(llm).estimate(MealInput("pasta all'olio"), vegan)
 
@@ -148,16 +148,17 @@ class AgentMealEstimationEngineTest {
             assertThat(match.tools).isEmpty()
             assertThat(match.outputSchema).isEqualTo(MatchSchema.schema)
             assertThat(match.effort).isEqualTo(Effort.LOW)
-            assertThat(read.effort).isEqualTo(Effort.DEFAULT)
+            assertThat(read.effort).isEqualTo(Effort.LOW)
             val candidates = (match.conversation.single() as LlmMessage.User)
             assertThat(candidates.image).isNull()
-            assertThat(candidates.text).contains(""""ref":"db:usda_169736"""")
+            assertThat(candidates.text).contains(""""choice":0""")
+            assertThat(candidates.text).doesNotContain(""""ref":""")
         }
 
     @Test
-    fun `a ref that was not among the item's candidates is dropped`() =
+    fun `a choice that is out of bounds or negative is dropped`() =
         runTest {
-            val llm = ScriptedLlm(answer(pastaPlan), matches("db:usda_171413", "db:usda_999"))
+            val llm = ScriptedLlm(answer(pastaPlan), matches(-1, 99))
 
             val (pasta, oilItem) = engine(llm).estimate(MealInput("pasta all'olio"), vegan).items
 
@@ -218,7 +219,7 @@ class AgentMealEstimationEngineTest {
                   {"label":"Tanto","is_current":false,"item_index":0,"name":"Olio EVO","search":"olive oil","ref":"","weight_state":"AS_SERVED","grams":30,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}},
                   {"label":"Parmigiano","is_current":false,"item_index":0,"name":"Parmigiano","search":"parmesan","ref":"","weight_state":"AS_SERVED","grams":40,"per_100g":{"kcal":0,"protein":0,"carbs":0,"fat":0}}
                 ]}}"""
-            val llm = ScriptedLlm(answer(json), matches("db:usda_171413", "db:usda_170848"))
+            val llm = ScriptedLlm(answer(json), matches(0, 0))
 
             val clarification = engine(llm).estimate(MealInput("pasta"), vegan).clarification!!
 

@@ -104,7 +104,7 @@ internal object PlanSchema {
         )
 }
 
-/** The second call's answer: one database ref per item, by index. */
+/** The second call's answer: one candidate index per item, or -1 when none is the same food. */
 internal object MatchSchema {
     val schema: JsonObject =
         Schema.obj(
@@ -112,7 +112,7 @@ internal object MatchSchema {
                 Schema.array(
                     Schema.obj(
                         "index" to Schema.integer(),
-                        "ref" to Schema.string("The chosen candidate's ref, or empty when none is the same food."),
+                        "choice" to Schema.integer("0-based index of the chosen candidate, or -1 when none is the same food."),
                     ),
                 ),
         )

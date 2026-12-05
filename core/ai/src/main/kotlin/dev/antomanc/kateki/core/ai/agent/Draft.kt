@@ -94,16 +94,17 @@ internal object DraftParser {
     private const val MAX_GRAMS = 3_000.0
 }
 
-/** Reads the second call's answer into the ref chosen for each item index. */
+/** Reads the second call's answer into the 0-based candidate index chosen for each item (-1 for none). */
 internal object MatchParser {
-    fun parse(text: String): Map<Int, String> {
+    fun parse(text: String): Map<Int, Int> {
         val root = outermostObject(text) ?: return emptyMap()
         return (root["matches"] as? JsonArray)
             .orEmpty()
             .mapNotNull { element ->
                 val match = element as? JsonObject ?: return@mapNotNull null
                 val index = (match["index"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
-                index to match.text("ref")
+                val choice = (match["choice"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
+                index to choice
             }.toMap()
     }
 }

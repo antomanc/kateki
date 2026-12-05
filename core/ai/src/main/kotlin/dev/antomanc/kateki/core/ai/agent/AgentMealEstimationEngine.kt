@@ -109,7 +109,8 @@ class AgentMealEstimationEngine(
         val lookup = FoodLookup(foods, personal, branded, diet.profile, language, registry)
         val personalFoods = personal.memories(PROMPT_MEMORIES).map(lookup::memory)
         val system = Prompts.read(diet, language, personalFoods)
-        val read = complete(client, LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema))
+        val readEffort = if (message.image == null) Effort.LOW else Effort.DEFAULT
+        val read = complete(client, LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort))
         val plan = DraftParser.parse(read.text) ?: throw EstimationException("The answer was not a meal")
         val draft = match(client, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
@@ -158,9 +159,9 @@ class AgentMealEstimationEngine(
                 val chosen = MatchParser.parse(complete(client, request).text)
                 val byKey =
                     open.indices.associate { index ->
-                        val ref = chosen[index].orEmpty()
-                        val offered = candidates[index].any { (it["ref"] as? JsonPrimitive)?.content == ref }
-                        matchKey(open[index]) to if (offered) ref else ""
+                        val choice = chosen[index] ?: -1
+                        val ref = (candidates[index].getOrNull(choice)?.get("ref") as? JsonPrimitive)?.content.orEmpty()
+                        matchKey(open[index]) to ref
                     }
                 targets.filter { registry[it.ref] == null }.forEach { refs[it] = byKey[matchKey(it)].orEmpty() }
             } else {

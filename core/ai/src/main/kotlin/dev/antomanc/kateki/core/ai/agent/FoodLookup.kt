@@ -148,7 +148,7 @@ private const val TENTHS = 10.0
 
 private fun tenths(value: Double): Double = (value * TENTHS).roundToInt() / TENTHS
 
-/** Candidate lists for the match prompt, one entry per item. */
+/** Candidate lists for the match prompt, one entry per item, with 0-based integer choices instead of opaque refs. */
 internal fun matchInput(
     items: List<DraftItem>,
     candidates: List<List<JsonObject>>,
@@ -165,10 +165,28 @@ internal fun matchInput(
                             put("search", item.search)
                             put("weight_state", item.weightState.name)
                             put("estimate_per_100g", item.per100g.toJson())
-                            put("candidates", buildJsonArray { candidates[index].forEach { add(it) } })
+                            put(
+                                "candidates",
+                                buildJsonArray {
+                                    candidates[index].forEachIndexed { choice, candidate ->
+                                        add(candidateForMatch(choice, candidate))
+                                    }
+                                },
+                            )
                         },
                     )
                 }
             },
         )
     }.toString()
+
+private fun candidateForMatch(
+    choice: Int,
+    candidate: JsonObject,
+): JsonObject =
+    buildJsonObject {
+        put("choice", choice)
+        val ref = (candidate["ref"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+        if (ref.startsWith(Refs.MEMORY) || ref.startsWith(Refs.PRESET)) put("personal", true)
+        candidate.forEach { (key, value) -> if (key != "ref") put(key, value) }
+    }
