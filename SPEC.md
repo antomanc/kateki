@@ -77,7 +77,7 @@ No default Material 3 chrome (`TopAppBar`, `FloatingActionButton`, `ElevatedCard
 
 ### 3.1 Main Day Screen
 
-- **Minimal Header:** day selector (`Today` / `Oggi` + prev/next arrows and horizontal swipe across days, never past today; tapping the title jumps back to today). With training targets on, a small mono `ALL` / `RIP` label flips the viewed day in one tap (a per-day override in `daily_targets`).
+- **Minimal Header:** day selector (`Today` / `Oggi` + prev/next arrows and horizontal swipe across days, never past today; tapping the title jumps back to today). With the training split on, a small mono `Allenamento` / `Riposo` label flips the viewed day in one tap (a per-day pick in `day_kinds`). Tapping `/ 2.300 kcal` under the hero opens the plan sheet (§3.4); on a check-in day the check-in card sits under the hero.
 - **Calorie & Macro Hero:** frameless remaining-kcal numeral (`OdometerNumber`, Newsreader Light `80.sp`) with `kcal rimaste` on its baseline, `consumed / target kcal` right-aligned, `InkProgressBar`, `MacroRow` (§2.3).
 - **Meal Timeline:** Chronological list of uncontained rows separated by hairlines (§2.4):
   - Meal title, optional `36.dp` WebP photo, right-aligned kcal; mono meta line with time and `P · C · F` (zero macros hidden). Tapping a row selects it and highlights its bar segment.
@@ -99,27 +99,38 @@ No default Material 3 chrome (`TopAppBar`, `FloatingActionButton`, `ElevatedCard
 - Barcode detected → immediate Open Food Facts lookup (0 LLM tokens, editable serving size).
 - Photo captured → attaches compressed WebP to `InputDock` so user can either hit Send immediately or add a 3–5 word note/voice dictation (*"deep bowl, 1 tbsp olive oil"*).
 
-### 3.4 Andamento (Trend Tab)
+### 3.4 Plan and Andamento (Trend Tab)
 
-Always reachable, whether or not a goal is set:
+**The plan** is one place for the calorie goal; every number is derived from it: goal → kcal → macros → each day's split.
 
-- **Weigh-in:** a `0.1 kg` ruler starting at the last weight and a `Registra peso` button; the weigh-in always lands on today. Header shows the EWMA trend weight (6-day half-life), the weekly rate and the last scale reading.
+- **Mode:** `Guidato` (collaborative: the weekly check-in proposes, the user applies) or `Manuale` (the user writes kcal and protein; fat follows the style until typed, carbs take the rest).
+- **Body profile** (optional, asked in onboarding): sex (`Uomo` / `Donna` / `Preferisco non dirlo`, the last using the average Mifflin constant −78), year of birth, height, activity (`Sedentaria` 1.2, `Leggera` 1.375, `Moderata` 1.55, `Alta` 1.725, a weekly average). Mifflin-St Jeor × activity gives the starting expenditure, and the preliminary adaptive estimate blends with it.
+- **Goal:** `Perdere` / `Mantenere` / `Aumentare` at 0.25, 0.5 or 0.75 % of body weight a week (shown in kg and with a projected date), with an optional target weight; reaching it makes the next check-in propose maintenance.
+- **Macros:** protein 1.6–2.2 g per kg of trend weight; fat by style (`Bilanciato` 30 %, `Meno carboidrati` 40 %, `Meno grassi` 20 % of kcal), at least 0.6 g/kg; carbs by difference.
+- **Training split:** training days get +10, +15 or +20 % (mostly carbs) and rest days less, so the week's total stays the plan's. Any day flips from the diary header.
+- **Safety:** kcal never under resting energy nor 1,200; loss at most 1 %/week; gain above 0.5 %/week and a target under BMI 18.5 show a quiet line (they warn, they do not block).
+- **Versions:** each change is a budget effective from today (`plan_budgets`), so past days keep the targets they had.
+- **Weekly check-in** (guided mode): on the chosen weekday (default Monday) one card in `Diario` (today) and at the top of `Andamento` proposes the average day from the adaptive expenditure, at most ±250 kcal from the current one. `Applica` saves it as a new version; `Tieni così` (or `OK` when nothing changes) closes it. It waits until answered. Before the estimate is ready the plan summary says what it still needs (*"Check-in lunedì: servono ancora 2 pesate e 3 giorni registrati"*).
+- **Onboarding:** three skippable steps (weight and body, goal, diet) and a result (*"2.050 kcal · P 135 · 72 kg verso il 29 gen"*), then `Scegli il modello AI` or `Inizia subito`. Without a body the plan starts manual at 2,000 kcal.
+- **Plan sheet:** opened from the hero's target or the plan summary in `Andamento`; holds mode, goal, macros, body (with the expenditure line), training split and check-in day.
+
+**Andamento** shows, top to bottom:
+
+- **Plan summary:** today's kcal and kind of day, the goal and its projected date, the next check-in; tapping it opens the plan sheet. The check-in card follows when due.
+- **Weigh-in:** a `0.1 kg` ruler starting at the last weight and a `Registra peso` button (`Aggiorna peso` with *"Oggi: 74,8 kg"* once today is logged); the weigh-in always lands on today. Header shows the `Peso di tendenza` (EWMA, 6-day half-life), the weekly rate and the last scale reading.
 - **Weight curve:** the EWMA line over the raw weigh-ins (dots). A readout above it shows one day's scale and trend weight: the latest by default, or the day picked by tapping or sliding sideways on the chart (a haptic tick per day; the pick stays after lifting, and vertical drags still scroll).
-- **Estimated expenditure (TDEE):** solved from the trend's slope against logged intake (Huber-weighted), with a confidence label (`Stima iniziale` / `Calibrato`). Only complete days count: today's unfinished intake and days under 40 % of the target or 500 kcal are left out.
-- **Weekly check-in:** shown only when a goal (`Cut`, `Maintain`, `Bulk` with a weekly rate) is set in Settings. Proposes new targets toward the goal rate, at most ±250 kcal per week, protein from `protein_per_kg`; `Applica obiettivo` replaces the daily targets in one tap.
-- **Last 7 days:** average kcal and macros and one bar per day, ending yesterday.
+- **Consumo stimato:** expenditure solved from the trend's slope against logged intake (Huber-weighted), with a confidence label (`Stima iniziale` / `Calibrato`) and a `?` that explains it. Only complete days count: today's unfinished intake and days under 40 % of that day's target or 500 kcal are left out. Before there is one, the profile's estimate shows instead.
+- **Last 7 days:** average kcal and macros, adherence as `91% del piano` (against each day's own target), and one bar per day with a dashed line at its target, ending yesterday.
 - Coming back to the tab re-reads the clock (the window follows midnight) and syncs Health Connect weights.
 
 ### 3.5 Settings Tab
 
-- **BYOK Provider Config:** Gemini, Anthropic, OpenAI, OpenRouter, and **Custom OpenAI-compatible Endpoint** (custom `baseUrl`, `model`, optional `apiKey` — supports self-hosted bridges/local servers).
+- **BYOK Provider Config:** once a provider is set up it shows as one row (provider and model) that expands on tap. Gemini, Anthropic, OpenAI, OpenRouter, and **Custom OpenAI-compatible Endpoint** (custom `baseUrl`, `model`, optional `apiKey` — supports self-hosted bridges/local servers).
 - **Secrets:** API keys stored exclusively via Android Keystore-backed encryption.
-- **Targets:** manual daily kcal + P/C/F targets; optional training-day targets with their weekdays (`trainingTargets`), applied by schedule and overridable per day from the day header.
-- **Goal:** none, `Cut`, `Maintain` or `Bulk` with a weekly rate and protein per kg; drives the weekly check-in (§3.4).
 - **Health Connect:** two switches. *Meals* writes each ready meal as one `NutritionRecord` (write-only). *Weight* reads and writes `WeightRecord`: it reads the last 90 days of weigh-ins written by other apps and scales (at app start and when `Andamento` opens), skips the records Kateki wrote, and on a day with two weigh-ins keeps the later one; weigh-ins logged in Kateki are written with client record id `weight-<date>`. A revoked permission turns its switch off.
 - **Theme:** `System` / `Washi` (light) / `Sumi` (dark).
 - **Backup:** export the whole notebook as one zip through the system file picker, and restore it (replacing everything, after an inline confirmation). Format in §4.3.
-- **Diet profile:** `diet_profile` (`OMNIVORE | VEGETARIAN | VEGAN | PESCATARIAN`; default `VEGAN` in Milestone 0, whose mock data is plant-based) as a light radio selector, plus optional `diet_notes`, one line of free text (e.g. *"latte di soia senza zuccheri, yogurt di soia, olio EVO"*). First launch offers the same choice as one skippable screen. Both values live in DataStore preferences and feed `MealEstimationEngine` (§5.3).
+- **Diet profile:** `diet_profile` (`OMNIVORE | VEGETARIAN | VEGAN | PESCATARIAN`; default `VEGAN` in Milestone 0, whose mock data is plant-based) as a light radio selector, plus optional `diet_notes`, one line of free text (e.g. *"latte di soia senza zuccheri, yogurt di soia, olio EVO"*). First launch offers the same choice as an onboarding step (§3.4). Both values live in DataStore preferences and feed `MealEstimationEngine` (§5.3).
 
 ### 3.6 Home Screen Widget & Shortcuts
 
@@ -139,10 +150,11 @@ All v0.1 and v0.2 tables are defined from Day 1 to avoid disruptive schema churn
 - `food_presets`: `id`, `alias`, `items_json`, `usage_count`, `last_used_ms`, `photo_uri`. The usuals list is ordered by `usage_count`, then `last_used_ms`.
 - `user_food_memory`: `id`, `canonical_key`, `preferred_name`, `typical_grams`, `weight_state`, `food_db_id`, `macros_per_100g_json`, `correction_count`, `updated_ms`.
 - `weight_logs`: `date_key` (PK), `weight_kg`, `timestamp_ms` (one weigh-in per day; the later one wins).
-- `daily_targets`: `date_key` (PK), `kcal`, `protein_g`, `carbs_g`, `fat_g`, `source` (`MANUAL | ADAPTIVE_TDEE`); per-day overrides of the scheduled targets.
+- `plan_budgets` (version 3): `effective_from` (PK, `YYYY-MM-DD`; `2000-01-01` for the first), `kcal`, `protein_g`, `carbs_g`, `fat_g` (the average day), `training_enabled`, `training_days` (ISO numbers, `1,3,5`), `training_bonus_pct`, `origin` (`SETUP | MANUAL | CHECK_IN`). A day uses the latest version on or before it.
+- `day_kinds` (version 3): `date_key` (PK), `kind` (`TRAINING | REST`); a day flipped against the split's schedule.
 - `off_cache` (version 2): Open Food Facts products by `barcode`, kept 30 days, so a product scanned before resolves offline.
 
-Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every device); the exported schema lives in `core/data/schemas/`. Settings (theme, diet profile and notes, targets, training targets, goal, the Health Connect switches) live in DataStore preferences.
+Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every device); the exported schema lives in `core/data/schemas/`. Settings (theme, diet profile and notes, the plan's mode, body profile, goal, macro choices and check-in day, the Health Connect switches) live in DataStore preferences. Version 3 replaced `daily_targets`: the migration turns the old targets (from the preferences) into the first budget, an old training set into the bonus with the same weekly total, an old weight goal into a guided plan, and each old override into a day kind.
 
 ### 4.2 Read-Only Nutrition Core (`assets/nutrition_core.db`)
 
@@ -155,7 +167,7 @@ Room 3 runs on the bundled SQLite driver (the same SQLite, with FTS5, on every d
 
 ### 4.3 Backup (`kateki-backup-<date>.zip`)
 
-- `kateki-backup.json` (`format = "kateki-backup"`, `version = 2`): app version, export time, settings (with training targets and goal), meals with their items and what was typed, presets, learned portions, daily target overrides and the weight log. Version 1 files still restore. Photos sit in `photos/` and the JSON refers to them by that path.
+- `kateki-backup.json` (`format = "kateki-backup"`, `version = 3`): app version, export time, settings (with the plan), meals with their items and what was typed, presets, learned portions, plan budgets, day kinds and the weight log. Versions 1 and 2 still restore, converted as the Room migration does. Photos sit in `photos/` and the JSON refers to them by that path.
 - Never in a backup: API keys and the Health Connect switches (they need this device's permission).
 - Restore refuses foreign files and newer versions, ignores zip entries that would leave `photos/`, and replaces meals, presets, memories and settings in one transaction. Meals that were `PENDING` or `QUEUED` come back as `ERROR`, ready to retry.
 
@@ -263,4 +275,4 @@ The `:eval` golden set includes meals logged under `VEGAN`, and metrics are repo
 - **Milestone 0 — UI/UX Prototype (Mocked Engine):** Sumi & Washi design system (§2), the six custom primitives, Main Day Screen, Meal Detail Bottom Sheet + `GramRuler`, `FakeMealEstimationEngine` (1.2s optimistic shimmer + clarification chip demo; mock meals and keyword table are realistic plant-based meals, with the `VEGAN` prior applied to ambiguous words), Settings sheet (theme, diet profile + notes, manual targets; BYOK and Health Connect shown as M2 placeholders), EN + IT strings, Roborazzi snapshots in Washi and Sumi at `360dp` and `720dp`, plus the meal sheet with `GramRuler` and the `PENDING` state. Gates: ktlint, detekt, unit tests, Roborazzi verify, `assembleDebug`. Installable APK to validate feel on real hardware before networking.
 - **Milestone 1 — Local Data & Grounding Core:** Room DB, `scripts/build_nutrition_db.py` with `plant_based_staples.json`, `nutrition_core.db` FTS5 search with `diet_class` ranking, `user_food_memory` + presets, Atwater validator, deterministic calculator, unit tests.
 - **Milestone 2 — BYOK Agent, Camera/Barcode & Health Connect:** Ktor `LlmClient` adapters (Gemini, Anthropic, OpenAI-compatible/custom endpoint), bounded 2-turn `MealEstimationEngine`, CameraX + ML Kit barcode + OFF client, native `SpeechRecognizer`, Health Connect write-only toggle, `:eval` harness.
-- **v0.2 (in progress):** built: whole-notebook backup and restore, the offline estimation queue, repeat and batch portions, the home screen widget and launcher shortcuts, the three-tab navigation, day navigation and copy-yesterday, training and rest day targets, the weight log with the EWMA trend, adaptive TDEE and the goal check-in, Health Connect weight sync, the Open Food Facts cache. Every meal is estimated by the agent (no local estimator, no manual food search). Open GitHub issues track the rest.
+- **v0.2 (in progress):** built: whole-notebook backup and restore, the offline estimation queue, repeat and batch portions, the home screen widget and launcher shortcuts, the three-tab navigation, day navigation and copy-yesterday, the weight log with the EWMA trend, adaptive TDEE, the plan (profile, goal, derived macros, training split, versioned budgets, weekly check-in, onboarding), Health Connect weight sync, the Open Food Facts cache. Every meal is estimated by the agent (no local estimator, no manual food search). Open GitHub issues track the rest.

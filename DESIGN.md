@@ -187,7 +187,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Washi Ink / Sumi Off-white** (washi-ink, sumi-ink): all primary text, the numeral, the filled bar segments, the send button. In Washi it is a warm near-black; in Sumi it is a warm off-white.
 
 ### Secondary
-- **Seal Vermilion** (washi-accent, sumi-accent): selection only. It marks the highlighted bar segment for the open or tapped meal, the GramRuler marker, and the filled "Salva nei preferiti" star.
+- **Seal Vermilion** (washi-accent, sumi-accent): selection only. It marks the highlighted bar segment for the open or tapped meal, the GramRuler marker, and the filled "Aggiungi agli abituali" star.
 
 ### Tertiary
 - **Indigo, Ochre, Rust** (protein, carbs, fat in each theme): only on the macro letters and on the 2px macro underlines. They never fill surfaces.
@@ -282,7 +282,7 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Shape:** 22px top corners, Sheet colour, drag handle, 1px top rule. Dragging down more than 90px closes it.
 - **Contents:** Title, time and ingredient count, the Headline total with P·C·F, then ingredient rows. Each row shows the name, badges, a gram chip and its kcal.
 - **Remove:** swipe a row left to remove it, with "Annulla" in the toast. Cooking oil is always its own row.
-- **Footer:** "Salva nei preferiti" (a star that fills in the accent) and the "Correggi a parole…" pill field.
+- **Footer:** "Aggiungi agli abituali" (a star that fills in the accent) and the "Correggi a parole…" pill field.
 
 ### GramRuler (Signature)
 - **Behaviour:** tapping an ingredient unfolds a horizontal canvas ruler. Ticks mark every 1g, 5g and 10g, labels every 10g, and a haptic fires every 10g. The edges fade out with a mask and the marker is Seal Vermilion. It responds to drag with inertia, the wheel, and the arrow keys (Shift for 10g).

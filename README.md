@@ -58,7 +58,7 @@
   <img src="docs/images/more-washi.png" alt="Left: the two-pane layout on an unfolded foldable, hero and usual meals beside the diary. Right: the home screen widget in its 4x2 and one-row sizes, with buttons to write, dictate or open the camera.">
 </picture>
 
-**Watch the trend, not the scale.** The Trend tab turns morning weigh-ins into a smoothed trend line you can scrub day by day, estimates what you actually burn (TDEE) from your log and your weight, and, once you set a goal to cut, maintain or bulk, proposes new targets each week. Training days can have their own targets, and weigh-ins sync with Health Connect, so a smart scale fills the log for you.
+**Watch the trend, not the scale.** The Trend tab turns morning weigh-ins into a smoothed trend line you can scrub day by day, estimates what you actually burn (TDEE) from your log and your weight, and, in a guided plan, proposes new targets each week for you to apply. One plan holds the goal (lose, maintain or gain at a share of body weight a week), the macros derived from it and an optional training and rest split, and weigh-ins sync with Health Connect, so a smart scale fills the log for you.
 
 Made for phones and foldables (a bottom bar on the cover screen, a rail and a two-pane diary on the inner one), with a home screen widget, a light theme on warm paper and a dark one on charcoal, in English and Italian.
 
@@ -87,8 +87,8 @@ Barcodes skip the model entirely and go straight to Open Food Facts. For the ful
 - Editable ingredients: gram ruler, source badges, swipe to remove, refine in words
 - Learns your typical portions from the corrections you make
 - Diet profiles (omnivore, vegetarian, vegan, pescatarian) with free-text notes
-- Daily calorie and macro targets, separate targets for training days, the day as an ink progress bar, browsing past days and copying yesterday
-- Weight trend: morning weigh-ins smoothed into a trend line, an estimated daily expenditure (TDEE) from your log, and a weekly target check-in once you set a goal
+- One calorie plan: a goal with its projected date, macros derived from it, training days that get more and rest days less over the same week, the day as an ink progress bar, browsing past days and copying yesterday
+- Weight trend: morning weigh-ins smoothed into a trend line, an estimated daily expenditure (TDEE) from your log, and a weekly check-in that proposes the next step
 - Offline queue, estimated automatically when the network is back
 - Home screen widget and launcher shortcuts (write, dictate, camera)
 - Optional Health Connect sync: meals written out, weight read and written
