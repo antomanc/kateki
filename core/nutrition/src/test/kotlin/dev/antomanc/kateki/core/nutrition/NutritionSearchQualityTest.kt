@@ -2,6 +2,8 @@ package dev.antomanc.kateki.core.nutrition
 
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.WeightState
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -27,6 +29,41 @@ class NutritionSearchQualityTest {
             assertThat(soyMilk.first().name(italian = true).lowercase()).contains("soia")
             assertThat(oats).isNotEmpty()
             assertThat(oats.first().name(italian = true).lowercase()).contains("avena")
+        }
+
+    @Test
+    fun `the plain food beats composite dishes, brands and words it only begins`() =
+        runTest {
+            fun first(
+                query: String,
+                hint: WeightState? = null,
+            ): String =
+                runBlocking {
+                    core
+                        .search(listOf(query), DietaryProfile.OMNIVORE, hint)
+                        .getValue(query)
+                        .first()
+                        .nameEn
+                }
+
+            assertThat(first("apple", WeightState.RAW)).startsWith("Apples, raw")
+            assertThat(first("egg", WeightState.RAW)).isEqualTo("Egg, whole, raw, fresh")
+            assertThat(first("milk")).startsWith("Milk, whole")
+            assertThat(first("whole milk")).startsWith("Milk, whole")
+            assertThat(first("red wine")).isEqualTo("Alcoholic beverage, wine, table, red")
+            assertThat(first("olive oil")).isEqualTo("Oil, olive, salad or cooking")
+            assertThat(first("white rice", WeightState.COOKED)).startsWith("Rice, white")
+            assertThat(first("pizza")).doesNotContain("PIZZA HUT")
+            assertThat(first("water")).contains("ater")
+            assertThat(first("pomodori", WeightState.RAW)).startsWith("Tomatoes, red, ripe, raw")
+        }
+
+    @Test
+    fun `a name USDA lists twice is offered once`() =
+        runTest {
+            val names = core.search(listOf("broccoli"), DietaryProfile.OMNIVORE).getValue("broccoli").map { it.nameEn.lowercase() }
+
+            assertThat(names).containsNoDuplicates()
         }
 
     @Test

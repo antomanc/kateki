@@ -101,6 +101,8 @@ internal object FtsQuery {
             listOf("fiocchi", "avena") to listOf("avena"),
         )
 
+    fun isStopWord(word: String): Boolean = word in STOP_WORDS
+
     fun terms(text: String): List<String> =
         WORD
             .findAll(text.lowercase())

@@ -113,9 +113,12 @@ class NutritionCore(
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +
                 "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source, f.fiber_100g"
 
-        /** Italian names weigh more than English ones: the overlay names are the curated ones. */
+        /**
+         * FTS5 finds the rows and [FoodRanking] orders them, so the pool is wide: bm25 alone would
+         * cut "Apples, raw" from a query for "apple" in favour of shorter composite names.
+         */
         const val SEARCH =
             "SELECT $COLUMNS, bm25(foods_fts, 2.0, 1.0) AS score FROM foods_fts " +
-                "JOIN foods f ON f.rowid = foods_fts.rowid WHERE foods_fts MATCH ? ORDER BY score LIMIT 60"
+                "JOIN foods f ON f.rowid = foods_fts.rowid WHERE foods_fts MATCH ? ORDER BY score LIMIT 400"
     }
 }
