@@ -4,11 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.GoalMode
-import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightGoal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -25,7 +22,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
-    private val initial = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT)
+    private val initial = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -47,13 +44,11 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun `the goal and the weight switch persist`() =
+    fun `the weight switch persists`() =
         runTest(dispatcher) {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
-            viewModel.onWeightGoalChange(WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.4))
             viewModel.onHealthWeightChange(true)
             advanceUntilIdle()
-            assertThat(viewModel.state.value.goal.mode).isEqualTo(GoalMode.CUT)
             assertThat(viewModel.state.value.healthWeight).isTrue()
         }
 }

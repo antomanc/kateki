@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
@@ -22,6 +26,7 @@ import dev.antomanc.kateki.ui.components.BarSegment
 import dev.antomanc.kateki.ui.components.InkProgressBar
 import dev.antomanc.kateki.ui.components.MacroRow
 import dev.antomanc.kateki.ui.components.OdometerNumber
+import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
@@ -41,6 +46,7 @@ fun Hero(
     gutter: Dp,
     onSegmentClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onTargetClick: () -> Unit = {},
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -60,17 +66,33 @@ fun Hero(
                 modifier = Modifier.alignByBaseline(),
             )
             Spacer(Modifier.width(10.dp))
+            // Wraps rather than clips beside the narrower wide numeral.
             Text(
                 stringResource(if (summary.remainingKcal < 0) R.string.kcal_over else R.string.kcal_left),
                 style = type.small,
                 color = colors.inkSecondary,
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline(),
+                maxLines = 2,
+                modifier = Modifier.alignByBaseline().weight(1f, fill = false),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
-            OdometerNumber(summary.consumed.kcal, type.labelMedium, colors.ink)
-            Text(" " + stringResource(R.string.kcal_of_target, formats.integer(target)), style = type.label, color = colors.inkSecondary)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            // The target opens the plan; the row keeps a 48dp touch height around the small text.
+            Row(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .pressScale(onClickLabel = stringResource(R.string.hero_open_plan), onClick = onTargetClick)
+                    .testTag("hero_target"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OdometerNumber(summary.consumed.kcal, type.labelMedium, colors.ink)
+                Text(" ", style = type.label)
+                Text(
+                    stringResource(R.string.kcal_of_target, formats.integer(target)),
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    textDecoration = TextDecoration.Underline,
+                )
+            }
         }
         Spacer(Modifier.height(2.dp))
         InkProgressBar(

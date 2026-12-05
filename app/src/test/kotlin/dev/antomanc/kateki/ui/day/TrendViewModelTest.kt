@@ -4,20 +4,19 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.data.InMemoryWeightRepository
+import dev.antomanc.kateki.core.data.plan.InMemoryPlanRepository
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.GoalMode
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.SequentialIds
-import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.ui.plan.PlanRepositories
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -54,7 +53,7 @@ class TrendViewModelTest {
         }
     private val today = LocalDate.of(2026, 12, 4)
     private val settings =
-        InMemorySettingsRepository(UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT))
+        InMemorySettingsRepository(UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN)))
     private val ids = SequentialIds(start = 1_000)
     private val diary = InMemoryDiaryRepository()
     private val weights = InMemoryWeightRepository()
@@ -64,7 +63,7 @@ class TrendViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = TrendViewModel(settings, weights, diary, ids, clock) { syncs++ }
+        viewModel = TrendViewModel(PlanRepositories(settings, InMemoryPlanRepository(), weights, diary), ids, clock) { syncs++ }
     }
 
     @After
@@ -87,7 +86,7 @@ class TrendViewModelTest {
     }
 
     @Test
-    fun `without a goal the trend and TDEE show but nothing is proposed`() =
+    fun `a flat fortnight gives the trend weight and the expenditure`() =
         runTest(dispatcher) {
             subscribe()
             seedFlatFortnight()
@@ -95,25 +94,6 @@ class TrendViewModelTest {
 
             assertThat(state.snapshot?.latestEwmaKg).isWithin(0.05).of(75.0)
             assertThat(state.snapshot?.estimatedTdee).isEqualTo(2200)
-            assertThat(state.snapshot?.proposal).isNull()
-        }
-
-    @Test
-    fun `with a cut goal the proposal applies to the targets in one tap`() =
-        runTest(dispatcher) {
-            subscribe()
-            seedFlatFortnight()
-            settings.update { it.copy(goal = WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.4)) }
-            advanceUntilIdle()
-
-            val proposal = state.snapshot?.proposal
-            assertThat(proposal).isNotNull()
-            assertThat(proposal!!.targets.kcal).isLessThan(Targets.DEFAULT.kcal)
-
-            viewModel.onApplyTargetProposal()
-            advanceUntilIdle()
-            assertThat(settings.settings.first().targets).isEqualTo(proposal.targets)
-            assertThat(state.toast?.message).isEqualTo(DayMessage.AdaptiveTargetsApplied(proposal.targets.kcal))
         }
 
     @Test
@@ -128,6 +108,7 @@ class TrendViewModelTest {
                     .single()
                     .date,
             ).isEqualTo(today)
+            assertThat(state.todayWeightKg).isEqualTo(74.6)
 
             now = today.plusDays(1).atTime(8, 0).toInstant(ZoneOffset.ofHours(1))
             viewModel.onShown()

@@ -49,7 +49,11 @@ data class AiSettingsState(
     val baseUrl: String = "",
     val hasKey: Boolean = false,
     val check: KeyCheck = KeyCheck.Idle,
-)
+) {
+    /** A provider, a model, and a key when the provider needs one. */
+    val isConfigured: Boolean
+        get() = provider != null && model.isNotBlank() && (hasKey || !provider.needsKey)
+}
 
 interface AiSettingsActions {
     fun onProviderSelect(provider: AiProvider)

@@ -1,7 +1,7 @@
 package dev.antomanc.kateki.ui.day
 
+import dev.antomanc.kateki.core.model.DayTargets
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.Targets
 import java.time.LocalDate
 
 /** UI-only state the repositories do not own. */
@@ -40,5 +40,5 @@ internal data class DaySnapshot(
     val day: LocalDate,
     val meals: List<Meal>,
     val hasPreviousDayMeals: Boolean,
-    val targetOverride: Targets?,
+    val targets: DayTargets,
 )

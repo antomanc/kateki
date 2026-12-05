@@ -31,7 +31,7 @@ import java.time.LocalTime
 @Config(qualifiers = "it")
 class TodayWidgetTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val settings = UserSettings(ThemePreference.SUMI, DietPreferences(DietaryProfile.OMNIVORE), Targets(2000, 100, 250, 70))
+    private val settings = UserSettings(ThemePreference.SUMI, DietPreferences(DietaryProfile.OMNIVORE))
 
     private fun meal(
         id: Long,
@@ -47,7 +47,12 @@ class TodayWidgetTest {
 
     @Test
     fun `only estimated meals count and each one is a segment of the target`() {
-        val state = TodayWidgetState.of(listOf(meal(1, 500.0), meal(2, 300.0, MealStatus.QUEUED), meal(3, 200.0)), settings)
+        val state =
+            TodayWidgetState.of(
+                listOf(meal(1, 500.0), meal(2, 300.0, MealStatus.QUEUED), meal(3, 200.0)),
+                settings,
+                Targets(2000, 100, 250, 70),
+            )
 
         assertThat(state.summary.consumed.kcal).isEqualTo(700)
         assertThat(state.summary.remainingKcal).isEqualTo(1300)

@@ -34,7 +34,7 @@ import org.junit.Test
 class AiSettingsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val settings =
-        InMemorySettingsRepository(UserSettings(ThemePreference.SYSTEM, DietPreferences(DietaryProfile.OMNIVORE), Targets.DEFAULT))
+        InMemorySettingsRepository(UserSettings(ThemePreference.SYSTEM, DietPreferences(DietaryProfile.OMNIVORE)))
     private val keys = InMemoryApiKeyStore()
     private val asked = mutableListOf<AiSetup>()
     private val validKey = "sk-valid"

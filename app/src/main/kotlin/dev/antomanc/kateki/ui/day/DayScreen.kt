@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -70,6 +72,7 @@ import dev.antomanc.kateki.ui.components.InputDock
 import dev.antomanc.kateki.ui.components.InputDockLabels
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.plan.dayKindLabel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -85,11 +88,12 @@ private val ToastDuration = 2400.milliseconds
 private val DaySwipeThreshold = 72.dp
 private const val DAY_SWIPE_HORIZONTAL_RATIO = 1.5f
 
-/** What the day screen reaches outside itself: settings for the onboarding, and the settings tab. */
+/** What the day screen reaches outside itself: the settings tab, the plan sheet and the check-in card. */
 @Immutable
 class DayLinks(
-    val settings: SettingsActions,
     val openSettings: () -> Unit,
+    val openPlan: () -> Unit = {},
+    val checkIn: @Composable (Modifier) -> Unit = {},
 )
 
 /** The day: hero, diary and dock. Splits 40/60 from the medium width class up (unfolded foldables, tablets). */
@@ -133,13 +137,15 @@ private fun CompactDay(
                         wide = false,
                         gutter = CompactGutter,
                         onSegmentClick = actions::onMealClick,
+                        onTargetClick = links.openPlan,
                     )
                 }
+                if (state.isToday) item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
                 diary(state, actions)
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions, links, camera)
+        Sheets(state, actions, camera)
         DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -167,7 +173,9 @@ private fun WideDay(
                     wide = true,
                     gutter = WideGutter,
                     onSegmentClick = actions::onMealClick,
+                    onTargetClick = links.openPlan,
                 )
+                if (state.isToday) links.checkIn(Modifier.padding(horizontal = WideGutter, vertical = 8.dp))
                 if (state.presets.isNotEmpty()) {
                     UsualsSection(
                         presets = state.presets,
@@ -187,7 +195,7 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions, links, camera)
+            Sheets(state, actions, camera)
             DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -358,11 +366,12 @@ private fun DayKindChip(
 ) {
     val colors = KatekiTheme.colors
     val training = kind == DayKind.TRAINING
-    val label = stringResource(if (training) R.string.day_kind_training else R.string.day_kind_rest)
+    val label = dayKindLabel(kind)
     val description = stringResource(R.string.day_kind_toggle_cd, label)
     Box(
         Modifier
-            .size(width = 48.dp, height = 48.dp)
+            .height(48.dp)
+            .widthIn(min = 48.dp)
             .pressScale(role = Role.Switch, onClickLabel = description, onClick = onToggle)
             .testTag("day_kind_toggle"),
         contentAlignment = Alignment.Center,
@@ -551,7 +560,6 @@ fun DayToast(
 private fun Sheets(
     state: DayUiState,
     actions: DayActions,
-    links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
@@ -570,21 +578,6 @@ private fun Sheets(
     }
     InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         camera()
-    }
-    InkSheet(
-        visible = state.showOnboarding,
-        onDismiss = { actions.onCompleteOnboarding(openSettings = false) },
-        dismissLabel = dismiss,
-        topInset = 72.dp,
-    ) {
-        OnboardingSheetContent(
-            settings = state.settings,
-            settingsActions = links.settings,
-            onboardingActions = { openSettings ->
-                actions.onCompleteOnboarding(openSettings)
-                if (openSettings) links.openSettings()
-            },
-        )
     }
 }
 

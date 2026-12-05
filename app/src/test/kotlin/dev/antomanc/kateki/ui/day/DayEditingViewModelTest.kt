@@ -59,7 +59,7 @@ class DayEditingViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = Clock.fixed(Instant.parse("2026-12-04T16:05:00Z"), ZoneId.of("Europe/Rome"))
     private val today = LocalDate.of(2026, 12, 4)
-    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT)
+    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
     private val ids = SequentialIds(start = 2_000)
     private val presetItems =
         listOf(
@@ -249,17 +249,6 @@ class DayEditingViewModelTest {
             viewModel.onToastAction()
             advanceUntilIdle()
             assertThat(state.meals).isEmpty()
-        }
-
-    @Test
-    fun `completing onboarding persists the flag`() =
-        runTest(dispatcher) {
-            subscribe()
-            viewModel.onCompleteOnboarding(openSettings = true)
-            advanceUntilIdle()
-
-            assertThat(state.settings.onboardingDone).isTrue()
-            assertThat(state.sheet).isNull()
         }
 
     @Test

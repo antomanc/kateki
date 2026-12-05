@@ -26,12 +26,14 @@ import dev.antomanc.kateki.core.ai.fake.DemoDay
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsState
@@ -42,6 +44,7 @@ import dev.antomanc.kateki.ui.day.DaySheet
 import dev.antomanc.kateki.ui.day.DayUiState
 import dev.antomanc.kateki.ui.day.SettingsSlots
 import dev.antomanc.kateki.ui.day.TrendUiState
+import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.widget.TodayWidgetContent
@@ -84,13 +87,12 @@ class ReadmeScreenshotTest {
         date = today,
         today = today,
         meals = demo.toImmutableList(),
-        summary = NutritionCalculator.summary(demo, Targets.DEFAULT),
+        summary = NutritionCalculator.summary(demo, Targets(2300, 140, 260, 75)),
         presets = presets.toImmutableList(),
         settings =
             UserSettings(
                 if (dark) ThemePreference.SUMI else ThemePreference.WASHI,
                 DietPreferences(DietaryProfile.VEGAN),
-                Targets.DEFAULT,
             ),
     ).build()
 
@@ -110,8 +112,17 @@ class ReadmeScreenshotTest {
                         onTabSelect = {},
                         day = state,
                         dayActions = NoActions,
-                        trend = TrendUiState(),
+                        trend = TrendUiState(state.today),
                         trendActions = NoTrendActions,
+                        plan =
+                            PlanTab(
+                                PlanUiState(
+                                    state.today,
+                                    budget = PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2300, 140, 260, 75)),
+                                    isLoaded = true,
+                                ),
+                                NoPlanActions,
+                            ),
                         settings =
                             SettingsTab(
                                 state.settings,

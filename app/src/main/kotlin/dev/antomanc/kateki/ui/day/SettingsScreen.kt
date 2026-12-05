@@ -165,11 +165,6 @@ private fun SettingsSections(
             placeholder = stringResource(R.string.settings_diet_notes_hint),
         )
 
-        SectionTitle(stringResource(R.string.settings_targets))
-        TargetFields(settings.targets, actions::onTargetsChange)
-        TrainingTargetsSection(settings.trainingTargets, actions::onTrainingTargetsChange)
-        GoalSection(settings.goal, actions::onWeightGoalChange)
-
         HealthSection(settings, actions)
 
         if (presets.isNotEmpty()) {
@@ -344,33 +339,6 @@ internal fun PillField(
             }
         },
     )
-}
-
-@Composable
-internal fun TargetFields(
-    targets: Targets,
-    onChange: (Targets) -> Unit,
-) {
-    val fields =
-        listOf(
-            Triple(stringResource(R.string.target_kcal), targets.kcal) { v: Int -> targets.copy(kcal = v) },
-            Triple(stringResource(R.string.target_protein), targets.protein) { v: Int -> targets.copy(protein = v) },
-            Triple(stringResource(R.string.target_carbs), targets.carbs) { v: Int -> targets.copy(carbs = v) },
-            Triple(stringResource(R.string.target_fat), targets.fat) { v: Int -> targets.copy(fat = v) },
-        )
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        fields.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { (label, value, update) ->
-                    Column(Modifier.weight(1f)) {
-                        Text(label, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, maxLines = 1)
-                        Spacer(Modifier.height(6.dp))
-                        NumberField(value, onValue = { onChange(update(it)) })
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** A small field for a positive whole number, in tabular figures. */

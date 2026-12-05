@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.data.plan.targetsOn
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
@@ -57,8 +58,8 @@ class DayViewModel(
             combine(
                 repos.diary.meals(day),
                 repos.diary.meals(day.minusDays(1)).map { prev -> prev.any { it.status == MealStatus.READY } },
-                repos.dailyTargets.observe(day),
-            ) { meals, hasPrev, targetOverride -> DaySnapshot(day, meals, hasPrev, targetOverride) }
+                repos.plan.targetsOn(day),
+            ) { meals, hasPrev, targets -> DaySnapshot(day, meals, hasPrev, targets) }
         }
 
     val state: StateFlow<DayUiState> =
@@ -69,13 +70,12 @@ class DayViewModel(
             transient,
         ) { snapshot, presets, settings, ui ->
             val meals = snapshot.meals.withDraft(ui.gramsDraft)
-            val (dayTargets, dayKind) = settings.resolveDayTargets(snapshot.day, snapshot.targetOverride)
             DayUiState(
                 date = snapshot.day,
                 today = today,
                 meals = meals.toImmutableList(),
-                summary = NutritionCalculator.summary(meals, dayTargets),
-                dayKind = dayKind,
+                summary = NutritionCalculator.summary(meals, snapshot.targets.targets),
+                dayKind = snapshot.targets.kind,
                 presets = presets.toImmutableList(),
                 settings = settings,
                 hasPreviousDayMeals = snapshot.hasPreviousDayMeals,
@@ -420,10 +420,6 @@ class DayViewModel(
             val created = edits.copyPreviousDay(targetDay)
             if (created.isNotEmpty()) toast(DayMessage.DayCopied, ToastAction.UNDO, Undoable.DayCopy(targetDay, created))
         }
-    }
-
-    override fun onCompleteOnboarding(openSettings: Boolean) {
-        viewModelScope.launch { repos.settings.update { it.copy(onboardingDone = true) } }
     }
 
     override fun onQuickLog(request: QuickLog) {

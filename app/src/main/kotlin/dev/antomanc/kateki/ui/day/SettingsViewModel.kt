@@ -4,17 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightGoal
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The settings tab: preferences, targets, the weight goal and the Health Connect switches. */
+/** The settings tab: preferences and the Health Connect switches. The plan has its own sheet. */
 class SettingsViewModel(
     private val settings: SettingsRepository,
     initialSettings: UserSettings,
@@ -29,12 +26,6 @@ class SettingsViewModel(
 
     override fun onDietNotesChange(notes: String) =
         update { it.copy(diet = it.diet.copy(notes = notes.replace('\n', ' ').take(MAX_NOTES))) }
-
-    override fun onTargetsChange(targets: Targets) = update { it.copy(targets = targets) }
-
-    override fun onTrainingTargetsChange(trainingTargets: TrainingTargets) = update { it.copy(trainingTargets = trainingTargets) }
-
-    override fun onWeightGoalChange(goal: WeightGoal) = update { it.copy(goal = goal) }
 
     override fun onHealthConnectChange(enabled: Boolean) = update { it.copy(healthConnect = enabled) }
 

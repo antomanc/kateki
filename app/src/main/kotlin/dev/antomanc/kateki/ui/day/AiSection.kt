@@ -21,12 +21,17 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -64,9 +69,17 @@ fun AiSection(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
+    // A provider already set up shows as one line; the form opens on a tap. Decided once, so the
+    // form stays open while it is being filled in.
+    var expanded by rememberSaveable { mutableStateOf(!state.isConfigured) }
     Column(modifier) {
         SectionTitle(stringResource(R.string.ai_title))
         Text(stringResource(R.string.ai_body), style = KatekiTheme.type.small, color = colors.inkSecondary)
+        val configured = state.provider
+        if (!expanded && configured != null) {
+            AiSummary(providerName(configured), state.model) { expanded = true }
+            return@Column
+        }
         Column(Modifier.padding(top = 6.dp).selectableGroup()) {
             AiProvider.entries.forEachIndexed { index, provider ->
                 ChoiceRow(providerName(provider), state.provider == provider, showDivider = index > 0) {
@@ -106,6 +119,31 @@ fun AiSection(
             )
             CheckLine(state, provider, actions::onCheck)
         }
+    }
+}
+
+@Composable
+private fun AiSummary(
+    provider: String,
+    model: String,
+    onExpand: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val label = stringResource(R.string.ai_change)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(top = 6.dp)
+            .pressScale(onClickLabel = label, onClick = onExpand)
+            .testTag("ai_summary"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(provider, style = KatekiTheme.type.body, color = colors.ink)
+            Text(model, style = KatekiTheme.type.label, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(label, style = KatekiTheme.type.small, color = colors.accent)
     }
 }
 

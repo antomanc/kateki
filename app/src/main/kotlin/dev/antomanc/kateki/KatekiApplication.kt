@@ -16,7 +16,6 @@ import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
-import dev.antomanc.kateki.core.data.RoomDailyTargetRepository
 import dev.antomanc.kateki.core.data.RoomDiaryRepository
 import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
@@ -31,6 +30,8 @@ import dev.antomanc.kateki.core.data.health.SyncedWeightRepository
 import dev.antomanc.kateki.core.data.nutrition.CachedBarcodeLookup
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
 import dev.antomanc.kateki.core.data.photos.PhotoSweeper
+import dev.antomanc.kateki.core.data.plan.PlanRepository
+import dev.antomanc.kateki.core.data.plan.RoomPlanRepository
 import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
 import dev.antomanc.kateki.core.data.secrets.EncryptedFileKeyStore
 import dev.antomanc.kateki.core.data.secrets.KeystoreSecretCipher
@@ -70,12 +71,15 @@ class AppGraph(
     val language: Language,
     val clock: Clock = Clock.systemDefaultZone(),
 ) {
-    private val database = KatekiDatabase.open(context)
+    private val preferences =
+        DataStoreSettingsRepository.create(File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"))
+    val settings: SettingsRepository = preferences
+
+    /** Upgrading from schema 2 turns the targets kept in the preferences into the first plan. */
+    private val database = KatekiDatabase.open(context, preferences::legacyTargets)
     val ids: IdSource = TimeSeededIds(clock)
     val presets: PresetRepository = RoomPresetRepository(database, clock)
     val foodMemory: FoodMemoryRepository = RoomFoodMemoryRepository(database, clock)
-    val settings: SettingsRepository =
-        DataStoreSettingsRepository.create(File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"))
     val initialSettings = DataStoreSettingsRepository.DEFAULTS
 
     /** Work that outlives a screen, such as mirroring meals to Health Connect. */
@@ -87,7 +91,7 @@ class AppGraph(
             settings = settings,
             scope = appScope,
         )
-    val dailyTargets = RoomDailyTargetRepository(database)
+    val plan: PlanRepository = RoomPlanRepository(database)
     val weights =
         SyncedWeightRepository(
             local = RoomWeightRepository(database, clock),
@@ -149,7 +153,7 @@ class AppGraph(
     val estimator = MealEstimator(diary, settings, engine, WorkManagerQueueScheduler(context))
 
     /** Today's numbers for the home screen widget, live. */
-    val widgetStates = todayWidgetStates(diary, settings, clock, dailyTargets)
+    val widgetStates = todayWidgetStates(diary, settings, plan, clock)
 
     /**
      * Work for app start: meals cut off by a killed process go back in the queue, unused

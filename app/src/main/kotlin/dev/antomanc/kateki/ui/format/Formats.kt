@@ -21,6 +21,11 @@ class Formats(
             minimumFractionDigits = 0
             maximumFractionDigits = 1
         }
+    private val twoDecimals =
+        NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 2
+        }
     private val time = DateTimeFormatter.ofPattern("HH:mm", locale)
     private val dayMonth = DateTimeFormatter.ofPattern("d MMM", locale)
     private val weekday = DateTimeFormatter.ofPattern("EEEE", locale)
@@ -29,6 +34,9 @@ class Formats(
 
     /** At most one decimal, and none when it is zero: "24", "12,7". */
     fun decimal(value: Double): String = oneDecimal.format(value)
+
+    /** At most two decimals: "0,25", "0,4". */
+    fun decimal2(value: Double): String = twoDecimals.format(value)
 
     fun time(value: LocalTime): String = time.format(value)
 

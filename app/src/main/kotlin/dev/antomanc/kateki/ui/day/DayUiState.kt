@@ -10,9 +10,7 @@ import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.platform.DictationProblem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -156,7 +154,7 @@ data class DayUiState(
     val isOpenMealSaved: Boolean
         get() = openMeal?.let { meal -> presets.any { it.name.equals(meal.title, ignoreCase = true) } } == true
 
-    /** First-launch serene setup sheet, only on a fresh install with no meals or provider yet. */
+    /** First-launch setup, only on a fresh install with no meals or provider yet. */
     val showOnboarding: Boolean
         get() = isLoaded && !settings.onboardingDone && sheet == null && meals.isEmpty() && settings.ai == null
 
@@ -168,7 +166,7 @@ data class DayUiState(
             date = date,
             today = date,
             meals = persistentListOf(),
-            summary = DaySummary(RoundedNutrients.ZERO, settings.targets, settings.targets.kcal),
+            summary = DaySummary(RoundedNutrients.ZERO, Targets.DEFAULT, Targets.DEFAULT.kcal),
             presets = persistentListOf(),
             settings = settings,
             isLoaded = false,
@@ -183,12 +181,6 @@ interface SettingsActions {
     fun onDietProfileChange(profile: DietaryProfile)
 
     fun onDietNotesChange(notes: String)
-
-    fun onTargetsChange(targets: Targets)
-
-    fun onTrainingTargetsChange(trainingTargets: TrainingTargets)
-
-    fun onWeightGoalChange(goal: WeightGoal)
 
     /** Turns the Health Connect meal mirror on (permission already granted) or off. */
     fun onHealthConnectChange(enabled: Boolean)
@@ -255,18 +247,12 @@ interface DayNavigationActions {
     fun onToggleDayKind()
 }
 
-/** First-launch setup dismissal. */
-fun interface OnboardingActions {
-    fun onCompleteOnboarding(openSettings: Boolean)
-}
-
 /** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
 interface DayActions :
     MealActions,
     IngredientActions,
     PresetActions,
-    DayNavigationActions,
-    OnboardingActions {
+    DayNavigationActions {
     fun onDraftChange(text: String)
 
     fun onSubmit()

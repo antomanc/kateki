@@ -1,15 +1,16 @@
 package dev.antomanc.kateki.ui.day
 
 import dev.antomanc.kateki.core.ai.AtwaterValidator
+import dev.antomanc.kateki.core.data.plan.targetsOn
 import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.Portions
 import dev.antomanc.kateki.core.model.Preset
-import dev.antomanc.kateki.core.model.TargetOrigin
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -84,18 +85,14 @@ internal class DayEdits(
 
     /** Flips [day] between training and rest; back to the schedule clears the override. */
     suspend fun toggleDayKind(day: LocalDate) {
-        val current = repos.settings.settings.first()
-        if (!current.trainingTargets.enabled) return
-        val override = repos.dailyTargets.observe(day).first()
-        val (_, currentKind) = current.resolveDayTargets(day, override)
-        val nextKind = if (currentKind == DayKind.TRAINING) DayKind.REST else DayKind.TRAINING
-        val scheduledKind = if (day.dayOfWeek.value in current.trainingTargets.trainingDays) DayKind.TRAINING else DayKind.REST
-        if (nextKind == scheduledKind) {
-            repos.dailyTargets.clear(day)
-        } else {
-            val target = if (nextKind == DayKind.TRAINING) current.trainingTargets.training else current.targets
-            repos.dailyTargets.set(day, target, TargetOrigin.MANUAL)
-        }
+        val budget = PlanBudget.on(repos.plan.budgets.first(), day)
+        val current =
+            repos.plan
+                .targetsOn(day)
+                .first()
+                .kind ?: return
+        val next = if (current == DayKind.TRAINING) DayKind.REST else DayKind.TRAINING
+        repos.plan.setDayKind(day, next.takeUnless { it == budget.scheduledKind(day) })
     }
 
     /** Logs a scanned product as a one-item meal; null when its label fails the Atwater check. */

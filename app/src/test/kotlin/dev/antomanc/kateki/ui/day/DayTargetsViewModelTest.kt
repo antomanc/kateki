@@ -3,18 +3,19 @@ package dev.antomanc.kateki.ui.day
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
-import dev.antomanc.kateki.core.data.InMemoryDailyTargetRepository
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.data.plan.InMemoryPlanRepository
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
+import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.estimation.MealEstimator
@@ -24,6 +25,7 @@ import dev.antomanc.kateki.platform.MealPhotos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -36,6 +38,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,10 +48,10 @@ class DayTargetsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val clock = Clock.fixed(Instant.parse("2026-12-04T16:05:00Z"), ZoneId.of("Europe/Rome"))
     private val today = LocalDate.of(2026, 12, 4)
-    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT)
+    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
     private val ids = SequentialIds(start = 1_000)
     private val diary = InMemoryDiaryRepository()
-    private val dailyTargets = InMemoryDailyTargetRepository()
+    private val plan = InMemoryPlanRepository()
     private val settingsRepo = InMemorySettingsRepository(settings)
     private lateinit var viewModel: DayViewModel
 
@@ -64,7 +67,7 @@ class DayTargetsViewModelTest {
                         presets = InMemoryPresetRepository(),
                         settings = settingsRepo,
                         foodMemory = InMemoryFoodMemoryRepository(),
-                        dailyTargets = dailyTargets,
+                        plan = plan,
                     ),
                 services =
                     DayServices(
@@ -96,34 +99,30 @@ class DayTargetsViewModelTest {
     private val state get() = viewModel.state.value
 
     @Test
-    fun `training cycling applies scheduled targets and 1-tap toggle overrides the viewed day`() =
+    fun `a training split sets the day's targets and one tap flips the viewed day`() =
         runTest(dispatcher) {
             subscribe()
             advanceUntilIdle()
             assertThat(state.dayKind).isNull()
 
-            // 2026-12-04 is a Friday (ISO day 5) -> scheduled TRAINING day by default (1, 3, 5).
-            val training = Targets(2700, 150, 350, 75)
-            settingsRepo.update {
-                it.copy(
-                    trainingTargets = TrainingTargets(enabled = true, training = training, trainingDays = setOf(1, 3, 5)),
-                )
-            }
+            // 2026-12-04 is a Friday: a training day in the Monday, Wednesday, Friday split.
+            val split = TrainingSplit(enabled = true, days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), bonusPct = 15)
+            val budget = PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2300, 140, 264, 76), split)
+            plan.put(budget)
             advanceUntilIdle()
 
             assertThat(state.dayKind).isEqualTo(DayKind.TRAINING)
-            assertThat(state.summary.targets).isEqualTo(training)
+            assertThat(state.summary.targets).isEqualTo(budget.targetsFor(DayKind.TRAINING))
 
-            // Flip Friday to REST with 1 tap.
             viewModel.onToggleDayKind()
             advanceUntilIdle()
             assertThat(state.dayKind).isEqualTo(DayKind.REST)
-            assertThat(state.summary.targets).isEqualTo(Targets.DEFAULT)
+            assertThat(state.summary.targets).isEqualTo(budget.targetsFor(DayKind.REST))
 
-            // Tapping again clears the override back to scheduled TRAINING.
+            // Flipping back to the scheduled kind clears the override.
             viewModel.onToggleDayKind()
             advanceUntilIdle()
             assertThat(state.dayKind).isEqualTo(DayKind.TRAINING)
-            assertThat(state.summary.targets).isEqualTo(training)
+            assertThat(plan.dayKinds(today, today).first()).isEmpty()
         }
 }

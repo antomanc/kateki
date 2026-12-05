@@ -3,14 +3,10 @@ package dev.antomanc.kateki.ui.day
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.antomanc.kateki.core.data.DiaryRepository
-import dev.antomanc.kateki.core.data.SettingsRepository
-import dev.antomanc.kateki.core.data.WeightRepository
 import dev.antomanc.kateki.core.model.IdSource
-import dev.antomanc.kateki.core.model.MetabolicEngine
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
-import dev.antomanc.kateki.core.model.NutritionCalculator
-import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.ui.plan.PlanRepositories
+import dev.antomanc.kateki.ui.plan.metabolicSnapshots
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,19 +21,26 @@ import java.time.LocalDate
 
 @Immutable
 data class TrendUiState(
+    val today: LocalDate,
     val snapshot: MetabolicSnapshot? = null,
-    val targets: Targets = Targets.DEFAULT,
     val toast: Toast? = null,
-)
+) {
+    /** Today's scale reading, once logged. */
+    val todayWeightKg: Double?
+        get() =
+            snapshot
+                ?.trendPoints
+                ?.lastOrNull()
+                ?.takeIf { it.date == today }
+                ?.rawKg
+}
 
-/** What the Andamento tab does: log the morning weight, take the weekly proposal. */
+/** What the Andamento tab does: log the morning weight. The plan has its own actions. */
 interface TrendActions {
     /** The tab came on screen: the day may have changed, and Health Connect may have new weights. */
     fun onShown()
 
     fun onLogWeight(weightKg: Double)
-
-    fun onApplyTargetProposal()
 
     fun onToastTimeout(toastId: Long)
 }
@@ -48,9 +51,7 @@ interface TrendActions {
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrendViewModel(
-    private val settings: SettingsRepository,
-    private val weights: WeightRepository,
-    diary: DiaryRepository,
+    private val repos: PlanRepositories,
     private val ids: IdSource,
     private val clock: Clock,
     private val syncWeights: suspend () -> Unit = {},
@@ -60,20 +61,11 @@ class TrendViewModel(
     private val toast = MutableStateFlow<Toast?>(null)
 
     private val snapshot =
-        today.flatMapLatest { day ->
-            combine(
-                weights.weights,
-                diary.mealsInRange(day.minusDays(WINDOW_DAYS), day),
-                settings.settings,
-            ) { entries, meals, current ->
-                val intakes = meals.mapValues { (_, dayMeals) -> NutritionCalculator.summary(dayMeals, current.targets).consumed }
-                MetabolicEngine.analyze(day, entries, intakes, current) to current.targets
-            }
-        }
+        today.flatMapLatest { day -> metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings) }
 
     val state: StateFlow<TrendUiState> =
-        combine(snapshot, toast) { (metabolic, targets), message -> TrendUiState(metabolic, targets, message) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrendUiState())
+        combine(snapshot, toast, today) { metabolic, message, day -> TrendUiState(day, metabolic, message) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrendUiState(LocalDate.now(clock)))
 
     override fun onShown() {
         today.value = LocalDate.now(clock)
@@ -83,16 +75,8 @@ class TrendViewModel(
     /** The morning weigh-in goes on today, whatever day the diary shows. */
     override fun onLogWeight(weightKg: Double) {
         viewModelScope.launch {
-            weights.log(LocalDate.now(clock), weightKg)
+            repos.weights.log(LocalDate.now(clock), weightKg)
             show(DayMessage.WeightLogged(weightKg))
-        }
-    }
-
-    override fun onApplyTargetProposal() {
-        val proposal = state.value.snapshot?.proposal ?: return
-        viewModelScope.launch {
-            settings.update { it.copy(targets = proposal.targets) }
-            show(DayMessage.AdaptiveTargetsApplied(proposal.targets.kcal))
         }
     }
 
@@ -104,6 +88,5 @@ class TrendViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
-        const val WINDOW_DAYS = 28L
     }
 }

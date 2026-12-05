@@ -16,32 +16,41 @@ import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.DemoDay
 import dev.antomanc.kateki.core.data.backup.BackupSummary
+import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.BodyProfile
+import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.GoalMode
+import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.PlanBudget
+import dev.antomanc.kateki.core.model.PlanGoal
+import dev.antomanc.kateki.core.model.PlanMode
+import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.TargetProposal
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
+import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
-import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.model.WeightTrendPoint
 import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsActions
@@ -62,6 +71,9 @@ import dev.antomanc.kateki.ui.day.Toast
 import dev.antomanc.kateki.ui.day.ToastAction
 import dev.antomanc.kateki.ui.day.TrendActions
 import dev.antomanc.kateki.ui.day.TrendUiState
+import dev.antomanc.kateki.ui.plan.PlanActions
+import dev.antomanc.kateki.ui.plan.PlanUiState
+import dev.antomanc.kateki.ui.plan.buildState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import kotlinx.collections.immutable.persistentListOf
@@ -72,11 +84,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
 private const val COMPACT = "it-w360dp-h800dp-xxhdpi"
 private const val UNFOLDED = "it-w720dp-h840dp-xhdpi"
+
+/** The plan the pictures show: 2,300 kcal on an average day. */
+private val DemoTargets = Targets(2300, 140, 260, 75)
 
 /** Golden images of the day screen in both worlds. Record with `recordRoborazziDebug`. */
 @RunWith(RobolectricTestRunner::class)
@@ -86,10 +102,26 @@ class DayScreenshotTest {
     val compose = createComposeRule()
 
     private val today = LocalDate.of(2026, 12, 4)
-    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT)
+    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
     private val ids = SequentialIds()
     private val demo = DemoDay.meals(Language.IT, ids)
     private val presets = DemoDay.presets(Language.IT, ids)
+
+    private val demoBudget = PlanBudget(PlanBudget.SINCE_ALWAYS, DemoTargets, origin = BudgetOrigin.CHECK_IN)
+
+    /** A guided cut: 75 kg toward 72 at 0.5 % a week, the profile filled in, the check-in on Monday. */
+    private val demoPlanSettings =
+        PlanSettings(
+            mode = PlanMode.COLLABORATIVE,
+            profile = BodyProfile(Sex.MALE, 1992, 178, ActivityLevel.MODERATE),
+            goal = PlanGoal(GoalDirection.LOSE, weeklyRatePct = 0.5, targetWeightKg = 72.0),
+            lastCheckIn = today.minusDays(4),
+        )
+
+    private fun plan(budget: PlanBudget) =
+        buildState(today, demoSnapshot, budget, settings.copy(plan = demoPlanSettings)).copy(todayTargets = budget.on(today, null))
+
+    private val demoPlan by lazy { plan(demoBudget) }
 
     private fun state(
         meals: List<Meal> = demo,
@@ -98,7 +130,7 @@ class DayScreenshotTest {
         date = today,
         today = today,
         meals = meals.toImmutableList(),
-        summary = NutritionCalculator.summary(meals, settings.targets),
+        summary = NutritionCalculator.summary(meals, DemoTargets),
         presets = presets.toImmutableList(),
         settings = settings,
     ).build()
@@ -113,8 +145,11 @@ class DayScreenshotTest {
         backup: BackupState = BackupState.Idle,
         click: String? = null,
         tab: KatekiTab = KatekiTab.DIARY,
-        trend: TrendUiState = TrendUiState(),
+        trend: TrendUiState = TrendUiState(today),
         scrubChart: Boolean = false,
+        plan: PlanUiState = demoPlan,
+        clickTag: String? = null,
+        clickTimes: Int = 1,
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
@@ -127,6 +162,7 @@ class DayScreenshotTest {
                         dayActions = NoActions,
                         trend = trend,
                         trendActions = NoTrendActions,
+                        plan = PlanTab(plan, NoPlanActions),
                         settings = SettingsTab(themed.settings, NoSettingsActions, slots(ai, backup)),
                         camera = {},
                     )
@@ -134,6 +170,7 @@ class DayScreenshotTest {
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
+        clickTag?.let { tag -> repeat(clickTimes) { compose.onNodeWithTag(tag).performClick() } }
         click?.let { compose.onNodeWithText(it).performClick() }
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo() }
         if (scrubChart) {
@@ -329,11 +366,17 @@ class DayScreenshotTest {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsAiWashi() = capture("settings_ai_360", dark = false, state(), tab = KatekiTab.SETTINGS, ai = claudeReady)
+    fun settingsAiWashi() =
+        capture("settings_ai_360", dark = false, state(), tab = KatekiTab.SETTINGS, ai = claudeReady, clickTag = "ai_summary")
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsAiSumi() = capture("settings_ai_360", dark = true, state(), tab = KatekiTab.SETTINGS, ai = claudeReady)
+    fun settingsAiSumi() =
+        capture("settings_ai_360", dark = true, state(), tab = KatekiTab.SETTINGS, ai = claudeReady, clickTag = "ai_summary")
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsAiSummaryWashi() = capture("settings_ai_summary_360", dark = false, state(), tab = KatekiTab.SETTINGS, ai = claudeReady)
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -352,78 +395,156 @@ class DayScreenshotTest {
                 ),
         )
 
+    private val onboardingDay = state(emptyList()) { copy(settings = settings.copy(onboardingDone = false, ai = null)) }
+
+    /** The setup before anything is filled in, then with a body and a goal. */
+    private val onboardingBlank = PlanUiState(today, settings = PlanSettings(), onboardingDone = false, isLoaded = true)
+
+    private val onboardingFilled by lazy { demoPlan.copy(onboardingDone = false) }
+
     @Test
     @Config(qualifiers = COMPACT)
-    fun onboardingWashi() =
+    fun onboardingWashi() = capture("onboarding_360", dark = false, onboardingDay, plan = onboardingBlank)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun onboardingSumi() = capture("onboarding_360", dark = true, onboardingDay, plan = onboardingBlank)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun onboarding720Washi() = capture("onboarding_720", dark = false, onboardingDay, plan = onboardingFilled)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun onboarding720Sumi() = capture("onboarding_720", dark = true, onboardingDay, plan = onboardingFilled)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun onboardingGoalWashi() =
         capture(
-            "onboarding_360",
+            "onboarding_goal_360",
             dark = false,
-            state(emptyList()) { copy(settings = settings.copy(onboardingDone = false, ai = null)) },
+            onboardingDay,
+            plan = onboardingFilled,
+            clickTag = "onboarding_skip",
         )
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun onboardingSumi() =
+    fun onboardingGoalSumi() =
         capture(
-            "onboarding_360",
+            "onboarding_goal_360",
             dark = true,
-            state(emptyList()) { copy(settings = settings.copy(onboardingDone = false, ai = null)) },
+            onboardingDay,
+            plan = onboardingFilled,
+            clickTag = "onboarding_skip",
         )
-
-    private val trainingSettings =
-        settings.copy(trainingTargets = TrainingTargets(enabled = true, training = Targets.DEFAULT_TRAINING))
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun dayTraining360Washi() =
+    fun onboardingResultWashi() = onboardingResult(dark = false)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun onboardingResultSumi() = onboardingResult(dark = true)
+
+    private fun onboardingResult(dark: Boolean) =
+        capture("onboarding_result_360", dark, onboardingDay, plan = onboardingFilled, clickTag = "onboarding_skip", clickTimes = 3)
+
+    private val trainingBudget =
+        demoBudget.copy(
+            training = TrainingSplit(enabled = true, days = setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)),
+        )
+
+    private val trainingPlan by lazy { plan(trainingBudget) }
+
+    private val trainingDay =
+        state {
+            copy(dayKind = DayKind.TRAINING, summary = NutritionCalculator.summary(demo, trainingBudget.targetsFor(DayKind.TRAINING)))
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun dayTraining360Washi() = capture("day_training_360", dark = false, trainingDay, plan = trainingPlan)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun dayTraining360Sumi() = capture("day_training_360", dark = true, trainingDay, plan = trainingPlan)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun plan360Washi() = capture("plan_360", dark = false, state(), clickTag = "hero_target")
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun plan360Sumi() = capture("plan_360", dark = true, state(), clickTag = "hero_target")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun plan720Washi() = capture("plan_720", dark = false, state(), clickTag = "hero_target")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun plan720Sumi() = capture("plan_720", dark = true, state(), clickTag = "hero_target")
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun planTrainingWashi() =
         capture(
-            "day_training_360",
+            "plan_training_360",
             dark = false,
-            state {
-                copy(
-                    settings = trainingSettings,
-                    dayKind = DayKind.TRAINING,
-                    summary = NutritionCalculator.summary(demo, Targets.DEFAULT_TRAINING),
-                )
-            },
+            trainingDay,
+            plan = trainingPlan,
+            clickTag = "hero_target",
+            scrollTo = "Giorno del check-in",
         )
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun dayTraining360Sumi() =
+    fun planTrainingSumi() =
         capture(
-            "day_training_360",
+            "plan_training_360",
             dark = true,
-            state {
-                copy(
-                    settings = trainingSettings,
-                    dayKind = DayKind.TRAINING,
-                    summary = NutritionCalculator.summary(demo, Targets.DEFAULT_TRAINING),
-                )
-            },
+            trainingDay,
+            plan = trainingPlan,
+            clickTag = "hero_target",
+            scrollTo = "Giorno del check-in",
+        )
+
+    private val manualPlan get() = demoPlan.copy(settings = demoPlan.settings.copy(mode = PlanMode.MANUAL), checkIn = CheckInStatus.Off)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun planManualWashi() = capture("plan_manual_360", dark = false, state(), plan = manualPlan, clickTag = "hero_target")
+
+    private val duePlan get() =
+        demoPlan.copy(
+            checkIn =
+                CheckInStatus.Due(
+                    TargetProposal(Targets(2140, 140, 241, 72), deltaKcal = -160, estimatedTdee = 2480),
+                    goalReached = false,
+                ),
         )
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsTrainingWashi() =
-        capture(
-            "settings_training_360",
-            dark = false,
-            state { copy(settings = trainingSettings) },
-            tab = KatekiTab.SETTINGS,
-            scrollTo = "Obiettivi giorno di allenamento",
-        )
+    fun dayCheckInWashi() = capture("day_check_in_360", dark = false, state(), plan = duePlan)
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsTrainingSumi() =
-        capture(
-            "settings_training_360",
-            dark = true,
-            state { copy(settings = trainingSettings) },
-            tab = KatekiTab.SETTINGS,
-            scrollTo = "Obiettivi giorno di allenamento",
-        )
+    fun dayCheckInSumi() = capture("day_check_in_360", dark = true, state(), plan = duePlan)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun dayCheckIn720Washi() = capture("day_check_in_720", dark = false, state(), plan = duePlan)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun trendCheckInWashi() = capture("trend_check_in_360", dark = false, state(), tab = KatekiTab.TREND, trend = trend, plan = duePlan)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun trendCheckInSumi() = capture("trend_check_in_360", dark = true, state(), tab = KatekiTab.TREND, trend = trend, plan = duePlan)
 
     private val demoSnapshot =
         MetabolicSnapshot(
@@ -445,6 +566,7 @@ class DayScreenshotTest {
             confidence = TdeeConfidence.CONFIDENT,
             weighInCount = 8,
             validIntakeDays = 14,
+            weighInSpanDays = 13,
             weeklySummary =
                 WeeklyIntakeSummary(
                     avgKcal = 2050,
@@ -455,27 +577,21 @@ class DayScreenshotTest {
                     adherencePct = 91,
                     dailyBars =
                         listOf(
-                            DayIntake(today.minusDays(7), RoundedNutrients(2120, 150, 240, 60)),
-                            DayIntake(today.minusDays(6), RoundedNutrients(1980, 145, 225, 55)),
-                            DayIntake(today.minusDays(5), RoundedNutrients(2210, 155, 260, 62)),
-                            DayIntake(today.minusDays(4), RoundedNutrients(1940, 142, 218, 54)),
-                            DayIntake(today.minusDays(3), RoundedNutrients(2080, 148, 240, 58)),
-                            DayIntake(today.minusDays(2), RoundedNutrients(2020, 146, 230, 57)),
-                            DayIntake(today.minusDays(1), RoundedNutrients(2000, 150, 232, 58)),
+                            DayIntake(today.minusDays(7), RoundedNutrients(2120, 150, 240, 60), targetKcal = 2650),
+                            DayIntake(today.minusDays(6), RoundedNutrients(1980, 145, 225, 55), targetKcal = 2300),
+                            DayIntake(today.minusDays(5), RoundedNutrients(2210, 155, 260, 62), targetKcal = 2650),
+                            DayIntake(today.minusDays(4), RoundedNutrients(1940, 142, 218, 54), targetKcal = 2300),
+                            DayIntake(today.minusDays(3), RoundedNutrients(2080, 148, 240, 58), targetKcal = 2650),
+                            DayIntake(today.minusDays(2), RoundedNutrients(2020, 146, 230, 57), targetKcal = 2300),
+                            DayIntake(today.minusDays(1), RoundedNutrients(2000, 150, 232, 58), targetKcal = 2300),
                         ),
-                ),
-            proposal =
-                TargetProposal(
-                    targets = Targets(2040, 135, 240, 60),
-                    deltaKcal = -160,
-                    estimatedTdee = 2480,
                 ),
         )
 
     // Sliding to 40 % of the chart lands on the weigh-in 7 days before today, 2026-11-27.
     private val scrubbedDate = "27 nov"
 
-    private val trend = TrendUiState(snapshot = demoSnapshot, targets = settings.targets)
+    private val trend = TrendUiState(today, snapshot = demoSnapshot)
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -600,8 +716,6 @@ internal object NoActions : DayActions {
 
     override fun onToggleDayKind() = Unit
 
-    override fun onCompleteOnboarding(openSettings: Boolean) = Unit
-
     override fun onToastTimeout(toastId: Long) = Unit
 
     override fun onQuickLog(request: QuickLog) = Unit
@@ -616,12 +730,6 @@ internal object NoSettingsActions : SettingsActions {
 
     override fun onDietNotesChange(notes: String) = Unit
 
-    override fun onTargetsChange(targets: Targets) = Unit
-
-    override fun onTrainingTargetsChange(trainingTargets: TrainingTargets) = Unit
-
-    override fun onWeightGoalChange(goal: WeightGoal) = Unit
-
     override fun onHealthConnectChange(enabled: Boolean) = Unit
 
     override fun onHealthWeightChange(enabled: Boolean) = Unit
@@ -632,7 +740,39 @@ internal object NoTrendActions : TrendActions {
 
     override fun onLogWeight(weightKg: Double) = Unit
 
-    override fun onApplyTargetProposal() = Unit
+    override fun onToastTimeout(toastId: Long) = Unit
+}
+
+internal object NoPlanActions : PlanActions {
+    override fun onShown() = Unit
+
+    override fun onModeChange(mode: PlanMode) = Unit
+
+    override fun onProfileChange(profile: BodyProfile) = Unit
+
+    override fun onWeightChange(weightKg: Double) = Unit
+
+    override fun onGoalChange(goal: PlanGoal) = Unit
+
+    override fun onProteinPerKgChange(perKg: Double) = Unit
+
+    override fun onMacroStyleChange(style: dev.antomanc.kateki.core.model.MacroStyle) = Unit
+
+    override fun onManualKcalChange(kcal: Int) = Unit
+
+    override fun onManualProteinChange(grams: Int) = Unit
+
+    override fun onManualFatChange(grams: Int) = Unit
+
+    override fun onTrainingChange(split: TrainingSplit) = Unit
+
+    override fun onCheckInDayChange(day: DayOfWeek) = Unit
+
+    override fun onApplyCheckIn() = Unit
+
+    override fun onKeepCheckIn() = Unit
+
+    override fun onFinishOnboarding() = Unit
 
     override fun onToastTimeout(toastId: Long) = Unit
 }

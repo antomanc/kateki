@@ -24,6 +24,7 @@ import dev.antomanc.kateki.platform.QuickLogLaunch
 import dev.antomanc.kateki.platform.SpeechDictation
 import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
 import dev.antomanc.kateki.ui.camera.CameraSheetContent
 import dev.antomanc.kateki.ui.day.AiSection
@@ -36,6 +37,8 @@ import dev.antomanc.kateki.ui.day.DayViewModel
 import dev.antomanc.kateki.ui.day.SettingsSlots
 import dev.antomanc.kateki.ui.day.SettingsViewModel
 import dev.antomanc.kateki.ui.day.TrendViewModel
+import dev.antomanc.kateki.ui.plan.PlanRepositories
+import dev.antomanc.kateki.ui.plan.PlanViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
 class MainActivity : ComponentActivity() {
@@ -50,7 +53,7 @@ class MainActivity : ComponentActivity() {
                             presets = graph.presets,
                             settings = graph.settings,
                             foodMemory = graph.foodMemory,
-                            dailyTargets = graph.dailyTargets,
+                            plan = graph.plan,
                         ),
                     services =
                         DayServices(
@@ -73,10 +76,21 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val graph = (application as KatekiApplication).graph
-                TrendViewModel(graph.settings, graph.weights, graph.diary, graph.ids, graph.clock, graph.weights::sync)
+                TrendViewModel(planRepositories(graph), graph.ids, graph.clock, graph.weights::sync)
             }
         }
     }
+
+    private val plan: PlanViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val graph = (application as KatekiApplication).graph
+                PlanViewModel(planRepositories(graph), graph.ids, graph.clock)
+            }
+        }
+    }
+
+    private fun planRepositories(graph: AppGraph) = PlanRepositories(graph.settings, graph.plan, graph.weights, graph.diary)
 
     private val settings: SettingsViewModel by viewModels {
         viewModelFactory {
@@ -127,6 +141,7 @@ class MainActivity : ComponentActivity() {
             EdgeToEdgeBars(dark)
             val trendState by trend.state.collectAsStateWithLifecycle()
             val settingsState by settings.state.collectAsStateWithLifecycle()
+            val planState by plan.state.collectAsStateWithLifecycle()
             KatekiTheme(dark = dark) {
                 KatekiApp(
                     tab = tab,
@@ -135,6 +150,7 @@ class MainActivity : ComponentActivity() {
                     dayActions = viewModel,
                     trend = trendState,
                     trendActions = trend,
+                    plan = PlanTab(planState, plan),
                     settings =
                         SettingsTab(
                             settings = settingsState,

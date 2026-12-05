@@ -1,18 +1,19 @@
 package dev.antomanc.kateki.ui.day
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -25,31 +26,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
-import dev.antomanc.kateki.core.model.TargetProposal
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
 import dev.antomanc.kateki.ui.components.InkToast
 import dev.antomanc.kateki.ui.components.InkToastContent
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
+import dev.antomanc.kateki.ui.format.Formats
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.plan.CheckInCard
+import dev.antomanc.kateki.ui.plan.PlanActions
+import dev.antomanc.kateki.ui.plan.PlanSummaryRow
+import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
-import java.util.Locale
 import kotlin.math.abs
 
 private val TrendGutter = 22.dp
@@ -57,15 +66,24 @@ private const val DEFAULT_WEIGHT_KG = 70.0
 private const val BAR_MAX_HEIGHT_DP = 36
 private const val TOAST_MS = 2_400L
 private val MaxContentWidth = 640.dp
+private const val DASH_PX = 6f
+
+/** The plan the Trend tab shows at its top, and how to open it. */
+class TrendPlan(
+    val state: PlanUiState,
+    val actions: PlanActions,
+    val onOpen: () -> Unit,
+)
 
 /**
- * The Andamento tab: morning weigh-in ruler (`0.1 kg`), the EWMA weight chart, the estimated
- * TDEE with the weekly proposal when a goal is set, and the last seven finished days.
+ * The Andamento tab: the plan in three lines (and the check-in when due), the morning weigh-in
+ * ruler, the trend weight chart, what you burn, and the last seven finished days.
  */
 @Composable
 fun TrendScreen(
     state: TrendUiState,
     actions: TrendActions,
+    plan: TrendPlan,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -82,10 +100,10 @@ fun TrendScreen(
     Box(modifier.fillMaxSize().background(colors.canvas)) {
         state.snapshot?.let { snapshot ->
             TrendContent(
+                state = state,
                 snapshot = snapshot,
-                targetKcal = state.targets.kcal,
+                plan = plan,
                 onLogWeight = actions::onLogWeight,
-                onApplyProposal = actions::onApplyTargetProposal,
                 modifier = Modifier.align(Alignment.TopCenter).widthIn(max = MaxContentWidth),
             )
         }
@@ -99,10 +117,10 @@ fun TrendScreen(
 
 @Composable
 private fun TrendContent(
+    state: TrendUiState,
     snapshot: MetabolicSnapshot,
-    targetKcal: Int,
+    plan: TrendPlan,
     onLogWeight: (Double) -> Unit,
-    onApplyProposal: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -124,9 +142,13 @@ private fun TrendContent(
             color = colors.ink,
             modifier = Modifier.semantics { heading() },
         )
+        PlanSummaryRow(plan.state, plan.onOpen, Modifier.padding(top = 10.dp))
+        CheckInCard(plan.state, plan.actions, Modifier.padding(top = 12.dp))
 
+        Hairline()
         WeightHeaderAndRuler(
             snapshot = snapshot,
+            todayKg = state.todayWeightKg,
             draftKg = draftKg,
             onDraftChange = { draftKg = it },
             onSave = { onLogWeight(draftKg) },
@@ -138,10 +160,10 @@ private fun TrendContent(
         TrendChart(snapshot.trendPoints.toImmutableList())
 
         Hairline()
-        TdeeBlock(snapshot, onApplyProposal)
+        TdeeBlock(snapshot, plan.state)
 
         Hairline()
-        WeeklySummaryBlock(snapshot.weeklySummary, targetKcal)
+        WeeklySummaryBlock(snapshot.weeklySummary)
     }
 }
 
@@ -156,37 +178,41 @@ private fun Hairline() {
     )
 }
 
+private fun signedKg(
+    delta: Double,
+    formats: Formats,
+): String = (if (delta >= 0.0) "+" else "−") + formats.decimal2(abs(delta))
+
 @Composable
 private fun WeightHeaderAndRuler(
     snapshot: MetabolicSnapshot,
+    todayKg: Double?,
     draftKg: Double,
     onDraftChange: (Double) -> Unit,
     onSave: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val locale = Locale.getDefault()
-    val saveLabel = stringResource(R.string.trend_log_weight)
-    val ewmaLabel =
-        snapshot.latestEwmaKg?.let { String.format(locale, "%.1f kg", it) } ?: stringResource(R.string.trend_no_weight)
-    val deltaText =
-        snapshot.weeklyWeightDeltaKg?.let { delta ->
-            val sign = if (delta >= 0.0) "+" else "−"
-            stringResource(R.string.trend_weekly_delta, "$sign${String.format(locale, "%.2f", abs(delta))}")
-        }
+    val formats = rememberFormats()
+    val saveLabel = stringResource(if (todayKg != null) R.string.trend_update_weight else R.string.trend_log_weight)
+    val trendLabel = snapshot.latestEwmaKg?.let { "${formats.decimal(it)} kg" } ?: stringResource(R.string.trend_no_weight)
 
-    Column(Modifier.padding(top = 14.dp)) {
+    Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.trend_ewma_label), style = type.label, color = colors.inkSecondary)
-                Text(ewmaLabel, style = type.title, color = colors.ink)
-                deltaText?.let {
-                    Text(it, style = type.label, color = colors.inkSecondary)
+                Text(trendLabel, style = type.title, color = colors.ink)
+                snapshot.weeklyWeightDeltaKg?.let {
+                    Text(
+                        stringResource(R.string.trend_weekly_delta, signedKg(it, formats)),
+                        style = type.label,
+                        color = colors.inkSecondary,
+                    )
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(stringResource(R.string.trend_today_scale), style = type.label, color = colors.inkSecondary)
-                Text(String.format(locale, "%.1f kg", draftKg), style = type.macro, color = colors.accent)
+                Text("${formats.decimal(draftKg)} kg", style = type.macro, color = colors.accent)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -196,38 +222,73 @@ private fun WeightHeaderAndRuler(
             accessibilityLabel = stringResource(R.string.trend_weight_ruler_cd),
         )
         Spacer(Modifier.height(10.dp))
-        Box(
-            Modifier
-                .clip(CircleShape)
-                .background(colors.ink)
-                .pressScale(onClickLabel = saveLabel, onClick = onSave)
-                .padding(horizontal = 18.dp, vertical = 12.dp)
-                .testTag("trend_save_weight_button"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(saveLabel, style = type.small, color = colors.canvas)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .then(if (todayKg != null) Modifier.border(1.dp, colors.rule, CircleShape) else Modifier.background(colors.ink))
+                    .pressScale(onClickLabel = saveLabel, onClick = onSave)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .testTag("trend_save_weight_button"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(saveLabel, style = type.small, color = if (todayKg != null) colors.ink else colors.canvas)
+            }
+            todayKg?.let {
+                Text(
+                    stringResource(R.string.trend_today_logged, formats.decimal(it)),
+                    style = type.small,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(start = 14.dp),
+                )
+            }
         }
     }
 }
 
+/** What you burn, with a tap-to-read line on where the number comes from. */
 @Composable
 private fun TdeeBlock(
     snapshot: MetabolicSnapshot,
-    onApplyProposal: () -> Unit,
+    plan: PlanUiState,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
+    var explained by rememberSaveable { mutableStateOf(false) }
+    val explainLabel = stringResource(R.string.trend_tdee_explain_cd)
     Column {
-        Text(stringResource(R.string.trend_tdee_section), style = type.sectionItalic, color = colors.ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.trend_tdee_section),
+                style = type.sectionItalic,
+                color = colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .pressScale(onClickLabel = explainLabel) { explained = !explained }
+                    .semantics { contentDescription = explainLabel }
+                    .testTag("trend_tdee_explain"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(20.dp).clip(CircleShape).border(1.dp, colors.rule, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("?", style = type.label, color = colors.inkSecondary)
+                }
+            }
+        }
+        if (explained) Text(stringResource(R.string.trend_tdee_explain), style = type.small, color = colors.inkSecondary)
         Spacer(Modifier.height(8.dp))
         val tdee = snapshot.estimatedTdee
         if (tdee == null) {
-            Text(
-                stringResource(R.string.trend_tdee_collecting, snapshot.weighInCount, snapshot.validIntakeDays),
-                style = type.small,
-                color = colors.inkSecondary,
-            )
+            val text =
+                plan.profileTdee?.let { stringResource(R.string.plan_expenditure_profile, formats.integer(it)) }
+                    ?: stringResource(R.string.plan_expenditure_none)
+            Text(text, style = type.small, color = colors.inkSecondary)
             return@Column
         }
         Row(verticalAlignment = Alignment.Bottom) {
@@ -240,75 +301,18 @@ private fun TdeeBlock(
                 modifier = Modifier.alignByBaseline(),
             )
             Spacer(Modifier.weight(1f))
-            val confLabel =
+            val confidence =
                 stringResource(
-                    if (snapshot.confidence == TdeeConfidence.CONFIDENT) {
-                        R.string.trend_confidence_high
-                    } else {
-                        R.string.trend_confidence_low
-                    },
+                    if (snapshot.confidence == TdeeConfidence.CONFIDENT) R.string.trend_confidence_high else R.string.trend_confidence_low,
                 )
-            Text(confLabel, style = type.label, color = colors.inkSecondary, modifier = Modifier.alignByBaseline())
-        }
-        snapshot.proposal?.let { proposal ->
-            ProposalBlock(proposal, onApplyProposal)
+            Text(confidence, style = type.label, color = colors.inkSecondary, modifier = Modifier.alignByBaseline())
         }
     }
 }
 
+/** The week's averages, how close they came to the plan, and one bar per day against its target. */
 @Composable
-private fun ProposalBlock(
-    proposal: TargetProposal,
-    onApply: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val formats = rememberFormats()
-    val sign = if (proposal.deltaKcal >= 0) "+" else "−"
-    val applyLabel = stringResource(R.string.trend_proposal_apply)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-            .height(IntrinsicSize.Min),
-    ) {
-        Box(Modifier.width(2.dp).fillMaxHeight().background(colors.accent))
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(stringResource(R.string.trend_proposal_title), style = type.label, color = colors.accent)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(
-                    R.string.trend_proposal_summary,
-                    formats.integer(proposal.targets.kcal),
-                    "$sign${formats.integer(abs(proposal.deltaKcal))}",
-                    proposal.targets.protein,
-                    proposal.targets.carbs,
-                    proposal.targets.fat,
-                ),
-                style = type.small,
-                color = colors.ink,
-            )
-            Spacer(Modifier.height(10.dp))
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .background(colors.accent)
-                    .pressScale(onClickLabel = applyLabel, onClick = onApply)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .testTag("trend_apply_proposal_button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(applyLabel, style = type.small, color = colors.canvas)
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeeklySummaryBlock(
-    summary: WeeklyIntakeSummary,
-    targetKcal: Int,
-) {
+private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
@@ -320,11 +324,7 @@ private fun WeeklySummaryBlock(
             return@Column
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text(
-                "${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}",
-                style = type.macro,
-                color = colors.ink,
-            )
+            Text("${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}", style = type.macro, color = colors.ink)
             Spacer(Modifier.width(10.dp))
             Text(
                 "P ${summary.avgProtein} · C ${summary.avgCarbs} · F ${summary.avgFat}",
@@ -332,26 +332,46 @@ private fun WeeklySummaryBlock(
                 color = colors.inkSecondary,
             )
             Spacer(Modifier.weight(1f))
-            Text("${summary.adherencePct}%", style = type.label, color = colors.inkSecondary)
+            Text(stringResource(R.string.trend_adherence, summary.adherencePct), style = type.label, color = colors.inkSecondary)
         }
         Spacer(Modifier.height(12.dp))
-        val maxKcal = maxOf(targetKcal, summary.dailyBars.maxOfOrNull { it.nutrients.kcal } ?: 0, 1)
+        val maxKcal = maxOf(summary.dailyBars.maxOfOrNull { maxOf(it.nutrients.kcal, it.targetKcal) } ?: 0, 1)
+        val barsLabel = stringResource(R.string.trend_bars_cd)
         Row(
-            Modifier.fillMaxWidth().height((BAR_MAX_HEIGHT_DP + 18).dp),
+            Modifier
+                .fillMaxWidth()
+                .height((BAR_MAX_HEIGHT_DP + 18).dp)
+                .semantics { contentDescription = barsLabel },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             summary.dailyBars.forEach { day ->
                 val ratio = (day.nutrients.kcal.toFloat() / maxKcal.toFloat()).coerceIn(0f, 1f)
+                val targetRatio = (day.targetKcal.toFloat() / maxKcal.toFloat()).coerceIn(0f, 1f)
                 val barHeight = (ratio * BAR_MAX_HEIGHT_DP).dp.coerceAtLeast(if (day.nutrients.kcal > 0) 4.dp else 1.dp)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier
-                            .width(14.dp)
-                            .height(barHeight)
-                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
-                            .background(if (day.nutrients.kcal > 0) colors.ink else colors.hairline),
-                    )
+                    Box(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp), contentAlignment = Alignment.BottomCenter) {
+                        Box(
+                            Modifier
+                                .width(14.dp)
+                                .height(barHeight)
+                                .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                                .background(if (day.nutrients.kcal > 0) colors.ink else colors.hairline),
+                        )
+                        if (day.targetKcal > 0) {
+                            val rule = colors.accent
+                            Canvas(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp)) {
+                                val y = size.height * (1f - targetRatio)
+                                drawLine(
+                                    color = rule,
+                                    start = Offset(0f, y),
+                                    end = Offset(size.width, y),
+                                    strokeWidth = 1.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_PX, DASH_PX)),
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text(day.date.dayOfMonth.toString(), style = type.rulerLabel, color = colors.inkSecondary)
                 }

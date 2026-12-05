@@ -29,7 +29,7 @@ class MealEstimatorTest {
     private val tuesday = monday.plusDays(1)
     private val diary = InMemoryDiaryRepository()
     private val settings =
-        InMemorySettingsRepository(UserSettings(ThemePreference.SYSTEM, DietPreferences(DietaryProfile.VEGAN), Targets.DEFAULT))
+        InMemorySettingsRepository(UserSettings(ThemePreference.SYSTEM, DietPreferences(DietaryProfile.VEGAN)))
     private var schedules = 0
 
     /** Answers for each input text; a missing one means the network is down. */
