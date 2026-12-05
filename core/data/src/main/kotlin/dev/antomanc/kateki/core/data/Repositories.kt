@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -18,6 +19,12 @@ data class DatedMeal(
 /** Meals per day, sorted by time. */
 interface DiaryRepository {
     fun meals(date: LocalDate): Flow<List<Meal>>
+
+    /** Meals grouped by day across the inclusive range `[from, to]`. */
+    fun mealsInRange(
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<Map<LocalDate, List<Meal>>>
 
     /** Inserts the meal, or replaces the one with the same id. Meals stay sorted by time. */
     suspend fun upsert(
@@ -52,6 +59,11 @@ interface PresetRepository {
     suspend fun recordUse(presetId: Long)
 
     suspend fun remove(presetId: Long)
+
+    suspend fun rename(
+        presetId: Long,
+        name: String,
+    )
 }
 
 /** What the user's corrections taught about each food (SPEC §5.2, correction learning loop). */
@@ -74,4 +86,38 @@ interface SettingsRepository {
     val settings: Flow<UserSettings>
 
     suspend fun update(transform: (UserSettings) -> UserSettings)
+}
+
+/** A per-day target override stored in `daily_targets`. */
+data class DatedTarget(
+    val date: LocalDate,
+    val targets: dev.antomanc.kateki.core.model.Targets,
+    val origin: dev.antomanc.kateki.core.model.TargetOrigin = dev.antomanc.kateki.core.model.TargetOrigin.MANUAL,
+)
+
+/** Per-day target overrides (Training/Rest toggles and Adaptive TDEE updates). */
+interface DailyTargetRepository {
+    fun observe(date: LocalDate): Flow<dev.antomanc.kateki.core.model.Targets?>
+
+    suspend fun set(
+        date: LocalDate,
+        targets: dev.antomanc.kateki.core.model.Targets,
+        origin: dev.antomanc.kateki.core.model.TargetOrigin = dev.antomanc.kateki.core.model.TargetOrigin.MANUAL,
+    )
+
+    suspend fun clear(date: LocalDate)
+
+    suspend fun all(): List<DatedTarget>
+}
+
+/** Daily body-weight measurements, ordered chronologically. */
+interface WeightRepository {
+    val weights: Flow<List<WeightEntry>>
+
+    suspend fun log(
+        date: LocalDate,
+        weightKg: Double,
+    )
+
+    suspend fun delete(date: LocalDate)
 }

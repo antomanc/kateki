@@ -10,7 +10,9 @@ import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.platform.DictationProblem
 import dev.antomanc.kateki.ui.components.MacroLabels
 import dev.antomanc.kateki.ui.format.Formats
+import dev.antomanc.kateki.ui.format.rememberFormats
 import java.time.LocalDate
+import java.util.Locale
 
 @Composable
 fun DayMessage.text(): String =
@@ -29,6 +31,35 @@ fun DayMessage.text(): String =
 
         is DayMessage.PresetAdded -> {
             stringResource(R.string.toast_preset_added, name.lowercaseFirst())
+        }
+
+        is DayMessage.PresetDeleted -> {
+            stringResource(R.string.toast_preset_deleted, name.lowercaseFirst())
+        }
+
+        is DayMessage.PresetRenamed -> {
+            stringResource(R.string.toast_preset_renamed, name)
+        }
+
+        is DayMessage.IngredientAdded -> {
+            stringResource(R.string.toast_ingredient_added, name.lowercaseFirst())
+        }
+
+        is DayMessage.WeightStateConverted -> {
+            val stateLabel = state.badge().orEmpty()
+            stringResource(R.string.toast_weight_state_converted, itemName, stateLabel)
+        }
+
+        is DayMessage.WeightStateUnavailable -> {
+            stringResource(R.string.toast_weight_state_unavailable, itemName.lowercaseFirst())
+        }
+
+        DayMessage.DayCopied -> {
+            stringResource(R.string.toast_day_copied)
+        }
+
+        is DayMessage.TimeUpdated -> {
+            stringResource(R.string.toast_time_updated, rememberFormats().time(time))
         }
 
         DayMessage.MealDeleted -> {
@@ -76,29 +107,61 @@ fun DayMessage.text(): String =
         }
 
         is DayMessage.DictationFailed -> {
-            stringResource(
-                when (problem) {
-                    DictationProblem.UNAVAILABLE -> R.string.dictation_unavailable
-                    DictationProblem.OFFLINE -> R.string.dictation_offline
-                    DictationProblem.LANGUAGE -> R.string.dictation_language
-                    DictationProblem.NO_PERMISSION -> R.string.toast_mic_denied
-                },
-            )
+            dictationText(problem)
         }
 
         is DayMessage.EstimateFailed -> {
-            stringResource(
-                when (reason) {
-                    EstimationException.Reason.NOT_CONFIGURED -> R.string.error_not_configured
-                    EstimationException.Reason.AUTH -> R.string.error_auth
-                    EstimationException.Reason.RATE_LIMIT -> R.string.error_rate_limit
-                    EstimationException.Reason.OFFLINE -> R.string.error_offline
-                    EstimationException.Reason.PROVIDER -> R.string.error_provider
-                    EstimationException.Reason.UNREADABLE -> R.string.error_unreadable
-                },
-            )
+            estimationErrorText(reason)
+        }
+
+        is DayMessage.WeightLogged -> {
+            stringResource(R.string.toast_weight_logged, String.format(Locale.getDefault(), "%.1f", weightKg))
+        }
+
+        is DayMessage.AdaptiveTargetsApplied -> {
+            stringResource(R.string.toast_adaptive_applied, rememberFormats().integer(kcal))
         }
     }
+
+@Composable
+private fun dictationText(problem: DictationProblem): String =
+    stringResource(
+        when (problem) {
+            DictationProblem.UNAVAILABLE -> R.string.dictation_unavailable
+            DictationProblem.OFFLINE -> R.string.dictation_offline
+            DictationProblem.LANGUAGE -> R.string.dictation_language
+            DictationProblem.NO_PERMISSION -> R.string.toast_mic_denied
+        },
+    )
+
+@Composable
+private fun estimationErrorText(reason: EstimationException.Reason): String =
+    stringResource(
+        when (reason) {
+            EstimationException.Reason.NOT_CONFIGURED -> R.string.error_not_configured
+            EstimationException.Reason.AUTH -> R.string.error_auth
+            EstimationException.Reason.RATE_LIMIT -> R.string.error_rate_limit
+            EstimationException.Reason.OFFLINE -> R.string.error_offline
+            EstimationException.Reason.PROVIDER -> R.string.error_provider
+            EstimationException.Reason.UNREADABLE -> R.string.error_unreadable
+        },
+    )
+
+/** Short failure reason shown directly on an error meal row. */
+@Composable
+fun shortErrorLabel(errorMessage: String?): String {
+    val reason = errorMessage?.let { runCatching { EstimationException.Reason.valueOf(it) }.getOrNull() }
+    val res =
+        when (reason) {
+            EstimationException.Reason.NOT_CONFIGURED -> R.string.error_short_not_configured
+            EstimationException.Reason.AUTH -> R.string.error_short_auth
+            EstimationException.Reason.RATE_LIMIT -> R.string.error_short_rate_limit
+            EstimationException.Reason.PROVIDER -> R.string.error_short_provider
+            EstimationException.Reason.UNREADABLE -> R.string.error_short_unreadable
+            EstimationException.Reason.OFFLINE, null -> R.string.meal_failed
+        }
+    return stringResource(res)
+}
 
 /** Lowercases only the first letter, so "Olio EVO" reads "olio EVO" mid-sentence. */
 internal fun String.lowercaseFirst() = replaceFirstChar { it.lowercaseChar() }

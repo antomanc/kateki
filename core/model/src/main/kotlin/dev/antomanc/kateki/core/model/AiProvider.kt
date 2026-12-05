@@ -19,11 +19,16 @@ enum class AiProvider(
     CUSTOM(null, null, needsKey = false),
 }
 
-/** Which provider and model estimate meals. The API key is not here: it lives in the key store. */
+/**
+ * Which provider and model estimate meals. The API key is not here: it lives in the key store.
+ * [fastModel], when set, accelerates text-only estimates and refinements while keeping [model]
+ * for photos and multimodal inputs (System 1 / System 2 split).
+ */
 data class AiConfig(
     val provider: AiProvider,
     val model: String,
     val baseUrl: String = provider.defaultBaseUrl.orEmpty(),
+    val fastModel: String? = null,
 ) {
     val isComplete: Boolean get() = model.isNotBlank() && baseUrl.isNotBlank()
 }

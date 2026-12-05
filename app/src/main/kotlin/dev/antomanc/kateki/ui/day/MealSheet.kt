@@ -1,17 +1,12 @@
 package dev.antomanc.kateki.ui.day
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,58 +34,42 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.ui.components.GramRuler
 import dev.antomanc.kateki.ui.components.InkIcons
-import dev.antomanc.kateki.ui.components.LocalInkHaptics
 import dev.antomanc.kateki.ui.components.OdometerNumber
-import dev.antomanc.kateki.ui.components.SourceBadge
 import dev.antomanc.kateki.ui.components.StarFilled
-import dev.antomanc.kateki.ui.components.SwipeToRemove
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import java.time.LocalTime
 
 private val Gutter = 22.dp
 private const val REFINING_ALPHA = 0.4f
+private const val TIME_STEP_MINUTES = 15L
 
-/** Meal detail: itemized ingredients with grams, state and source; ruler, swipe to remove, preset, refine. */
+/** Meal detail: itemized ingredients with grams, state and source; ruler, time editor, offline add, preset, refine. */
 @Composable
 fun MealSheetContent(
     meal: Meal,
@@ -106,21 +84,34 @@ fun MealSheetContent(
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val totals = meal.totals
+    var editingTime by rememberSaveable(meal.id) { mutableStateOf(false) }
+
     Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
         Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(meal.title.ifBlank { stringResource(R.string.meal_photo_title) }, style = type.title, color = colors.ink)
-                Text(
-                    formats.time(meal.time) + " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
-                    style = type.label,
-                    color = colors.inkSecondary,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val editTimeLabel = stringResource(R.string.meal_time_edit)
+                    Text(
+                        formats.time(meal.time),
+                        style = type.label,
+                        color = if (editingTime) colors.accent else colors.inkSecondary,
+                        modifier =
+                            Modifier
+                                .pressScale(onClickLabel = editTimeLabel) { editingTime = !editingTime }
+                                .testTag("meal_time_button"),
+                    )
+                    Text(
+                        " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
+                        style = type.label,
+                        color = colors.inkSecondary,
+                    )
+                }
             }
             val close = stringResource(R.string.sheet_close)
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .pressScale(onClickLabel = close, onClick = actions::onDismissSheet)
                     .semantics { contentDescription = close },
@@ -128,6 +119,18 @@ fun MealSheetContent(
             ) {
                 Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
             }
+        }
+        AnimatedVisibility(
+            visible = editingTime,
+            enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+            exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+        ) {
+            MealTimeEditor(
+                time = meal.time,
+                onTimeChange = actions::onUpdateMealTime,
+                onDone = { editingTime = false },
+                modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp),
+            )
         }
         Row(
             Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 14.dp, bottom = 14.dp),
@@ -168,9 +171,11 @@ fun MealSheetContent(
                         onRemove = { actions.onRemoveItem(item.id) },
                         onGramsChange = { actions.onGramsChange(item.id, it) },
                         onGramsSettle = { actions.onGramsSettle(item.id) },
+                        onToggleWeightState = { actions.onToggleItemWeightState(item.id) },
                     )
                 }
             }
+            AddIngredientRow(onClick = actions::onOpenFoodSearch)
         }
         // Steps aside while a ruler is open, and for good once the user has used a gesture.
         AnimatedVisibility(
@@ -216,113 +221,88 @@ fun MealSheetContent(
 }
 
 @Composable
-private fun IngredientRow(
-    item: MealItem,
-    expanded: Boolean,
-    showDivider: Boolean,
-    onClick: () -> Unit,
-    onRemove: () -> Unit,
-    onGramsChange: (Int) -> Unit,
-    onGramsSettle: () -> Unit,
+private fun MealTimeEditor(
+    time: LocalTime,
+    onTimeChange: (LocalTime) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
-    val removeLabel = stringResource(R.string.item_remove)
-    val chip by animateColorAsState(if (expanded) colors.fill else colors.fill.copy(alpha = 0f), Motion.settle(), label = "chip")
-    Column {
-        if (showDivider) {
-            Box(
+    val earlierLabel = stringResource(R.string.meal_time_earlier)
+    val laterLabel = stringResource(R.string.meal_time_later)
+    val doneLabel = stringResource(R.string.meal_time_done)
+    Row(
+        modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TimeStepButton(InkIcons.Minus, earlierLabel, "time_earlier") { onTimeChange(time.minusMinutes(TIME_STEP_MINUTES)) }
+        Text(formats.time(time), style = type.macro, color = colors.ink)
+        TimeStepButton(InkIcons.Plus, laterLabel, "time_later") { onTimeChange(time.plusMinutes(TIME_STEP_MINUTES)) }
+        Spacer(Modifier.weight(1f))
+        Text(
+            doneLabel,
+            style = type.small,
+            color = colors.accent,
+            modifier =
                 Modifier
-                    .padding(horizontal = Gutter)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(colors.hairline),
-            )
-        }
-        SwipeToRemove(onRemove = onRemove, removeLabel = removeLabel, surface = colors.sheet) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 58.dp)
-                    .pressScale(onClick = onClick)
-                    .padding(horizontal = Gutter, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(item.name, style = type.body, color = colors.ink)
-                    val badges = listOfNotNull(item.weightState.badge(), item.source.badge())
-                    Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        badges.forEach { SourceBadge(it) }
-                    }
-                }
-                Text(
-                    "${item.grams.roundToInt()} g",
-                    style = type.macro,
-                    color = if (expanded) colors.ink else colors.inkSecondary,
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(chip)
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) {
-                    OdometerNumber(item.nutrients.kcal.roundToInt(), type.itemKcal, colors.ink)
-                }
-            }
-        }
-        AnimatedVisibility(
-            expanded,
-            enter = expandVertically(Motion.settle()) + fadeIn(),
-            exit =
-                shrinkVertically(Motion.settle()) + fadeOut(),
-        ) {
-            Column(Modifier.background(colors.sheet).padding(bottom = 12.dp)) {
-                GramRuler(
-                    grams = item.grams.roundToInt(),
-                    onGramsChange = onGramsChange,
-                    onSettle = onGramsSettle,
-                    accessibilityLabel = stringResource(R.string.item_grams_ruler, item.name),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-                val n = item.nutrients
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Row {
-                        MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
-                        Spacer(Modifier.width(18.dp))
-                        MacroFigure(stringResource(R.string.macro_carbs_letter), formats.decimal(n.carbs), colors.carbs)
-                        Spacer(Modifier.width(18.dp))
-                        MacroFigure(stringResource(R.string.macro_fat_letter), formats.decimal(n.fat), colors.fat)
-                    }
-                    Box(
-                        Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = Gutter - 12.dp)
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .pressScale(onClickLabel = removeLabel, onClick = onRemove)
-                            .semantics { contentDescription = removeLabel },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(InkIcons.Trash, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
+                    .clip(RoundedCornerShape(8.dp))
+                    .pressScale(onClickLabel = doneLabel, onClick = onDone)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+        )
     }
 }
 
 @Composable
-private fun MacroFigure(
-    letter: String,
-    value: String,
-    tone: Color,
+private fun TimeStepButton(
+    icon: ImageVector,
+    description: String,
+    tag: String,
+    onClick: () -> Unit,
 ) {
-    Row {
-        Text(letter, style = KatekiTheme.type.labelMedium, color = tone)
-        Spacer(Modifier.width(4.dp))
-        Text(value, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary)
+    val colors = KatekiTheme.colors
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .border(1.dp, colors.rule, CircleShape)
+            .pressScale(onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(15.dp))
+    }
+}
+
+@Composable
+private fun AddIngredientRow(onClick: () -> Unit) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val label = stringResource(R.string.meal_add_ingredient)
+    Column {
+        Box(
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.hairline),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .pressScale(onClickLabel = label, onClick = onClick)
+                .padding(horizontal = Gutter, vertical = 10.dp)
+                .testTag("add_ingredient_button"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = type.small, color = colors.inkSecondary)
+        }
     }
 }
 
@@ -385,12 +365,12 @@ private fun SheetAction(
 ) {
     Row(
         Modifier
-            .height(44.dp)
+            .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .pressScale(enabled = enabled, onClickLabel = description, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(horizontal = 6.dp)
-            .widthIn(min = 32.dp),
+            .widthIn(min = 36.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

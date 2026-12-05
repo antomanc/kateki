@@ -12,17 +12,28 @@ import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.DemoDay
 import dev.antomanc.kateki.core.data.backup.BackupSummary
+import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.DayIntake
+import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.GoalMode
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.TargetProposal
 import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
+import dev.antomanc.kateki.core.model.WeightTrendPoint
 import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsActions
 import dev.antomanc.kateki.ui.day.AiSettingsState
@@ -299,6 +310,201 @@ class DayScreenshotTest {
                     check = KeyCheck.Failed(EstimationException.Reason.OFFLINE),
                 ),
         )
+
+    private val searchCandidates =
+        persistentListOf(
+            dev.antomanc.kateki.ui.day.FoodSearchCandidate(
+                foodKey = "crea_pasta_raw",
+                name = "Pasta di semola",
+                defaultGrams = 80,
+                per100g =
+                    dev.antomanc.kateki.core.model
+                        .Nutrients(353.0, 10.9, 72.2, 1.4),
+                weightState = dev.antomanc.kateki.core.model.WeightState.RAW,
+                source = dev.antomanc.kateki.core.model.NutritionSource.CREA,
+                fromMemory = true,
+            ),
+            dev.antomanc.kateki.ui.day.FoodSearchCandidate(
+                foodKey = "crea_olive_oil",
+                name = "Olio EVO",
+                defaultGrams = 10,
+                per100g =
+                    dev.antomanc.kateki.core.model
+                        .Nutrients(899.0, 0.0, 0.0, 99.9),
+                weightState = dev.antomanc.kateki.core.model.WeightState.AS_SERVED,
+                source = dev.antomanc.kateki.core.model.NutritionSource.CREA,
+                isAddedFat = true,
+            ),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun foodSearchWashi() =
+        capture(
+            "food_search_360",
+            dark = false,
+            state {
+                copy(
+                    sheet = DaySheet.FoodSearch(pasta.id),
+                    foodSearchQuery = "pasta",
+                    foodSearchResults = searchCandidates,
+                )
+            },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun foodSearchSumi() =
+        capture(
+            "food_search_360",
+            dark = true,
+            state {
+                copy(
+                    sheet = DaySheet.FoodSearch(pasta.id),
+                    foodSearchQuery = "pasta",
+                    foodSearchResults = searchCandidates,
+                )
+            },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun onboardingWashi() =
+        capture(
+            "onboarding_360",
+            dark = false,
+            state(emptyList()) { copy(settings = settings.copy(onboardingDone = false, ai = null)) },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun onboardingSumi() =
+        capture(
+            "onboarding_360",
+            dark = true,
+            state(emptyList()) { copy(settings = settings.copy(onboardingDone = false, ai = null)) },
+        )
+
+    private val trainingSettings =
+        settings.copy(trainingTargets = TrainingTargets(enabled = true, training = Targets.DEFAULT_TRAINING))
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun dayTraining360Washi() =
+        capture(
+            "day_training_360",
+            dark = false,
+            state {
+                copy(
+                    settings = trainingSettings,
+                    dayKind = DayKind.TRAINING,
+                    summary = NutritionCalculator.summary(demo, Targets.DEFAULT_TRAINING),
+                )
+            },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun dayTraining360Sumi() =
+        capture(
+            "day_training_360",
+            dark = true,
+            state {
+                copy(
+                    settings = trainingSettings,
+                    dayKind = DayKind.TRAINING,
+                    summary = NutritionCalculator.summary(demo, Targets.DEFAULT_TRAINING),
+                )
+            },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsTrainingWashi() =
+        capture(
+            "settings_training_360",
+            dark = false,
+            state { copy(sheet = DaySheet.Settings, settings = trainingSettings) },
+            scrollTo = "Obiettivi giorno di allenamento",
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsTrainingSumi() =
+        capture(
+            "settings_training_360",
+            dark = true,
+            state { copy(sheet = DaySheet.Settings, settings = trainingSettings) },
+            scrollTo = "Obiettivi giorno di allenamento",
+        )
+
+    private val demoSnapshot =
+        MetabolicSnapshot(
+            trendPoints =
+                listOf(
+                    WeightTrendPoint(today.minusDays(13), 75.8, 75.8),
+                    WeightTrendPoint(today.minusDays(11), 76.2, 75.9),
+                    WeightTrendPoint(today.minusDays(9), 75.4, 75.7),
+                    WeightTrendPoint(today.minusDays(7), 75.6, 75.6),
+                    WeightTrendPoint(today.minusDays(5), 75.1, 75.4),
+                    WeightTrendPoint(today.minusDays(3), 75.3, 75.3),
+                    WeightTrendPoint(today.minusDays(1), 74.9, 75.1),
+                    WeightTrendPoint(today, 74.8, 75.0),
+                ),
+            latestRawKg = 74.8,
+            latestEwmaKg = 75.0,
+            weeklyWeightDeltaKg = -0.35,
+            estimatedTdee = 2480,
+            confidence = TdeeConfidence.CONFIDENT,
+            weighInCount = 8,
+            validIntakeDays = 14,
+            weeklySummary =
+                WeeklyIntakeSummary(
+                    avgKcal = 2050,
+                    avgProtein = 148,
+                    avgCarbs = 235,
+                    avgFat = 58,
+                    daysLogged = 7,
+                    adherencePct = 91,
+                    dailyBars =
+                        listOf(
+                            DayIntake(today.minusDays(6), RoundedNutrients(2120, 150, 240, 60)),
+                            DayIntake(today.minusDays(5), RoundedNutrients(1980, 145, 225, 55)),
+                            DayIntake(today.minusDays(4), RoundedNutrients(2210, 155, 260, 62)),
+                            DayIntake(today.minusDays(3), RoundedNutrients(1940, 142, 218, 54)),
+                            DayIntake(today.minusDays(2), RoundedNutrients(2080, 148, 240, 58)),
+                            DayIntake(today.minusDays(1), RoundedNutrients(2020, 146, 230, 57)),
+                            DayIntake(today, RoundedNutrients(2000, 150, 232, 58)),
+                        ),
+                ),
+            proposal =
+                TargetProposal(
+                    targets = Targets(2040, 135, 240, 60),
+                    deltaKcal = -160,
+                    estimatedTdee = 2480,
+                ),
+        )
+
+    private fun trendState() =
+        state {
+            copy(
+                sheet = DaySheet.Trend,
+                metabolic = demoSnapshot,
+                settings = settings.copy(adaptive = AdaptiveSettings(enabled = true, goalMode = GoalMode.CUT)),
+            )
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun trend360Washi() = capture("trend_360", dark = false, trendState())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun trend360Sumi() = capture("trend_360", dark = true, trendState())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun trend720Washi() = capture("trend_720", dark = false, trendState())
 }
 
 internal object NoBackupActions : BackupActions {
@@ -318,7 +524,11 @@ internal object NoAiActions : AiSettingsActions {
 
     override fun onModelChange(model: String) = Unit
 
+    override fun onFastModelChange(model: String) = Unit
+
     override fun onBaseUrlChange(baseUrl: String) = Unit
+
+    override fun onLocalFastPathToggle(enabled: Boolean) = Unit
 
     override fun onCheck() = Unit
 }
@@ -329,6 +539,10 @@ internal object NoActions : DayActions {
     override fun onRepeatMeal() = Unit
 
     override fun onSplitMeal(share: Double) = Unit
+
+    override fun onUpdateMealTime(time: LocalTime) = Unit
+
+    override fun onOpenFoodSearch() = Unit
 
     override fun onSubmit() = Unit
 
@@ -368,6 +582,8 @@ internal object NoActions : DayActions {
 
     override fun onRemoveItem(itemId: Long) = Unit
 
+    override fun onToggleItemWeightState(itemId: Long) = Unit
+
     override fun onDeleteMeal(mealId: Long) = Unit
 
     override fun onToastAction() = Unit
@@ -378,9 +594,30 @@ internal object NoActions : DayActions {
 
     override fun onQuickAdd(presetId: Long) = Unit
 
+    override fun onDeletePreset(presetId: Long) = Unit
+
+    override fun onRenamePreset(
+        presetId: Long,
+        name: String,
+    ) = Unit
+
+    override fun onFoodSearchQueryChange(query: String) = Unit
+
+    override fun onAddIngredient(candidate: dev.antomanc.kateki.ui.day.FoodSearchCandidate) = Unit
+
+    override fun onCloseFoodSearch() = Unit
+
     override fun onPreviousDay() = Unit
 
     override fun onNextDay() = Unit
+
+    override fun onJumpToToday() = Unit
+
+    override fun onCopyPreviousDay() = Unit
+
+    override fun onToggleDayKind() = Unit
+
+    override fun onCompleteOnboarding(openSettings: Boolean) = Unit
 
     override fun onOpenSettings() = Unit
 
@@ -392,7 +629,17 @@ internal object NoActions : DayActions {
 
     override fun onTargetsChange(targets: Targets) = Unit
 
+    override fun onTrainingTargetsChange(trainingTargets: TrainingTargets) = Unit
+
+    override fun onAdaptiveSettingsChange(adaptive: AdaptiveSettings) = Unit
+
     override fun onHealthConnectChange(enabled: Boolean) = Unit
+
+    override fun onOpenTrend() = Unit
+
+    override fun onLogWeight(weightKg: Double) = Unit
+
+    override fun onApplyTargetProposal() = Unit
 
     override fun onToastTimeout(toastId: Long) = Unit
 

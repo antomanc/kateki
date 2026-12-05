@@ -29,16 +29,31 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.SwipeToRemove
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
+
+/** Filters saved usuals live as the user types in the dock (matches title or any ingredient name). */
+internal fun filterPresets(
+    presets: ImmutableList<Preset>,
+    query: String,
+): ImmutableList<Preset> {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return presets
+    return presets
+        .filter { preset ->
+            preset.name.contains(trimmed, ignoreCase = true) ||
+                preset.items.any { it.name.contains(trimmed, ignoreCase = true) }
+        }.toImmutableList()
+}
 
 @Composable
 private fun macroLetters(): List<Pair<String, Color>> {
@@ -50,17 +65,19 @@ private fun macroLetters(): List<Pair<String, Color>> {
     )
 }
 
-/** "Abituali": the quiet quick-add list of the unfolded left pane. */
+/** "Abituali": the quiet quick-add list of the unfolded left pane, with swipe-to-remove. */
 @Composable
 fun UsualsSection(
     presets: ImmutableList<Preset>,
     onQuickAdd: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val letters = macroLetters()
+    val removeLabel = stringResource(R.string.usual_remove)
     Column(modifier.fillMaxWidth().padding(top = 22.dp)) {
         Text(
             stringResource(R.string.usual_title),
@@ -71,33 +88,49 @@ fun UsualsSection(
         Spacer(Modifier.height(6.dp))
         presets.forEachIndexed { index, preset ->
             val description = stringResource(R.string.usual_add, preset.name)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-                    .drawBehind {
-                        if (index > 0) {
-                            drawLine(colors.hairline, Offset(10.dp.toPx(), 0f), Offset(size.width - 10.dp.toPx(), 0f), 1.dp.toPx())
-                        }
-                    }.clip(RoundedCornerShape(12.dp))
-                    .pressScale(onClickLabel = description) { onQuickAdd(preset.id) }
-                    .padding(horizontal = 10.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            SwipeToRemove(
+                onRemove = { onDelete(preset.id) },
+                removeLabel = removeLabel,
+                surface = colors.canvas,
+                modifier =
+                    Modifier
+                        .padding(horizontal = 10.dp)
+                        .drawBehind {
+                            if (index > 0) {
+                                drawLine(
+                                    colors.hairline,
+                                    Offset(10.dp.toPx(), 0f),
+                                    Offset(size.width - 10.dp.toPx(), 0f),
+                                    1.dp.toPx(),
+                                )
+                            }
+                        },
+                trashEndPadding = 10.dp,
+                revealInset = 6.dp,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(preset.name, style = type.presetTitle, color = colors.ink)
-                    val macros = buildAnnotatedString { appendMacros(preset.totals, letters, leadingSeparator = false) }
-                    if (macros.isNotEmpty()) {
-                        Text(macros, style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 3.dp))
-                    }
-                }
-                Text(formats.integer(preset.totals.kcal), style = type.itemKcal, color = colors.ink)
-                Spacer(Modifier.width(12.dp))
-                Box(
-                    Modifier.size(32.dp).border(1.dp, colors.rule, CircleShape),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .pressScale(onClickLabel = description) { onQuickAdd(preset.id) }
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(preset.name, style = type.presetTitle, color = colors.ink)
+                        val macros = buildAnnotatedString { appendMacros(preset.totals, letters, leadingSeparator = false) }
+                        if (macros.isNotEmpty()) {
+                            Text(macros, style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 3.dp))
+                        }
+                    }
+                    Text(formats.integer(preset.totals.kcal), style = type.itemKcal, color = colors.ink)
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        Modifier.size(32.dp).border(1.dp, colors.rule, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

@@ -188,4 +188,108 @@
     <!-- Home screen widget, as the picker lists it. -->
     <string name="widget_name">Today</string>
     <string name="widget_description">What is left today, the ink bar and the macros, one tap from logging a meal.</string>
+
+    <!-- Fase 1: day logging, offline ingredient search, meal editing, presets, onboarding. -->
+    <string name="day_jump_today">Back to today</string>
+    <string name="dock_placeholder_day">What did you eat? · %1$s</string>
+    <string name="empty_copy_yesterday">Copy yesterday</string>
+    <string name="toast_day_copied">Copied yesterday’s meals</string>
+    <string name="meal_add_ingredient">Add ingredient</string>
+    <string name="food_search_title">Add ingredient</string>
+    <string name="food_search_placeholder">Search foods…</string>
+    <string name="food_search_recent">Recently adjusted</string>
+    <string name="food_search_empty">No matching foods offline.</string>
+    <string name="food_search_per_100g">%1$d kcal / 100 g</string>
+    <string name="toast_ingredient_added">Added: %1$s</string>
+    <string name="toast_weight_state_converted">%1$s: now %2$s</string>
+    <string name="toast_weight_state_unavailable">No raw/cooked conversion for %1$s</string>
+    <string name="item_toggle_state">Switch between raw and cooked</string>
+    <string name="item_grams_input">Exact grams for %1$s</string>
+    <string name="meal_time_edit">Edit meal time</string>
+    <string name="meal_time_earlier">15 minutes earlier</string>
+    <string name="meal_time_later">15 minutes later</string>
+    <string name="meal_time_done">Done</string>
+    <string name="toast_time_updated">Time updated: %1$s</string>
+    <string name="usual_remove">Remove preset</string>
+    <string name="usual_rename">Rename preset</string>
+    <string name="toast_preset_deleted">Removed preset: %1$s</string>
+    <string name="toast_preset_renamed">Renamed to %1$s</string>
+    <string name="settings_usuals">Usuals</string>
+    <string name="settings_usuals_body">Rename or remove saved meals. Tap a usual on the day screen to log it in one tap.</string>
+    <string name="error_short_not_configured">no model · tap to retry</string>
+    <string name="error_short_auth">key rejected · tap to retry</string>
+    <string name="error_short_rate_limit">rate limited · tap to retry</string>
+    <string name="error_short_provider">provider error · tap to retry</string>
+    <string name="error_short_unreadable">unreadable · tap to retry</string>
+    <string name="onboarding_title">Your nutrition notebook</string>
+    <string name="onboarding_body">Set your diet and daily target so estimates fit from the first meal. You can change everything in settings.</string>
+    <string name="onboarding_setup_ai">Choose AI model</string>
+    <string name="onboarding_start">Start logging</string>
+
+    <!-- Fase 2: System 0 local resolution and System 1 fast model. -->
+    <string name="ai_fast_model">Fast model (text only)</string>
+    <string name="ai_fast_model_hint">Optional · uses main model</string>
+    <string name="ai_fast_model_body">Speeds up text-only estimates and edits; photos always use the main model.</string>
+    <string name="ai_local_fast_path">Instant local matching</string>
+    <string name="ai_local_fast_path_body">Resolves exact grams (e.g. 100g pasta, 10g olive oil) offline with zero tokens before calling AI.</string>
+    <string name="ai_local_fast_path_off">AI only</string>
+    <string name="ai_local_fast_path_on">Local first</string>
+
+    <!-- Fase 3: Training vs Rest day target cycling. -->
+    <string name="day_kind_training">TRN</string>
+    <string name="day_kind_rest">RST</string>
+    <string name="day_kind_toggle_cd">Switch day target (%1$s)</string>
+    <string name="settings_training_cycling">Training vs Rest cycling</string>
+    <string name="settings_training_body">Use different calorie and macro targets on training days, with a 1-tap override in the day header.</string>
+    <string name="settings_training_fixed">Single target</string>
+    <string name="settings_training_split">Training / Rest</string>
+    <string name="settings_training_days">Default training days</string>
+    <string name="settings_training_targets_label">Training day targets</string>
+    <string name="weekday_mon">M</string>
+    <string name="weekday_tue">T</string>
+    <string name="weekday_wed">W</string>
+    <string name="weekday_thu">T</string>
+    <string name="weekday_fri">F</string>
+    <string name="weekday_sat">S</string>
+    <string name="weekday_sun">S</string>
+
+    <!-- Fase 4: EWMA weight trend, Adaptive TDEE and weekly overview. -->
+    <string name="hero_trend">Trend</string>
+    <string name="hero_trend_cd">Open weight and energy trend</string>
+    <string name="toast_weight_logged">Weight logged: %1$s kg</string>
+    <string name="toast_adaptive_applied">Target updated: %1$s kcal</string>
+    <string name="trend_title">Trend</string>
+    <string name="trend_ewma_label">Trend weight (EWMA)</string>
+    <string name="trend_no_weight">No weigh-ins yet</string>
+    <string name="trend_weekly_delta">%1$s kg / week</string>
+    <string name="trend_today_scale">Scale</string>
+    <string name="trend_weight_ruler_cd">Body weight in kilograms</string>
+    <string name="trend_log_weight">Log weight</string>
+    <string name="trend_weight_section">Weight trend</string>
+    <string name="trend_chart_empty">Log at least 2 weigh-ins to trace your EWMA trend line.</string>
+    <string name="trend_chart_cd">Weight trend chart with %1$d readings</string>
+    <string name="trend_tdee_section">Estimated expenditure (TDEE)</string>
+    <string name="trend_tdee_collecting">Collecting data (%1$d weigh-ins · %2$d logged days). Needs 7+ days to calibrate.</string>
+    <string name="trend_kcal_per_day">kcal / day</string>
+    <string name="trend_confidence_high">Calibrated</string>
+    <string name="trend_confidence_low">Early estimate</string>
+    <string name="trend_proposal_title">Weekly check-in proposal</string>
+    <string name="trend_proposal_summary">Suggested target: %1$s kcal (%2$s) · P %3$d · C %4$d · F %5$d g</string>
+    <string name="trend_proposal_apply">Apply new target</string>
+    <string name="trend_weekly_section">Last 7 days</string>
+    <string name="trend_weekly_empty">No meals logged in the last 7 days.</string>
+    <string name="settings_adaptive">Weight &amp; Adaptive TDEE</string>
+    <string name="settings_adaptive_body">Smooths daily scale noise with an EWMA trend and calibrates your real energy expenditure locally.</string>
+    <string name="settings_adaptive_day_shortcut">Trend link on day screen</string>
+    <string name="settings_adaptive_hidden">Hidden</string>
+    <string name="settings_adaptive_visible">Visible</string>
+    <string name="settings_adaptive_checkin">Weekly target proposals</string>
+    <string name="settings_adaptive_manual">Manual</string>
+    <string name="settings_adaptive_auto">Adaptive</string>
+    <string name="settings_adaptive_goal">Goal</string>
+    <string name="goal_cut">Cut</string>
+    <string name="goal_maintain">Maintain</string>
+    <string name="goal_bulk">Bulk</string>
+    <string name="settings_adaptive_rate">Weekly pace</string>
+    <string name="settings_adaptive_protein">Protein target</string>
 </resources>

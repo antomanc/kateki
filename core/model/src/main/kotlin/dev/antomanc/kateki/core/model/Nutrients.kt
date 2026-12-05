@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.model
 
+import java.time.DayOfWeek
 import kotlin.math.roundToInt
 
 /** Energy and macros as exact values, per 100 g or for a portion. */
@@ -49,5 +50,27 @@ data class Targets(
 ) {
     companion object {
         val DEFAULT = Targets(kcal = 2300, protein = 140, carbs = 260, fat = 75)
+        val DEFAULT_TRAINING = Targets(kcal = 2600, protein = 150, carbs = 320, fat = 75)
+    }
+}
+
+/** Whether a day uses the baseline (rest) or training target profile. */
+enum class DayKind { REST, TRAINING }
+
+/** How a per-day target override was produced. */
+enum class TargetOrigin { MANUAL, ADAPTIVE_TDEE }
+
+/**
+ * Opt-in Training vs Rest day cycling (Issue #7).
+ * [trainingDays] stores ISO day-of-week values (`1` = Monday .. `7` = Sunday).
+ */
+data class TrainingTargets(
+    val enabled: Boolean = false,
+    val training: Targets = Targets.DEFAULT_TRAINING,
+    val trainingDays: Set<Int> = DEFAULT_DAYS,
+) {
+    companion object {
+        val DEFAULT_DAYS: Set<Int> =
+            setOf(DayOfWeek.MONDAY.value, DayOfWeek.WEDNESDAY.value, DayOfWeek.FRIDAY.value)
     }
 }

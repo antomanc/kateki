@@ -57,7 +57,7 @@ class MealEstimator(
         day: LocalDate,
         meal: Meal,
     ): EstimateOutcome {
-        val pending = meal.copy(status = MealStatus.PENDING)
+        val pending = meal.copy(status = MealStatus.PENDING, errorMessage = null)
         inFlight += meal.id
         diary.updateMeal(day, meal.id) { pending }
         return fill(day, pending, scheduleWhenOffline = true)
@@ -105,7 +105,8 @@ class MealEstimator(
     private suspend fun estimated(pending: Meal): Pair<Meal, EstimateOutcome> {
         val input = pending.input
         if (input == null) {
-            return pending.copy(status = MealStatus.ERROR) to EstimateOutcome.Failed(EstimationException("Nothing to estimate from"))
+            val error = EstimationException("Nothing to estimate from")
+            return pending.copy(status = MealStatus.ERROR, errorMessage = error.reason.name) to EstimateOutcome.Failed(error)
         }
         return try {
             val estimate = engine.estimate(input, settings.settings.first().diet)
@@ -116,13 +117,14 @@ class MealEstimator(
                     status = MealStatus.READY,
                     photo = estimate.photo ?: pending.photo,
                     clarification = estimate.clarification,
+                    errorMessage = null,
                 )
             ready to EstimateOutcome.Ready
         } catch (e: EstimationException) {
             if (e.reason == EstimationException.Reason.OFFLINE) {
-                pending.copy(status = MealStatus.QUEUED) to EstimateOutcome.Queued
+                pending.copy(status = MealStatus.QUEUED, errorMessage = null) to EstimateOutcome.Queued
             } else {
-                pending.copy(status = MealStatus.ERROR) to EstimateOutcome.Failed(e)
+                pending.copy(status = MealStatus.ERROR, errorMessage = e.reason.name) to EstimateOutcome.Failed(e)
             }
         }
     }

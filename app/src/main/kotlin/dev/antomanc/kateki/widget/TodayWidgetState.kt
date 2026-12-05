@@ -33,10 +33,13 @@ data class TodayWidgetState(
         fun of(
             meals: List<Meal>,
             settings: UserSettings,
+            day: LocalDate = LocalDate.now(),
+            targetOverride: Targets? = null,
         ): TodayWidgetState {
-            val target = settings.targets.kcal
+            val (targets, _) = settings.resolveDayTargets(day, targetOverride)
+            val target = targets.kcal
             return TodayWidgetState(
-                summary = NutritionCalculator.summary(meals, settings.targets),
+                summary = NutritionCalculator.summary(meals, targets),
                 segments =
                     meals
                         .filter { it.status == MealStatus.READY }
@@ -55,16 +58,21 @@ data class TodayWidgetState(
     }
 }
 
-/** Today's widget state, live: follows the diary and the settings, and moves to the new day at midnight. */
+/** Today's widget state, live: follows the diary, settings, and daily target overrides at midnight. */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun todayWidgetStates(
     diary: DiaryRepository,
     settings: SettingsRepository,
     clock: Clock,
+    dailyTargets: dev.antomanc.kateki.core.data.DailyTargetRepository? = null,
 ): Flow<TodayWidgetState> =
     days(clock)
-        .flatMapLatest { day -> combine(diary.meals(day), settings.settings, TodayWidgetState::of) }
-        .distinctUntilChanged()
+        .flatMapLatest { day ->
+            val overrideFlow = dailyTargets?.observe(day) ?: kotlinx.coroutines.flow.flowOf(null)
+            combine(diary.meals(day), settings.settings, overrideFlow) { meals, currentSettings, override ->
+                TodayWidgetState.of(meals, currentSettings, day, override)
+            }
+        }.distinctUntilChanged()
 
 /** Today's date, again at each local midnight. */
 internal fun days(clock: Clock): Flow<LocalDate> =

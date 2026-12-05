@@ -87,4 +87,32 @@ class PrimitivesTest {
         assertThat(grams).isGreaterThan(195)
         assertThat(grams % 10).isEqualTo(0)
     }
+
+    @Test
+    fun `gram ruler snaps adaptively for fine mode, medium weights and large weights`() {
+        assertThat(adaptiveSnap(12.4f, fineMode = true)).isEqualTo(12f)
+        assertThat(adaptiveSnap(87.6f, fineMode = true)).isEqualTo(88f)
+        assertThat(adaptiveSnap(14.3f, fineMode = false)).isEqualTo(14f)
+        assertThat(adaptiveSnap(63.0f, fineMode = false)).isEqualTo(65f)
+        assertThat(adaptiveSnap(194.0f, fineMode = false)).isEqualTo(190f)
+    }
+
+    @Test
+    fun `gram ruler syncs when external grams change`() {
+        var grams by mutableIntStateOf(120)
+        compose.setContent {
+            KatekiTheme(dark = false) {
+                GramRuler(
+                    grams = grams,
+                    onGramsChange = { grams = it },
+                    onSettle = {},
+                    accessibilityLabel = "Grams",
+                    modifier = Modifier.testTag("ruler"),
+                )
+            }
+        }
+        grams = 157
+        compose.waitForIdle()
+        assertThat(grams).isEqualTo(157)
+    }
 }

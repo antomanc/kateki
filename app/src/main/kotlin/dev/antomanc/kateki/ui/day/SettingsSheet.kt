@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
@@ -49,6 +51,7 @@ import androidx.health.connect.client.PermissionController
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
@@ -58,6 +61,7 @@ import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 private val Gutter = 22.dp
@@ -75,6 +79,9 @@ fun SettingsSheetContent(
     actions: SettingsActions,
     slots: SettingsSlots,
     modifier: Modifier = Modifier,
+    presets: ImmutableList<Preset> = persistentListOf(),
+    onRenamePreset: (Long, String) -> Unit = { _, _ -> },
+    onDeletePreset: (Long) -> Unit = {},
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -126,10 +133,93 @@ fun SettingsSheetContent(
 
         SectionTitle(stringResource(R.string.settings_targets))
         TargetFields(settings.targets, actions::onTargetsChange)
+        TrainingTargetsSection(settings.trainingTargets, actions::onTrainingTargetsChange)
+        AdaptiveSection(settings.adaptive, actions::onAdaptiveSettingsChange)
 
         HealthSection(settings.healthConnect, actions::onHealthConnectChange)
 
+        if (presets.isNotEmpty()) {
+            UsualsManagementSection(presets, onRenamePreset, onDeletePreset)
+        }
+
         slots.backup()
+    }
+}
+
+@Composable
+private fun UsualsManagementSection(
+    presets: ImmutableList<Preset>,
+    onRenamePreset: (Long, String) -> Unit,
+    onDeletePreset: (Long) -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val renameLabel = stringResource(R.string.usual_rename)
+    val removeLabel = stringResource(R.string.usual_remove)
+    var editingId by remember { mutableStateOf<Long?>(null) }
+    var editingName by remember { mutableStateOf("") }
+
+    Column {
+        SectionTitle(stringResource(R.string.settings_usuals))
+        Text(stringResource(R.string.settings_usuals_body), style = type.small, color = colors.inkSecondary)
+        Spacer(Modifier.height(8.dp))
+        presets.forEachIndexed { index, preset ->
+            if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+            if (editingId == preset.id) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PillField(
+                        value = editingName,
+                        onValueChange = { editingName = it },
+                        placeholder = preset.name,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(colors.ink)
+                            .pressScale(onClickLabel = stringResource(R.string.meal_time_done)) {
+                                onRenamePreset(preset.id, editingName)
+                                editingId = null
+                            }.semantics { contentDescription = renameLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(InkIcons.Check, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(18.dp))
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(preset.name, style = type.body, color = colors.ink, modifier = Modifier.weight(1f), maxLines = 1)
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .pressScale(onClickLabel = renameLabel) {
+                                editingId = preset.id
+                                editingName = preset.name
+                            }.semantics { contentDescription = renameLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(InkIcons.Edit, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
+                    }
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .pressScale(onClickLabel = removeLabel) { onDeletePreset(preset.id) }
+                            .semantics { contentDescription = removeLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(InkIcons.Trash, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -223,7 +313,7 @@ internal fun PillField(
 }
 
 @Composable
-private fun TargetFields(
+internal fun TargetFields(
     targets: Targets,
     onChange: (Targets) -> Unit,
 ) {

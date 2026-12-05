@@ -1,14 +1,11 @@
 package dev.antomanc.kateki.ui.components
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -57,11 +54,13 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val DismissDistance = 96.dp
+private val PredictiveBackTravel = 72.dp
 
 /** A downward fling faster than this closes the sheet wherever it is released. */
 private val DismissVelocity = 1_100.dp
@@ -89,7 +88,7 @@ private fun DrawScope.drawTopEdge(
 /**
  * Bottom sheet drawn in the same window as the screen (no dialog), so it can cover one pane on
  * a foldable. To close: pull it down from anywhere (content scrolled to the top first) past
- * 96 dp or with a quick downward fling, tap the scrim, or press back.
+ * 96 dp or with a quick downward fling, tap the scrim, or use predictive back.
  */
 @Composable
 fun InkSheet(
@@ -101,7 +100,25 @@ fun InkSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = KatekiTheme.colors
-    BackHandler(enabled = visible, onBack = onDismiss)
+    val scope = rememberCoroutineScope()
+    val dismiss by rememberUpdatedState(onDismiss)
+    val density = LocalDensity.current
+    val backTravelPx = with(density) { PredictiveBackTravel.toPx() }
+    val backOffset = remember { Animatable(0f) }
+
+    PredictiveBackHandler(enabled = visible) { progress ->
+        try {
+            progress.collect { event ->
+                backOffset.snapTo(event.progress * backTravelPx)
+            }
+            dismiss()
+            backOffset.snapTo(0f)
+        } catch (e: CancellationException) {
+            scope.launch { backOffset.animateTo(0f, Motion.settle()) }
+            throw e
+        }
+    }
+
     BoxWithConstraints(modifier.fillMaxSize()) {
         InkScrim(visible, onDismiss, dismissLabel)
         AnimatedVisibility(
@@ -110,10 +127,7 @@ fun InkSheet(
             exit = slideOutVertically(Motion.settle()) { it },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            val scope = rememberCoroutineScope()
-            val dismiss by rememberUpdatedState(onDismiss)
             val drag = remember { Animatable(0f) }
-            val density = LocalDensity.current
             val dismissPx = with(density) { DismissDistance.toPx() }
             val dismissVelocityPx = with(density) { DismissVelocity.toPx() }
 
@@ -166,7 +180,7 @@ fun InkSheet(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = maxHeight - topInset)
-                    .offset { IntOffset(0, drag.value.roundToInt()) }
+                    .offset { IntOffset(0, (drag.value + backOffset.value).roundToInt()) }
                     .shadow(24.dp, SheetShape, ambientColor = colors.shade, spotColor = colors.shade)
                     .clip(SheetShape)
                     .background(colors.sheet)

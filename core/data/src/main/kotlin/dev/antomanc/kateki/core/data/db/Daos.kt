@@ -15,6 +15,13 @@ interface MealDao {
     fun observeDay(dateKey: String): Flow<List<MealWithItems>>
 
     @Transaction
+    @Query("SELECT * FROM meals WHERE date_key BETWEEN :fromKey AND :toKey ORDER BY date_key, timestamp_ms, id")
+    fun observeRange(
+        fromKey: String,
+        toKey: String,
+    ): Flow<List<MealWithItems>>
+
+    @Transaction
     @Query("SELECT * FROM meals WHERE id = :id")
     suspend fun find(id: Long): MealWithItems?
 
@@ -56,6 +63,12 @@ interface PresetDao {
     suspend fun recordUse(
         id: Long,
         nowMs: Long,
+    )
+
+    @Query("UPDATE food_presets SET alias = :alias WHERE id = :id")
+    suspend fun rename(
+        id: Long,
+        alias: String,
     )
 }
 
@@ -109,4 +122,64 @@ interface BackupDao {
 
     @Insert
     suspend fun insertMemories(memories: List<FoodMemoryEntity>)
+
+    @Query("SELECT * FROM daily_targets ORDER BY date_key")
+    suspend fun dailyTargets(): List<DailyTargetEntity>
+
+    @Query("DELETE FROM daily_targets")
+    suspend fun clearDailyTargets()
+
+    @Insert
+    suspend fun insertDailyTargets(targets: List<DailyTargetEntity>)
+
+    @Query("SELECT * FROM weight_logs ORDER BY date_key")
+    suspend fun weightLogs(): List<WeightLogEntity>
+
+    @Query("DELETE FROM weight_logs")
+    suspend fun clearWeightLogs()
+
+    @Insert
+    suspend fun insertWeightLogs(logs: List<WeightLogEntity>)
+}
+
+@Dao
+interface OffCacheDao {
+    @Query("SELECT * FROM off_cache WHERE barcode = :barcode")
+    suspend fun find(barcode: String): OffCacheEntity?
+
+    @Upsert
+    suspend fun upsert(entry: OffCacheEntity)
+
+    @Query("DELETE FROM off_cache WHERE cached_ms < :cutoffMs")
+    suspend fun deleteOlderThan(cutoffMs: Long)
+}
+
+@Dao
+interface DailyTargetDao {
+    @Query("SELECT * FROM daily_targets WHERE date_key = :dateKey")
+    fun observe(dateKey: String): Flow<DailyTargetEntity?>
+
+    @Query("SELECT * FROM daily_targets WHERE date_key = :dateKey")
+    suspend fun find(dateKey: String): DailyTargetEntity?
+
+    @Query("SELECT * FROM daily_targets ORDER BY date_key")
+    suspend fun all(): List<DailyTargetEntity>
+
+    @Upsert
+    suspend fun upsert(entity: DailyTargetEntity)
+
+    @Query("DELETE FROM daily_targets WHERE date_key = :dateKey")
+    suspend fun delete(dateKey: String)
+}
+
+@Dao
+interface WeightLogDao {
+    @Query("SELECT * FROM weight_logs ORDER BY date_key")
+    fun observeAll(): Flow<List<WeightLogEntity>>
+
+    @Upsert
+    suspend fun upsert(entity: WeightLogEntity)
+
+    @Query("DELETE FROM weight_logs WHERE date_key = :dateKey")
+    suspend fun delete(dateKey: String)
 }

@@ -31,7 +31,7 @@ internal fun Meal.toEntity(
     photoUri = photo,
     rawInput = input?.text,
     status = status,
-    errorMessage = null,
+    errorMessage = errorMessage,
     clarificationJson = clarification?.encode(),
     clarificationResolved = clarificationResolved,
 )
@@ -77,6 +77,7 @@ internal fun MealWithItems.toModel(zone: ZoneId): Meal =
         photo = meal.photoUri,
         clarification = meal.clarificationJson?.let(::decodeClarification),
         input = meal.rawInput?.let { MealInput(it, photoUri = meal.photoUri) },
+        errorMessage = meal.errorMessage,
     )
 
 internal fun Preset.toEntity(

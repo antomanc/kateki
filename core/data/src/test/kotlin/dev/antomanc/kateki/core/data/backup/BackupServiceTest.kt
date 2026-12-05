@@ -3,14 +3,18 @@ package dev.antomanc.kateki.core.data.backup
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.data.RoomDailyTargetRepository
 import dev.antomanc.kateki.core.data.RoomDiaryRepository
 import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
+import dev.antomanc.kateki.core.data.RoomWeightRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.GoalMode
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
@@ -18,8 +22,10 @@ import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.TargetOrigin
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.first
@@ -53,6 +59,8 @@ class BackupServiceTest {
     private val diary = RoomDiaryRepository(database, clock)
     private val presets = RoomPresetRepository(database, clock)
     private val memory = RoomFoodMemoryRepository(database, clock)
+    private val dailyTargets = RoomDailyTargetRepository(database)
+    private val weights = RoomWeightRepository(database, clock)
     private val mine =
         UserSettings(
             theme = ThemePreference.SUMI,
@@ -60,6 +68,8 @@ class BackupServiceTest {
             targets = Targets(2100, 130, 240, 70),
             ai = AiConfig(AiProvider.ANTHROPIC, "claude-opus-5-5"),
             healthConnect = true,
+            trainingTargets = TrainingTargets(enabled = true, training = Targets(2650, 145, 340, 72), trainingDays = setOf(2, 4, 6)),
+            adaptive = AdaptiveSettings(enabled = true, goalMode = GoalMode.CUT, weeklyRateKg = -0.5, proteinPerKg = 2.0),
         )
     private val settings = InMemorySettingsRepository(mine)
 
@@ -94,6 +104,8 @@ class BackupServiceTest {
             diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", emptyList(), MealStatus.PENDING, input = MealInput("zuppa")))
             presets.add(Preset(3, "Colazione", listOf(pasta)))
             memory.recordPortion(pasta, 250.0)
+            dailyTargets.set(today, mine.trainingTargets.training, TargetOrigin.MANUAL)
+            weights.log(today, 74.6)
             val out = ByteArrayOutputStream()
 
             val exported = service(photos).export(out)
@@ -105,6 +117,8 @@ class BackupServiceTest {
             database.backup().clearMeals()
             database.backup().clearPresets()
             database.backup().clearMemories()
+            database.backup().clearDailyTargets()
+            database.backup().clearWeightLogs()
             photo.delete()
             settings.update { UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.OMNIVORE), Targets.DEFAULT) }
 
@@ -122,6 +136,13 @@ class BackupServiceTest {
                     .items,
             ).containsExactly(pasta)
             assertThat(memory.top(5)).isEqualTo(learned)
+            assertThat(dailyTargets.observe(today).first()).isEqualTo(mine.trainingTargets.training)
+            assertThat(
+                weights.weights
+                    .first()
+                    .single()
+                    .weightKg,
+            ).isWithin(1e-6).of(74.6)
             val now = settings.settings.first()
             assertThat(now.copy(healthConnect = true)).isEqualTo(mine)
             assertThat(now.healthConnect).isFalse()

@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.data
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.data.db.WeightLogEntity
 import dev.antomanc.kateki.core.data.db.toEntity
 import dev.antomanc.kateki.core.data.db.toKey
 import dev.antomanc.kateki.core.data.db.toModel
@@ -12,6 +13,7 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -29,6 +31,19 @@ class RoomDiaryRepository(
             .observeDay(date.toKey())
             .map { rows -> rows.map { it.toModel(clock.zone) } }
             .distinctUntilChanged()
+
+    override fun mealsInRange(
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<Map<LocalDate, List<Meal>>> =
+        dao
+            .observeRange(from.toKey(), to.toKey())
+            .map { rows ->
+                rows.groupBy(
+                    keySelector = { LocalDate.parse(it.meal.dateKey) },
+                    valueTransform = { it.toModel(clock.zone) },
+                )
+            }.distinctUntilChanged()
 
     override suspend fun upsert(
         date: LocalDate,
@@ -91,6 +106,14 @@ class RoomPresetRepository(
     override suspend fun recordUse(presetId: Long) = dao.recordUse(presetId, clock.millis())
 
     override suspend fun remove(presetId: Long) = dao.delete(presetId)
+
+    override suspend fun rename(
+        presetId: Long,
+        name: String,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isNotEmpty()) dao.rename(presetId, trimmed)
+    }
 }
 
 class RoomFoodMemoryRepository(
@@ -111,4 +134,84 @@ class RoomFoodMemoryRepository(
     }
 
     override suspend fun top(limit: Int): List<FoodMemory> = dao.top(limit).map { it.toModel() }
+}
+
+class RoomDailyTargetRepository(
+    database: KatekiDatabase,
+) : DailyTargetRepository {
+    private val dao = database.dailyTargets()
+
+    override fun observe(date: LocalDate): Flow<dev.antomanc.kateki.core.model.Targets?> =
+        dao
+            .observe(date.toKey())
+            .map { entity ->
+                entity?.let {
+                    dev.antomanc.kateki.core.model
+                        .Targets(it.kcal, it.proteinG, it.carbsG, it.fatG)
+                }
+            }.distinctUntilChanged()
+
+    override suspend fun set(
+        date: LocalDate,
+        targets: dev.antomanc.kateki.core.model.Targets,
+        origin: dev.antomanc.kateki.core.model.TargetOrigin,
+    ) {
+        val source =
+            when (origin) {
+                dev.antomanc.kateki.core.model.TargetOrigin.MANUAL -> dev.antomanc.kateki.core.data.db.TargetSource.MANUAL
+                dev.antomanc.kateki.core.model.TargetOrigin.ADAPTIVE_TDEE -> dev.antomanc.kateki.core.data.db.TargetSource.ADAPTIVE_TDEE
+            }
+        dao.upsert(
+            dev.antomanc.kateki.core.data.db.DailyTargetEntity(
+                dateKey = date.toKey(),
+                kcal = targets.kcal,
+                proteinG = targets.protein,
+                carbsG = targets.carbs,
+                fatG = targets.fat,
+                source = source,
+            ),
+        )
+    }
+
+    override suspend fun clear(date: LocalDate) = dao.delete(date.toKey())
+
+    override suspend fun all(): List<DatedTarget> =
+        dao.all().map { entity ->
+            DatedTarget(
+                date = LocalDate.parse(entity.dateKey),
+                targets =
+                    dev.antomanc.kateki.core.model
+                        .Targets(entity.kcal, entity.proteinG, entity.carbsG, entity.fatG),
+                origin =
+                    when (entity.source) {
+                        dev.antomanc.kateki.core.data.db.TargetSource.MANUAL -> {
+                            dev.antomanc.kateki.core.model.TargetOrigin.MANUAL
+                        }
+
+                        dev.antomanc.kateki.core.data.db.TargetSource.ADAPTIVE_TDEE -> {
+                            dev.antomanc.kateki.core.model.TargetOrigin.ADAPTIVE_TDEE
+                        }
+                    },
+            )
+        }
+}
+
+class RoomWeightRepository(
+    database: KatekiDatabase,
+    private val clock: Clock,
+) : WeightRepository {
+    private val dao = database.weightLogs()
+
+    override val weights: Flow<List<WeightEntry>> =
+        dao
+            .observeAll()
+            .map { rows -> rows.map { WeightEntry(LocalDate.parse(it.dateKey), it.weightKg, it.timestampMs) } }
+            .distinctUntilChanged()
+
+    override suspend fun log(
+        date: LocalDate,
+        weightKg: Double,
+    ) = dao.upsert(WeightLogEntity(dateKey = date.toKey(), weightKg = weightKg, timestampMs = clock.millis()))
+
+    override suspend fun delete(date: LocalDate) = dao.delete(date.toKey())
 }

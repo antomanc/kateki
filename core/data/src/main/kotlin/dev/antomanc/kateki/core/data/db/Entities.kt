@@ -106,3 +106,20 @@ data class DailyTargetEntity(
     @ColumnInfo(name = "fat_g") val fatG: Int,
     val source: TargetSource,
 )
+
+/** Local Open Food Facts barcode cache so repeated scans work instantly and offline. */
+@Entity(tableName = "off_cache")
+data class OffCacheEntity(
+    @PrimaryKey val barcode: String,
+    @ColumnInfo(name = "name_en") val nameEn: String,
+    @ColumnInfo(name = "name_it") val nameIt: String?,
+    val category: String,
+    @ColumnInfo(name = "kcal_per_100g") val kcalPer100g: Double,
+    @ColumnInfo(name = "protein_per_100g") val proteinPer100g: Double,
+    @ColumnInfo(name = "carbs_per_100g") val carbsPer100g: Double,
+    @ColumnInfo(name = "fat_per_100g") val fatPer100g: Double,
+    @ColumnInfo(name = "fiber_per_100g") val fiberPer100g: Double?,
+    @ColumnInfo(name = "serving_grams") val servingGrams: Double?,
+    @ColumnInfo(name = "diet_class") val dietClass: dev.antomanc.kateki.core.model.DietClass,
+    @ColumnInfo(name = "cached_ms") val cachedMs: Long,
+)

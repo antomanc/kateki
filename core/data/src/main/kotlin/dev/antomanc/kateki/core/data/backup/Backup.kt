@@ -90,6 +90,8 @@ class BackupService(
                     meals = dao.meals().map { it.toBackup(zone, ::archived) },
                     presets = dao.presets().map { it.toBackup(::archived) },
                     foodMemory = dao.memories().map { it.toBackup() },
+                    dailyTargets = dao.dailyTargets().map { it.toBackup() },
+                    weightLogs = dao.weightLogs().map { it.toBackup() },
                 )
             ZipOutputStream(out).use { zip ->
                 zip.putNextEntry(ZipEntry(ENTRY))
@@ -126,10 +128,14 @@ class BackupService(
                         dao.clearMeals()
                         dao.clearPresets()
                         dao.clearMemories()
+                        dao.clearDailyTargets()
+                        dao.clearWeightLogs()
                         dao.insertMeals(meals.map { it.first })
                         dao.insertItems(meals.flatMap { it.second })
                         dao.insertPresets(presets)
                         dao.insertMemories(backup.foodMemory.map { it.toEntity() })
+                        dao.insertDailyTargets(backup.dailyTargets.map { it.toEntity() })
+                        dao.insertWeightLogs(backup.weightLogs.map { it.toEntity() })
                     }
                 }
                 settings.update { current -> backup.settings.applyTo(current) }
@@ -195,7 +201,7 @@ class BackupService(
 
     companion object {
         const val FORMAT = "kateki-backup"
-        const val VERSION = 1
+        const val VERSION = 4
         const val ENTRY = "kateki-backup.json"
         private const val PHOTOS = "photos/"
 

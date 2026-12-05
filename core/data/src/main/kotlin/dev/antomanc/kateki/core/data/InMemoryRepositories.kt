@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,14 @@ class InMemoryDiaryRepository(
     private val days = MutableStateFlow(initial.mapValues { (_, meals) -> meals.sortedBy { it.time } })
 
     override fun meals(date: LocalDate): Flow<List<Meal>> = days.map { it[date].orEmpty() }.distinctUntilChanged()
+
+    override fun mealsInRange(
+        from: LocalDate,
+        to: LocalDate,
+    ): Flow<Map<LocalDate, List<Meal>>> =
+        days
+            .map { all -> all.filterKeys { !it.isBefore(from) && !it.isAfter(to) } }
+            .distinctUntilChanged()
 
     override suspend fun upsert(
         date: LocalDate,
@@ -78,6 +87,15 @@ class InMemoryPresetRepository(
     override suspend fun remove(presetId: Long) {
         state.update { current -> current.filterNot { it.id == presetId } }
     }
+
+    override suspend fun rename(
+        presetId: Long,
+        name: String,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        state.update { current -> current.map { if (it.id == presetId) it.copy(name = trimmed) else it } }
+    }
 }
 
 class InMemoryFoodMemoryRepository : FoodMemoryRepository {
@@ -107,5 +125,48 @@ class InMemorySettingsRepository(
 
     override suspend fun update(transform: (UserSettings) -> UserSettings) {
         state.update(transform)
+    }
+}
+
+class InMemoryDailyTargetRepository(
+    initial: Map<LocalDate, DatedTarget> = emptyMap(),
+) : DailyTargetRepository {
+    private val state = MutableStateFlow(initial)
+
+    override fun observe(date: LocalDate): Flow<dev.antomanc.kateki.core.model.Targets?> =
+        state.map { it[date]?.targets }.distinctUntilChanged()
+
+    override suspend fun set(
+        date: LocalDate,
+        targets: dev.antomanc.kateki.core.model.Targets,
+        origin: dev.antomanc.kateki.core.model.TargetOrigin,
+    ) {
+        state.update { all -> all + (date to DatedTarget(date, targets, origin)) }
+    }
+
+    override suspend fun clear(date: LocalDate) {
+        state.update { all -> all - date }
+    }
+
+    override suspend fun all(): List<DatedTarget> = state.value.values.sortedBy { it.date }
+}
+
+class InMemoryWeightRepository(
+    initial: List<WeightEntry> = emptyList(),
+) : WeightRepository {
+    private val state = MutableStateFlow(initial.associateBy { it.date })
+
+    override val weights: Flow<List<WeightEntry>> =
+        state.map { map -> map.values.sortedBy { it.date } }.distinctUntilChanged()
+
+    override suspend fun log(
+        date: LocalDate,
+        weightKg: Double,
+    ) {
+        state.update { all -> all + (date to WeightEntry(date, weightKg, timestampMs = System.currentTimeMillis())) }
+    }
+
+    override suspend fun delete(date: LocalDate) {
+        state.update { all -> all - date }
     }
 }

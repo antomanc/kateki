@@ -187,4 +187,108 @@
     <!-- Home screen widget, as the picker lists it. -->
     <string name="widget_name">Oggi</string>
     <string name="widget_description">Quanto resta oggi, la barra d\'inchiostro e i macro, a un tocco dal registrare un pasto.</string>
+
+    <!-- Fase 1: day logging, offline ingredient search, meal editing, presets, onboarding. -->
+    <string name="day_jump_today">Torna a oggi</string>
+    <string name="dock_placeholder_day">Cosa hai mangiato? · %1$s</string>
+    <string name="empty_copy_yesterday">Copia da ieri</string>
+    <string name="toast_day_copied">Pasti di ieri copiati</string>
+    <string name="meal_add_ingredient">Aggiungi ingrediente</string>
+    <string name="food_search_title">Aggiungi ingrediente</string>
+    <string name="food_search_placeholder">Cerca alimento…</string>
+    <string name="food_search_recent">Modificati di recente</string>
+    <string name="food_search_empty">Nessun alimento trovato offline.</string>
+    <string name="food_search_per_100g">%1$d kcal / 100 g</string>
+    <string name="toast_ingredient_added">Aggiunto: %1$s</string>
+    <string name="toast_weight_state_converted">%1$s: ora %2$s</string>
+    <string name="toast_weight_state_unavailable">Nessuna conversione crudo/cotto per %1$s</string>
+    <string name="item_toggle_state">Cambia tra crudo e cotto</string>
+    <string name="item_grams_input">Grammi esatti per %1$s</string>
+    <string name="meal_time_edit">Modifica ora del pasto</string>
+    <string name="meal_time_earlier">15 minuti prima</string>
+    <string name="meal_time_later">15 minuti dopo</string>
+    <string name="meal_time_done">Fatto</string>
+    <string name="toast_time_updated">Ora aggiornata: %1$s</string>
+    <string name="usual_remove">Elimina abituale</string>
+    <string name="usual_rename">Rinomina abituale</string>
+    <string name="toast_preset_deleted">Eliminato abituale: %1$s</string>
+    <string name="toast_preset_renamed">Rinominato in %1$s</string>
+    <string name="settings_usuals">Abituali</string>
+    <string name="settings_usuals_body">Rinomina o elimina i pasti salvati. Tocca un abituale nel giorno per aggiungerlo in un tocco.</string>
+    <string name="error_short_not_configured">nessun modello · tocca per riprovare</string>
+    <string name="error_short_auth">chiave rifiutata · tocca per riprovare</string>
+    <string name="error_short_rate_limit">troppe richieste · tocca per riprovare</string>
+    <string name="error_short_provider">errore provider · tocca per riprovare</string>
+    <string name="error_short_unreadable">non leggibile · tocca per riprovare</string>
+    <string name="onboarding_title">Il tuo taccuino nutrizionale</string>
+    <string name="onboarding_body">Imposta alimentazione e obiettivo giornaliero per stime su misura fin dal primo pasto. Puoi cambiare tutto nelle impostazioni.</string>
+    <string name="onboarding_setup_ai">Scegli il modello AI</string>
+    <string name="onboarding_start">Inizia subito</string>
+
+    <!-- Fase 2: System 0 local resolution and System 1 fast model. -->
+    <string name="ai_fast_model">Modello veloce (solo testo)</string>
+    <string name="ai_fast_model_hint">Opzionale · usa il modello principale</string>
+    <string name="ai_fast_model_body">Accelera stime e modifiche testuali; le foto usano sempre il modello principale.</string>
+    <string name="ai_local_fast_path">Risoluzione locale istantanea</string>
+    <string name="ai_local_fast_path_body">Risolve dosi esatte (es. 100g pasta, 10g olio evo) offline e a zero token prima di chiamare l’AI.</string>
+    <string name="ai_local_fast_path_off">Solo AI</string>
+    <string name="ai_local_fast_path_on">Prima locale</string>
+
+    <!-- Fase 3: Training vs Rest day target cycling. -->
+    <string name="day_kind_training">ALL</string>
+    <string name="day_kind_rest">RIP</string>
+    <string name="day_kind_toggle_cd">Cambia obiettivo del giorno (%1$s)</string>
+    <string name="settings_training_cycling">Giorni di allenamento e riposo</string>
+    <string name="settings_training_body">Usa obiettivi diversi nei giorni di allenamento, con un tocco nell’intestazione per cambiare giorno.</string>
+    <string name="settings_training_fixed">Unico</string>
+    <string name="settings_training_split">Allen. / Riposo</string>
+    <string name="settings_training_days">Giorni di allenamento predefiniti</string>
+    <string name="settings_training_targets_label">Obiettivi giorno di allenamento</string>
+    <string name="weekday_mon">L</string>
+    <string name="weekday_tue">M</string>
+    <string name="weekday_wed">M</string>
+    <string name="weekday_thu">G</string>
+    <string name="weekday_fri">V</string>
+    <string name="weekday_sat">S</string>
+    <string name="weekday_sun">D</string>
+
+    <!-- Fase 4: EWMA weight trend, Adaptive TDEE and weekly overview. -->
+    <string name="hero_trend">Andamento</string>
+    <string name="hero_trend_cd">Apri andamento peso ed energia</string>
+    <string name="toast_weight_logged">Peso registrato: %1$s kg</string>
+    <string name="toast_adaptive_applied">Obiettivo aggiornato: %1$s kcal</string>
+    <string name="trend_title">Andamento</string>
+    <string name="trend_ewma_label">Peso tendenziale (EWMA)</string>
+    <string name="trend_no_weight">Nessuna pesata</string>
+    <string name="trend_weekly_delta">%1$s kg / settimana</string>
+    <string name="trend_today_scale">Bilancia</string>
+    <string name="trend_weight_ruler_cd">Peso corporeo in chilogrammi</string>
+    <string name="trend_log_weight">Registra peso</string>
+    <string name="trend_weight_section">Curva del peso</string>
+    <string name="trend_chart_empty">Registra almeno 2 pesate per tracciare la linea tendenziale EWMA.</string>
+    <string name="trend_chart_cd">Grafico andamento peso con %1$d rilevazioni</string>
+    <string name="trend_tdee_section">Dispendio stimato (TDEE)</string>
+    <string name="trend_tdee_collecting">Raccolta dati (%1$d pesate · %2$d giorni registrati). Servono 7+ giorni per calibrare.</string>
+    <string name="trend_kcal_per_day">kcal / giorno</string>
+    <string name="trend_confidence_high">Calibrato</string>
+    <string name="trend_confidence_low">Stima iniziale</string>
+    <string name="trend_proposal_title">Proposta check-in settimanale</string>
+    <string name="trend_proposal_summary">Obiettivo suggerito: %1$s kcal (%2$s) · P %3$d · C %4$d · F %5$d g</string>
+    <string name="trend_proposal_apply">Applica obiettivo</string>
+    <string name="trend_weekly_section">Ultimi 7 giorni</string>
+    <string name="trend_weekly_empty">Nessun pasto registrato negli ultimi 7 giorni.</string>
+    <string name="settings_adaptive">Peso e TDEE Adattivo</string>
+    <string name="settings_adaptive_body">Filtra il rumore della bilancia con una media EWMA e calibra il tuo dispendio reale in locale.</string>
+    <string name="settings_adaptive_day_shortcut">Scorciatoia andamento nel giorno</string>
+    <string name="settings_adaptive_hidden">Nascosta</string>
+    <string name="settings_adaptive_visible">Visibile</string>
+    <string name="settings_adaptive_checkin">Proposte settimanali obiettivo</string>
+    <string name="settings_adaptive_manual">Manuale</string>
+    <string name="settings_adaptive_auto">Adattivo</string>
+    <string name="settings_adaptive_goal">Obiettivo</string>
+    <string name="goal_cut">Definizione</string>
+    <string name="goal_maintain">Mantenimento</string>
+    <string name="goal_bulk">Massa</string>
+    <string name="settings_adaptive_rate">Ritmo settimanale</string>
+    <string name="settings_adaptive_protein">Proteine per kg</string>
 </resources>

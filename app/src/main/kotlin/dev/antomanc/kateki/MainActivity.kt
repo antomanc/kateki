@@ -24,7 +24,9 @@ import dev.antomanc.kateki.ui.day.AiSection
 import dev.antomanc.kateki.ui.day.AiSettingsViewModel
 import dev.antomanc.kateki.ui.day.BackupSection
 import dev.antomanc.kateki.ui.day.BackupViewModel
+import dev.antomanc.kateki.ui.day.DayRepositories
 import dev.antomanc.kateki.ui.day.DayScreen
+import dev.antomanc.kateki.ui.day.DayServices
 import dev.antomanc.kateki.ui.day.DayViewModel
 import dev.antomanc.kateki.ui.day.SettingsSlots
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -35,17 +37,26 @@ class MainActivity : ComponentActivity() {
             initializer {
                 val graph = (application as KatekiApplication).graph
                 DayViewModel(
-                    diary = graph.diary,
-                    presets = graph.presets,
-                    settings = graph.settings,
-                    foodMemory = graph.foodMemory,
-                    engine = graph.engine,
-                    estimator = graph.estimator,
+                    repos =
+                        DayRepositories(
+                            diary = graph.diary,
+                            presets = graph.presets,
+                            settings = graph.settings,
+                            foodMemory = graph.foodMemory,
+                            foods = graph.nutrition,
+                            dailyTargets = graph.dailyTargets,
+                            weights = graph.weights,
+                        ),
+                    services =
+                        DayServices(
+                            engine = graph.engine,
+                            estimator = graph.estimator,
+                            dictation = SpeechDictation(applicationContext),
+                            barcodes = graph.barcodes,
+                            photos = graph.photoStore,
+                        ),
                     ids = graph.ids,
                     clock = graph.clock,
-                    dictation = SpeechDictation(applicationContext),
-                    barcodes = graph.openFoodFacts,
-                    photos = graph.photoStore,
                     language = graph.language,
                     initialSettings = graph.initialSettings,
                 )

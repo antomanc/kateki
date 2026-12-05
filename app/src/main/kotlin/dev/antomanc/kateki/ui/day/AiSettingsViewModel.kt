@@ -45,8 +45,10 @@ sealed interface KeyCheck {
 data class AiSettingsState(
     val provider: AiProvider? = null,
     val model: String = "",
+    val fastModel: String = "",
     val baseUrl: String = "",
     val hasKey: Boolean = false,
+    val localFastPath: Boolean = true,
     val check: KeyCheck = KeyCheck.Idle,
 )
 
@@ -60,7 +62,11 @@ interface AiSettingsActions {
 
     fun onModelChange(model: String)
 
+    fun onFastModelChange(model: String)
+
     fun onBaseUrlChange(baseUrl: String)
+
+    fun onLocalFastPathToggle(enabled: Boolean)
 
     fun onCheck()
 }
@@ -76,12 +82,18 @@ class AiSettingsViewModel(
     private var checkJob: Job? = null
 
     val state: StateFlow<AiSettingsState> =
-        combine(settings.settings.map { it.ai }.distinctUntilChanged(), keys.providersWithKey, check) { ai, withKey, check ->
+        combine(
+            settings.settings.map { it.ai to it.localFastPath }.distinctUntilChanged(),
+            keys.providersWithKey,
+            check,
+        ) { (ai, localFastPath), withKey, check ->
             AiSettingsState(
                 provider = ai?.provider,
                 model = ai?.model.orEmpty(),
+                fastModel = ai?.fastModel.orEmpty(),
                 baseUrl = ai?.baseUrl.orEmpty(),
                 hasKey = ai != null && ai.provider in withKey,
+                localFastPath = localFastPath,
                 check = check,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AiSettingsState())
@@ -116,9 +128,16 @@ class AiSettingsViewModel(
 
     override fun onModelChange(model: String) = updateConfig { it.copy(model = model.trim()) }
 
+    override fun onFastModelChange(model: String) =
+        updateConfig { it.copy(fastModel = model.trim().takeIf { trimmed -> trimmed.isNotEmpty() }) }
+
     override fun onBaseUrlChange(baseUrl: String) {
         updateConfig { it.copy(baseUrl = baseUrl.trim()) }
         resetCheck()
+    }
+
+    override fun onLocalFastPathToggle(enabled: Boolean) {
+        viewModelScope.launch { settings.update { it.copy(localFastPath = enabled) } }
     }
 
     override fun onCheck() {

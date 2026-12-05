@@ -61,6 +61,15 @@ object InkIcons {
     val Portions = icon("portions", "M21 15.5A9.5 9.5 0 1 1 8.5 3.1", "M21.5 12A9.5 9.5 0 0 0 12 2.5V12z")
     val Minus = icon("minus", "M5 12h14")
     val Star = icon("star", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
+    val Search = icon("search", "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M20 20l-4.2-4.2")
+    val Copy =
+        icon(
+            "copy",
+            "M9 9h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 21H9a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 9 9z",
+            "M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5",
+        )
+    val Edit = icon("edit", "M16.5 4.5l3 3L8 19H5v-3L16.5 4.5z")
+    val Trend = icon("trend", "M3.5 17.5L9 12l4 3.5 7.5-9", "M16.5 6.5h4v4")
 }
 
 /** The star, filled: "saved as preset". */

@@ -59,6 +59,7 @@ data class Meal(
     val photo: String? = null,
     val clarification: Clarification? = null,
     val input: MealInput? = null,
+    val errorMessage: String? = null,
 ) {
     /** The rounded totals the list shows for this meal. */
     val totals: RoundedNutrients get() = NutritionCalculator.mealTotals(items)

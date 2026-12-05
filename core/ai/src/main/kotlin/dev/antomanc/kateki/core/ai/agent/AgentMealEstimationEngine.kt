@@ -46,6 +46,7 @@ class AgentMealEstimationEngine(
     private val language: Language,
     private val photos: PhotoReader,
     private val branded: BrandedFoodSearch? = null,
+    private val fastLlm: LlmClient? = null,
 ) : MealEstimationEngine {
     override suspend fun estimate(
         input: MealInput,
@@ -54,7 +55,8 @@ class AgentMealEstimationEngine(
         if (input.photoUri == null) presetNamed(input.text)?.let { return it }
         val image = input.photoUri?.let { photos.read(it) }
         val text = input.text.ifBlank { PHOTO_ONLY }
-        return run(LlmMessage.User(text, image), diet, photo = input.photoUri, current = emptyList())
+        val client = if (image == null && input.audioUri == null && fastLlm != null) fastLlm else llm
+        return run(LlmMessage.User(text, image), diet, photo = input.photoUri, current = emptyList(), client = client)
     }
 
     override suspend fun refine(
@@ -79,7 +81,15 @@ class AgentMealEstimationEngine(
                 }
             }
         val message = LlmMessage.User(Prompts.refine(current.toString(), instruction))
-        return run(message, diet, photo = meal.photo, current = meal.items, registry = registry, title = meal.title)
+        return run(
+            message = message,
+            diet = diet,
+            photo = meal.photo,
+            current = meal.items,
+            registry = registry,
+            title = meal.title,
+            client = fastLlm ?: llm,
+        )
     }
 
     private suspend fun run(
@@ -89,18 +99,19 @@ class AgentMealEstimationEngine(
         current: List<MealItem>,
         registry: FoodRegistry = FoodRegistry(),
         title: String? = null,
+        client: LlmClient = llm,
     ): MealEstimate {
         val tools = MealTools(foods, personal, branded, diet.profile, language, registry)
         val personalFoods = personal.memories(PROMPT_MEMORIES).map(tools::memory)
         val system = Prompts.system(diet, language, personalFoods, hasBrandedSearch = branded != null)
-        val first = complete(LlmRequest(system, listOf(message), tools.specs, outputSchema = MealSchema.schema))
+        val first = complete(client, LlmRequest(system, listOf(message), tools.specs, outputSchema = MealSchema.schema))
         val final =
             if (first.toolCalls.isEmpty()) {
                 first
             } else {
                 val results = LlmMessage.ToolResults(tools.run(first.toolCalls))
                 val conversation = listOf(message, LlmMessage.Model(first), results)
-                complete(LlmRequest(system, conversation, tools.specs, toolsEnabled = false, outputSchema = MealSchema.schema))
+                complete(client, LlmRequest(system, conversation, tools.specs, toolsEnabled = false, outputSchema = MealSchema.schema))
             }
         val draft = DraftParser.parse(final.text) ?: throw EstimationException("The answer was not a meal")
         val grounder = Grounder(registry, foods, ids)
@@ -121,10 +132,13 @@ class AgentMealEstimationEngine(
         )
     }
 
-    private suspend fun complete(request: LlmRequest): LlmTurn {
+    private suspend fun complete(
+        client: LlmClient,
+        request: LlmRequest,
+    ): LlmTurn {
         val turn =
             try {
-                llm.complete(request)
+                client.complete(request)
             } catch (e: LlmException) {
                 throw EstimationException(e.message ?: "Provider error", reasonFor(e.kind), e)
             }

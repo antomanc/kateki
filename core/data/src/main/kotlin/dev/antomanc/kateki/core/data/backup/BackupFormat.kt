@@ -1,49 +1,23 @@
 package dev.antomanc.kateki.core.data.backup
 
-import android.net.Uri
-import androidx.room3.immediateTransaction
-import androidx.room3.useWriterConnection
-import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.db.ClarificationJson
-import dev.antomanc.kateki.core.data.db.FoodMemoryEntity
-import dev.antomanc.kateki.core.data.db.FoodPresetEntity
-import dev.antomanc.kateki.core.data.db.KatekiDatabase
-import dev.antomanc.kateki.core.data.db.MealEntity
-import dev.antomanc.kateki.core.data.db.MealItemEntity
-import dev.antomanc.kateki.core.data.db.MealWithItems
-import dev.antomanc.kateki.core.data.db.NutrientsJson
-import dev.antomanc.kateki.core.data.db.StorageJson
-import dev.antomanc.kateki.core.data.db.decodeItems
-import dev.antomanc.kateki.core.data.db.encodeItems
+import dev.antomanc.kateki.core.data.db.DailyTargetEntity
+import dev.antomanc.kateki.core.data.db.TargetSource
+import dev.antomanc.kateki.core.data.db.WeightLogEntity
+import dev.antomanc.kateki.core.model.AdaptiveSettings
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.GoalMode
 import dev.antomanc.kateki.core.model.MealStatus
-import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneId
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 // The backup's own DTOs, like the JSON columns: a refactor of the domain model never silently
 // changes the file format. Field names are part of the format (scripts/eval_import.py reads them).
@@ -58,6 +32,8 @@ internal data class BackupJson(
     val meals: List<MealBackup>,
     val presets: List<PresetBackup>,
     val foodMemory: List<MemoryBackup>,
+    val dailyTargets: List<DailyTargetBackup> = emptyList(),
+    val weightLogs: List<WeightLogBackup> = emptyList(),
 )
 
 @Serializable
@@ -67,16 +43,81 @@ internal data class SettingsBackup(
     val targets: TargetsBackup,
     val ai: AiBackup? = null,
     val knowsItemGestures: Boolean = false,
+    val localFastPath: Boolean = true,
+    val trainingTargets: TrainingTargetsBackup? = null,
+    val adaptive: AdaptiveBackup? = null,
 ) {
     fun applyTo(current: UserSettings) =
         current.copy(
             theme = theme,
             diet = DietPreferences(diet.profile, diet.notes.replace('\n', ' ')),
             targets = Targets(targets.kcal, targets.protein, targets.carbs, targets.fat),
-            ai = ai?.let { AiConfig(it.provider, it.model, it.baseUrl) },
+            ai = ai?.let { AiConfig(it.provider, it.model, it.baseUrl, it.fastModel) },
             knowsItemGestures = knowsItemGestures || current.knowsItemGestures,
+            onboardingDone = true,
+            localFastPath = localFastPath,
+            trainingTargets =
+                trainingTargets?.let {
+                    TrainingTargets(
+                        enabled = it.enabled,
+                        training = Targets(it.training.kcal, it.training.protein, it.training.carbs, it.training.fat),
+                        trainingDays = it.trainingDays.toSet(),
+                    )
+                } ?: TrainingTargets(),
+            adaptive =
+                adaptive?.let {
+                    AdaptiveSettings(
+                        enabled = it.enabled,
+                        showTrendOnDay = it.showTrendOnDay,
+                        goalMode = it.goalMode,
+                        weeklyRateKg = it.weeklyRateKg,
+                        proteinPerKg = it.proteinPerKg,
+                    )
+                } ?: AdaptiveSettings(),
         )
 }
+
+@Serializable
+internal data class AdaptiveBackup(
+    val enabled: Boolean = false,
+    val showTrendOnDay: Boolean = true,
+    val goalMode: GoalMode = GoalMode.MAINTAIN,
+    val weeklyRateKg: Double = 0.0,
+    val proteinPerKg: Double = AdaptiveSettings.DEFAULT_PROTEIN_PER_KG,
+)
+
+@Serializable
+internal data class WeightLogBackup(
+    val date: String,
+    val weightKg: Double,
+    val timestampMs: Long = 0L,
+) {
+    fun toEntity() = WeightLogEntity(dateKey = date, weightKg = weightKg, timestampMs = timestampMs)
+}
+
+internal fun WeightLogEntity.toBackup() = WeightLogBackup(date = dateKey, weightKg = weightKg, timestampMs = timestampMs)
+
+@Serializable
+internal data class TrainingTargetsBackup(
+    val enabled: Boolean = false,
+    val training: TargetsBackup,
+    val trainingDays: List<Int> = TrainingTargets().trainingDays.sorted(),
+)
+
+@Serializable
+internal data class DailyTargetBackup(
+    val date: String,
+    val kcal: Int,
+    val protein: Int,
+    val carbs: Int,
+    val fat: Int,
+    val source: TargetSource = TargetSource.MANUAL,
+) {
+    fun toEntity() = DailyTargetEntity(dateKey = date, kcal = kcal, proteinG = protein, carbsG = carbs, fatG = fat, source = source)
+}
+
+internal fun DailyTargetEntity.toBackup() =
+    DailyTargetBackup(date = dateKey, kcal = kcal, protein = proteinG, carbs = carbsG, fat = fatG, source = source)
 
 @Serializable
 internal data class DietBackup(
@@ -97,6 +138,7 @@ internal data class AiBackup(
     val provider: AiProvider,
     val model: String,
     val baseUrl: String,
+    val fastModel: String? = null,
 )
 
 @Serializable
@@ -155,141 +197,3 @@ internal data class MemoryBackup(
     val correctionCount: Int,
     val updatedMs: Long,
 )
-
-internal fun UserSettings.toBackup() =
-    SettingsBackup(
-        theme = theme,
-        diet = DietBackup(diet.profile, diet.notes),
-        targets = TargetsBackup(targets.kcal, targets.protein, targets.carbs, targets.fat),
-        ai = ai?.let { AiBackup(it.provider, it.model, it.baseUrl) },
-        knowsItemGestures = knowsItemGestures,
-    )
-
-private fun MealItemEntity.toBackup() =
-    ItemBackup(
-        id,
-        foodDbId,
-        name,
-        grams,
-        weightState,
-        NutrientsBackup(kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g),
-        source,
-        isAddedFat,
-    )
-
-private fun MealItem.toBackup() =
-    ItemBackup(
-        id,
-        foodKey,
-        name,
-        grams,
-        weightState,
-        NutrientsBackup(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat),
-        source,
-        isAddedFat,
-    )
-
-private fun ItemBackup.toModel() =
-    MealItem(
-        id,
-        foodKey ?: name,
-        name,
-        grams,
-        Nutrients(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat),
-        weightState,
-        source,
-        isAddedFat,
-    )
-
-internal fun MealWithItems.toBackup(
-    zone: ZoneId,
-    photo: (String?) -> String?,
-) = MealBackup(
-    id = meal.id,
-    date = meal.dateKey,
-    time =
-        Instant
-            .ofEpochMilli(meal.timestampMs)
-            .atZone(zone)
-            .toLocalTime()
-            .toString(),
-    timestampMs = meal.timestampMs,
-    title = meal.title,
-    status = meal.status,
-    input = meal.rawInput,
-    photo = photo(meal.photoUri),
-    clarification = meal.clarificationJson?.let { StorageJson.decodeFromString(ClarificationJson.serializer(), it) },
-    clarificationResolved = meal.clarificationResolved,
-    items = items.sortedBy { it.position }.map { it.toBackup() },
-)
-
-internal fun MealBackup.toEntity(photo: (String?) -> String?): Pair<MealEntity, List<MealItemEntity>> {
-    val entity =
-        MealEntity(
-            id = id,
-            timestampMs = timestampMs,
-            dateKey = date,
-            title = title,
-            photoUri = photo(this.photo),
-            rawInput = input,
-            // A meal caught mid-estimate or waiting for the network has nothing left to finish it
-            // on this phone: it comes back as failed, and a tap retries it.
-            status = if (status == MealStatus.PENDING || status == MealStatus.QUEUED) MealStatus.ERROR else status,
-            errorMessage = null,
-            clarificationJson = clarification?.let { StorageJson.encodeToString(ClarificationJson.serializer(), it) },
-            clarificationResolved = clarificationResolved,
-        )
-    val rows =
-        items.mapIndexed { position, item ->
-            MealItemEntity(
-                id = item.id,
-                mealId = id,
-                position = position,
-                name = item.name,
-                foodDbId = item.foodKey,
-                grams = item.grams,
-                weightState = item.weightState,
-                kcalPer100g = item.per100g.kcal,
-                proteinPer100g = item.per100g.protein,
-                carbsPer100g = item.per100g.carbs,
-                fatPer100g = item.per100g.fat,
-                isAddedFat = item.isAddedFat,
-                source = item.source,
-            )
-        }
-    return entity to rows
-}
-
-internal fun FoodPresetEntity.toBackup(photo: (String?) -> String?) =
-    PresetBackup(id, alias, decodeItems(itemsJson).map { it.toBackup() }, usageCount, lastUsedMs, photo(photoUri))
-
-internal fun PresetBackup.toEntity(photo: (String?) -> String?) =
-    FoodPresetEntity(id, name, encodeItems(items.map { it.toModel() }), usageCount, lastUsedMs, photo(this.photo))
-
-internal fun FoodMemoryEntity.toBackup() =
-    MemoryBackup(
-        canonicalKey,
-        preferredName,
-        typicalGrams,
-        weightState,
-        foodDbId,
-        StorageJson.decodeFromString(NutrientsJson.serializer(), macrosPer100gJson).let { NutrientsBackup(it.kcal, it.p, it.c, it.f) },
-        correctionCount,
-        updatedMs,
-    )
-
-internal fun MemoryBackup.toEntity() =
-    FoodMemoryEntity(
-        canonicalKey = canonicalKey,
-        preferredName = preferredName,
-        typicalGrams = typicalGrams,
-        weightState = weightState,
-        foodDbId = foodDbId,
-        macrosPer100gJson =
-            StorageJson.encodeToString(
-                NutrientsJson.serializer(),
-                NutrientsJson(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat),
-            ),
-        correctionCount = correctionCount,
-        updatedMs = updatedMs,
-    )

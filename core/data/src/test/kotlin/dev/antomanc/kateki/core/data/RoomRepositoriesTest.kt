@@ -12,6 +12,8 @@ import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.TargetOrigin
+import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -33,6 +35,8 @@ class RoomRepositoriesTest {
     private val diary = RoomDiaryRepository(database, clock)
     private val presets = RoomPresetRepository(database, clock)
     private val memory = RoomFoodMemoryRepository(database, clock)
+    private val dailyTargets = RoomDailyTargetRepository(database)
+    private val weights = RoomWeightRepository(database, clock)
 
     @After
     fun close() = database.close()
@@ -151,5 +155,47 @@ class RoomRepositoriesTest {
             assertThat(top.first().typicalGrams).isWithin(1e-9).of(8.0 - 8.0 / 3)
             assertThat(top.first().correctionCount).isEqualTo(3)
             assertThat(top.first().per100g.kcal).isEqualTo(884.0)
+        }
+
+    @Test
+    fun `daily target overrides persist per date and clear cleanly`() =
+        runTest {
+            assertThat(dailyTargets.observe(today).first()).isNull()
+
+            val training = Targets(2700, 150, 340, 75)
+            dailyTargets.set(today, training, TargetOrigin.MANUAL)
+            assertThat(dailyTargets.observe(today).first()).isEqualTo(training)
+            assertThat(dailyTargets.observe(today.minusDays(1)).first()).isNull()
+
+            dailyTargets.clear(today)
+            assertThat(dailyTargets.observe(today).first()).isNull()
+        }
+
+    @Test
+    fun `weight logs upsert per day, sort ascending, and delete cleanly`() =
+        runTest {
+            weights.log(today, 75.4)
+            weights.log(today.minusDays(2), 75.8)
+            weights.log(today, 75.2)
+
+            val entries = weights.weights.first()
+            assertThat(entries.map { it.date to it.weightKg })
+                .containsExactly(today.minusDays(2) to 75.8, today to 75.2)
+                .inOrder()
+
+            weights.delete(today)
+            assertThat(weights.weights.first().map { it.date }).containsExactly(today.minusDays(2))
+        }
+
+    @Test
+    fun `mealsInRange groups meals across dates and excludes out-of-range days`() =
+        runTest {
+            diary.upsert(today.minusDays(5), meal(1, 8, listOf(item(11, "a", 100.0))))
+            diary.upsert(today.minusDays(2), meal(2, 12, listOf(item(12, "b", 100.0))))
+            diary.upsert(today, meal(3, 19, listOf(item(13, "c", 100.0))))
+
+            val grouped = diary.mealsInRange(today.minusDays(3), today).first()
+            assertThat(grouped.keys).containsExactly(today.minusDays(2), today)
+            assertThat(grouped[today]?.single()?.id).isEqualTo(3L)
         }
 }

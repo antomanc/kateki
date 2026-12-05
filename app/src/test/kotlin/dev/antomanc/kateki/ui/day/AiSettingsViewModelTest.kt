@@ -111,6 +111,23 @@ class AiSettingsViewModelTest {
             assertThat(state.check).isEqualTo(KeyCheck.Valid(MODELS))
         }
 
+    @Test
+    fun `fast model and instant local resolution toggle persist cleanly`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onProviderSelect(AiProvider.ANTHROPIC)
+            viewModel.onFastModelChange(" claude-haiku-4-5 ")
+            viewModel.onLocalFastPathToggle(false)
+            advanceUntilIdle()
+
+            assertThat(state.fastModel).isEqualTo("claude-haiku-4-5")
+            assertThat(state.localFastPath).isFalse()
+
+            viewModel.onFastModelChange("   ")
+            advanceUntilIdle()
+            assertThat(state.fastModel).isEmpty()
+        }
+
     private class ModelLister(
         private val accepts: Boolean,
     ) : LlmClient {

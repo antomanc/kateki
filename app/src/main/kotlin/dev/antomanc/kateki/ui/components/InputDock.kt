@@ -131,7 +131,7 @@ fun InputDock(
                 ),
             ).padding(start = 12.dp, end = 12.dp, top = 56.dp, bottom = 14.dp),
     ) {
-        AnimatedVisibility(visible = suggestions != null && focused && !typing) {
+        AnimatedVisibility(visible = suggestions != null && focused) {
             Box(Modifier.padding(bottom = 10.dp)) { suggestions?.invoke() }
         }
         Row(
@@ -298,7 +298,7 @@ private fun DockIcon(
 ) {
     Box(
         Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .pressScale(onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description },

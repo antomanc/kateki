@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,10 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 private val GramSpacing = 6.dp
-private const val STEP = 10
+private const val MAJOR_STEP = 10
+private const val MEDIUM_STEP = 5
+private const val FINE_CEILING = 25f
+private const val MEDIUM_CEILING = 100f
 private const val MAX_GRAMS = 2000f
 private const val MAJOR_ALPHA = 0.75f
 private const val MID_ALPHA = 0.38f
@@ -59,9 +63,10 @@ private const val MINOR_ALPHA = 0.16f
 private const val FADE_EDGE = 0.18f
 
 /**
- * Horizontal tick ruler replacing a slider for grams: drag or fling it, it settles on the
- * nearest 10 g, ticks a haptic at every 10 g crossed, and reports every whole gram so totals
- * update on each frame. Arrow keys move by 1 g (Shift: 10 g).
+ * Horizontal tick ruler replacing a slider for grams: drag or fling it, it settles adaptively
+ * (1 g for [fineMode] / small amounts up to 25 g, 5 g up to 100 g, 10 g above), ticks a haptic
+ * at every step crossed, and reports every whole gram so totals update on each frame.
+ * Arrow keys move by 1 g (Shift: 10 g).
  */
 @Composable
 fun GramRuler(
@@ -70,6 +75,7 @@ fun GramRuler(
     onSettle: () -> Unit,
     accessibilityLabel: String,
     modifier: Modifier = Modifier,
+    fineMode: Boolean = false,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -78,16 +84,26 @@ fun GramRuler(
     val value = remember { Animatable(grams.toFloat()).apply { updateBounds(0f, MAX_GRAMS) } }
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer()
+    val labelStyle = remember(colors.inkSecondary, type.rulerLabel) { type.rulerLabel.copy(color = colors.inkSecondary) }
+    val labelCache = remember(labelStyle) { HashMap<Int, TextLayoutResult>() }
     val change by rememberUpdatedState(onGramsChange)
     val settled by rememberUpdatedState(onSettle)
+    val fine by rememberUpdatedState(fineMode)
+
+    // Keep the ruler in sync when grams are updated externally (e.g. direct keyboard input).
+    LaunchedEffect(grams) {
+        if (!value.isRunning && value.value.roundToInt() != grams) {
+            value.snapTo(grams.toFloat())
+        }
+    }
 
     LaunchedEffect(value) {
-        var lastStep = floor(value.value / STEP).toInt()
+        var lastStep = floor(value.value / hapticStep(value.value, fine)).toInt()
         snapshotFlow { value.value.roundToInt() }
             .distinctUntilChanged()
             .drop(1)
             .collect { whole ->
-                val step = floor(whole.toFloat() / STEP).toInt()
+                val step = floor(whole.toFloat() / hapticStep(whole.toFloat(), fine)).toInt()
                 if (step != lastStep) {
                     haptics.tick()
                     lastStep = step
@@ -109,7 +125,7 @@ fun GramRuler(
                 }
             }.onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                val step = if (event.isShiftPressed) STEP else 1
+                val step = if (event.isShiftPressed) MAJOR_STEP else 1
                 val delta =
                     when (event.key) {
                         Key.DirectionRight, Key.DirectionUp -> step
@@ -135,7 +151,7 @@ fun GramRuler(
                     if (abs(velocity) > FLING_THRESHOLD) {
                         value.animateDecay(-velocity / spacingPx, exponentialDecay(frictionMultiplier = 2f))
                     }
-                    value.animateTo(snap(value.value), Motion.settle())
+                    value.animateTo(adaptiveSnap(value.value, fine), Motion.settle())
                     settled()
                 },
             ).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
@@ -146,8 +162,8 @@ fun GramRuler(
         for (g in (current.toInt() - span)..(current.toInt() + span)) {
             if (g < 0) continue
             val x = center + (g - current) * spacingPx
-            val major = g % STEP == 0
-            val mid = g % (STEP / 2) == 0
+            val major = g % MAJOR_STEP == 0
+            val mid = g % MEDIUM_STEP == 0
             val height =
                 (
                     if (major) {
@@ -168,7 +184,7 @@ fun GramRuler(
                 }
             drawRect(colors.ink.copy(alpha = alpha), Offset(x - 0.5.dp.toPx(), 6.dp.toPx()), Size(1.dp.toPx(), height))
             if (major) {
-                val layout = measurer.measure(g.toString(), type.rulerLabel.copy(color = colors.inkSecondary))
+                val layout = labelCache.getOrPut(g) { measurer.measure(g.toString(), labelStyle) }
                 drawText(layout, topLeft = Offset(x - layout.size.width / 2f, 36.dp.toPx()))
             }
         }
@@ -179,7 +195,28 @@ fun GramRuler(
 
 private const val FLING_THRESHOLD = 50f
 
-private fun snap(grams: Float): Float = (grams / STEP).roundToInt() * STEP.toFloat()
+internal fun adaptiveSnap(
+    grams: Float,
+    fineMode: Boolean,
+): Float {
+    val step =
+        when {
+            fineMode || grams <= FINE_CEILING -> 1
+            grams <= MEDIUM_CEILING -> MEDIUM_STEP
+            else -> MAJOR_STEP
+        }
+    return ((grams / step).roundToInt() * step).toFloat().coerceIn(0f, MAX_GRAMS)
+}
+
+private fun hapticStep(
+    grams: Float,
+    fineMode: Boolean,
+): Int =
+    when {
+        fineMode || grams <= FINE_CEILING -> 1
+        grams <= MEDIUM_CEILING -> MEDIUM_STEP
+        else -> MAJOR_STEP
+    }
 
 /** Fades both ends of the ruler into the sheet, so ticks appear to scroll in from under the paper. */
 private fun DrawScope.fadeEdges() {

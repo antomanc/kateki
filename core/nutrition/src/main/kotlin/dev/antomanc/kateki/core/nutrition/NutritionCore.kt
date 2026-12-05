@@ -37,7 +37,10 @@ class NutritionCore(
         limit: Int,
     ): Map<String, List<FoodCandidate>> =
         withConnection { db ->
-            queries.associateWith { query -> FoodRanking.rank(db.matches(query), diet, weightStateHint, limit) }
+            queries.associateWith { query ->
+                val (matches, terms) = db.matches(query)
+                FoodRanking.rank(matches, diet, weightStateHint, limit, terms)
+            }
         }
 
     override suspend fun find(id: String): FoodCandidate? =
@@ -62,11 +65,22 @@ class NutritionCore(
         connection = null
     }
 
-    private fun SQLiteConnection.matches(query: String): List<FoodMatch> {
+    private fun SQLiteConnection.matches(query: String): Pair<List<FoodMatch>, List<String>> {
         val terms = FtsQuery.terms(query)
-        if (terms.isEmpty()) return emptyList()
+        if (terms.isEmpty()) return emptyList<FoodMatch>() to emptyList()
         val precise = match(FtsQuery.all(terms))
-        return precise.ifEmpty { if (terms.size > 1) match(FtsQuery.any(terms)) else precise }
+        if (precise.isNotEmpty()) return precise to terms
+        val expanded = FtsQuery.expand(terms)
+        if (expanded != terms && expanded.isNotEmpty()) {
+            val expandedPrecise = match(FtsQuery.all(expanded))
+            if (expandedPrecise.isNotEmpty()) return expandedPrecise to expanded
+            if (expanded.size > 1) {
+                val expandedAny = match(FtsQuery.any(expanded))
+                if (expandedAny.isNotEmpty()) return expandedAny to expanded
+            }
+        }
+        val fallback = if (terms.size > 1) match(FtsQuery.any(terms)) else emptyList()
+        return fallback to terms
     }
 
     private fun SQLiteConnection.match(expression: String): List<FoodMatch> =
@@ -87,16 +101,17 @@ class NutritionCore(
                 yieldFactor = if (isNull(9)) null else getDouble(9),
                 dietClass = DietClass.valueOf(getText(10)),
                 source = NutritionSource.valueOf(getText(11)),
+                fiberPer100g = if (isNull(12)) null else getDouble(12),
             )
         return FoodMatch(candidate, relevance = -getDouble(SCORE_COLUMN))
     }
 
     private companion object {
-        const val SCORE_COLUMN = 12
+        const val SCORE_COLUMN = 13
 
         const val COLUMNS =
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +
-                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source"
+                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source, f.fiber_100g"
 
         /** Italian names weigh more than English ones: the overlay names are the curated ones. */
         const val SEARCH =

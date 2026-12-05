@@ -29,6 +29,7 @@ data class FoodCandidate(
     val dietClass: DietClass,
     val source: NutritionSource,
     val dietConflict: Boolean = false,
+    val fiberPer100g: Double? = null,
 ) {
     fun name(italian: Boolean): String = if (italian) nameIt ?: nameEn else nameEn
 }

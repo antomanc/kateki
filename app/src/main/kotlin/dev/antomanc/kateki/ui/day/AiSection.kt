@@ -40,8 +40,11 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.Segment
+import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import kotlinx.collections.immutable.persistentListOf
 
 private const val MAX_SUGGESTIONS = 5
 
@@ -71,22 +74,55 @@ fun AiSection(
                 }
             }
         }
-        val provider = state.provider ?: return@Column
-        if (provider == AiProvider.CUSTOM) {
-            FieldLabel(stringResource(R.string.ai_server))
+        val provider = state.provider
+        if (provider != null) {
+            if (provider == AiProvider.CUSTOM) {
+                FieldLabel(stringResource(R.string.ai_server))
+                PillField(
+                    state.baseUrl,
+                    actions::onBaseUrlChange,
+                    stringResource(R.string.ai_server_hint),
+                    keyboardOptions = IdentifierKeyboard,
+                )
+            }
+            FieldLabel(stringResource(if (provider.needsKey) R.string.ai_key else R.string.ai_key_optional))
+            if (state.hasKey) SavedKey(actions::onApiKeyClear) else KeyField(actions::onApiKeySave)
+            FieldLabel(stringResource(R.string.ai_model))
+            PillField(state.model, actions::onModelChange, stringResource(R.string.ai_model_hint), keyboardOptions = IdentifierKeyboard)
+            ModelSuggestions(state.check, state.model, actions::onModelChange)
+            FieldLabel(stringResource(R.string.ai_fast_model))
             PillField(
-                state.baseUrl,
-                actions::onBaseUrlChange,
-                stringResource(R.string.ai_server_hint),
+                state.fastModel,
+                actions::onFastModelChange,
+                stringResource(R.string.ai_fast_model_hint),
                 keyboardOptions = IdentifierKeyboard,
             )
+            if (state.fastModel.isNotBlank()) ModelSuggestions(state.check, state.fastModel, actions::onFastModelChange)
+            Text(
+                stringResource(R.string.ai_fast_model_body),
+                style = KatekiTheme.type.small,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            CheckLine(state, provider, actions::onCheck)
         }
-        FieldLabel(stringResource(if (provider.needsKey) R.string.ai_key else R.string.ai_key_optional))
-        if (state.hasKey) SavedKey(actions::onApiKeyClear) else KeyField(actions::onApiKeySave)
-        FieldLabel(stringResource(R.string.ai_model))
-        PillField(state.model, actions::onModelChange, stringResource(R.string.ai_model_hint), keyboardOptions = IdentifierKeyboard)
-        ModelSuggestions(state, actions::onModelChange)
-        CheckLine(state, provider, actions::onCheck)
+        FieldLabel(stringResource(R.string.ai_local_fast_path))
+        Text(
+            stringResource(R.string.ai_local_fast_path_body),
+            style = KatekiTheme.type.small,
+            color = colors.inkSecondary,
+        )
+        SegmentedSwitch(
+            segments =
+                persistentListOf(
+                    Segment(stringResource(R.string.ai_local_fast_path_off)),
+                    Segment(stringResource(R.string.ai_local_fast_path_on)),
+                ),
+            selectedIndex = if (state.localFastPath) 1 else 0,
+            onSelect = { actions.onLocalFastPathToggle(it == 1) },
+            showCheck = false,
+            modifier = Modifier.padding(top = 10.dp),
+        )
     }
 }
 
@@ -181,13 +217,20 @@ private fun SavedKey(onRemove: () -> Unit) {
 /** The provider's models that match what is typed, until the field holds one of them exactly. */
 @Composable
 private fun ModelSuggestions(
-    state: AiSettingsState,
+    check: KeyCheck,
+    currentModel: String,
     onPick: (String) -> Unit,
 ) {
-    val models = (state.check as? KeyCheck.Valid)?.models ?: return
+    val models = (check as? KeyCheck.Valid)?.models ?: return
     val matches =
-        remember(models, state.model) {
-            if (state.model in models) emptyList() else models.filter { it.contains(state.model, ignoreCase = true) }.take(MAX_SUGGESTIONS)
+        remember(models, currentModel) {
+            if (currentModel in
+                models
+            ) {
+                emptyList()
+            } else {
+                models.filter { it.contains(currentModel, ignoreCase = true) }.take(MAX_SUGGESTIONS)
+            }
         }
     if (matches.isEmpty()) return
     val colors = KatekiTheme.colors

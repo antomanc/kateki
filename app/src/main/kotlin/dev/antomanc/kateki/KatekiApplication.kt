@@ -82,12 +82,21 @@ class AppGraph(
             settings = settings,
             scope = appScope,
         )
+    val dailyTargets =
+        dev.antomanc.kateki.core.data
+            .RoomDailyTargetRepository(database)
+    val weights =
+        dev.antomanc.kateki.core.data
+            .RoomWeightRepository(database, clock)
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
     private val http = llmHttpClient(OkHttp.create())
 
-    /** Barcode lookups and branded search; OFF asks apps to name themselves and give a contact. */
+    /** Barcode lookups (cached in Room for offline reuse) and branded search. */
     val openFoodFacts = OpenFoodFacts(OpenFoodFacts.httpClient(OkHttp.create(), userAgent = offUserAgent(context)))
-    private val nutrition = NutritionCore({ NutritionCoreAsset.path(context) })
+    val barcodes =
+        dev.antomanc.kateki.core.data.nutrition
+            .CachedBarcodeLookup(openFoodFacts, database, clock)
+    val nutrition: NutritionCore = NutritionCore({ NutritionCoreAsset.path(context) })
     private val personal =
         object : PersonalFoods {
             override suspend fun memories(limit: Int): List<FoodMemory> = foodMemory.top(limit)
@@ -107,7 +116,7 @@ class AppGraph(
     /** The provider adapter for a configuration; settings also use it to list models and check the key. */
     fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)
 
-    val engine: MealEstimationEngine =
+    private val aiEngine: MealEstimationEngine =
         ConfiguredEstimationEngine(
             setup = {
                 settings.settings
@@ -116,15 +125,35 @@ class AppGraph(
                     ?.let { AiSetup(it, apiKeys.read(it.provider)) }
             },
             build = { setup ->
-                AgentMealEstimationEngine(llmClient(setup), nutrition, personal, ids, language, photos, branded = openFoodFacts)
+                AgentMealEstimationEngine(
+                    llm = llmClient(setup),
+                    foods = nutrition,
+                    personal = personal,
+                    ids = ids,
+                    language = language,
+                    photos = photos,
+                    branded = openFoodFacts,
+                    fastLlm = LlmClients.createFast(setup.config, setup.apiKey, http),
+                )
             },
+        )
+
+    private val localResolver =
+        dev.antomanc.kateki.core.ai
+            .LocalMealResolver(nutrition, personal, ids, language)
+
+    val engine: MealEstimationEngine =
+        dev.antomanc.kateki.core.ai.LocalFirstEstimationEngine(
+            resolver = localResolver,
+            delegate = aiEngine,
+            isFastPathEnabled = { settings.settings.first().localFastPath },
         )
 
     /** Estimates for the day screen and the offline queue; one instance knows what is in flight. */
     val estimator = MealEstimator(diary, settings, engine, WorkManagerQueueScheduler(context))
 
     /** Today's numbers for the home screen widget, live. */
-    val widgetStates = todayWidgetStates(diary, settings, clock)
+    val widgetStates = todayWidgetStates(diary, settings, clock, dailyTargets)
 
     /**
      * Work for app start: meals cut off by a killed process go back in the queue, unused

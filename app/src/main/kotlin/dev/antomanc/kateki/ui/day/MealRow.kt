@@ -165,7 +165,7 @@ private fun metaLine(
 ): AnnotatedString {
     val time = rememberFormats().time(meal.time)
     val estimating = stringResource(R.string.meal_estimating)
-    val failed = stringResource(R.string.meal_failed)
+    val failed = shortErrorLabel(meal.errorMessage)
     val queued = stringResource(R.string.meal_queued)
     val letters =
         listOf(

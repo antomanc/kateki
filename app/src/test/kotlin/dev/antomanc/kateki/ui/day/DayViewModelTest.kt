@@ -134,6 +134,48 @@ class DayViewModelTest {
             ) = failure?.let { throw it } ?: fake.refine(meal, instruction, diet)
         }
 
+    private val pastaFood =
+        FoodCandidate(
+            id = "crea_pasta_raw",
+            nameEn = "Durum wheat pasta",
+            nameIt = "Pasta di semola",
+            category = "Cereals",
+            weightState = WeightState.RAW,
+            per100g = Nutrients(kcal = 353.0, protein = 10.9, carbs = 72.2, fat = 1.4),
+            yieldFactor = 2.4,
+            dietClass = DietClass.PLANT,
+            source = NutritionSource.CREA,
+        )
+    private val oliveOilFood =
+        FoodCandidate(
+            id = "crea_olive_oil",
+            nameEn = "Extra virgin olive oil",
+            nameIt = "Olio EVO",
+            category = "Oils and fats",
+            weightState = WeightState.AS_SERVED,
+            per100g = Nutrients(kcal = 899.0, protein = 0.0, carbs = 0.0, fat = 99.9),
+            yieldFactor = null,
+            dietClass = DietClass.PLANT,
+            source = NutritionSource.CREA,
+        )
+    private val localFoods = listOf(pastaFood, oliveOilFood)
+    private val foods =
+        object : dev.antomanc.kateki.core.model.FoodSearch {
+            override suspend fun search(
+                queries: List<String>,
+                diet: DietaryProfile,
+                weightStateHint: WeightState?,
+                limit: Int,
+            ): Map<String, List<FoodCandidate>> =
+                queries.associateWith { query ->
+                    localFoods.filter {
+                        it.nameEn.contains(query, ignoreCase = true) || (it.nameIt?.contains(query, ignoreCase = true) == true)
+                    }
+                }
+
+            override suspend fun find(id: String): FoodCandidate? = localFoods.firstOrNull { it.id == id }
+        }
+
     /** Background runs the queue asked for. */
     private var queueRuns = 0
 
@@ -143,17 +185,24 @@ class DayViewModelTest {
         val settingsRepository = InMemorySettingsRepository(settings)
         viewModel =
             DayViewModel(
-                diary = diary,
-                presets = presets,
-                settings = settingsRepository,
-                foodMemory = memory,
-                engine = engine,
-                estimator = MealEstimator(diary, settingsRepository, engine) { queueRuns++ },
+                repos =
+                    DayRepositories(
+                        diary = diary,
+                        presets = presets,
+                        settings = settingsRepository,
+                        foodMemory = memory,
+                        foods = foods,
+                    ),
+                services =
+                    DayServices(
+                        engine = engine,
+                        estimator = MealEstimator(diary, settingsRepository, engine) { queueRuns++ },
+                        dictation = dictation,
+                        barcodes = { code -> products[code] ?: ProductLookup.NotFound },
+                        photos = photos,
+                    ),
                 ids = ids,
                 clock = clock,
-                dictation = dictation,
-                barcodes = { code -> products[code] ?: ProductLookup.NotFound },
-                photos = photos,
                 language = Language.IT,
                 initialSettings = settings,
             )
@@ -300,14 +349,14 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `quick add logs a preset on today with fresh ids`() =
+    fun `quick add logs a preset on the viewed day with fresh ids`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.onPreviousDay()
             viewModel.onQuickAdd(7)
             advanceUntilIdle()
 
-            assertThat(state.date).isEqualTo(today)
+            assertThat(state.date).isEqualTo(today.minusDays(1))
             val meal = state.meals.single()
             assertThat(meal.title).isEqualTo("Pane")
             assertThat(meal.items.single().id).isNotEqualTo(presetItems.single().id)
