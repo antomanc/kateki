@@ -26,13 +26,18 @@ object LlmTimeouts {
     const val REQUEST_MS = 90_000L
 }
 
-/** The shared client for provider calls: bounded timeouts, and status codes handled here. */
+/**
+ * The shared client for provider calls: bounded timeouts, and status codes handled here. The
+ * socket timeout matches the request's: reasoning models send nothing while they think, and an
+ * engine's own default (OkHttp's is 10 s) would cut them off first.
+ */
 fun llmHttpClient(engine: HttpClientEngine): HttpClient =
     HttpClient(engine) {
         expectSuccess = false
         install(HttpTimeout) {
             connectTimeoutMillis = LlmTimeouts.CONNECT_MS
             requestTimeoutMillis = LlmTimeouts.REQUEST_MS
+            socketTimeoutMillis = LlmTimeouts.REQUEST_MS
         }
     }
 
