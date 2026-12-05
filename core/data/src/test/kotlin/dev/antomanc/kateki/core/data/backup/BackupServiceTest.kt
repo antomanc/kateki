@@ -3,34 +3,40 @@ package dev.antomanc.kateki.core.data.backup
 import android.net.Uri
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
-import dev.antomanc.kateki.core.data.RoomDailyTargetRepository
 import dev.antomanc.kateki.core.data.RoomDiaryRepository
 import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
 import dev.antomanc.kateki.core.data.RoomWeightRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.data.plan.RoomPlanRepository
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.GoalMode
+import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.PlanBudget
+import dev.antomanc.kateki.core.model.PlanGoal
+import dev.antomanc.kateki.core.model.PlanMode
+import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Preset
-import dev.antomanc.kateki.core.model.TargetOrigin
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
+import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -44,6 +50,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -63,17 +70,31 @@ class BackupServiceTest {
     private val diary = RoomDiaryRepository(database, clock)
     private val presets = RoomPresetRepository(database, clock)
     private val memory = RoomFoodMemoryRepository(database, clock)
-    private val dailyTargets = RoomDailyTargetRepository(database)
+    private val plan = RoomPlanRepository(database)
     private val weights = RoomWeightRepository(database, clock)
     private val mine =
         UserSettings(
             theme = ThemePreference.SUMI,
             diet = DietPreferences(DietaryProfile.VEGAN, "soy drink"),
-            targets = Targets(2100, 130, 240, 70),
             ai = AiConfig(AiProvider.ANTHROPIC, "claude-opus-5-5"),
             healthConnect = true,
-            trainingTargets = TrainingTargets(enabled = true, training = Targets(2650, 145, 340, 72), trainingDays = setOf(2, 4, 6)),
-            goal = WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.5, proteinPerKg = 2.0),
+            plan =
+                PlanSettings(
+                    mode = PlanMode.COLLABORATIVE,
+                    goal = PlanGoal(GoalDirection.LOSE, 0.5, targetWeightKg = 70.0),
+                    proteinPerKg = 2.0,
+                    lastCheckIn = LocalDate.of(2026, 11, 30),
+                ),
+        )
+    private val budgets =
+        listOf(
+            PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2100, 130, 240, 70)),
+            PlanBudget(
+                LocalDate.of(2026, 11, 30),
+                Targets(2000, 150, 200, 65),
+                TrainingSplit(enabled = true, days = setOf(DayOfWeek.TUESDAY)),
+                BudgetOrigin.CHECK_IN,
+            ),
         )
     private val settings = InMemorySettingsRepository(mine)
 
@@ -108,7 +129,8 @@ class BackupServiceTest {
             diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", emptyList(), MealStatus.PENDING, input = MealInput("zuppa")))
             presets.add(Preset(3, "Colazione", listOf(pasta)))
             memory.recordPortion(pasta, 250.0)
-            dailyTargets.set(today, mine.trainingTargets.training, TargetOrigin.MANUAL)
+            budgets.forEach { plan.put(it) }
+            plan.setDayKind(today, DayKind.TRAINING)
             weights.log(today, 74.6)
             val out = ByteArrayOutputStream()
 
@@ -121,10 +143,11 @@ class BackupServiceTest {
             database.backup().clearMeals()
             database.backup().clearPresets()
             database.backup().clearMemories()
-            database.backup().clearDailyTargets()
+            database.backup().clearPlanBudgets()
+            database.backup().clearDayKinds()
             database.backup().clearWeightLogs()
             photo.delete()
-            settings.update { UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.OMNIVORE), Targets.DEFAULT) }
+            settings.update { UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.OMNIVORE)) }
 
             val restored = service(photos).restore(ByteArrayInputStream(out.toByteArray()))
 
@@ -140,7 +163,8 @@ class BackupServiceTest {
                     .items,
             ).containsExactly(pasta)
             assertThat(memory.top(5)).isEqualTo(learned)
-            assertThat(dailyTargets.observe(today).first()).isEqualTo(mine.trainingTargets.training)
+            assertThat(plan.budgets.first()).isEqualTo(budgets)
+            assertThat(plan.dayKinds(today, today).first()).containsExactly(today, DayKind.TRAINING)
             assertThat(
                 weights.weights
                     .first()
@@ -153,39 +177,53 @@ class BackupServiceTest {
         }
 
     @Test
+    fun `a version 2 backup turns its targets, training targets, goal and day overrides into the plan`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            val old =
+                mapOf(
+                    "targets" to target(2100, 130, 240, 70),
+                    "trainingTargets" to
+                        JsonObject(
+                            mapOf(
+                                "enabled" to JsonPrimitive(true),
+                                "training" to target(2420, 145, 310, 70),
+                                "trainingDays" to JsonArray(listOf(1, 3, 5).map(::JsonPrimitive)),
+                            ),
+                        ),
+                    "goal" to
+                        JsonObject(
+                            mapOf(
+                                "mode" to JsonPrimitive("CUT"),
+                                "weeklyRateKg" to JsonPrimitive(-0.4),
+                                "proteinPerKg" to JsonPrimitive(2.0),
+                            ),
+                        ),
+                )
+            val overrides = listOf(dailyTarget(today, 2420), dailyTarget(today.minusDays(1), 2100))
+
+            service(photos).restore(legacyBackup(photos, version = 2, old, overrides))
+
+            val budget = plan.budgets.first().single()
+            // Three training days at 2420 and four rest days at 2100 average to 2237; 2420 is 15 % over 2100.
+            assertThat(budget.average.kcal).isEqualTo(2237)
+            assertThat(budget.training).isEqualTo(TrainingSplit(true, setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), 15))
+            assertThat(plan.dayKinds(today.minusDays(1), today).first())
+                .containsExactly(today, DayKind.TRAINING, today.minusDays(1), DayKind.REST)
+            val now = settings.settings.first().plan
+            assertThat(now.mode).isEqualTo(PlanMode.COLLABORATIVE)
+            assertThat(now.goal).isEqualTo(PlanGoal(GoalDirection.LOSE, 0.5))
+            assertThat(now.proteinPerKg).isEqualTo(2.0)
+        }
+
+    @Test
     fun `a version 1 backup, from before targets by day and the weight log, still restores`() =
         runTest {
             val photos = temp.newFolder("meal_photos")
             diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta, oil), MealStatus.READY))
-            val out = ByteArrayOutputStream()
-            service(photos).export(out)
-            val v1 = ByteArrayOutputStream()
-            ZipOutputStream(v1).use { zip ->
-                ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { source ->
-                    generateSequence { source.nextEntry }.forEach { entry ->
-                        zip.putNextEntry(ZipEntry(entry.name))
-                        val bytes = source.readBytes()
-                        if (entry.name ==
-                            BackupService.ENTRY
-                        ) {
-                            zip.write(downgrade(bytes.decodeToString()).encodeToByteArray())
-                        } else {
-                            zip.write(bytes)
-                        }
-                    }
-                }
-            }
-            database.backup().clearMeals()
-            settings.update {
-                UserSettings(
-                    ThemePreference.WASHI,
-                    DietPreferences(DietaryProfile.OMNIVORE),
-                    Targets.DEFAULT,
-                    healthWeight = true,
-                )
-            }
+            settings.update { it.copy(healthWeight = true) }
 
-            service(photos).restore(ByteArrayInputStream(v1.toByteArray()))
+            service(photos).restore(legacyBackup(photos, version = 1, mapOf("targets" to target(2100, 130, 240, 70))))
 
             assertThat(
                 diary
@@ -194,19 +232,66 @@ class BackupServiceTest {
                     .single()
                     .items,
             ).containsExactly(pasta, oil)
+            assertThat(
+                plan.budgets.first(),
+            ).containsExactly(PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2100, 130, 240, 70), origin = BudgetOrigin.MANUAL))
             val now = settings.settings.first()
-            assertThat(now.targets).isEqualTo(mine.targets)
-            assertThat(now.goal).isEqualTo(WeightGoal())
-            assertThat(now.trainingTargets).isEqualTo(TrainingTargets())
+            assertThat(now.plan.mode).isEqualTo(PlanMode.MANUAL)
             assertThat(now.healthWeight).isTrue()
         }
 
-    /** The JSON as version 1 wrote it: no goal, no training targets, no daily targets, no weights. */
-    private fun downgrade(json: String): String {
-        val root = Json.parseToJsonElement(json).jsonObject
-        val settings = JsonObject(root.getValue("settings").jsonObject - setOf("goal", "trainingTargets"))
-        val v1 = root - setOf("dailyTargets", "weightLogs") + mapOf("version" to JsonPrimitive(1), "settings" to settings)
-        return JsonObject(v1).toString()
+    private fun target(
+        kcal: Int,
+        protein: Int,
+        carbs: Int,
+        fat: Int,
+    ) = JsonObject(
+        mapOf("kcal" to kcal, "protein" to protein, "carbs" to carbs, "fat" to fat).mapValues { JsonPrimitive(it.value) },
+    )
+
+    private fun dailyTarget(
+        date: LocalDate,
+        kcal: Int,
+    ) = JsonObject(mapOf("date" to JsonPrimitive(date.toString()), "kcal" to JsonPrimitive(kcal)))
+
+    /**
+     * This notebook exported, then rewritten the way an older version wrote it: [oldSettings] in
+     * place of the plan, [overrides] as daily targets, and no plan tables.
+     */
+    private suspend fun legacyBackup(
+        photos: File,
+        version: Int,
+        oldSettings: Map<String, JsonElement>,
+        overrides: List<JsonElement> = emptyList(),
+    ): ByteArrayInputStream {
+        val out = ByteArrayOutputStream()
+        service(photos).export(out)
+        val old = ByteArrayOutputStream()
+        ZipOutputStream(old).use { zip ->
+            ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { source ->
+                generateSequence { source.nextEntry }.forEach { entry ->
+                    zip.putNextEntry(ZipEntry(entry.name))
+                    val bytes = source.readBytes()
+                    zip.write(if (entry.name == BackupService.ENTRY) downgrade(bytes, version, oldSettings, overrides) else bytes)
+                }
+            }
+        }
+        database.backup().clearMeals()
+        return ByteArrayInputStream(old.toByteArray())
+    }
+
+    private fun downgrade(
+        bytes: ByteArray,
+        version: Int,
+        oldSettings: Map<String, JsonElement>,
+        overrides: List<JsonElement>,
+    ): ByteArray {
+        val root = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
+        val settings = JsonObject(root.getValue("settings").jsonObject - "plan" + oldSettings)
+        val dropped = setOf("planBudgets", "dayKinds") + if (version < 2) setOf("weightLogs") else emptySet()
+        val rewritten =
+            root - dropped + mapOf("version" to JsonPrimitive(version), "settings" to settings, "dailyTargets" to JsonArray(overrides))
+        return JsonObject(rewritten).toString().encodeToByteArray()
     }
 
     @Test

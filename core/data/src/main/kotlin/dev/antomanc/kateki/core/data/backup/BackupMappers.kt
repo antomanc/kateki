@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.core.data.backup
 
 import dev.antomanc.kateki.core.data.db.ClarificationJson
+import dev.antomanc.kateki.core.data.db.DayKindEntity
 import dev.antomanc.kateki.core.data.db.FoodMemoryEntity
 import dev.antomanc.kateki.core.data.db.FoodPresetEntity
 import dev.antomanc.kateki.core.data.db.MealEntity
@@ -21,28 +22,12 @@ internal fun UserSettings.toBackup() =
     SettingsBackup(
         theme = theme,
         diet = DietBackup(diet.profile, diet.notes),
-        targets = TargetsBackup(targets.kcal, targets.protein, targets.carbs, targets.fat),
         ai = ai?.let { AiBackup(it.provider, it.model, it.baseUrl, it.fastModel) },
         knowsItemGestures = knowsItemGestures,
-        trainingTargets =
-            TrainingTargetsBackup(
-                enabled = trainingTargets.enabled,
-                training =
-                    TargetsBackup(
-                        trainingTargets.training.kcal,
-                        trainingTargets.training.protein,
-                        trainingTargets.training.carbs,
-                        trainingTargets.training.fat,
-                    ),
-                trainingDays = trainingTargets.trainingDays.sorted(),
-            ),
-        goal =
-            GoalBackup(
-                mode = goal.mode,
-                weeklyRateKg = goal.weeklyRateKg,
-                proteinPerKg = goal.proteinPerKg,
-            ),
+        plan = plan.toBackup(),
     )
+
+internal fun DayKindEntity.toBackup() = DayKindBackup(dateKey, kind)
 
 internal fun MealWithItems.toBackup(
     zone: ZoneId,

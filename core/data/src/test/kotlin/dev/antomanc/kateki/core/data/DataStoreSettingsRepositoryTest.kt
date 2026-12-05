@@ -1,15 +1,32 @@
 package dev.antomanc.kateki.core.data
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.GoalDirection
+import dev.antomanc.kateki.core.model.MacroStyle
+import dev.antomanc.kateki.core.model.PlanGoal
+import dev.antomanc.kateki.core.model.PlanMode
+import dev.antomanc.kateki.core.model.PlanSettings
+import dev.antomanc.kateki.core.model.Sex
+import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 class DataStoreSettingsRepositoryTest {
     @get:Rule
@@ -29,14 +46,12 @@ class DataStoreSettingsRepositoryTest {
             val repo = DataStoreSettingsRepository.create(folder.root.resolve("b.preferences_pb"))
 
             repo.update { it.copy(theme = ThemePreference.SUMI, diet = it.diet.copy(DietaryProfile.VEGAN, "olio EVO")) }
-            repo.update { it.copy(targets = it.targets.copy(kcal = 2100), knowsItemGestures = true, healthConnect = true) }
+            repo.update { it.copy(knowsItemGestures = true, healthConnect = true) }
 
             val settings = repo.settings.first()
             assertThat(settings.theme).isEqualTo(ThemePreference.SUMI)
             assertThat(settings.diet.profile).isEqualTo(DietaryProfile.VEGAN)
             assertThat(settings.diet.notes).isEqualTo("olio EVO")
-            assertThat(settings.targets.kcal).isEqualTo(2100)
-            assertThat(settings.targets.protein).isEqualTo(DataStoreSettingsRepository.DEFAULTS.targets.protein)
             assertThat(settings.knowsItemGestures).isTrue()
             assertThat(settings.healthConnect).isTrue()
         }
@@ -52,5 +67,69 @@ class DataStoreSettingsRepositoryTest {
 
             repo.update { it.copy(ai = null) }
             assertThat(repo.settings.first().ai).isNull()
+        }
+
+    @Test
+    fun `the plan's choices are written and read back`() =
+        runTest {
+            val repo = DataStoreSettingsRepository.create(folder.root.resolve("d.preferences_pb"))
+            val plan =
+                PlanSettings(
+                    mode = PlanMode.COLLABORATIVE,
+                    profile = BodyProfile(Sex.UNSPECIFIED, 1990, 172, ActivityLevel.LIGHT),
+                    goal = PlanGoal(GoalDirection.GAIN, 0.25, targetWeightKg = 68.5),
+                    proteinPerKg = 2.2,
+                    macroStyle = MacroStyle.LOWER_CARB,
+                    customFat = true,
+                    checkInDay = DayOfWeek.SATURDAY,
+                    lastCheckIn = LocalDate.of(2026, 12, 5),
+                )
+
+            repo.update { it.copy(plan = plan) }
+            assertThat(repo.settings.first().plan).isEqualTo(plan)
+
+            repo.update { it.copy(plan = plan.copy(profile = BodyProfile(), goal = PlanGoal(), lastCheckIn = null)) }
+            assertThat(
+                repo.settings
+                    .first()
+                    .plan.profile,
+            ).isEqualTo(BodyProfile())
+            assertThat(
+                repo.settings
+                    .first()
+                    .plan.lastCheckIn,
+            ).isNull()
+        }
+
+    @Test
+    fun `targets saved before the plan are read for the upgrade, and an old goal becomes a collaborative plan`() =
+        runTest {
+            val store = PreferenceDataStoreFactory.create(produceFile = { folder.root.resolve("e.preferences_pb") })
+            store.edit { prefs ->
+                prefs[intPreferencesKey("target_kcal")] = 2100
+                prefs[intPreferencesKey("target_protein_g")] = 130
+                prefs[booleanPreferencesKey("training_enabled")] = true
+                prefs[intPreferencesKey("training_kcal")] = 2500
+                prefs[stringPreferencesKey("training_days")] = "2,4"
+                prefs[stringPreferencesKey("goal_mode")] = "BULK"
+                prefs[doublePreferencesKey("goal_weekly_rate_kg")] = 0.2
+            }
+            val repo = DataStoreSettingsRepository(store)
+
+            val legacy = repo.legacyTargets()
+            assertThat(legacy.rest).isEqualTo(Targets(2100, 130, 260, 75))
+            assertThat(legacy.trainingEnabled).isTrue()
+            assertThat(legacy.training.kcal).isEqualTo(2500)
+            assertThat(legacy.trainingDays).containsExactly(2, 4)
+            assertThat(
+                repo.settings
+                    .first()
+                    .plan.mode,
+            ).isEqualTo(PlanMode.COLLABORATIVE)
+            assertThat(
+                repo.settings
+                    .first()
+                    .plan.goal,
+            ).isEqualTo(PlanGoal(GoalDirection.GAIN, 0.25))
         }
 }

@@ -9,26 +9,6 @@ data class WeightEntry(
     val timestampMs: Long = 0L,
 )
 
-/** Which way the weight should go; the weekly check-in proposes targets for it. */
-enum class GoalMode { CUT, MAINTAIN, BULK }
-
-/**
- * The weight goal behind the weekly check-in. With no [mode] the trend and TDEE still show,
- * but no target change is ever proposed. [weeklyRateKg] is signed: negative for a cut
- * (e.g. `-0.4`), `0.0` to maintain, positive for a bulk.
- */
-data class WeightGoal(
-    val mode: GoalMode? = null,
-    val weeklyRateKg: Double = 0.0,
-    val proteinPerKg: Double = DEFAULT_PROTEIN_PER_KG,
-) {
-    companion object {
-        const val DEFAULT_PROTEIN_PER_KG = 1.8
-        const val DEFAULT_CUT_RATE_KG = -0.4
-        const val DEFAULT_BULK_RATE_KG = 0.25
-    }
-}
-
 /** One point along the weight chart: raw scale reading and gap-aware EWMA trend. */
 data class WeightTrendPoint(
     val date: LocalDate,
@@ -39,13 +19,14 @@ data class WeightTrendPoint(
 /** How much weight and intake data backs the estimated TDEE. */
 enum class TdeeConfidence { INSUFFICIENT, PRELIMINARY, CONFIDENT }
 
-/** Logged nutrition totals for a single day. */
+/** Logged nutrition totals for a single day, and that day's kcal target. */
 data class DayIntake(
     val date: LocalDate,
     val nutrients: RoundedNutrients,
+    val targetKcal: Int = 0,
 )
 
-/** Rolling 7-day intake summary shown in the Trend sheet. */
+/** Rolling 7-day intake summary; [adherencePct] is the average intake against the days' own targets. */
 data class WeeklyIntakeSummary(
     val daysLogged: Int,
     val avgKcal: Int,
@@ -56,7 +37,7 @@ data class WeeklyIntakeSummary(
     val dailyBars: List<DayIntake>,
 )
 
-/** One-tap weekly target update proposed by the Adaptive TDEE engine (never applied silently). */
+/** The check-in's proposal for the average day (never applied without a tap). */
 data class TargetProposal(
     val targets: Targets,
     val deltaKcal: Int,
@@ -73,6 +54,17 @@ data class MetabolicSnapshot(
     val confidence: TdeeConfidence,
     val validIntakeDays: Int,
     val weighInCount: Int,
+    /** Days between the first and the last weigh-in of the window. */
+    val weighInSpanDays: Int,
     val weeklySummary: WeeklyIntakeSummary,
-    val proposal: TargetProposal?,
-)
+) {
+    /** What the check-in needs from this snapshot. */
+    fun checkInInputs(): CheckInInputs =
+        CheckInInputs(
+            estimatedTdee = estimatedTdee,
+            trendWeightKg = latestEwmaKg,
+            weighInsNeeded = (MetabolicEngine.MIN_WEIGHINS - weighInCount).coerceAtLeast(0),
+            daysNeeded =
+                maxOf(MetabolicEngine.MIN_INTAKE_DAYS - validIntakeDays, MetabolicEngine.MIN_SPAN_DAYS - weighInSpanDays, 0),
+        )
+}

@@ -15,8 +15,7 @@ import kotlin.math.roundToInt
  *   filtering water/glycogen fluctuations while staying responsive when weigh-ins are missed.
  * - **Adaptive TDEE:** energy-balance solver over a 14–28 day window using `7700 kcal/kg`, automatically excluding
  *   clearly incomplete intake days (`< 40%` of target or `< 500 kcal`).
- * - **Weekly Check-in:** computes a conservative target proposal (max ±250 kcal step) only when a goal
- *   mode is set and the change is meaningful (`>= 30 kcal`).
+ * The weekly check-in that turns the estimate into a proposal lives in [CheckIns].
  *
  * Intake counts only finished days: today is still being logged, so it would drag the average down.
  * Today's weigh-in does count.
@@ -29,30 +28,19 @@ object MetabolicEngine {
     private const val RECENT_WEIGHT = 1.0
     private const val OLDER_WEIGHT = 0.65
     private const val WEEK_DAYS = 7
-    private const val MIN_SPAN_PRELIMINARY = 7L
+
+    /** The least data for a first (preliminary) estimate. */
+    const val MIN_SPAN_DAYS = 7
+    const val MIN_WEIGHINS = 3
+    const val MIN_INTAKE_DAYS = 5
     private const val MIN_SPAN_CONFIDENT = 10L
-    private const val MIN_WEIGHINS_PRELIMINARY = 3
     private const val MIN_WEIGHINS_CONFIDENT = 4
-    private const val MIN_INTAKE_PRELIMINARY = 5
     private const val MIN_INTAKE_CONFIDENT = 7
     private const val INCOMPLETE_DAY_RATIO = 0.40
     private const val INCOMPLETE_DAY_FLOOR_KCAL = 500
     private const val MIN_TDEE = 1000.0
     private const val MAX_TDEE = 6000.0
     private const val PRELIMINARY_BLEND = 0.55
-    private const val MAX_WEEKLY_STEP_KCAL = 250
-    private const val MIN_PROPOSAL_DELTA_KCAL = 30
-    private const val MIN_TARGET_KCAL = 1200
-    private const val MAX_TARGET_KCAL = 5500
-    private const val KCAL_ROUND_STEP = 10
-    private const val MIN_PROTEIN_G = 60
-    private const val MAX_PROTEIN_G = 300
-    private const val MIN_FAT_G_PER_KG = 0.6
-    private const val MIN_FAT_G = 40
-    private const val DEFAULT_CARB_SHARE = 0.65
-    private const val KCAL_PER_G_PROTEIN = 4.0
-    private const val KCAL_PER_G_CARB = 4.0
-    private const val KCAL_PER_G_FAT = 9.0
     private const val PERCENT_SCALE = 100.0
     private const val HUBER_DELTA_KG = 0.4
     private const val HUBER_ITERATIONS = 3
@@ -91,46 +79,47 @@ object MetabolicEngine {
         return out
     }
 
-    /** Produces the full metabolic snapshot for [today] from weight logs and daily intakes. */
+    /**
+     * Produces the full metabolic snapshot for [today] from weight logs and daily intakes.
+     * [targetKcalOn] is each day's own target (it decides which days are too incomplete to count);
+     * [referenceKcal] anchors a preliminary estimate (the profile's estimate, or the plan's kcal).
+     */
     fun analyze(
         today: LocalDate,
         weights: List<WeightEntry>,
         intakes: Map<LocalDate, RoundedNutrients>,
-        settings: UserSettings,
+        targetKcalOn: (LocalDate) -> Int,
+        referenceKcal: Int,
     ): MetabolicSnapshot {
         val trend = computeEwma(weights)
         val windowStart = today.minusDays(WINDOW_DAYS)
         val windowTrend = trend.filter { !it.date.isBefore(windowStart) && !it.date.isAfter(today) }
-        val minValidKcal = max(INCOMPLETE_DAY_FLOOR_KCAL, (settings.targets.kcal * INCOMPLETE_DAY_RATIO).roundToInt())
+        val minValidKcal = { date: LocalDate ->
+            max(INCOMPLETE_DAY_FLOOR_KCAL, (targetKcalOn(date) * INCOMPLETE_DAY_RATIO).roundToInt())
+        }
 
         val lastFullDay = today.minusDays(1)
         val validIntakes =
             intakes
                 .filter { (date, nutrients) ->
-                    !date.isBefore(windowStart) && !date.isAfter(lastFullDay) && nutrients.kcal >= minValidKcal
+                    !date.isBefore(windowStart) && !date.isAfter(lastFullDay) && nutrients.kcal >= minValidKcal(date)
                 }
-        val weekly = computeWeeklySummary(lastFullDay, intakes, settings.targets.kcal, minValidKcal)
+        val weekly = computeWeeklySummary(lastFullDay, intakes, targetKcalOn, minValidKcal)
         val latest = trend.lastOrNull()
-        val weeklyDelta = computeWeeklyWeightDelta(trend)
-        val (tdee, confidence) = estimateTdee(today, windowTrend, validIntakes, settings.targets.kcal)
-        val proposal =
-            if (settings.goal.mode != null && tdee != null && latest != null) {
-                proposeTargets(tdee, latest.ewmaKg, settings.targets, settings.goal)
-            } else {
-                null
-            }
+        val (tdee, confidence) = estimateTdee(today, windowTrend, validIntakes, referenceKcal)
+        val span = windowTrend.firstOrNull()?.let { ChronoUnit.DAYS.between(it.date, windowTrend.last().date).toInt() } ?: 0
 
         return MetabolicSnapshot(
             trendPoints = windowTrend,
             latestRawKg = latest?.rawKg,
             latestEwmaKg = latest?.ewmaKg,
-            weeklyWeightDeltaKg = weeklyDelta,
+            weeklyWeightDeltaKg = computeWeeklyWeightDelta(trend),
             estimatedTdee = tdee,
             confidence = confidence,
             validIntakeDays = validIntakes.size,
             weighInCount = windowTrend.size,
+            weighInSpanDays = span,
             weeklySummary = weekly,
-            proposal = proposal,
         )
     }
 
@@ -153,13 +142,13 @@ object MetabolicEngine {
         validIntakes: Map<LocalDate, RoundedNutrients>,
         referenceKcal: Int,
     ): Pair<Int?, TdeeConfidence> {
-        if (windowTrend.size < MIN_WEIGHINS_PRELIMINARY || validIntakes.size < MIN_INTAKE_PRELIMINARY) {
+        if (windowTrend.size < MIN_WEIGHINS || validIntakes.size < MIN_INTAKE_DAYS) {
             return null to TdeeConfidence.INSUFFICIENT
         }
         val first = windowTrend.first()
         val last = windowTrend.last()
         val spanDays = ChronoUnit.DAYS.between(first.date, last.date)
-        if (spanDays < MIN_SPAN_PRELIMINARY) return null to TdeeConfidence.INSUFFICIENT
+        if (spanDays < MIN_SPAN_DAYS) return null to TdeeConfidence.INSUFFICIENT
 
         val confidence =
             if (spanDays >= MIN_SPAN_CONFIDENT &&
@@ -241,15 +230,15 @@ object MetabolicEngine {
     private fun computeWeeklySummary(
         lastDay: LocalDate,
         intakes: Map<LocalDate, RoundedNutrients>,
-        targetKcal: Int,
-        minValidKcal: Int,
+        targetKcalOn: (LocalDate) -> Int,
+        minValidKcal: (LocalDate) -> Int,
     ): WeeklyIntakeSummary {
         val bars =
             (WEEK_DAYS - 1 downTo 0).map { offset ->
                 val day = lastDay.minusDays(offset.toLong())
-                DayIntake(day, intakes[day] ?: RoundedNutrients.ZERO)
+                DayIntake(day, intakes[day] ?: RoundedNutrients.ZERO, targetKcalOn(day))
             }
-        val valid = bars.filter { it.nutrients.kcal >= minValidKcal }
+        val valid = bars.filter { it.nutrients.kcal >= minValidKcal(it.date) }
         if (valid.isEmpty()) {
             return WeeklyIntakeSummary(0, 0, 0, 0, 0, 0, bars)
         }
@@ -257,56 +246,8 @@ object MetabolicEngine {
         val avgProtein = valid.map { it.nutrients.protein }.average().roundToInt()
         val avgCarbs = valid.map { it.nutrients.carbs }.average().roundToInt()
         val avgFat = valid.map { it.nutrients.fat }.average().roundToInt()
-        val adherence =
-            if (targetKcal > 0) {
-                ((avgKcal.toDouble() / targetKcal.toDouble()) * PERCENT_SCALE).roundToInt()
-            } else {
-                0
-            }
+        val avgTarget = valid.map { it.targetKcal }.average()
+        val adherence = if (avgTarget > 0) ((avgKcal / avgTarget) * PERCENT_SCALE).roundToInt() else 0
         return WeeklyIntakeSummary(valid.size, avgKcal, avgProtein, avgCarbs, avgFat, adherence, bars)
-    }
-
-    private fun proposeTargets(
-        estimatedTdee: Int,
-        latestEwmaKg: Double,
-        current: Targets,
-        goal: WeightGoal,
-    ): TargetProposal? {
-        val signedRate =
-            when (goal.mode) {
-                null -> return null
-                GoalMode.CUT -> -abs(goal.weeklyRateKg.takeIf { it != 0.0 } ?: WeightGoal.DEFAULT_CUT_RATE_KG)
-                GoalMode.MAINTAIN -> 0.0
-                GoalMode.BULK -> abs(goal.weeklyRateKg.takeIf { it != 0.0 } ?: WeightGoal.DEFAULT_BULK_RATE_KG)
-            }
-        val dailyAdjustment = (signedRate * KCAL_PER_KG) / WEEK_DAYS.toDouble()
-        val rawGoalKcal = (estimatedTdee + dailyAdjustment).roundToInt().coerceIn(MIN_TARGET_KCAL, MAX_TARGET_KCAL)
-        val steppedKcal =
-            rawGoalKcal.coerceIn(
-                (current.kcal - MAX_WEEKLY_STEP_KCAL).coerceAtLeast(MIN_TARGET_KCAL),
-                (current.kcal + MAX_WEEKLY_STEP_KCAL).coerceAtMost(MAX_TARGET_KCAL),
-            )
-        val roundedKcal = ((steppedKcal + KCAL_ROUND_STEP / 2) / KCAL_ROUND_STEP) * KCAL_ROUND_STEP
-        val delta = roundedKcal - current.kcal
-        if (abs(delta) < MIN_PROPOSAL_DELTA_KCAL) return null
-
-        val protein = (latestEwmaKg * goal.proteinPerKg).roundToInt().coerceIn(MIN_PROTEIN_G, MAX_PROTEIN_G)
-        val nonProteinKcal = (roundedKcal - protein * KCAL_PER_G_PROTEIN).coerceAtLeast(0.0)
-        val currentCarbKcal = current.carbs * KCAL_PER_G_CARB
-        val currentFatKcal = current.fat * KCAL_PER_G_FAT
-        val currentNonProtein = currentCarbKcal + currentFatKcal
-        val carbShare = if (currentNonProtein > 0.0) currentCarbKcal / currentNonProtein else DEFAULT_CARB_SHARE
-
-        val minFat = max(MIN_FAT_G, (latestEwmaKg * MIN_FAT_G_PER_KG).roundToInt())
-        val rawFat = ((nonProteinKcal * (1.0 - carbShare)) / KCAL_PER_G_FAT).roundToInt()
-        val fat = rawFat.coerceAtLeast(minFat)
-        val remainingForCarbs = (nonProteinKcal - fat * KCAL_PER_G_FAT).coerceAtLeast(0.0)
-        val carbs = (remainingForCarbs / KCAL_PER_G_CARB).roundToInt()
-
-        return TargetProposal(
-            targets = Targets(kcal = roundedKcal, protein = protein, carbs = carbs, fat = fat),
-            deltaKcal = delta,
-            estimatedTdee = estimatedTdee,
-        )
     }
 }

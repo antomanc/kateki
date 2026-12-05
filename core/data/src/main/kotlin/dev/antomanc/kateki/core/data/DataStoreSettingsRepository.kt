@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.core.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -8,20 +9,26 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import dev.antomanc.kateki.core.data.plan.LegacyTargets
+import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.GoalMode
+import dev.antomanc.kateki.core.model.PlanGoal
+import dev.antomanc.kateki.core.model.PlanSettings
+import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightGoal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /** User preferences in DataStore (SPEC §3.4). Missing or unknown values fall back to [defaults]. */
 class DataStoreSettingsRepository(
@@ -36,26 +43,11 @@ class DataStoreSettingsRepository(
             prefs[THEME] = next.theme.name
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
-            prefs[KCAL] = next.targets.kcal
-            prefs[PROTEIN] = next.targets.protein
-            prefs[CARBS] = next.targets.carbs
-            prefs[FAT] = next.targets.fat
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
             prefs[HEALTH_CONNECT] = next.healthConnect
             prefs[HEALTH_WEIGHT] = next.healthWeight
             prefs[ONBOARDING_DONE] = next.onboardingDone
-            prefs[TRAINING_ENABLED] = next.trainingTargets.enabled
-            prefs[TRAINING_KCAL] = next.trainingTargets.training.kcal
-            prefs[TRAINING_PROTEIN] = next.trainingTargets.training.protein
-            prefs[TRAINING_CARBS] = next.trainingTargets.training.carbs
-            prefs[TRAINING_FAT] = next.trainingTargets.training.fat
-            prefs[TRAINING_DAYS] =
-                next.trainingTargets.trainingDays
-                    .sorted()
-                    .joinToString(",")
-            next.goal.mode?.let { prefs[GOAL_MODE] = it.name } ?: prefs.remove(GOAL_MODE)
-            prefs[GOAL_WEEKLY_RATE] = next.goal.weeklyRateKg
-            prefs[GOAL_PROTEIN_PER_KG] = next.goal.proteinPerKg
+            writePlan(prefs, next.plan)
             val ai = next.ai
             if (ai == null) {
                 prefs.remove(AI_PROVIDER)
@@ -80,49 +72,93 @@ class DataStoreSettingsRepository(
                     profile = enumOr(this[DIET], defaults.diet.profile),
                     notes = this[NOTES] ?: defaults.diet.notes,
                 ),
-            targets =
-                Targets(
-                    kcal = this[KCAL] ?: defaults.targets.kcal,
-                    protein = this[PROTEIN] ?: defaults.targets.protein,
-                    carbs = this[CARBS] ?: defaults.targets.carbs,
-                    fat = this[FAT] ?: defaults.targets.fat,
-                ),
             ai = toAiConfig() ?: defaults.ai,
             knowsItemGestures = this[KNOWS_ITEM_GESTURES] ?: defaults.knowsItemGestures,
             healthConnect = this[HEALTH_CONNECT] ?: defaults.healthConnect,
             healthWeight = this[HEALTH_WEIGHT] ?: defaults.healthWeight,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
-            trainingTargets = toTrainingTargets(),
-            goal = toWeightGoal(),
+            plan = toPlan(),
         )
 
-    private fun Preferences.toWeightGoal(): WeightGoal {
-        val base = defaults.goal
-        return WeightGoal(
-            mode = this[GOAL_MODE]?.let { name -> GoalMode.entries.firstOrNull { it.name == name } },
-            weeklyRateKg = this[GOAL_WEEKLY_RATE] ?: base.weeklyRateKg,
-            proteinPerKg = this[GOAL_PROTEIN_PER_KG] ?: base.proteinPerKg,
+    private fun writePlan(
+        prefs: MutablePreferences,
+        plan: PlanSettings,
+    ) {
+        prefs[PLAN_MODE] = plan.mode.name
+        prefs.putOrRemove(SEX, plan.profile.sex?.name)
+        prefs.putOrRemove(BIRTH_YEAR, plan.profile.birthYear)
+        prefs.putOrRemove(HEIGHT_CM, plan.profile.heightCm)
+        prefs.putOrRemove(ACTIVITY, plan.profile.activity?.name)
+        prefs[GOAL_DIRECTION] = plan.goal.direction.name
+        prefs[GOAL_RATE_PCT] = plan.goal.weeklyRatePct
+        prefs.putOrRemove(GOAL_TARGET_KG, plan.goal.targetWeightKg)
+        prefs[PROTEIN_PER_KG] = plan.proteinPerKg
+        prefs[MACRO_STYLE] = plan.macroStyle.name
+        prefs[CUSTOM_FAT] = plan.customFat
+        prefs[CHECK_IN_DAY] = plan.checkInDay.value
+        prefs.putOrRemove(LAST_CHECK_IN, plan.lastCheckIn?.toString())
+    }
+
+    /** Before the plan was saved for the first time, an old weight goal still says what it wants. */
+    private fun Preferences.toPlan(): PlanSettings {
+        val base = defaults.plan
+        if (this[PLAN_MODE] == null) return legacyTargets().applyTo(base.copy(proteinPerKg = this[PROTEIN_PER_KG] ?: base.proteinPerKg))
+        return PlanSettings(
+            mode = enumOr(this[PLAN_MODE], base.mode),
+            profile =
+                BodyProfile(
+                    sex = this[SEX]?.let { name -> Sex.entries.firstOrNull { it.name == name } },
+                    birthYear = this[BIRTH_YEAR],
+                    heightCm = this[HEIGHT_CM],
+                    activity = this[ACTIVITY]?.let { name -> ActivityLevel.entries.firstOrNull { it.name == name } },
+                ),
+            goal =
+                PlanGoal(
+                    direction = enumOr(this[GOAL_DIRECTION], base.goal.direction),
+                    weeklyRatePct = this[GOAL_RATE_PCT] ?: base.goal.weeklyRatePct,
+                    targetWeightKg = this[GOAL_TARGET_KG],
+                ),
+            proteinPerKg = this[PROTEIN_PER_KG] ?: base.proteinPerKg,
+            macroStyle = enumOr(this[MACRO_STYLE], base.macroStyle),
+            customFat = this[CUSTOM_FAT] ?: base.customFat,
+            checkInDay = this[CHECK_IN_DAY]?.let { DayOfWeek.entries.getOrNull(it - 1) } ?: base.checkInDay,
+            lastCheckIn = this[LAST_CHECK_IN]?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
         )
     }
 
-    private fun Preferences.toTrainingTargets(): TrainingTargets {
-        val base = defaults.trainingTargets
-        val days =
-            this[TRAINING_DAYS]
-                ?.split(",")
-                ?.mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..DAYS_IN_WEEK } }
-                ?.toSet()
-                ?: base.trainingDays
-        return TrainingTargets(
-            enabled = this[TRAINING_ENABLED] ?: base.enabled,
-            training =
-                Targets(
-                    kcal = this[TRAINING_KCAL] ?: base.training.kcal,
-                    protein = this[TRAINING_PROTEIN] ?: base.training.protein,
-                    carbs = this[TRAINING_CARBS] ?: base.training.carbs,
-                    fat = this[TRAINING_FAT] ?: base.training.fat,
-                ),
-            trainingDays = days,
+    /**
+     * The targets stored before the plan (up to Room schema 2). The database migration turns them
+     * into the first budget; the keys are only read, never written again.
+     */
+    suspend fun legacyTargets(): LegacyTargets = store.data.first().legacyTargets()
+
+    private fun Preferences.legacyTargets(): LegacyTargets {
+        val base = LegacyTargets()
+
+        fun targets(
+            kcal: Preferences.Key<Int>,
+            protein: Preferences.Key<Int>,
+            carbs: Preferences.Key<Int>,
+            fat: Preferences.Key<Int>,
+            fallback: Targets,
+        ) = Targets(
+            this[kcal] ?: fallback.kcal,
+            this[protein] ?: fallback.protein,
+            this[carbs] ?: fallback.carbs,
+            this[fat] ?: fallback.fat,
+        )
+        return LegacyTargets(
+            rest = targets(KCAL, PROTEIN, CARBS, FAT, base.rest),
+            trainingEnabled = this[TRAINING_ENABLED] ?: false,
+            training = targets(TRAINING_KCAL, TRAINING_PROTEIN, TRAINING_CARBS, TRAINING_FAT, base.training),
+            trainingDays =
+                this[TRAINING_DAYS]
+                    ?.split(",")
+                    ?.mapNotNull { it.trim().toIntOrNull()?.takeIf { d -> d in 1..DAYS_IN_WEEK } }
+                    ?.toSet()
+                    ?: base.trainingDays,
+            goalMode = this[GOAL_MODE],
+            goalRateKg = this[GOAL_WEEKLY_RATE] ?: 0.0,
         )
     }
 
@@ -140,12 +176,11 @@ class DataStoreSettingsRepository(
         const val FILE_NAME = "settings.preferences_pb"
         private const val DAYS_IN_WEEK = 7
 
-        /** SPEC §3.4 defaults: follow the system theme, omnivore, the default targets. */
+        /** SPEC §3.5 defaults: follow the system theme, omnivore, a manual plan. */
         val DEFAULTS =
             UserSettings(
                 theme = ThemePreference.SYSTEM,
                 diet = DietPreferences(DietaryProfile.OMNIVORE),
-                targets = Targets.DEFAULT,
                 onboardingDone = false,
             )
 
@@ -175,7 +210,26 @@ class DataStoreSettingsRepository(
         private val TRAINING_DAYS = stringPreferencesKey("training_days")
         private val GOAL_MODE = stringPreferencesKey("goal_mode")
         private val GOAL_WEEKLY_RATE = doublePreferencesKey("goal_weekly_rate_kg")
-        private val GOAL_PROTEIN_PER_KG = doublePreferencesKey("goal_protein_per_kg")
+        private val PLAN_MODE = stringPreferencesKey("plan_mode")
+        private val SEX = stringPreferencesKey("profile_sex")
+        private val BIRTH_YEAR = intPreferencesKey("profile_birth_year")
+        private val HEIGHT_CM = intPreferencesKey("profile_height_cm")
+        private val ACTIVITY = stringPreferencesKey("profile_activity")
+        private val GOAL_DIRECTION = stringPreferencesKey("goal_direction")
+        private val GOAL_RATE_PCT = doublePreferencesKey("goal_rate_pct")
+        private val GOAL_TARGET_KG = doublePreferencesKey("goal_target_kg")
+        private val PROTEIN_PER_KG = doublePreferencesKey("goal_protein_per_kg")
+        private val MACRO_STYLE = stringPreferencesKey("macro_style")
+        private val CUSTOM_FAT = booleanPreferencesKey("custom_fat")
+        private val CHECK_IN_DAY = intPreferencesKey("check_in_day")
+        private val LAST_CHECK_IN = stringPreferencesKey("last_check_in")
+
+        private fun <T> MutablePreferences.putOrRemove(
+            key: Preferences.Key<T>,
+            value: T?,
+        ) {
+            if (value == null) remove(key) else set(key, value)
+        }
 
         private inline fun <reified E : Enum<E>> enumOr(
             name: String?,

@@ -7,6 +7,8 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Relation
+import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -95,17 +97,28 @@ data class WeightLogEntity(
     @ColumnInfo(name = "timestamp_ms") val timestampMs: Long,
 )
 
-enum class TargetSource { MANUAL, ADAPTIVE_TDEE }
-
-/** v0.2: per-day targets from the adaptive TDEE engine. Defined now so the schema does not churn later. */
-@Entity(tableName = "daily_targets")
-data class DailyTargetEntity(
-    @PrimaryKey @ColumnInfo(name = "date_key") val dateKey: String,
+/**
+ * One version of the plan's daily budget, in force from [effectiveFrom] (an ISO date) until the
+ * next one. [trainingDays] holds ISO weekday numbers, comma-separated (`1,3,5`).
+ */
+@Entity(tableName = "plan_budgets")
+data class PlanBudgetEntity(
+    @PrimaryKey @ColumnInfo(name = "effective_from") val effectiveFrom: String,
     val kcal: Int,
     @ColumnInfo(name = "protein_g") val proteinG: Int,
     @ColumnInfo(name = "carbs_g") val carbsG: Int,
     @ColumnInfo(name = "fat_g") val fatG: Int,
-    val source: TargetSource,
+    @ColumnInfo(name = "training_enabled") val trainingEnabled: Boolean,
+    @ColumnInfo(name = "training_days") val trainingDays: String,
+    @ColumnInfo(name = "training_bonus_pct") val trainingBonusPct: Int,
+    val origin: BudgetOrigin,
+)
+
+/** A day the user flipped between training and rest, against the schedule. */
+@Entity(tableName = "day_kinds")
+data class DayKindEntity(
+    @PrimaryKey @ColumnInfo(name = "date_key") val dateKey: String,
+    val kind: DayKind,
 )
 
 /** Local Open Food Facts barcode cache so repeated scans work instantly and offline. */

@@ -8,6 +8,8 @@ import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import dev.antomanc.kateki.core.data.plan.LegacyTargets
+import dev.antomanc.kateki.core.data.plan.toEntity
 import kotlinx.coroutines.Dispatchers
 
 @Database(
@@ -17,10 +19,11 @@ import kotlinx.coroutines.Dispatchers
         FoodPresetEntity::class,
         FoodMemoryEntity::class,
         WeightLogEntity::class,
-        DailyTargetEntity::class,
+        PlanBudgetEntity::class,
+        DayKindEntity::class,
         OffCacheEntity::class,
     ],
-    version = 2,
+    version = 3,
 )
 abstract class KatekiDatabase : RoomDatabase() {
     abstract fun meals(): MealDao
@@ -33,7 +36,7 @@ abstract class KatekiDatabase : RoomDatabase() {
 
     abstract fun offCache(): OffCacheDao
 
-    abstract fun dailyTargets(): DailyTargetDao
+    abstract fun plan(): PlanDao
 
     abstract fun weightLogs(): WeightLogDao
 
@@ -65,11 +68,77 @@ abstract class KatekiDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * Version 3 replaces the per-day target overrides with the plan: [legacy] reads the
+         * targets the user had (from the preferences), which become the first budget, and each
+         * old override becomes a training or rest pick for its day.
+         */
+        fun migration2To3(legacy: suspend () -> LegacyTargets): Migration =
+            object : Migration(startVersion = 2, endVersion = 3) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `plan_budgets` (
+                            `effective_from` TEXT NOT NULL,
+                            `kcal` INTEGER NOT NULL,
+                            `protein_g` INTEGER NOT NULL,
+                            `carbs_g` INTEGER NOT NULL,
+                            `fat_g` INTEGER NOT NULL,
+                            `training_enabled` INTEGER NOT NULL,
+                            `training_days` TEXT NOT NULL,
+                            `training_bonus_pct` INTEGER NOT NULL,
+                            `origin` TEXT NOT NULL,
+                            PRIMARY KEY(`effective_from`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `day_kinds` (`date_key` TEXT NOT NULL, `kind` TEXT NOT NULL, PRIMARY KEY(`date_key`))",
+                    )
+                    val old = legacy()
+                    val budget = old.budget().toEntity()
+                    connection
+                        .prepare(
+                            "INSERT INTO plan_budgets (effective_from, kcal, protein_g, carbs_g, fat_g, training_enabled, " +
+                                "training_days, training_bonus_pct, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        ).use { insert ->
+                            val numbers = listOf(budget.kcal, budget.proteinG, budget.carbsG, budget.fatG)
+                            val columns =
+                                listOf<Any>(budget.effectiveFrom) + numbers + budget.trainingEnabled +
+                                    listOf(budget.trainingDays, budget.trainingBonusPct, budget.origin.name)
+                            columns.forEachIndexed { index, value ->
+                                when (value) {
+                                    is String -> insert.bindText(index + 1, value)
+                                    is Int -> insert.bindLong(index + 1, value.toLong())
+                                    is Boolean -> insert.bindBoolean(index + 1, value)
+                                }
+                            }
+                            insert.step()
+                        }
+                    val overrides = mutableListOf<Pair<String, Int>>()
+                    connection.prepare("SELECT date_key, kcal FROM daily_targets").use { query ->
+                        while (query.step()) overrides += query.getText(0) to query.getInt(1)
+                    }
+                    connection.prepare("INSERT INTO day_kinds (date_key, kind) VALUES (?, ?)").use { insert ->
+                        overrides.forEach { (dateKey, kcal) ->
+                            insert.bindText(1, dateKey)
+                            insert.bindText(2, old.kindOf(kcal).name)
+                            insert.step()
+                            insert.reset()
+                        }
+                    }
+                    connection.execSQL("DROP TABLE IF EXISTS `daily_targets`")
+                }
+            }
+
         /** The app's database, on the bundled SQLite so every device runs the same engine. */
-        fun open(context: Context): KatekiDatabase =
+        fun open(
+            context: Context,
+            legacy: suspend () -> LegacyTargets,
+        ): KatekiDatabase =
             Room
                 .databaseBuilder<KatekiDatabase>(context, context.getDatabasePath(FILE_NAME).absolutePath)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, migration2To3(legacy))
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()

@@ -3,17 +3,22 @@ package dev.antomanc.kateki.core.data
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.data.plan.RoomPlanRepository
+import dev.antomanc.kateki.core.data.plan.targetsOn
 import dev.antomanc.kateki.core.model.Clarification
 import dev.antomanc.kateki.core.model.ClarificationOption
+import dev.antomanc.kateki.core.model.DayKind
+import dev.antomanc.kateki.core.model.DayTargets
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.Preset
-import dev.antomanc.kateki.core.model.TargetOrigin
 import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -35,7 +40,7 @@ class RoomRepositoriesTest {
     private val diary = RoomDiaryRepository(database, clock)
     private val presets = RoomPresetRepository(database, clock)
     private val memory = RoomFoodMemoryRepository(database, clock)
-    private val dailyTargets = RoomDailyTargetRepository(database)
+    private val plan = RoomPlanRepository(database)
     private val weights = RoomWeightRepository(database, clock)
 
     @After
@@ -158,17 +163,43 @@ class RoomRepositoriesTest {
         }
 
     @Test
-    fun `daily target overrides persist per date and clear cleanly`() =
+    fun `plan budgets are versioned by day and each day reads its own`() =
         runTest {
-            assertThat(dailyTargets.observe(today).first()).isNull()
+            assertThat(plan.targetsOn(today).first()).isEqualTo(DayTargets(Targets.DEFAULT, null))
 
-            val training = Targets(2700, 150, 340, 75)
-            dailyTargets.set(today, training, TargetOrigin.MANUAL)
-            assertThat(dailyTargets.observe(today).first()).isEqualTo(training)
-            assertThat(dailyTargets.observe(today.minusDays(1)).first()).isNull()
+            val first = PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2300, 140, 264, 76))
+            val second = PlanBudget(today, Targets(2100, 150, 220, 70), TrainingSplit(enabled = true))
+            plan.put(first)
+            plan.put(second)
+            plan.put(second.copy(average = Targets(2050, 150, 208, 70)))
 
-            dailyTargets.clear(today)
-            assertThat(dailyTargets.observe(today).first()).isNull()
+            assertThat(plan.budgets.first().map { it.average.kcal }).containsExactly(2300, 2050).inOrder()
+            assertThat(
+                plan
+                    .targetsOn(today.minusDays(1))
+                    .first()
+                    .targets.kcal,
+            ).isEqualTo(2300)
+            assertThat(
+                plan.budgets
+                    .first()
+                    .last()
+                    .training,
+            ).isEqualTo(TrainingSplit(enabled = true))
+        }
+
+    @Test
+    fun `a day flipped between training and rest persists and goes back to the schedule`() =
+        runTest {
+            plan.put(PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2100, 140, 250, 70), TrainingSplit(enabled = true, days = emptySet())))
+            assertThat(plan.targetsOn(today).first().kind).isEqualTo(DayKind.REST)
+
+            plan.setDayKind(today, DayKind.TRAINING)
+            assertThat(plan.targetsOn(today).first().kind).isEqualTo(DayKind.TRAINING)
+            assertThat(plan.dayKinds(today.minusDays(3), today.minusDays(1)).first()).isEmpty()
+
+            plan.setDayKind(today, null)
+            assertThat(plan.targetsOn(today).first().kind).isEqualTo(DayKind.REST)
         }
 
     @Test

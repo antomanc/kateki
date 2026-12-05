@@ -1,14 +1,11 @@
 package dev.antomanc.kateki.core.model
 
-import java.time.LocalDate
-
 /** Light (Washi), dark (Sumi), or follow the system. */
 enum class ThemePreference { SYSTEM, WASHI, SUMI }
 
 data class UserSettings(
     val theme: ThemePreference,
     val diet: DietPreferences,
-    val targets: Targets,
     /** Null until the user picks a provider: estimation needs one (and usually a key). */
     val ai: AiConfig? = null,
     /** The user has adjusted or removed an ingredient once, so the sheet stops explaining how. */
@@ -17,33 +14,8 @@ data class UserSettings(
     val healthConnect: Boolean = false,
     /** Weight is read from Health Connect, and weigh-ins logged in Kateki are written there. */
     val healthWeight: Boolean = false,
-    /** First-launch setup sheet has been completed or skipped. */
+    /** First-launch setup has been completed or skipped. */
     val onboardingDone: Boolean = true,
-    /** Opt-in Training vs Rest day target cycling (Issue #7). */
-    val trainingTargets: TrainingTargets = TrainingTargets(),
-    /** Opt-in Adaptive TDEE and weight-trend preferences (Issue #1). */
-    val goal: WeightGoal = WeightGoal(),
-) {
-    /**
-     * Resolves the effective daily [Targets] and optional [DayKind] badge for [date].
-     * When Training/Rest cycling is off, returns `(override ?: targets) to null`.
-     */
-    fun resolveDayTargets(
-        date: LocalDate,
-        override: Targets? = null,
-    ): Pair<Targets, DayKind?> {
-        if (!trainingTargets.enabled) return (override ?: targets) to null
-        if (override != null) {
-            val kind =
-                when {
-                    override == trainingTargets.training -> DayKind.TRAINING
-                    override == targets -> DayKind.REST
-                    override.kcal >= trainingTargets.training.kcal -> DayKind.TRAINING
-                    else -> DayKind.REST
-                }
-            return override to kind
-        }
-        val isTraining = date.dayOfWeek.value in trainingTargets.trainingDays
-        return if (isTraining) trainingTargets.training to DayKind.TRAINING else targets to DayKind.REST
-    }
-}
+    /** The choices behind the calorie plan; its numbers are the dated [PlanBudget]s. */
+    val plan: PlanSettings = PlanSettings(),
+)

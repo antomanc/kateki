@@ -1,23 +1,33 @@
 package dev.antomanc.kateki.core.data.backup
 
 import dev.antomanc.kateki.core.data.db.ClarificationJson
-import dev.antomanc.kateki.core.data.db.DailyTargetEntity
-import dev.antomanc.kateki.core.data.db.TargetSource
 import dev.antomanc.kateki.core.data.db.WeightLogEntity
+import dev.antomanc.kateki.core.data.plan.LegacyTargets
+import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.BodyProfile
+import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.GoalMode
+import dev.antomanc.kateki.core.model.GoalDirection
+import dev.antomanc.kateki.core.model.MacroStyle
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.PlanBudget
+import dev.antomanc.kateki.core.model.PlanGoal
+import dev.antomanc.kateki.core.model.PlanMode
+import dev.antomanc.kateki.core.model.PlanSettings
+import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TrainingTargets
+import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.serialization.Serializable
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 // The backup's own DTOs, like the JSON columns: a refactor of the domain model never silently
 // changes the file format. Field names are part of the format (scripts/eval_import.py reads them).
@@ -32,17 +42,38 @@ internal data class BackupJson(
     val meals: List<MealBackup>,
     val presets: List<PresetBackup>,
     val foodMemory: List<MemoryBackup>,
-    val dailyTargets: List<DailyTargetBackup> = emptyList(),
     val weightLogs: List<WeightLogBackup> = emptyList(),
-)
+    /** Version 3: the plan's dated budgets and the days flipped between training and rest. */
+    val planBudgets: List<PlanBudgetBackup> = emptyList(),
+    val dayKinds: List<DayKindBackup> = emptyList(),
+    /** Versions 1 and 2: per-day target overrides, read as training or rest picks. */
+    val dailyTargets: List<DailyTargetBackup> = emptyList(),
+) {
+    /** The plan's numbers, from version 3 fields or converted from the old targets. */
+    fun budgets(): List<PlanBudget> =
+        if (version >= PLAN_VERSION) planBudgets.map { it.toModel() } else listOf(settings.legacy().budget())
+
+    fun kinds(): List<Pair<String, DayKind>> =
+        if (version >= PLAN_VERSION) {
+            dayKinds.map { it.date to it.kind }
+        } else {
+            val legacy = settings.legacy()
+            dailyTargets.map { it.date to legacy.kindOf(it.kcal) }
+        }
+}
+
+/** The first backup version with the plan. */
+private const val PLAN_VERSION = 3
 
 @Serializable
 internal data class SettingsBackup(
     val theme: ThemePreference,
     val diet: DietBackup,
-    val targets: TargetsBackup,
     val ai: AiBackup? = null,
     val knowsItemGestures: Boolean = false,
+    val plan: PlanBackup? = null,
+    /** Versions 1 and 2. */
+    val targets: TargetsBackup? = null,
     val trainingTargets: TrainingTargetsBackup? = null,
     val goal: GoalBackup? = null,
 ) {
@@ -50,34 +81,116 @@ internal data class SettingsBackup(
         current.copy(
             theme = theme,
             diet = DietPreferences(diet.profile, diet.notes.replace('\n', ' ')),
-            targets = Targets(targets.kcal, targets.protein, targets.carbs, targets.fat),
             ai = ai?.let { AiConfig(it.provider, it.model, it.baseUrl, it.fastModel) },
             knowsItemGestures = knowsItemGestures || current.knowsItemGestures,
             onboardingDone = true,
-            trainingTargets =
-                trainingTargets?.let {
-                    TrainingTargets(
-                        enabled = it.enabled,
-                        training = Targets(it.training.kcal, it.training.protein, it.training.carbs, it.training.fat),
-                        trainingDays = it.trainingDays.toSet(),
-                    )
-                } ?: TrainingTargets(),
-            goal =
-                goal?.let {
-                    WeightGoal(
-                        mode = it.mode,
-                        weeklyRateKg = it.weeklyRateKg,
-                        proteinPerKg = it.proteinPerKg,
-                    )
-                } ?: WeightGoal(),
+            plan =
+                plan?.toModel() ?: legacy().applyTo(PlanSettings(proteinPerKg = goal?.proteinPerKg ?: PlanSettings.DEFAULT_PROTEIN_PER_KG)),
         )
+
+    fun legacy(): LegacyTargets {
+        val base = LegacyTargets()
+        return LegacyTargets(
+            rest = targets?.toModel() ?: base.rest,
+            trainingEnabled = trainingTargets?.enabled ?: false,
+            training = trainingTargets?.training?.toModel() ?: base.training,
+            trainingDays = trainingTargets?.trainingDays?.toSet() ?: base.trainingDays,
+            goalMode = goal?.mode,
+            goalRateKg = goal?.weeklyRateKg ?: 0.0,
+        )
+    }
 }
 
 @Serializable
+internal data class PlanBackup(
+    val mode: PlanMode = PlanMode.MANUAL,
+    val sex: Sex? = null,
+    val birthYear: Int? = null,
+    val heightCm: Int? = null,
+    val activity: ActivityLevel? = null,
+    val direction: GoalDirection = GoalDirection.MAINTAIN,
+    val weeklyRatePct: Double = PlanGoal.DEFAULT_RATE_PCT,
+    val targetWeightKg: Double? = null,
+    val proteinPerKg: Double = PlanSettings.DEFAULT_PROTEIN_PER_KG,
+    val macroStyle: MacroStyle = MacroStyle.BALANCED,
+    val customFat: Boolean = false,
+    val checkInDay: Int = 1,
+    val lastCheckIn: String? = null,
+) {
+    fun toModel() =
+        PlanSettings(
+            mode = mode,
+            profile = BodyProfile(sex, birthYear, heightCm, activity),
+            goal = PlanGoal(direction, weeklyRatePct, targetWeightKg),
+            proteinPerKg = proteinPerKg,
+            macroStyle = macroStyle,
+            customFat = customFat,
+            checkInDay = DayOfWeek.entries.getOrNull(checkInDay - 1) ?: DayOfWeek.MONDAY,
+            lastCheckIn = lastCheckIn?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+        )
+}
+
+internal fun PlanSettings.toBackup() =
+    PlanBackup(
+        mode = mode,
+        sex = profile.sex,
+        birthYear = profile.birthYear,
+        heightCm = profile.heightCm,
+        activity = profile.activity,
+        direction = goal.direction,
+        weeklyRatePct = goal.weeklyRatePct,
+        targetWeightKg = goal.targetWeightKg,
+        proteinPerKg = proteinPerKg,
+        macroStyle = macroStyle,
+        customFat = customFat,
+        checkInDay = checkInDay.value,
+        lastCheckIn = lastCheckIn?.toString(),
+    )
+
+@Serializable
+internal data class PlanBudgetBackup(
+    val effectiveFrom: String,
+    val average: TargetsBackup,
+    val trainingEnabled: Boolean = false,
+    val trainingDays: List<Int> = emptyList(),
+    val trainingBonusPct: Int = TrainingSplit.DEFAULT_BONUS_PCT,
+    val origin: BudgetOrigin = BudgetOrigin.MANUAL,
+) {
+    fun toModel() =
+        PlanBudget(
+            effectiveFrom = LocalDate.parse(effectiveFrom),
+            average = average.toModel(),
+            training =
+                TrainingSplit(
+                    trainingEnabled,
+                    trainingDays.mapNotNull { DayOfWeek.entries.getOrNull(it - 1) }.toSet(),
+                    trainingBonusPct,
+                ),
+            origin = origin,
+        )
+}
+
+internal fun PlanBudget.toBackup() =
+    PlanBudgetBackup(
+        effectiveFrom = effectiveFrom.toString(),
+        average = TargetsBackup(average.kcal, average.protein, average.carbs, average.fat),
+        trainingEnabled = training.enabled,
+        trainingDays = training.days.map { it.value }.sorted(),
+        trainingBonusPct = training.bonusPct,
+        origin = origin,
+    )
+
+@Serializable
+internal data class DayKindBackup(
+    val date: String,
+    val kind: DayKind,
+)
+
+@Serializable
 internal data class GoalBackup(
-    val mode: GoalMode? = null,
+    val mode: String? = null,
     val weeklyRateKg: Double = 0.0,
-    val proteinPerKg: Double = WeightGoal.DEFAULT_PROTEIN_PER_KG,
+    val proteinPerKg: Double = PlanSettings.DEFAULT_PROTEIN_PER_KG,
 )
 
 @Serializable
@@ -91,27 +204,24 @@ internal data class WeightLogBackup(
 
 internal fun WeightLogEntity.toBackup() = WeightLogBackup(date = dateKey, weightKg = weightKg, timestampMs = timestampMs)
 
+/** Monday, Wednesday and Friday, the old default. */
+private val LegacyTrainingDays = listOf(1, 3, 5)
+
 @Serializable
 internal data class TrainingTargetsBackup(
     val enabled: Boolean = false,
     val training: TargetsBackup,
-    val trainingDays: List<Int> = TrainingTargets().trainingDays.sorted(),
+    val trainingDays: List<Int> = LegacyTrainingDays,
 )
 
 @Serializable
 internal data class DailyTargetBackup(
     val date: String,
     val kcal: Int,
-    val protein: Int,
-    val carbs: Int,
-    val fat: Int,
-    val source: TargetSource = TargetSource.MANUAL,
-) {
-    fun toEntity() = DailyTargetEntity(dateKey = date, kcal = kcal, proteinG = protein, carbsG = carbs, fatG = fat, source = source)
-}
-
-internal fun DailyTargetEntity.toBackup() =
-    DailyTargetBackup(date = dateKey, kcal = kcal, protein = proteinG, carbs = carbsG, fat = fatG, source = source)
+    val protein: Int = 0,
+    val carbs: Int = 0,
+    val fat: Int = 0,
+)
 
 @Serializable
 internal data class DietBackup(
@@ -125,7 +235,9 @@ internal data class TargetsBackup(
     val protein: Int,
     val carbs: Int,
     val fat: Int,
-)
+) {
+    fun toModel() = Targets(kcal, protein, carbs, fat)
+}
 
 @Serializable
 internal data class AiBackup(

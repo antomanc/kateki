@@ -123,14 +123,23 @@ interface BackupDao {
     @Insert
     suspend fun insertMemories(memories: List<FoodMemoryEntity>)
 
-    @Query("SELECT * FROM daily_targets ORDER BY date_key")
-    suspend fun dailyTargets(): List<DailyTargetEntity>
+    @Query("SELECT * FROM plan_budgets ORDER BY effective_from")
+    suspend fun planBudgets(): List<PlanBudgetEntity>
 
-    @Query("DELETE FROM daily_targets")
-    suspend fun clearDailyTargets()
+    @Query("DELETE FROM plan_budgets")
+    suspend fun clearPlanBudgets()
 
     @Insert
-    suspend fun insertDailyTargets(targets: List<DailyTargetEntity>)
+    suspend fun insertPlanBudgets(budgets: List<PlanBudgetEntity>)
+
+    @Query("SELECT * FROM day_kinds ORDER BY date_key")
+    suspend fun dayKinds(): List<DayKindEntity>
+
+    @Query("DELETE FROM day_kinds")
+    suspend fun clearDayKinds()
+
+    @Insert
+    suspend fun insertDayKinds(kinds: List<DayKindEntity>)
 
     @Query("SELECT * FROM weight_logs ORDER BY date_key")
     suspend fun weightLogs(): List<WeightLogEntity>
@@ -155,21 +164,24 @@ interface OffCacheDao {
 }
 
 @Dao
-interface DailyTargetDao {
-    @Query("SELECT * FROM daily_targets WHERE date_key = :dateKey")
-    fun observe(dateKey: String): Flow<DailyTargetEntity?>
-
-    @Query("SELECT * FROM daily_targets WHERE date_key = :dateKey")
-    suspend fun find(dateKey: String): DailyTargetEntity?
-
-    @Query("SELECT * FROM daily_targets ORDER BY date_key")
-    suspend fun all(): List<DailyTargetEntity>
+interface PlanDao {
+    @Query("SELECT * FROM plan_budgets ORDER BY effective_from")
+    fun observeBudgets(): Flow<List<PlanBudgetEntity>>
 
     @Upsert
-    suspend fun upsert(entity: DailyTargetEntity)
+    suspend fun upsertBudget(entity: PlanBudgetEntity)
 
-    @Query("DELETE FROM daily_targets WHERE date_key = :dateKey")
-    suspend fun delete(dateKey: String)
+    @Query("SELECT * FROM day_kinds WHERE date_key BETWEEN :fromKey AND :toKey")
+    fun observeDayKinds(
+        fromKey: String,
+        toKey: String,
+    ): Flow<List<DayKindEntity>>
+
+    @Upsert
+    suspend fun upsertDayKind(entity: DayKindEntity)
+
+    @Query("DELETE FROM day_kinds WHERE date_key = :dateKey")
+    suspend fun deleteDayKind(dateKey: String)
 }
 
 @Dao

@@ -8,15 +8,11 @@ import kotlin.math.abs
 class MetabolicEngineTest {
     private val today = LocalDate.of(2026, 12, 28)
 
-    private fun settings(
-        kcal: Int = 2300,
-        goal: WeightGoal = WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.4),
-    ) = UserSettings(
-        theme = ThemePreference.WASHI,
-        diet = DietPreferences(DietaryProfile.OMNIVORE),
-        targets = Targets(kcal = kcal, protein = 150, carbs = 250, fat = 75),
-        goal = goal,
-    )
+    private fun analyze(
+        weights: List<WeightEntry>,
+        intakes: Map<LocalDate, RoundedNutrients>,
+        kcal: Int,
+    ) = MetabolicEngine.analyze(today, weights, intakes, { kcal }, kcal)
 
     @Test
     fun `steady 500 kcal deficit converges estimated TDEE within 30 kcal of true 2500`() {
@@ -32,7 +28,7 @@ class MetabolicEngineTest {
                 start.plusDays(day.toLong()) to RoundedNutrients(kcal = 2000, protein = 150, carbs = 200, fat = 67)
             }
 
-        val snapshot = MetabolicEngine.analyze(today, weights, intakes, settings(kcal = 2000))
+        val snapshot = analyze(weights, intakes, 2000)
 
         assertThat(snapshot.confidence).isEqualTo(TdeeConfidence.CONFIDENT)
         assertThat(snapshot.estimatedTdee).isNotNull()
@@ -52,7 +48,7 @@ class MetabolicEngineTest {
                 start.plusDays(day.toLong()) to RoundedNutrients(kcal = 2400, protein = 140, carbs = 280, fat = 80)
             }
 
-        val snapshot = MetabolicEngine.analyze(today, weights, intakes, settings(kcal = 2400))
+        val snapshot = analyze(weights, intakes, 2400)
 
         assertThat(snapshot.latestRawKg).isWithin(1e-6).of(76.5)
         // 6-day half-life EWMA moves by only ~0.16 kg on a 1-day +1.5 kg spike.
@@ -75,7 +71,7 @@ class MetabolicEngineTest {
                 start.plusDays(day.toLong()) to RoundedNutrients(kcal = kcal, protein = 130, carbs = 240, fat = 75)
             }
 
-        val snapshot = MetabolicEngine.analyze(today, weights, intakes, settings(kcal = 2200))
+        val snapshot = analyze(weights, intakes, 2200)
 
         assertThat(snapshot.validIntakeDays).isEqualTo(19)
         assertThat(snapshot.confidence).isEqualTo(TdeeConfidence.CONFIDENT)
@@ -83,7 +79,7 @@ class MetabolicEngineTest {
     }
 
     @Test
-    fun `plateau during cut proposes conservative target reduction`() {
+    fun `a flat weight at steady intake reads expenditure as that intake`() {
         val start = today.minusDays(20)
         val weights = (0..20).map { WeightEntry(start.plusDays(it.toLong()), weightKg = 78.0) }
         val intakes =
@@ -91,42 +87,36 @@ class MetabolicEngineTest {
                 start.plusDays(it.toLong()) to RoundedNutrients(kcal = 2100, protein = 145, carbs = 220, fat = 70)
             }
 
-        val snapshot =
-            MetabolicEngine.analyze(
-                today,
-                weights,
-                intakes,
-                settings(kcal = 2100, goal = WeightGoal(mode = GoalMode.CUT, weeklyRateKg = -0.4)),
-            )
+        val snapshot = analyze(weights, intakes, 2100)
 
         assertThat(snapshot.estimatedTdee).isEqualTo(2100)
-        val proposal = snapshot.proposal!!
-        // -0.4 kg/wk = -440 kcal/day -> target 1660, clamped to max -250 kcal weekly step -> 1850 kcal.
-        assertThat(proposal.targets.kcal).isEqualTo(1850)
-        assertThat(proposal.deltaKcal).isEqualTo(-250)
-        assertThat(proposal.targets.protein).isEqualTo(140)
+        assertThat(snapshot.checkInInputs()).isEqualTo(CheckInInputs(2100, 78.0, 0, 0))
     }
 
     @Test
-    fun `no goal set suppresses target proposals while still computing EWMA and TDEE`() {
-        val start = today.minusDays(14)
-        val weights = (0..14).map { WeightEntry(start.plusDays(it.toLong()), weightKg = 72.0) }
+    fun `with too little data the check-in inputs say what is missing`() {
+        val weights = listOf(WeightEntry(today.minusDays(2), 72.0), WeightEntry(today, 72.0))
         val intakes =
-            (0..14).associate {
-                start.plusDays(it.toLong()) to RoundedNutrients(kcal = 2000, protein = 130, carbs = 210, fat = 70)
-            }
+            (1..2).associate { today.minusDays(it.toLong()) to RoundedNutrients(kcal = 2000, protein = 130, carbs = 210, fat = 70) }
 
-        val snapshot =
-            MetabolicEngine.analyze(
-                today,
-                weights,
-                intakes,
-                settings(kcal = 2300, goal = WeightGoal()),
-            )
+        val inputs = analyze(weights, intakes, 2000).checkInInputs()
 
-        assertThat(snapshot.latestEwmaKg).isWithin(1e-6).of(72.0)
-        assertThat(snapshot.estimatedTdee).isEqualTo(2000)
-        assertThat(snapshot.proposal).isNull()
+        assertThat(inputs.estimatedTdee).isNull()
+        assertThat(inputs.weighInsNeeded).isEqualTo(1)
+        assertThat(inputs.daysNeeded).isEqualTo(5)
+    }
+
+    @Test
+    fun `adherence compares each day with its own target`() {
+        val days = (1..7).map { today.minusDays(it.toLong()) }
+        val intakes = days.associateWith { RoundedNutrients(kcal = 2000, protein = 130, carbs = 210, fat = 70) }
+        val training = days.take(2).toSet()
+
+        val snapshot = MetabolicEngine.analyze(today, emptyList(), intakes, { if (it in training) 2500 else 2000 }, 2000)
+
+        // Targets average (2 × 2500 + 5 × 2000) / 7 ≈ 2143; intake 2000 is 93 % of it.
+        assertThat(snapshot.weeklySummary.adherencePct).isEqualTo(93)
+        assertThat(snapshot.weeklySummary.dailyBars.map { it.targetKcal }).containsAtLeast(2500, 2000)
     }
 
     @Test
@@ -139,7 +129,7 @@ class MetabolicEngineTest {
             }
         val halfDay = RoundedNutrients(kcal = 1100, protein = 60, carbs = 120, fat = 40)
 
-        val snapshot = MetabolicEngine.analyze(today, weights, finished + (today to halfDay), settings(kcal = 2300))
+        val snapshot = analyze(weights, finished + (today to halfDay), 2300)
 
         assertThat(snapshot.estimatedTdee).isEqualTo(2000)
         assertThat(snapshot.weeklySummary.avgKcal).isEqualTo(2000)

@@ -5,6 +5,7 @@ import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.db.ClarificationJson
+import dev.antomanc.kateki.core.data.db.DayKindEntity
 import dev.antomanc.kateki.core.data.db.FoodMemoryEntity
 import dev.antomanc.kateki.core.data.db.FoodPresetEntity
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
@@ -15,6 +16,8 @@ import dev.antomanc.kateki.core.data.db.NutrientsJson
 import dev.antomanc.kateki.core.data.db.StorageJson
 import dev.antomanc.kateki.core.data.db.decodeItems
 import dev.antomanc.kateki.core.data.db.encodeItems
+import dev.antomanc.kateki.core.data.plan.toEntity
+import dev.antomanc.kateki.core.data.plan.toModel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
@@ -60,7 +63,7 @@ class InvalidBackupException(
 
 /**
  * The user's whole notebook as one zip: `kateki-backup.json` (meals with what was typed,
- * usuals, learned portions, settings) and `photos/`. API keys are never in it, nor the Health
+ * usuals, learned portions, settings, the plan and the weight log) and `photos/`. API keys are never in it, nor the Health
  * Connect switch, which needs this device's permission. Restoring replaces everything.
  */
 class BackupService(
@@ -90,8 +93,9 @@ class BackupService(
                     meals = dao.meals().map { it.toBackup(zone, ::archived) },
                     presets = dao.presets().map { it.toBackup(::archived) },
                     foodMemory = dao.memories().map { it.toBackup() },
-                    dailyTargets = dao.dailyTargets().map { it.toBackup() },
                     weightLogs = dao.weightLogs().map { it.toBackup() },
+                    planBudgets = dao.planBudgets().map { it.toModel().toBackup() },
+                    dayKinds = dao.dayKinds().map { it.toBackup() },
                 )
             ZipOutputStream(out).use { zip ->
                 zip.putNextEntry(ZipEntry(ENTRY))
@@ -128,13 +132,15 @@ class BackupService(
                         dao.clearMeals()
                         dao.clearPresets()
                         dao.clearMemories()
-                        dao.clearDailyTargets()
+                        dao.clearPlanBudgets()
+                        dao.clearDayKinds()
                         dao.clearWeightLogs()
                         dao.insertMeals(meals.map { it.first })
                         dao.insertItems(meals.flatMap { it.second })
                         dao.insertPresets(presets)
                         dao.insertMemories(backup.foodMemory.map { it.toEntity() })
-                        dao.insertDailyTargets(backup.dailyTargets.map { it.toEntity() })
+                        dao.insertPlanBudgets(backup.budgets().map { it.toEntity() })
+                        dao.insertDayKinds(backup.kinds().map { (date, kind) -> DayKindEntity(date, kind) })
                         dao.insertWeightLogs(backup.weightLogs.map { it.toEntity() })
                     }
                 }
@@ -201,7 +207,7 @@ class BackupService(
 
     companion object {
         const val FORMAT = "kateki-backup"
-        const val VERSION = 2
+        const val VERSION = 3
         const val ENTRY = "kateki-backup.json"
         private const val PHOTOS = "photos/"
 
