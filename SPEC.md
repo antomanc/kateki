@@ -104,7 +104,7 @@ No default Material 3 chrome (`TopAppBar`, `FloatingActionButton`, `ElevatedCard
 Always reachable, whether or not a goal is set:
 
 - **Weigh-in:** a `0.1 kg` ruler starting at the last weight and a `Registra peso` button; the weigh-in always lands on today. Header shows the EWMA trend weight (6-day half-life), the weekly rate and the last scale reading.
-- **Weight curve:** the EWMA line over the raw weigh-ins (dots).
+- **Weight curve:** the EWMA line over the raw weigh-ins (dots). A readout above it shows one day's scale and trend weight: the latest by default, or the day picked by tapping or sliding sideways on the chart (a haptic tick per day; the pick stays after lifting, and vertical drags still scroll).
 - **Estimated expenditure (TDEE):** solved from the trend's slope against logged intake (Huber-weighted), with a confidence label (`Stima iniziale` / `Calibrato`). Only complete days count: today's unfinished intake and days under 40 % of the target or 500 kcal are left out.
 - **Weekly check-in:** shown only when a goal (`Cut`, `Maintain`, `Bulk` with a weekly rate) is set in Settings. Proposes new targets toward the goal rate, at most ±250 kcal per week, protein from `protein_per_kg`; `Applica obiettivo` replaces the daily targets in one tap.
 - **Last 7 days:** average kcal and macros and one bar per day, ending yesterday.

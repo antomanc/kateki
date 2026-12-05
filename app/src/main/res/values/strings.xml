@@ -251,6 +251,7 @@
     <string name="trend_weight_section">Weight trend</string>
     <string name="trend_chart_empty">Log at least 2 weigh-ins to trace your EWMA trend line.</string>
     <string name="trend_chart_cd">Weight trend chart with %1$d readings</string>
+    <string name="trend_chart_readout">Scale %1$s · trend %2$s kg</string>
     <string name="trend_tdee_section">Estimated expenditure (TDEE)</string>
     <string name="trend_tdee_collecting">Collecting data (%1$d weigh-ins · %2$d logged days). Needs 7+ days to calibrate.</string>
     <string name="trend_kcal_per_day">kcal / day</string>

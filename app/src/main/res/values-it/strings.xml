@@ -250,6 +250,7 @@
     <string name="trend_weight_section">Curva del peso</string>
     <string name="trend_chart_empty">Registra almeno 2 pesate per tracciare la linea tendenziale EWMA.</string>
     <string name="trend_chart_cd">Grafico andamento peso con %1$d rilevazioni</string>
+    <string name="trend_chart_readout">Bilancia %1$s · tendenza %2$s kg</string>
     <string name="trend_tdee_section">Dispendio stimato (TDEE)</string>
     <string name="trend_tdee_collecting">Raccolta dati (%1$d pesate · %2$d giorni registrati). Servono 7+ giorni per calibrare.</string>
     <string name="trend_kcal_per_day">kcal / giorno</string>

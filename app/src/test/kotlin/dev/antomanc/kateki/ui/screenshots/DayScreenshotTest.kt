@@ -1,12 +1,16 @@
 package dev.antomanc.kateki.ui.screenshots
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
@@ -110,6 +114,7 @@ class DayScreenshotTest {
         click: String? = null,
         tab: KatekiTab = KatekiTab.DIARY,
         trend: TrendUiState = TrendUiState(),
+        scrubChart: Boolean = false,
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
@@ -131,6 +136,10 @@ class DayScreenshotTest {
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
         click?.let { compose.onNodeWithText(it).performClick() }
         scrollTo?.let { compose.onNodeWithText(it).performScrollTo() }
+        if (scrubChart) {
+            compose.onNodeWithTag("trend_chart").performTouchInput { swipeRight(startX = left + 8f, endX = width * 0.4f) }
+            compose.onNodeWithTag("trend_readout_date").assertTextEquals(scrubbedDate)
+        }
         compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
     }
 
@@ -463,6 +472,9 @@ class DayScreenshotTest {
                 ),
         )
 
+    // Sliding to 40 % of the chart lands on the weigh-in 7 days before today, 2026-11-27.
+    private val scrubbedDate = "27 nov"
+
     private val trend = TrendUiState(snapshot = demoSnapshot, targets = settings.targets)
 
     @Test
@@ -480,6 +492,14 @@ class DayScreenshotTest {
     @Test
     @Config(qualifiers = UNFOLDED)
     fun trend720Sumi() = capture("trend_720", dark = true, state(), tab = KatekiTab.TREND, trend = trend)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun trendScrubWashi() = capture("trend_scrub_360", dark = false, state(), tab = KatekiTab.TREND, trend = trend, scrubChart = true)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun trendScrubSumi() = capture("trend_scrub_360", dark = true, state(), tab = KatekiTab.TREND, trend = trend, scrubChart = true)
 }
 
 internal object NoBackupActions : BackupActions {
