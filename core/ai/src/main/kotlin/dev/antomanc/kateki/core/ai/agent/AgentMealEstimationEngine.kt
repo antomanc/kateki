@@ -110,8 +110,13 @@ class AgentMealEstimationEngine(
         val personalFoods = personal.memories(PROMPT_MEMORIES).map(lookup::memory)
         val system = Prompts.read(diet, language, personalFoods)
         val readEffort = if (message.image == null) Effort.LOW else Effort.DEFAULT
-        val read = complete(client, LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort))
-        val plan = DraftParser.parse(read.text) ?: throw EstimationException("The answer was not a meal")
+        val readRequest = LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort)
+        var plan =
+            DraftParser.parse(complete(client, readRequest).text)
+                ?: throw EstimationException("The answer was not a meal")
+        if (message.image == null && current.isEmpty() && looksUnrelated(message.text, plan)) {
+            DraftParser.parse(complete(client, readRequest).text)?.let { plan = it }
+        }
         val draft = match(client, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
         val checked = AtwaterValidator.validate(grounder.items(draft)).items
@@ -209,9 +214,94 @@ class AgentMealEstimationEngine(
         )
     }
 
+    /**
+     * Guards against a model ignoring the user's text and hallucinating an unrelated meal.
+     * Only fires on long text inputs (>= 4 food words) when almost none of the user's words
+     * share a 4-letter prefix with any returned item name, search query, or title.
+     */
+    private fun looksUnrelated(
+        input: String,
+        plan: Draft,
+    ): Boolean {
+        if (plan.items.isEmpty()) return false
+        val userPrefixes =
+            WORD
+                .findAll(input.lowercase())
+                .map { it.value }
+                .filter { it.length >= PREFIX_LEN && it !in MEAL_FILLER }
+                .map { it.take(PREFIX_LEN) }
+                .toSet()
+        if (userPrefixes.size < MIN_CHECK_WORDS) return false
+        val planPrefixes =
+            buildString {
+                append(plan.title).append(' ')
+                plan.items.forEach { append(it.name).append(' ').append(it.search).append(' ') }
+            }.let { text ->
+                WORD
+                    .findAll(text.lowercase())
+                    .map { it.value }
+                    .filter { it.length >= PREFIX_LEN }
+                    .map { it.take(PREFIX_LEN) }
+                    .toSet()
+            }
+        val overlap = userPrefixes.count { it in planPrefixes }
+        return overlap == 0 || (userPrefixes.size >= LONG_INPUT_WORDS && overlap <= 1)
+    }
+
     private companion object {
         /** SPEC §5.1: the top 15 personal foods go into the prompt. */
         const val PROMPT_MEMORIES = 15
         const val PHOTO_ONLY = "(photo only)"
+        const val PREFIX_LEN = 4
+        const val MIN_CHECK_WORDS = 4
+        const val LONG_INPUT_WORDS = 8
+        val WORD = Regex("""\p{L}+""")
+        val MEAL_FILLER =
+            setOf(
+                "breakfast",
+                "lunch",
+                "dinner",
+                "snack",
+                "meal",
+                "eating",
+                "having",
+                "with",
+                "along",
+                "some",
+                "also",
+                "about",
+                "grams",
+                "gram",
+                "from",
+                "into",
+                "plus",
+                "fresh",
+                "cooked",
+                "boiled",
+                "slice",
+                "piece",
+                "bowl",
+                "glass",
+                "splash",
+                "scoop",
+                "portion",
+                "drizzle",
+                "included",
+                "additionally",
+                "there",
+                "were",
+                "that",
+                "this",
+                "morning",
+                "evening",
+                "pranzo",
+                "cena",
+                "colazione",
+                "spuntino",
+                "grammi",
+                "circa",
+                "anche",
+                "senza",
+            )
     }
 }

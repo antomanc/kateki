@@ -252,6 +252,64 @@ class AgentMealEstimationEngineTest {
         }
 
     @Test
+    fun `an unconvertible raw row with very different kcal is not applied to cooked grams`() =
+        runTest {
+            val dryRice =
+                pastaRaw.copy(
+                    id = "usda_dry_rice",
+                    nameEn = "Yellow rice dry mix",
+                    nameIt = null,
+                    weightState = WeightState.RAW,
+                    per100g = Nutrients(343.0, 7.0, 74.7, 1.8),
+                    yieldFactor = null,
+                )
+            val riceSearch =
+                object : FoodSearch {
+                    override suspend fun search(
+                        queries: List<String>,
+                        diet: DietaryProfile,
+                        weightStateHint: WeightState?,
+                        limit: Int,
+                    ) = queries.associateWith { listOf(dryRice) }
+
+                    override suspend fun find(id: String) = dryRice.takeIf { it.id == id }
+                }
+            val plan =
+                """{"meal_title":"Riso","items":[{"name":"Yellow rice","search":"rice yellow cooked","brand":"","ref":"",
+                "weight_state":"COOKED","portion_reasoning":"","grams":120,
+                "per_100g":{"kcal":140,"protein":3,"carbs":30,"fat":0.5},"is_added_fat":false}],
+                "clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(plan), matches(0))
+            val est =
+                AgentMealEstimationEngine(llm, riceSearch, personal, SequentialIds(1), Language.EN, photos = { null })
+                    .estimate(MealInput("120g cooked yellow rice"), vegan)
+
+            val item = est.items.single()
+            assertThat(item.source).isEqualTo(NutritionSource.AI_ESTIMATE)
+            assertThat(item.weightState).isEqualTo(WeightState.COOKED)
+            assertThat(item.per100g.kcal).isWithin(5.0).of(136.5)
+        }
+
+    @Test
+    fun `a text answer completely unrelated to a long input is retried once`() =
+        runTest {
+            val hallucinated =
+                """{"meal_title":"Salmon bowl","items":[{"name":"Salmon","search":"salmon","brand":"","ref":"",
+                "weight_state":"COOKED","portion_reasoning":"","grams":200,
+                "per_100g":{"kcal":200,"protein":20,"carbs":0,"fat":13},"is_added_fat":false}],
+                "clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(hallucinated), answer(pastaPlan), matches(0, 0))
+            val est =
+                engine(llm).estimate(
+                    MealInput("100g pasta di semola, 10g olio extravergine, basilico, pomodori"),
+                    vegan,
+                )
+
+            assertThat(llm.requests).hasSize(3)
+            assertThat(est.items.map { it.name }).containsExactly("Pasta di semola", "Olio EVO")
+        }
+
+    @Test
     fun `provider failures, refusals and non-meals end in an estimation error`() =
         runTest {
             val failing =

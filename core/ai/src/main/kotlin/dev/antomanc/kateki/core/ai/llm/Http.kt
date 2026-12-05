@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
+import kotlinx.coroutines.delay
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -61,7 +62,11 @@ internal suspend fun HttpClient.getJson(
 ): JsonObject = call { get(url) { headers.forEach { (name, value) -> header(name, value) } } }
 
 private suspend fun call(request: suspend () -> HttpResponse): JsonObject {
-    val response = send(request)
+    var response = send(request)
+    if (response.status.value in HttpTransient) {
+        delay(TRANSIENT_RETRY_MS)
+        response = send(request)
+    }
     val text = response.bodyAsText()
     val status = response.status.value
     if (status !in HttpOk) throw LlmException(kindOf(status), "HTTP $status: ${errorMessage(text)}")
@@ -110,7 +115,9 @@ private fun errorMessage(body: String): String {
 }
 
 private val HttpOk = 200..299
+private val HttpTransient = setOf(502, 503, 504)
 private val HttpServerError = 500..599
+private const val TRANSIENT_RETRY_MS = 1_500L
 private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_FORBIDDEN = 403
 private const val HTTP_TOO_MANY_REQUESTS = 429

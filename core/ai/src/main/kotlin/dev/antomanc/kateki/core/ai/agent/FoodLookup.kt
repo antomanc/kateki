@@ -106,6 +106,7 @@ internal class FoodLookup(
         val ref = registry.register(prefix + candidate.id, Refs.known(candidate))
         return food(ref, candidate.name(language == Language.IT), candidate.weightState, candidate.per100g) {
             if (language == Language.IT && candidate.nameIt != null) put("name_en", candidate.nameEn)
+            if (candidate.yieldFactor != null) put("convertible", true)
             if (candidate.dietConflict) put("diet_conflict", true)
         }
     }

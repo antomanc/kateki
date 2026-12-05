@@ -79,9 +79,13 @@ internal class Grounder(
                 isAddedFat = draft.isAddedFat,
             )
         if (known == null) return base
-        // Values come from the verified row, restated for the state the grams are in; when the
-        // states cannot be converted, the row's own state is kept.
+        // Values come from the verified row, restated for the state the grams are in. When a
+        // RAW↔COOKED pair has no yield factor and their energy density diverges sharply (e.g. dry
+        // grain matched to cooked grams), keep the model's estimate instead of applying raw kcal.
         val converted = WeightConversion.per100g(known.per100g, known.weightState, draft.weightState, known.yieldFactor)
+        if (converted == null && isIncompatibleState(known.weightState, draft.weightState, known.per100g.kcal, draft.per100g.kcal)) {
+            return base
+        }
         return base.copy(
             per100g = converted ?: known.per100g,
             weightState = if (converted != null) draft.weightState else known.weightState,
@@ -98,9 +102,24 @@ internal class Grounder(
         return foods.find(id)?.let { Refs.known(it) }?.also { registry.register(ref, it) }
     }
 
+    private fun isIncompatibleState(
+        knownState: WeightState,
+        draftState: WeightState,
+        knownKcal: Double,
+        draftKcal: Double,
+    ): Boolean {
+        val rawCookedSwap =
+            (knownState == WeightState.RAW && draftState == WeightState.COOKED) ||
+                (knownState == WeightState.COOKED && draftState == WeightState.RAW)
+        if (!rawCookedSwap || knownKcal <= 0.0 || draftKcal <= 0.0) return false
+        val ratio = maxOf(knownKcal, draftKcal) / minOf(knownKcal, draftKcal)
+        return ratio > MAX_UNCONVERTED_KCAL_RATIO
+    }
+
     private fun estimateKey(name: String): String = Refs.ESTIMATE + name.lowercase().replace(NON_WORD, "_").trim('_')
 
     private companion object {
         val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
+        const val MAX_UNCONVERTED_KCAL_RATIO = 1.5
     }
 }
