@@ -30,6 +30,10 @@ import dev.antomanc.kateki.core.model.WeightGoal
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -147,6 +151,63 @@ class BackupServiceTest {
             assertThat(now.copy(healthConnect = true)).isEqualTo(mine)
             assertThat(now.healthConnect).isFalse()
         }
+
+    @Test
+    fun `a version 1 backup, from before targets by day and the weight log, still restores`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta, oil), MealStatus.READY))
+            val out = ByteArrayOutputStream()
+            service(photos).export(out)
+            val v1 = ByteArrayOutputStream()
+            ZipOutputStream(v1).use { zip ->
+                ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { source ->
+                    generateSequence { source.nextEntry }.forEach { entry ->
+                        zip.putNextEntry(ZipEntry(entry.name))
+                        val bytes = source.readBytes()
+                        if (entry.name ==
+                            BackupService.ENTRY
+                        ) {
+                            zip.write(downgrade(bytes.decodeToString()).encodeToByteArray())
+                        } else {
+                            zip.write(bytes)
+                        }
+                    }
+                }
+            }
+            database.backup().clearMeals()
+            settings.update {
+                UserSettings(
+                    ThemePreference.WASHI,
+                    DietPreferences(DietaryProfile.OMNIVORE),
+                    Targets.DEFAULT,
+                    healthWeight = true,
+                )
+            }
+
+            service(photos).restore(ByteArrayInputStream(v1.toByteArray()))
+
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items,
+            ).containsExactly(pasta, oil)
+            val now = settings.settings.first()
+            assertThat(now.targets).isEqualTo(mine.targets)
+            assertThat(now.goal).isEqualTo(WeightGoal())
+            assertThat(now.trainingTargets).isEqualTo(TrainingTargets())
+            assertThat(now.healthWeight).isTrue()
+        }
+
+    /** The JSON as version 1 wrote it: no goal, no training targets, no daily targets, no weights. */
+    private fun downgrade(json: String): String {
+        val root = Json.parseToJsonElement(json).jsonObject
+        val settings = JsonObject(root.getValue("settings").jsonObject - setOf("goal", "trainingTargets"))
+        val v1 = root - setOf("dailyTargets", "weightLogs") + mapOf("version" to JsonPrimitive(1), "settings" to settings)
+        return JsonObject(v1).toString()
+    }
 
     @Test
     fun `entries that climb out of the photo folder are ignored, and a foreign zip is refused`() =
