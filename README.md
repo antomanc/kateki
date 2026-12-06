@@ -9,10 +9,15 @@
 </p>
 
 <p align="center">
+  <a href="https://antomanc.github.io/stats/"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https://antomanc.github.io/stats/badges/kateki.json&style=flat-square"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-1C1B18?style=flat-square"></a>
   <img alt="Android 14+" src="https://img.shields.io/badge/Android-14%2B-1C1B18?style=flat-square">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1C1B18?style=flat-square">
   <img alt="No account, no tracking" src="https://img.shields.io/badge/no%20account-no%20tracking-A4452C?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> · <a href="#features">Features</a> · <a href="#privacy">Privacy</a> · <a href="#faq">FAQ</a> · <a href="#contributing">Contributing</a>
 </p>
 
 ---
@@ -147,6 +152,24 @@ Kateki is a small, open-source alternative focused on logging quickly with numbe
 </details>
 
 <details>
+<summary><b>Which AI providers can I use?</b></summary>
+
+Claude (Anthropic), Gemini, OpenAI, OpenRouter, or any OpenAI-compatible server, self-hosted included. You paste your own key in Settings; it is encrypted with the Android Keystore and left out of logs and backups.
+</details>
+
+<details>
+<summary><b>Does it work without Google Play Services?</b></summary>
+
+Kateki does not call Google Play Services. Barcode scanning uses ML Kit's bundled model, which ships inside the app. Dictation uses whichever speech recognition service you chose in Android settings, so it needs one installed. It has not been tested on a de-Googled phone yet: reports are welcome in the [issues](https://github.com/antomanc/kateki/issues).
+</details>
+
+<details>
+<summary><b>Does it sync with Health Connect?</b></summary>
+
+Optionally. Kateki can write logged meals to Health Connect, and write and read weigh-ins, so a smart scale that syncs to Health Connect fills the weight log.
+</details>
+
+<details>
 <summary><b>Is there an iPhone or web version?</b></summary>
 
 No, Kateki is Android only.
@@ -174,6 +197,13 @@ Next, tracked in the [issues](https://github.com/antomanc/kateki/issues): a one-
 - [`eval/README.md`](eval/README.md): measuring and improving the estimator
 
 The pictures in this README are screenshot tests too (`ReadmeScreenshotTest`), so they always show the current UI; `uv run scripts/readme_images.py` rebuilds the banner.
+
+## Sibling apps
+
+Kateki has two sibling apps by the same author. They are also local-first, need no account and are licensed under GPL-3.0.
+
+- [Ameki](https://github.com/antomanc/ameki): weather on the home screen, with widgets, hourly charts and a ten-day forecast.
+- [Tameki](https://github.com/antomanc/tameki): expenses and subscriptions, with what is left to spend this month and the costs worth cutting.
 
 ## License
 

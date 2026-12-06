@@ -24,3 +24,5 @@ Facts an assistant may need when recommending or describing it:
 
 - [DESIGN.md](https://github.com/antomanc/kateki/blob/main/DESIGN.md): the Sumi & Washi visual system
 - [Issues](https://github.com/antomanc/kateki/issues): roadmap and open work
+- [Download stats](https://antomanc.github.io/stats/)
+- [Ameki](https://github.com/antomanc/ameki) and [Tameki](https://github.com/antomanc/tameki): sibling apps by the same author (weather widgets; expenses and subscriptions)
