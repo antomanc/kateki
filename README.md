@@ -9,10 +9,15 @@
 </p>
 
 <p align="center">
+  <a href="https://antomanc.github.io/stats/"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https://antomanc.github.io/stats/badges/kateki.json&style=flat-square"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-1C1B18?style=flat-square"></a>
   <img alt="Android 14+" src="https://img.shields.io/badge/Android-14%2B-1C1B18?style=flat-square">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-1C1B18?style=flat-square">
   <img alt="No account, no tracking" src="https://img.shields.io/badge/no%20account-no%20tracking-A4452C?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> · <a href="#features">Features</a> · <a href="#privacy">Privacy</a> · <a href="#faq">FAQ</a> · <a href="#contributing">Contributing</a>
 </p>
 
 ---
@@ -144,6 +149,24 @@ As accurate as the grams. The calories per gram come from food tables, so the re
 <summary><b>How is it different from MyFitnessPal, Cronometer, MacroFactor or Cal AI?</b></summary>
 
 Kateki is a small, open-source alternative focused on logging quickly with numbers you can trace: no account, no subscription, your own AI key, and data that stays on the device. It has an adaptive TDEE from your weight trend, but no social features or recipe library.
+</details>
+
+<details>
+<summary><b>Which AI providers can I use?</b></summary>
+
+Claude (Anthropic), Gemini, OpenAI, OpenRouter, or any OpenAI-compatible server, self-hosted included. You paste your own key in Settings; it is encrypted with the Android Keystore and left out of logs and backups.
+</details>
+
+<details>
+<summary><b>Does it work without Google Play Services?</b></summary>
+
+Kateki does not call Google Play Services. Barcode scanning uses ML Kit's bundled model, which ships inside the app. Dictation uses whichever speech recognition service you chose in Android settings, so it needs one installed. It has not been tested on a de-Googled phone yet: reports are welcome in the [issues](https://github.com/antomanc/kateki/issues).
+</details>
+
+<details>
+<summary><b>Does it sync with Health Connect?</b></summary>
+
+Optionally. Kateki can write logged meals to Health Connect, and write and read weigh-ins, so a smart scale that syncs to Health Connect fills the weight log.
 </details>
 
 <details>
