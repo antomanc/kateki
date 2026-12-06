@@ -1,0 +1,18 @@
+O Kateki é um caderno de nutrição tranquilo: registre uma refeição em cerca de três segundos escrevendo, falando, fotografando o prato ou escaneando um código de barras, e veja o que sobra do dia em calorias, proteínas, carboidratos e gorduras.
+
+Um modelo de IA com a sua própria chave de API (Anthropic, Gemini, OpenAI, OpenRouter ou qualquer servidor compatível com OpenAI) separa a refeição em alimentos e porções. Os valores vêm de tabelas de alimentos (USDA, básicos vegetais selecionados, Open Food Facts) e são calculados no celular, então a conta sempre fecha, e cada ingrediente pode ser editado até o grama.
+
+<b>Recursos</b>
+<ul>
+<li>Registro por texto, voz, foto e código de barras; suas refeições habituais a um toque</li>
+<li>Régua de gramas, estado cru ou cozido e fonte de cada ingrediente</li>
+<li>Perguntas de um toque quando um alimento é ambíguo, sem custo de IA</li>
+<li>Aprende suas porções; divide em porções o que você cozinha em quantidade</li>
+<li>Fila offline: refeições registradas sem rede são estimadas depois</li>
+<li>Widget para a tela inicial e atalhos no ícone</li>
+<li>Perfis de dieta: onívora, vegetariana, vegana, pescetariana</li>
+<li>Health Connect opcional (só gravação) e backup em um zip</li>
+<li>Temas claro e escuro, inglês, italiano, espanhol, francês, alemão e português do Brasil, layouts para dobráveis</li>
+</ul>
+
+Sem conta, sem assinatura, sem anúncios, sem análise de uso. Seu diário fica no aparelho; só a refeição que você registra vai para o provedor de IA que escolheu, e as buscas de código de barras para o Open Food Facts.

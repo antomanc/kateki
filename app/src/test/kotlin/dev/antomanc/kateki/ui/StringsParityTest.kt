@@ -1,13 +1,12 @@
 package dev.antomanc.kateki.ui
 
-import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Every translatable key exists in English and Italian, with the same format arguments. */
+/** Every translatable key exists in English and in every translation, with the same format arguments. */
 class StringsParityTest {
     private val res = File("src/main/res")
 
@@ -27,22 +26,28 @@ class StringsParityTest {
         Regex("%(\\d+\\$)?[sd]")
             .findAll(text)
             .map { it.value }
+            .distinct() // a language with more plural quantities (French adds `many`) repeats the arguments
             .sorted()
             .toList()
 
+    private val locales = listOf("values-it", "values-es", "values-fr", "values-de", "values-pt-rBR")
+
     @Test
-    fun `english and italian define the same keys`() {
+    fun `every language defines the same keys as english`() {
         val english = load("values")
-        val italian = load("values-it")
-        assertThat(italian.keys).containsExactlyElementsIn(english.keys)
+        locales.forEach { dir ->
+            assertWithMessage(dir).that(load(dir).keys).containsExactlyElementsIn(english.keys)
+        }
     }
 
     @Test
     fun `format arguments match across languages`() {
         val english = load("values")
-        val italian = load("values-it")
-        english.forEach { (key, text) ->
-            assertWithMessage(key).that(formatArgs(italian.getValue(key))).isEqualTo(formatArgs(text))
+        locales.forEach { dir ->
+            val translated = load(dir)
+            english.forEach { (key, text) ->
+                assertWithMessage("$dir $key").that(formatArgs(translated.getValue(key))).isEqualTo(formatArgs(text))
+            }
         }
     }
 }

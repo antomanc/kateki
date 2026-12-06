@@ -1,0 +1,18 @@
+Kateki ist ein ruhiges Ernährungstagebuch: Trage eine Mahlzeit in etwa drei Sekunden ein, indem du tippst, sprichst, den Teller fotografierst oder einen Barcode scannst, und sieh, was dir an Kalorien, Eiweiß, Kohlenhydraten und Fett für den Tag bleibt.
+
+Ein KI-Modell mit deinem eigenen API-Schlüssel (Anthropic, Gemini, OpenAI, OpenRouter oder jeder OpenAI-kompatible Server) zerlegt die Mahlzeit in Lebensmittel und Portionen. Die Werte stammen aus Nährwerttabellen (USDA, kuratierte pflanzliche Grundnahrungsmittel, Open Food Facts) und werden auf dem Handy berechnet, sodass die Zahlen immer aufgehen, und jede Zutat bleibt grammgenau bearbeitbar.
+
+<b>Funktionen</b>
+<ul>
+<li>Eintragen per Text, Sprache, Foto und Barcode; deine häufigen Mahlzeiten mit einem Tipp</li>
+<li>Gramm-Lineal, roher oder gekochter Zustand und Quelle für jede Zutat</li>
+<li>Fragen mit einem Tipp, wenn ein Lebensmittel unklar ist, ohne KI-Kosten</li>
+<li>Lernt deine Portionen; teilt Vorgekochtes in Portionen auf</li>
+<li>Offline-Warteschlange: Ohne Netz eingetragene Mahlzeiten werden später geschätzt</li>
+<li>Startbildschirm-Widget und Verknüpfungen am App-Symbol</li>
+<li>Ernährungsprofile: Allesesser, vegetarisch, vegan, pescetarisch</li>
+<li>Optionales Health Connect (nur Schreiben) und Zip-Backup</li>
+<li>Helles und dunkles Design, Englisch, Italienisch, Spanisch, Französisch, Deutsch und brasilianisches Portugiesisch, Layouts für Foldables</li>
+</ul>
+
+Kein Konto, kein Abo, keine Werbung, keine Analyse. Dein Tagebuch bleibt auf dem Gerät; nur die Mahlzeit, die du einträgst, geht an den gewählten KI-Anbieter, und Barcode-Suchen gehen an Open Food Facts.

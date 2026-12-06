@@ -12,7 +12,7 @@ Un modello di intelligenza artificiale con la tua chiave API (Anthropic, Gemini,
 <li>Widget per la schermata Home e scorciatoie dall'icona</li>
 <li>Profili alimentari: onnivoro, vegetariano, vegano, pescetariano</li>
 <li>Health Connect opzionale (solo scrittura) e backup in un file zip</li>
-<li>Tema chiaro e scuro, italiano e inglese, layout per pieghevoli</li>
+<li>Tema chiaro e scuro, italiano, inglese, spagnolo, francese, tedesco e portoghese brasiliano, layout per pieghevoli</li>
 </ul>
 
 Nessun account, abbonamento, pubblicità o analytics. Il diario resta sul dispositivo; solo il pasto che registri va al provider di AI che hai scelto, e le ricerche dei codici a barre a Open Food Facts.
