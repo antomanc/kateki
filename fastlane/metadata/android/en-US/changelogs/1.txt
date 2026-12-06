@@ -1,0 +1,7 @@
+First public preview.
+
+- Log meals by text, voice, photo or barcode; calories and macros come from USDA, curated tables and Open Food Facts, computed on the phone
+- Edit any ingredient to the gram, split batch cooking into portions, repeat usual meals
+- One calorie plan with a weekly check-in, weight trend and adaptive TDEE
+- Optional Health Connect sync, backup and restore, home screen widget
+- Bring your own AI key: Claude, Gemini, OpenAI, OpenRouter or any OpenAI-compatible server
