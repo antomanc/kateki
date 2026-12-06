@@ -175,6 +175,13 @@ Next, tracked in the [issues](https://github.com/antomanc/kateki/issues): a one-
 
 The pictures in this README are screenshot tests too (`ReadmeScreenshotTest`), so they always show the current UI; `uv run scripts/readme_images.py` rebuilds the banner.
 
+## Sibling apps
+
+Kateki has two sibling apps by the same author. They are also local-first, need no account and are licensed under GPL-3.0.
+
+- [Ameki](https://github.com/antomanc/ameki): weather on the home screen, with widgets, hourly charts and a ten-day forecast.
+- [Tameki](https://github.com/antomanc/tameki): expenses and subscriptions, with what is left to spend this month and the costs worth cutting.
+
 ## License
 
 GNU General Public License, version 3: see [LICENSE](LICENSE). [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) adds the permission needed to link Kateki with Google Play services, ML Kit and AndroidX.
