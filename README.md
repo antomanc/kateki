@@ -113,17 +113,32 @@ Barcodes skip the model entirely and go straight to Open Food Facts. For the ful
 
 There is no Kateki server, account or telemetry.
 
+## Install
+
+Kateki needs Android 14 or newer.
+
+<p>
+  <a href="https://github.com/antomanc/kateki/releases/latest"><img alt="Get it on GitHub" src="https://img.shields.io/github/v/release/antomanc/kateki?include_prereleases&label=GitHub%20release&style=flat-square&color=1C1B18"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki"><img alt="Get it on Obtainium" src="https://img.shields.io/badge/Obtainium-add%20Kateki-A4452C?style=flat-square"></a>
+</p>
+
+**From GitHub:** download `kateki-<version>.apk` from the [latest release](https://github.com/antomanc/kateki/releases/latest) and open it. This is a preview build, so releases are marked as pre-releases. Each release has a `SHA256SUMS` file for checking the download.
+
+**With automatic updates:** [add Kateki to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki), or add `https://github.com/antomanc/kateki` in [Obtainium](https://github.com/ImranR98/Obtainium) yourself. Turn on pre-releases while Kateki is in preview.
+
+There is no Play Store or F-Droid release yet.
+
 ## Get started
 
-Kateki is pre-alpha and has no store release yet, so you build it from source. You need Android 14 or newer, a JDK 17+ and the Android SDK.
+Open Settings, choose a provider, paste your API key and log your first meal. What a meal costs depends on the model you pick (the eval reports it per meal). Barcodes, usual meals and edits cost nothing.
+
+To build from source instead, you need a JDK 17+ and the Android SDK:
 
 ```sh
 git clone https://github.com/antomanc/kateki.git
 cd kateki
 ./gradlew installDebug        # with a phone or emulator connected
 ```
-
-Then open Settings, choose a provider, paste your API key and log your first meal. What a meal costs depends on the model you pick (the eval reports it per meal); barcodes, usual meals and edits cost nothing.
 
 ## FAQ
 
