@@ -365,4 +365,7 @@
         <item quantity="one">%d logged day</item>
         <item quantity="other">%d logged days</item>
     </plurals>
+    <string name="settings_other_apps">Other apps by the author</string>
+    <string name="other_app_ameki">Weather widgets for your home screen</string>
+    <string name="other_app_tameki">Expenses and subscriptions, all on your phone</string>
 </resources>

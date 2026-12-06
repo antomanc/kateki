@@ -172,6 +172,8 @@ private fun SettingsSections(
         }
 
         slots.backup()
+
+        OtherAppsSection()
     }
 }
 

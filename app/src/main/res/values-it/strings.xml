@@ -364,4 +364,7 @@
         <item quantity="one">%d giorno registrato</item>
         <item quantity="other">%d giorni registrati</item>
     </plurals>
+    <string name="settings_other_apps">Altre app dello stesso autore</string>
+    <string name="other_app_ameki">Widget meteo per la schermata Home</string>
+    <string name="other_app_tameki">Spese e abbonamenti, tutto sul telefono</string>
 </resources>

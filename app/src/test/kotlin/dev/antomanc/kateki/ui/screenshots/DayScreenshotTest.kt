@@ -354,6 +354,14 @@ class DayScreenshotTest {
             backup = BackupState.Failed(restoring = true, notABackup = true),
         )
 
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsOtherAppsWashi() = capture("settings_other_apps_360", dark = false, state(), tab = KatekiTab.SETTINGS, scrollTo = "Tameki")
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsOtherAppsSumi() = capture("settings_other_apps_360", dark = true, state(), tab = KatekiTab.SETTINGS, scrollTo = "Tameki")
+
     /** Claude with a saved key that checked out; the half-typed model is completed from the list. */
     private val claudeReady =
         AiSettingsState(
