@@ -1,0 +1,82 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the signed release APK and publishes it as a GitHub release.
+# Setup and the secrets it reads: docs/releasing.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Check the tag against versionName
+        id: version
+        run: |
+          name=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' app/build.gradle.kts)
+          if [ "v$name" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $name"
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Decode the signing key
+        env:
+          KATEKI_KEYSTORE_BASE64: ${{ secrets.KATEKI_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KATEKI_KEYSTORE_BASE64" ]; then
+            echo "::error::Secret KATEKI_KEYSTORE_BASE64 is not set (see docs/releasing.md)"
+            exit 1
+          fi
+          printf '%s' "$KATEKI_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kateki-release.jks"
+          echo "KATEKI_KEYSTORE_PATH=$RUNNER_TEMP/kateki-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build the signed APK
+        env:
+          KATEKI_KEYSTORE_PASSWORD: ${{ secrets.KATEKI_KEYSTORE_PASSWORD }}
+          KATEKI_KEY_ALIAS: ${{ secrets.KATEKI_KEY_ALIAS }}
+          KATEKI_KEY_PASSWORD: ${{ secrets.KATEKI_KEY_PASSWORD }}
+        run: ./gradlew --no-configuration-cache :app:assembleRelease
+
+      - name: Verify the signature and name the APK
+        run: |
+          apk="kateki-${{ steps.version.outputs.name }}.apk"
+          mv app/build/outputs/apk/release/app-release.apk "$apk"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          "$apksigner" verify --verbose --print-certs "$apk"
+          sha256sum "$apk" > SHA256SUMS
+          cat SHA256SUMS
+          rm -f "$RUNNER_TEMP/kateki-release.jks"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          notes="fastlane/metadata/android/en-US/changelogs/$CODE.txt"
+          args=(--title "Kateki $VERSION" --verify-tag)
+          if [ -f "$notes" ]; then args+=(--notes-file "$notes"); else args+=(--generate-notes); fi
+          # 0.x versions and -suffixed ones are pre-releases.
+          case "$VERSION" in 0.*|*-*) args+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" "kateki-$VERSION.apk" SHA256SUMS "${args[@]}"

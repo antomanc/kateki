@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "dev.antomanc.kateki"
         versionCode = 1
-        versionName = "0.1.0-m0"
+        versionName = "0.1.0"
         // Open Food Facts asks apps for a contact in the User-Agent. It comes from the builder's
         // ~/.gradle/gradle.properties (kateki.offContact=...), never from the repository.
         val offContact = providers.gradleProperty("kateki.offContact").orElse("").get()
@@ -25,6 +25,21 @@ android {
         localeFilters += listOf("en", "it")
     }
 
+    // Release signing comes from the environment: the release workflow decodes the keystore from the
+    // repository secrets (docs/releasing.md). Without KATEKI_KEYSTORE_PATH the release APK stays
+    // unsigned, as F-Droid style rebuilds expect; it is never signed with the debug key.
+    val keystorePath = providers.environmentVariable("KATEKI_KEYSTORE_PATH").orNull
+    if (keystorePath != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = providers.environmentVariable("KATEKI_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("KATEKI_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("KATEKI_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -33,6 +48,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
