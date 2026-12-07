@@ -117,6 +117,31 @@ class RoomRepositoriesTest {
         }
 
     @Test
+    fun `updating a meal with a stale day keeps it on its own day`() =
+        runTest {
+            val yesterday = today.minusDays(1)
+            diary.upsert(yesterday, meal(1, 13))
+
+            diary.updateMeal(today, 1) { it.copy(title = "edited") }
+
+            assertThat(diary.meals(today).first()).isEmpty()
+            assertThat(
+                diary
+                    .meals(yesterday)
+                    .first()
+                    .single()
+                    .title,
+            ).isEqualTo("edited")
+            assertThat(
+                diary
+                    .meals(yesterday)
+                    .first()
+                    .single()
+                    .time,
+            ).isEqualTo(LocalTime.of(13, 30))
+        }
+
+    @Test
     fun `updating a meal that is gone does nothing`() =
         runTest {
             diary.updateMeal(today, 42) { it.copy(title = "ghost") }

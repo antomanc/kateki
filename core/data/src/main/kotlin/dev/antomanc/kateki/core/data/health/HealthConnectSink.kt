@@ -24,6 +24,8 @@ class HealthConnectSink(
     private val client: () -> HealthConnectClient,
     private val clock: Clock,
 ) : NutritionSink {
+    private val guard = HealthConnectGuard(PERMISSIONS) { client().permissionController.getGrantedPermissions() }
+
     override suspend fun write(
         date: LocalDate,
         meal: Meal,
@@ -87,19 +89,11 @@ class HealthConnectSink(
                 caffeine = mass(Nutrient.CAFFEINE),
                 metadata = Metadata.manualEntry(clientRecordId = recordId(meal.id), clientRecordVersion = clock.millis()),
             )
-        guarded { client().insertRecords(listOf(record)) }
+        guard.call { client().insertRecords(listOf(record)) }
     }
 
     override suspend fun delete(mealId: Long) {
-        guarded { client().deleteRecords(NutritionRecord::class, emptyList(), listOf(recordId(mealId))) }
-    }
-
-    private suspend fun guarded(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: SecurityException) {
-            throw SinkRevokedException(e)
-        }
+        guard.call { client().deleteRecords(NutritionRecord::class, emptyList(), listOf(recordId(mealId))) }
     }
 
     private fun recordId(mealId: Long) = "meal-$mealId"

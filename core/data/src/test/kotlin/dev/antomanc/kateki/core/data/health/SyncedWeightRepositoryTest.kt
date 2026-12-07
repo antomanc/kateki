@@ -38,6 +38,7 @@ class SyncedWeightRepositoryTest {
 
             override suspend fun write(entry: WeightEntry) {
                 if (revoked) throw SinkRevokedException(SecurityException("revoked"))
+                if (unavailable) throw HealthUnavailableException(IllegalStateException("service gone"))
                 calls += "write ${entry.date} ${entry.weightKg}"
             }
 
@@ -116,6 +117,24 @@ class SyncedWeightRepositoryTest {
             unavailable = true
             repo().sync()
 
+            assertThat(settings.settings.first().healthWeight).isTrue()
+        }
+
+    @Test
+    fun `a weigh-in Health Connect cannot take stays local and the switch stays on`() =
+        runTest {
+            unavailable = true
+            val repo = repo()
+            repo.log(today, 74.6)
+            runCurrent()
+
+            assertThat(calls).isEmpty()
+            assertThat(
+                local.weights
+                    .first()
+                    .single()
+                    .weightKg,
+            ).isEqualTo(74.6)
             assertThat(settings.settings.first().healthWeight).isTrue()
         }
 }

@@ -38,7 +38,6 @@ class NutrientBackfill(
 ) {
     private val dao = database.nutrientBackfill()
     private val offCache = database.offCache()
-    private val known = mutableMapOf<String, Food?>()
 
     private data class Food(
         val micros: Micronutrients,
@@ -58,7 +57,8 @@ class NutrientBackfill(
 
     /** Fills every null row; returns the ready meals whose items gained nutrients. */
     suspend fun run(): List<MealRef> {
-        val updates = Updates(items(), presets(), memories(), clarifications())
+        val lookup = Lookup()
+        val updates = Updates(lookup.items(), lookup.presets(), lookup.memories(), lookup.clarifications())
         if (updates.isEmpty()) return emptyList()
         database.useWriterConnection { connection ->
             connection.immediateTransaction {
@@ -83,67 +83,72 @@ class NutrientBackfill(
             .map { MealRef(LocalDate.parse(it.dateKey), it.id) }
     }
 
-    private suspend fun items() = dao.itemsWithoutNutrients().map { it to micros(it.foodDbId, it.weightState) }
+    /** One run's reads, with its own cache of the foods it looked up: no state outlives a run. */
+    private inner class Lookup {
+        private val known = mutableMapOf<String, Food?>()
 
-    private suspend fun presets() =
-        dao.presets().mapNotNull { preset ->
-            fill(StorageJson.decodeFromString(ItemList, preset.itemsJson))?.let { preset.id to it }
+        suspend fun items() = dao.itemsWithoutNutrients().map { it to micros(it.foodDbId, it.weightState) }
+
+        suspend fun presets() =
+            dao.presets().mapNotNull { preset ->
+                fill(StorageJson.decodeFromString(ItemList, preset.itemsJson))?.let { preset.id to it }
+            }
+
+        suspend fun memories() =
+            dao.memories().mapNotNull { memory ->
+                val values = StorageJson.decodeFromString(MemoryValuesJson.serializer(), memory.macrosPer100gJson)
+                if (values.nutrients != null) return@mapNotNull null
+                val micros = micros(memory.foodDbId ?: memory.canonicalKey, memory.weightState)
+                memory.id to values.copy(nutrients = micros.toKeyed())
+            }
+
+        suspend fun clarifications() =
+            dao.mealsWithClarification().mapNotNull { meal ->
+                val json = meal.clarificationJson ?: return@mapNotNull null
+                val question = StorageJson.decodeFromString(ClarificationJson.serializer(), json)
+                val options = question.options.map { option -> fill(option.items)?.let { option.copy(items = it) } ?: option }
+                if (options == question.options) null else meal.id to question.copy(options = options)
+            }
+
+        /** The items with their nutrients filled, or null when none needed it. */
+        private suspend fun fill(items: List<ItemJson>): List<ItemJson>? {
+            if (items.none { it.nutrients == null }) return null
+            return items.map { item ->
+                if (item.nutrients != null) item else item.copy(nutrients = micros(item.key, item.state).toKeyed())
+            }
         }
 
-    private suspend fun memories() =
-        dao.memories().mapNotNull { memory ->
-            val values = StorageJson.decodeFromString(MemoryValuesJson.serializer(), memory.macrosPer100gJson)
-            if (values.nutrients != null) return@mapNotNull null
-            val micros = micros(memory.foodDbId ?: memory.canonicalKey, memory.weightState)
-            memory.id to values.copy(nutrients = micros.toKeyed())
+        /** The per-100 g nutrients of the food behind [key], restated for [state]; none when unknown. */
+        private suspend fun micros(
+            key: String?,
+            state: WeightState,
+        ): Micronutrients {
+            val food = key?.let { food(it) } ?: return Micronutrients.UNKNOWN
+            val factor = WeightConversion.densityFactor(food.weightState, state, food.yieldFactor) ?: 1.0
+            return food.micros * factor
         }
 
-    private suspend fun clarifications() =
-        dao.mealsWithClarification().mapNotNull { meal ->
-            val json = meal.clarificationJson ?: return@mapNotNull null
-            val question = StorageJson.decodeFromString(ClarificationJson.serializer(), json)
-            val options = question.options.map { option -> fill(option.items)?.let { option.copy(items = it) } ?: option }
-            if (options == question.options) null else meal.id to question.copy(options = options)
-        }
+        private suspend fun food(key: String): Food? {
+            if (key in known) return known[key]
+            val found =
+                when {
+                    key.startsWith(OFF_PREFIX) -> {
+                        offCache.find(key.removePrefix(OFF_PREFIX))?.let {
+                            Food(decodeNutrients(it.nutrientsPer100gJson), WeightState.AS_SERVED, null)
+                        }
+                    }
 
-    /** The items with their nutrients filled, or null when none needed it. */
-    private suspend fun fill(items: List<ItemJson>): List<ItemJson>? {
-        if (items.none { it.nutrients == null }) return null
-        return items.map { item ->
-            if (item.nutrients != null) item else item.copy(nutrients = micros(item.key, item.state).toKeyed())
-        }
-    }
+                    CORE_PREFIXES.any { key.startsWith(it) } -> {
+                        foods.find(key)?.let { Food(it.micronutrientsPer100g, it.weightState, it.yieldFactor) }
+                    }
 
-    /** The per-100 g nutrients of the food behind [key], restated for [state]; none when unknown. */
-    private suspend fun micros(
-        key: String?,
-        state: WeightState,
-    ): Micronutrients {
-        val food = key?.let { food(it) } ?: return Micronutrients.UNKNOWN
-        val factor = WeightConversion.densityFactor(food.weightState, state, food.yieldFactor) ?: 1.0
-        return food.micros * factor
-    }
-
-    private suspend fun food(key: String): Food? {
-        if (key in known) return known[key]
-        val found =
-            when {
-                key.startsWith(OFF_PREFIX) -> {
-                    offCache.find(key.removePrefix(OFF_PREFIX))?.let {
-                        Food(decodeNutrients(it.nutrientsPer100gJson), WeightState.AS_SERVED, null)
+                    else -> {
+                        null
                     }
                 }
-
-                CORE_PREFIXES.any { key.startsWith(it) } -> {
-                    foods.find(key)?.let { Food(it.micronutrientsPer100g, it.weightState, it.yieldFactor) }
-                }
-
-                else -> {
-                    null
-                }
-            }
-        known[key] = found
-        return found
+            known[key] = found
+            return found
+        }
     }
 
     private companion object {

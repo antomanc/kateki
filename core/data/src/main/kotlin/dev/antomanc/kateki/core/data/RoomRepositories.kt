@@ -55,8 +55,9 @@ class RoomDiaryRepository(
         mealId: Long,
         transform: (Meal) -> Meal,
     ) = write {
-        val current = dao.find(mealId)?.toModel(clock.zone) ?: return@write
-        save(date, transform(current))
+        val current = dao.find(mealId) ?: return@write
+        // The meal stays on the day it is saved on, whatever day the caller had in view.
+        save(LocalDate.parse(current.meal.dateKey), transform(current.toModel(clock.zone)))
     }
 
     override suspend fun delete(

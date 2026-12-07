@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.security.GeneralSecurityException
 
 /** API keys, one per provider (SPEC §3.4). Keys never leave this store except to be sent to their provider. */
 interface ApiKeyStore {
@@ -34,7 +35,7 @@ interface SecretCipher {
 /**
  * One encrypted file per provider in [directory] (on Android, under `noBackupFilesDir`, so keys
  * are not copied into backups). A file that no longer decrypts, e.g. after the Keystore key was
- * wiped, is treated as no key.
+ * wiped, is deleted and reads as no key, so settings ask for the key again.
  */
 class EncryptedFileKeyStore(
     private val directory: File,
@@ -50,7 +51,10 @@ class EncryptedFileKeyStore(
             if (!file.exists()) return@withContext null
             try {
                 cipher.decrypt(file.readBytes()).decodeToString()
-            } catch (_: java.security.GeneralSecurityException) {
+            } catch (_: GeneralSecurityException) {
+                // The Keystore key is gone, so this file never decrypts again: the key must be entered anew.
+                file.delete()
+                present.update { it - provider }
                 null
             }
         }

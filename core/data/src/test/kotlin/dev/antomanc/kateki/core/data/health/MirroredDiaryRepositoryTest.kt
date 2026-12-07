@@ -22,6 +22,7 @@ class MirroredDiaryRepositoryTest {
     private val settings = InMemorySettingsRepository(DataStoreSettingsRepository.DEFAULTS.copy(healthConnect = true))
     private val written = mutableListOf<String>()
     private var revoked = false
+    private var unavailable = false
     private val sink =
         object : NutritionSink {
             override suspend fun write(
@@ -29,6 +30,7 @@ class MirroredDiaryRepositoryTest {
                 meal: Meal,
             ) {
                 if (revoked) throw SinkRevokedException(SecurityException("revoked"))
+                if (unavailable) throw HealthUnavailableException(IllegalStateException("service gone"))
                 written += "write ${meal.id} ${meal.title}"
             }
 
@@ -91,5 +93,20 @@ class MirroredDiaryRepositoryTest {
             runCurrent()
 
             assertThat(settings.settings.first().healthConnect).isFalse()
+        }
+
+    @Test
+    fun `an unavailable Health Connect skips the change and leaves the toggle on`() =
+        runTest {
+            unavailable = true
+            val diary = diary()
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
+            runCurrent()
+            unavailable = false
+            diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
+            runCurrent()
+
+            assertThat(settings.settings.first().healthConnect).isTrue()
+            assertThat(written).containsExactly("write 1 Pasta al pesto")
         }
 }

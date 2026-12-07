@@ -32,7 +32,8 @@ class SinkRevokedException(
 
 /**
  * Health Connect refused a call although the permissions are still granted, as it does for a
- * read while the app is in the background: skip this time, and leave the switch on.
+ * read while the app is in the background, or its service failed: skip this time, and leave
+ * the switch on.
  */
 class HealthUnavailableException(
     cause: Throwable,
@@ -103,6 +104,8 @@ class MirroredDiaryRepository(
                     if (meal != null && meal.status == MealStatus.READY) sink.write(date, meal) else sink.delete(mealId)
                 } catch (_: SinkRevokedException) {
                     settings.update { it.copy(healthConnect = false) }
+                } catch (_: HealthUnavailableException) {
+                    // Refused although granted, or the service failed: this change is not mirrored, the switch stays on.
                 }
             }
         }
