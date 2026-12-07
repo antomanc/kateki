@@ -33,6 +33,7 @@ fun reasonFor(kind: LlmException.Kind): EstimationException.Reason =
         LlmException.Kind.AUTH -> EstimationException.Reason.AUTH
         LlmException.Kind.RATE_LIMIT -> EstimationException.Reason.RATE_LIMIT
         LlmException.Kind.NETWORK -> EstimationException.Reason.OFFLINE
+        LlmException.Kind.TIMEOUT -> EstimationException.Reason.TIMEOUT
         LlmException.Kind.BAD_REQUEST, LlmException.Kind.SERVER, LlmException.Kind.MALFORMED -> EstimationException.Reason.PROVIDER
     }
 
@@ -50,6 +51,9 @@ class EstimationException(
         AUTH,
         RATE_LIMIT,
         OFFLINE,
+
+        /** The provider was reached but took too long: retrying from the offline queue would not help. */
+        TIMEOUT,
 
         /** The provider failed, declined, or cut the answer short. */
         PROVIDER,

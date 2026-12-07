@@ -126,6 +126,18 @@ class MealEstimatorTest {
         }
 
     @Test
+    fun `a provider that took too long is an error, not queued for the network`() =
+        runTest {
+            val outcome =
+                MealEstimator(diary, settings, FailingEngine(EstimationException.Reason.TIMEOUT)) { schedules++ }
+                    .submit(monday, meal(1, "riso"))
+
+            assertThat(outcome).isInstanceOf(EstimateOutcome.Failed::class.java)
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.ERROR)
+            assertThat(schedules).isEqualTo(0)
+        }
+
+    @Test
     fun `nothing to recover asks for no run`() =
         runTest {
             estimator.recoverInterrupted()

@@ -87,6 +87,7 @@
     <string name="error_rate_limit">Muitas solicitações: tente de novo em instantes</string>
     <string name="error_offline">Sem conexão: toque na refeição para tentar de novo</string>
     <string name="error_provider">O provedor falhou: toque na refeição para tentar de novo</string>
+    <string name="error_timeout">A IA demorou demais: toque na refeição para tentar de novo</string>
     <string name="error_unreadable">Nenhuma refeição encontrada: tente com outras palavras</string>
     <string name="ai_title">Modelo de IA</string>
     <string name="ai_change">Alterar</string>
@@ -208,6 +209,7 @@
     <string name="error_short_auth">chave recusada · toque para tentar de novo</string>
     <string name="error_short_rate_limit">limite atingido · toque para tentar de novo</string>
     <string name="error_short_provider">erro do provedor · toque para tentar de novo</string>
+    <string name="error_short_timeout">lenta demais · toque para tentar de novo</string>
     <string name="error_short_unreadable">ilegível · toque para tentar de novo</string>
     <string name="onboarding_title">Seu caderno de nutrição</string>
     <string name="onboarding_body">As estimativas resolvem alimentos ambíguos como a sua dieta faria. Você pode mudar tudo depois.</string>

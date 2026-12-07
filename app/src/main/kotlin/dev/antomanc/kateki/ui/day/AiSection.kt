@@ -328,6 +328,7 @@ private fun checkProblem(reason: EstimationException.Reason): Int =
         EstimationException.Reason.OFFLINE -> R.string.ai_check_offline
 
         EstimationException.Reason.NOT_CONFIGURED,
+        EstimationException.Reason.TIMEOUT,
         EstimationException.Reason.PROVIDER,
         EstimationException.Reason.UNREADABLE,
         -> R.string.ai_check_provider

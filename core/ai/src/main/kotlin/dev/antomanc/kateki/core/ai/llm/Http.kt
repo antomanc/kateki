@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.ai.llm
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
@@ -24,7 +25,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Every provider call ends within these bounds; a timeout becomes the meal's ERROR state. */
 object LlmTimeouts {
     const val CONNECT_MS = 10_000L
-    const val REQUEST_MS = 120_000L
+    const val REQUEST_MS = 240_000L
 }
 
 /**
@@ -77,7 +78,9 @@ private suspend fun send(request: suspend () -> HttpResponse): HttpResponse =
     try {
         request()
     } catch (e: HttpRequestTimeoutException) {
-        throw LlmException(LlmException.Kind.NETWORK, "The provider did not answer in time", e)
+        throw LlmException(LlmException.Kind.TIMEOUT, "The provider did not answer in time", e)
+    } catch (e: SocketTimeoutException) {
+        throw LlmException(LlmException.Kind.TIMEOUT, "The provider did not answer in time", e)
     } catch (e: IOException) {
         throw LlmException(LlmException.Kind.NETWORK, "Network error", e)
     }

@@ -111,5 +111,5 @@ class LlmException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause) {
-    enum class Kind { AUTH, RATE_LIMIT, BAD_REQUEST, SERVER, NETWORK, MALFORMED }
+    enum class Kind { AUTH, RATE_LIMIT, BAD_REQUEST, SERVER, NETWORK, TIMEOUT, MALFORMED }
 }

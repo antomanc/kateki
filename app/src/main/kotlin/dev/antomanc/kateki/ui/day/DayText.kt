@@ -129,6 +129,7 @@ private fun estimationErrorText(reason: EstimationException.Reason): String =
             EstimationException.Reason.AUTH -> R.string.error_auth
             EstimationException.Reason.RATE_LIMIT -> R.string.error_rate_limit
             EstimationException.Reason.OFFLINE -> R.string.error_offline
+            EstimationException.Reason.TIMEOUT -> R.string.error_timeout
             EstimationException.Reason.PROVIDER -> R.string.error_provider
             EstimationException.Reason.UNREADABLE -> R.string.error_unreadable
         },
@@ -143,6 +144,7 @@ fun shortErrorLabel(errorMessage: String?): String {
             EstimationException.Reason.NOT_CONFIGURED -> R.string.error_short_not_configured
             EstimationException.Reason.AUTH -> R.string.error_short_auth
             EstimationException.Reason.RATE_LIMIT -> R.string.error_short_rate_limit
+            EstimationException.Reason.TIMEOUT -> R.string.error_short_timeout
             EstimationException.Reason.PROVIDER -> R.string.error_short_provider
             EstimationException.Reason.UNREADABLE -> R.string.error_short_unreadable
             EstimationException.Reason.OFFLINE, null -> R.string.meal_failed
