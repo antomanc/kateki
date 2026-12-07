@@ -131,7 +131,7 @@ internal object MatchParser {
 }
 
 /** The outermost JSON object in [text], which may come wrapped in prose or a code fence. */
-private fun outermostObject(text: String): JsonObject? {
+internal fun outermostObject(text: String): JsonObject? {
     val start = text.indexOf('{')
     val end = text.lastIndexOf('}')
     if (start < 0 || end <= start) return null
@@ -144,8 +144,8 @@ private fun outermostObject(text: String): JsonObject? {
     }
 }
 
-private fun JsonObject.text(key: String): String = ((this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content).orEmpty().trim()
+internal fun JsonObject.text(key: String): String = ((this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content).orEmpty().trim()
 
-private fun JsonObject.number(key: String): Double = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() } ?: 0.0
+internal fun JsonObject.number(key: String): Double = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() } ?: 0.0
 
-private fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()
+internal fun JsonArray?.orEmpty(): List<JsonElement> = this ?: emptyList()

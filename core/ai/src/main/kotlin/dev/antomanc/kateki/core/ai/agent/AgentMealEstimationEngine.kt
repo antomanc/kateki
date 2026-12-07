@@ -9,12 +9,8 @@ import dev.antomanc.kateki.core.ai.PresetShortcut
 import dev.antomanc.kateki.core.ai.llm.Effort
 import dev.antomanc.kateki.core.ai.llm.ImageInput
 import dev.antomanc.kateki.core.ai.llm.LlmClient
-import dev.antomanc.kateki.core.ai.llm.LlmException
 import dev.antomanc.kateki.core.ai.llm.LlmMessage
 import dev.antomanc.kateki.core.ai.llm.LlmRequest
-import dev.antomanc.kateki.core.ai.llm.LlmTurn
-import dev.antomanc.kateki.core.ai.llm.StopReason
-import dev.antomanc.kateki.core.ai.reasonFor
 import dev.antomanc.kateki.core.model.BrandedFoodSearch
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.EstimationErrorReason
@@ -195,26 +191,6 @@ class AgentMealEstimationEngine(
 
     /** Items asking for the same food in the same state share one match. */
     private fun matchKey(item: DraftItem): String = "${item.search.lowercase()}|${item.name.lowercase()}|${item.weightState}"
-
-    private suspend fun complete(
-        client: LlmClient,
-        request: LlmRequest,
-    ): LlmTurn {
-        val turn =
-            try {
-                client.complete(request)
-            } catch (e: LlmException) {
-                throw EstimationException(e.message ?: "Provider error", reasonFor(e.kind), e)
-            }
-        val problem =
-            when (turn.stop) {
-                StopReason.REFUSED -> "The provider declined the request"
-                StopReason.TRUNCATED -> "The answer was cut short"
-                StopReason.DONE, StopReason.TOOL_CALLS -> null
-            }
-        if (problem != null) throw EstimationException(problem, EstimationErrorReason.PROVIDER)
-        return turn
-    }
 
     /**
      * Call 1. A fresh text read ([recheck] holds its text) that looks wrong is read once more; the second answer replaces

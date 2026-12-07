@@ -34,6 +34,12 @@ internal object Prompts {
     /** The second call: choosing each item's database row. */
     fun match(): String = load("match").trimEnd()
 
+    /** The one call of a label scan; [nutrients] lists the keys and units it may report. */
+    fun label(
+        language: Language,
+        nutrients: String,
+    ): String = fill(load("label"), "language" to language.promptName, "nutrients" to nutrients)
+
     fun refine(
         itemsJson: String,
         instruction: String,

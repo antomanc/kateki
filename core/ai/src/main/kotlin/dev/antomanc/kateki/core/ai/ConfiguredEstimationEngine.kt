@@ -26,16 +26,15 @@ data class AiSetup(
 class ConfiguredEstimationEngine(
     private val setup: suspend () -> AiSetup?,
     private val presets: PresetShortcut? = null,
-    private val build: (AiSetup) -> MealEstimationEngine,
+    build: (AiSetup) -> MealEstimationEngine,
 ) : MealEstimationEngine {
-    private val mutex = Mutex()
-    private var current: Pair<AiSetup, MealEstimationEngine>? = null
+    private val engines = PerSetup(setup, build)
 
     override suspend fun estimate(
         input: MealInput,
         diet: DietPreferences,
     ): MealEstimate {
-        val engine = engineOrNull() ?: return presets?.match(input) ?: throw notConfigured()
+        val engine = engines.current() ?: return presets?.match(input) ?: throw notConfigured()
         return engine.estimate(input, diet)
     }
 
@@ -43,9 +42,18 @@ class ConfiguredEstimationEngine(
         meal: Meal,
         instruction: String,
         diet: DietPreferences,
-    ): MealEstimate = (engineOrNull() ?: throw notConfigured()).refine(meal, instruction, diet)
+    ): MealEstimate = (engines.current() ?: throw notConfigured()).refine(meal, instruction, diet)
+}
 
-    private suspend fun engineOrNull(): MealEstimationEngine? {
+/** What [setup] currently asks for, built once per setup; null without a usable provider and key. */
+internal class PerSetup<T : Any>(
+    private val setup: suspend () -> AiSetup?,
+    private val build: (AiSetup) -> T,
+) {
+    private val mutex = Mutex()
+    private var current: Pair<AiSetup, T>? = null
+
+    suspend fun current(): T? {
         val next =
             setup()?.takeIf { it.config.isComplete && (!it.config.provider.needsKey || !it.apiKey.isNullOrBlank()) }
                 ?: return null
@@ -55,4 +63,4 @@ class ConfiguredEstimationEngine(
     }
 }
 
-private fun notConfigured() = EstimationException("No AI provider configured", EstimationErrorReason.NOT_CONFIGURED)
+internal fun notConfigured() = EstimationException("No AI provider configured", EstimationErrorReason.NOT_CONFIGURED)
