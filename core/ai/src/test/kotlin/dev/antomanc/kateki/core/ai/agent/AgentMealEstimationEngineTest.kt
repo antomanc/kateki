@@ -19,7 +19,7 @@ import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Micronutrients
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
@@ -352,7 +352,7 @@ class AgentMealEstimationEngineTest {
     @Test
     fun `a refinement keeps untouched items by ref without a second call`() =
         runTest {
-            val meal = Meal(1, LocalTime.NOON, "Pane", listOf(bread), MealStatus.READY)
+            val meal = Meal(1, LocalTime.NOON, "Pane", MealState.Ready(listOf(bread)))
             val json =
                 """{"meal_title":"Pane","items":[{"name":"Pane","search":"bread","brand":"","ref":"item:0","weight_state":"AS_SERVED",
                 "portion_reasoning":"","grams":90,"per_100g":{"kcal":1,"protein":1,"carbs":1,"fat":1},"is_added_fat":false}],

@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.ai
 
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
@@ -42,7 +43,7 @@ class ConfiguredEstimationEngine(
     private suspend fun engine(): MealEstimationEngine {
         val next =
             setup()?.takeIf { it.config.isComplete && (!it.config.provider.needsKey || !it.apiKey.isNullOrBlank()) }
-                ?: throw EstimationException("No AI provider configured", EstimationException.Reason.NOT_CONFIGURED)
+                ?: throw EstimationException("No AI provider configured", EstimationErrorReason.NOT_CONFIGURED)
         return mutex.withLock {
             current?.takeIf { it.first == next }?.second ?: build(next).also { current = next to it }
         }

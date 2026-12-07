@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
@@ -319,18 +320,18 @@ private fun CheckLine(
     }
 }
 
-private fun checkProblem(reason: EstimationException.Reason): Int =
+private fun checkProblem(reason: EstimationErrorReason): Int =
     when (reason) {
-        EstimationException.Reason.AUTH -> R.string.ai_check_auth
+        EstimationErrorReason.AUTH -> R.string.ai_check_auth
 
-        EstimationException.Reason.RATE_LIMIT -> R.string.ai_check_rate
+        EstimationErrorReason.RATE_LIMIT -> R.string.ai_check_rate
 
-        EstimationException.Reason.OFFLINE -> R.string.ai_check_offline
+        EstimationErrorReason.OFFLINE -> R.string.ai_check_offline
 
-        EstimationException.Reason.NOT_CONFIGURED,
-        EstimationException.Reason.TIMEOUT,
-        EstimationException.Reason.PROVIDER,
-        EstimationException.Reason.UNREADABLE,
+        EstimationErrorReason.NOT_CONFIGURED,
+        EstimationErrorReason.TIMEOUT,
+        EstimationErrorReason.PROVIDER,
+        EstimationErrorReason.UNREADABLE,
         -> R.string.ai_check_provider
     }
 

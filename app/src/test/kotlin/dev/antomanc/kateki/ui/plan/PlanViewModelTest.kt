@@ -14,7 +14,7 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PlanBudget
@@ -83,7 +83,7 @@ class PlanViewModelTest {
             val date = today.minusDays(d.toLong())
             val item =
                 MealItem(ids.next(), "base", "Meal", 100.0, Nutrients(2200.0, 140.0, 260.0, 65.0), WeightState.COOKED, NutritionSource.CREA)
-            diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", listOf(item), MealStatus.READY))
+            diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", MealState.Ready(listOf(item))))
             weights.log(date, 75.0)
         }
     }

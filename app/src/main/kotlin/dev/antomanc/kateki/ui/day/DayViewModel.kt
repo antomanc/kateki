@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.data.plan.targetsOn
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.Targets
@@ -123,7 +125,7 @@ class DayViewModel(
         transient.update { it.copy(draft = "", draftPhoto = null) }
         val day = date.value
         val input = MealInput(text, photoUri = photo)
-        val pending = Meal(ids.next(), now(), text, emptyList(), MealStatus.PENDING, photo = photo, input = input)
+        val pending = Meal(ids.next(), now(), text, MealState.Pending(input), photo = photo)
         viewModelScope.launch { report(services.estimator.submit(day, pending)) }
     }
 
@@ -136,7 +138,7 @@ class DayViewModel(
     }
 
     private fun failed(error: EstimationException) {
-        val fixInSettings = error.reason == EstimationException.Reason.NOT_CONFIGURED || error.reason == EstimationException.Reason.AUTH
+        val fixInSettings = error.reason == EstimationErrorReason.NOT_CONFIGURED || error.reason == EstimationErrorReason.AUTH
         toast(DayMessage.EstimateFailed(error.reason), if (fixInSettings) ToastAction.OPEN_SETTINGS else null)
     }
 
@@ -248,7 +250,7 @@ class DayViewModel(
         viewModelScope.launch {
             if (draft != null) {
                 repos.diary.updateMeal(date.value, mealId) { meal ->
-                    meal.copy(items = meal.items.map { if (it.id == itemId) it.copy(grams = draft.grams.toDouble()) else it })
+                    meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = draft.grams.toDouble()) else it })
                 }
                 transient.update { if (it.gramsDraft == draft) it.copy(gramsDraft = null) else it }
             }
@@ -357,7 +359,7 @@ class DayViewModel(
                         .diet
                 try {
                     val refined = services.engine.refine(meal, text, diet)
-                    repos.diary.updateMeal(date.value, meal.id) { it.copy(items = refined.items, clarification = null) }
+                    repos.diary.updateMeal(date.value, meal.id) { it.withItems(refined.items).withoutClarification() }
                     toast(DayMessage.Refined)
                 } catch (e: EstimationException) {
                     failed(e)

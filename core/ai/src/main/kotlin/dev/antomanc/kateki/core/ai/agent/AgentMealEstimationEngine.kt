@@ -16,6 +16,7 @@ import dev.antomanc.kateki.core.ai.llm.StopReason
 import dev.antomanc.kateki.core.ai.reasonFor
 import dev.antomanc.kateki.core.model.BrandedFoodSearch
 import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
@@ -200,7 +201,7 @@ class AgentMealEstimationEngine(
                 StopReason.TRUNCATED -> "The answer was cut short"
                 StopReason.DONE, StopReason.TOOL_CALLS -> null
             }
-        if (problem != null) throw EstimationException(problem, EstimationException.Reason.PROVIDER)
+        if (problem != null) throw EstimationException(problem, EstimationErrorReason.PROVIDER)
         return turn
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.ai.EstimationException
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.platform.DictationProblem
@@ -122,32 +123,31 @@ private fun dictationText(problem: DictationProblem): String =
     )
 
 @Composable
-private fun estimationErrorText(reason: EstimationException.Reason): String =
+private fun estimationErrorText(reason: EstimationErrorReason): String =
     stringResource(
         when (reason) {
-            EstimationException.Reason.NOT_CONFIGURED -> R.string.error_not_configured
-            EstimationException.Reason.AUTH -> R.string.error_auth
-            EstimationException.Reason.RATE_LIMIT -> R.string.error_rate_limit
-            EstimationException.Reason.OFFLINE -> R.string.error_offline
-            EstimationException.Reason.TIMEOUT -> R.string.error_timeout
-            EstimationException.Reason.PROVIDER -> R.string.error_provider
-            EstimationException.Reason.UNREADABLE -> R.string.error_unreadable
+            EstimationErrorReason.NOT_CONFIGURED -> R.string.error_not_configured
+            EstimationErrorReason.AUTH -> R.string.error_auth
+            EstimationErrorReason.RATE_LIMIT -> R.string.error_rate_limit
+            EstimationErrorReason.OFFLINE -> R.string.error_offline
+            EstimationErrorReason.TIMEOUT -> R.string.error_timeout
+            EstimationErrorReason.PROVIDER -> R.string.error_provider
+            EstimationErrorReason.UNREADABLE -> R.string.error_unreadable
         },
     )
 
 /** Short failure reason shown directly on an error meal row. */
 @Composable
-fun shortErrorLabel(errorMessage: String?): String {
-    val reason = errorMessage?.let { runCatching { EstimationException.Reason.valueOf(it) }.getOrNull() }
+fun shortErrorLabel(reason: EstimationErrorReason?): String {
     val res =
         when (reason) {
-            EstimationException.Reason.NOT_CONFIGURED -> R.string.error_short_not_configured
-            EstimationException.Reason.AUTH -> R.string.error_short_auth
-            EstimationException.Reason.RATE_LIMIT -> R.string.error_short_rate_limit
-            EstimationException.Reason.TIMEOUT -> R.string.error_short_timeout
-            EstimationException.Reason.PROVIDER -> R.string.error_short_provider
-            EstimationException.Reason.UNREADABLE -> R.string.error_short_unreadable
-            EstimationException.Reason.OFFLINE, null -> R.string.meal_failed
+            EstimationErrorReason.NOT_CONFIGURED -> R.string.error_short_not_configured
+            EstimationErrorReason.AUTH -> R.string.error_short_auth
+            EstimationErrorReason.RATE_LIMIT -> R.string.error_short_rate_limit
+            EstimationErrorReason.TIMEOUT -> R.string.error_short_timeout
+            EstimationErrorReason.PROVIDER -> R.string.error_short_provider
+            EstimationErrorReason.UNREADABLE -> R.string.error_short_unreadable
+            EstimationErrorReason.OFFLINE, null -> R.string.meal_failed
         }
     return stringResource(res)
 }

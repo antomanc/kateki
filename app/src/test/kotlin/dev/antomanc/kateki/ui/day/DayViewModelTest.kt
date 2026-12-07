@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.Meal
@@ -609,11 +610,11 @@ class DayViewModelTest {
     fun `without a provider the meal fails and the toast leads to settings`() =
         runTest(dispatcher) {
             subscribe()
-            failure = EstimationException("No AI provider configured", EstimationException.Reason.NOT_CONFIGURED)
+            failure = EstimationException("No AI provider configured", EstimationErrorReason.NOT_CONFIGURED)
             val mealId = logTofu()
 
             assertThat(state.meals.single().status).isEqualTo(MealStatus.ERROR)
-            assertThat(state.toast?.message).isEqualTo(DayMessage.EstimateFailed(EstimationException.Reason.NOT_CONFIGURED))
+            assertThat(state.toast?.message).isEqualTo(DayMessage.EstimateFailed(EstimationErrorReason.NOT_CONFIGURED))
             assertThat(state.toast?.action).isEqualTo(ToastAction.OPEN_SETTINGS)
 
             viewModel.onToastAction()
@@ -627,7 +628,7 @@ class DayViewModelTest {
     fun `an offline meal waits in the queue, and a tap estimates it now`() =
         runTest(dispatcher) {
             subscribe()
-            failure = EstimationException("offline", EstimationException.Reason.OFFLINE)
+            failure = EstimationException("offline", EstimationErrorReason.OFFLINE)
             val mealId = logTofu()
             assertThat(state.meals.single().status).isEqualTo(MealStatus.QUEUED)
             assertThat(state.toast?.message).isEqualTo(DayMessage.Queued)
@@ -645,7 +646,7 @@ class DayViewModelTest {
     fun `tapping a failed meal estimates it again`() =
         runTest(dispatcher) {
             subscribe()
-            failure = EstimationException("down", EstimationException.Reason.PROVIDER)
+            failure = EstimationException("down", EstimationErrorReason.PROVIDER)
             val mealId = logTofu()
             assertThat(state.meals.single().status).isEqualTo(MealStatus.ERROR)
             assertThat(state.toast?.action).isNull()

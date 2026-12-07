@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
@@ -37,7 +38,7 @@ sealed interface KeyCheck {
     ) : KeyCheck
 
     data class Failed(
-        val reason: EstimationException.Reason,
+        val reason: EstimationErrorReason,
     ) : KeyCheck
 }
 

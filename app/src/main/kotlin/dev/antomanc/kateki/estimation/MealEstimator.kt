@@ -4,6 +4,7 @@ import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealStatus
 import kotlinx.coroutines.CancellationException
@@ -61,7 +62,13 @@ class MealEstimator(
         day: LocalDate,
         meal: Meal,
     ): EstimateOutcome {
-        val pending = meal.copy(status = MealStatus.PENDING, errorMessage = null)
+        val input = meal.input
+        if (input == null) {
+            val error = nothingToEstimate()
+            diary.updateMeal(day, meal.id) { it.markFailed(error.reason) }
+            return EstimateOutcome.Failed(error)
+        }
+        val pending = meal.markPending(input)
         inFlight += meal.id
         diary.updateMeal(day, meal.id) { pending }
         return fill(day, pending, scheduleWhenOffline = true)
@@ -78,18 +85,19 @@ class MealEstimator(
                 diary.withStatus(MealStatus.QUEUED).firstOrNull { it.meal.id !in tried && it.meal.id !in inFlight } ?: return true
             tried += next.meal.id
             inFlight += next.meal.id
-            val pending = next.meal.copy(status = MealStatus.PENDING)
+            val input = checkNotNull(next.meal.input) { "A queued meal holds its input" }
+            val pending = next.meal.markPending(input)
             diary.updateMeal(next.date, pending.id) { pending }
             val outcome =
                 try {
                     withTimeoutOrNull(QUEUED_ESTIMATE_MS) { fill(next.date, pending, scheduleWhenOffline = false) }
                 } catch (e: CancellationException) {
                     // The worker was stopped mid-estimate: back in the queue for its next run.
-                    withContext(NonCancellable) { diary.updateMeal(next.date, pending.id) { it.copy(status = MealStatus.QUEUED) } }
+                    withContext(NonCancellable) { diary.updateMeal(next.date, pending.id) { it.markQueued(input) } }
                     throw e
                 }
             when (outcome) {
-                null -> diary.updateMeal(next.date, pending.id) { it.copy(status = MealStatus.ERROR, errorMessage = TIMED_OUT) }
+                null -> diary.updateMeal(next.date, pending.id) { it.markFailed(EstimationErrorReason.TIMEOUT) }
                 EstimateOutcome.Queued -> return false
                 else -> Unit
             }
@@ -99,7 +107,10 @@ class MealEstimator(
     /** At start: meals still PENDING were cut off with the process that estimated them. */
     suspend fun recoverInterrupted() {
         val interrupted = diary.withStatus(MealStatus.PENDING).filter { it.meal.id !in inFlight }
-        interrupted.forEach { (date, meal) -> diary.updateMeal(date, meal.id) { it.copy(status = MealStatus.QUEUED) } }
+        interrupted.forEach { (date, meal) ->
+            val input = checkNotNull(meal.input) { "A pending meal holds its input" }
+            diary.updateMeal(date, meal.id) { it.markQueued(input) }
+        }
         if (interrupted.isNotEmpty() || diary.withStatus(MealStatus.QUEUED).isNotEmpty()) scheduler.schedule()
     }
 
@@ -121,26 +132,21 @@ class MealEstimator(
     private suspend fun estimated(pending: Meal): Pair<Meal, EstimateOutcome> {
         val input = pending.input
         if (input == null) {
-            val error = EstimationException("Nothing to estimate from")
-            return pending.copy(status = MealStatus.ERROR, errorMessage = error.reason.name) to EstimateOutcome.Failed(error)
+            val error = nothingToEstimate()
+            return pending.markFailed(error.reason) to EstimateOutcome.Failed(error)
         }
         return try {
             val estimate = engine.estimate(input, settings.settings.first().diet)
             val ready =
-                pending.copy(
-                    title = estimate.title,
-                    items = estimate.items,
-                    status = MealStatus.READY,
-                    photo = estimate.photo ?: pending.photo,
-                    clarification = estimate.clarification,
-                    errorMessage = null,
-                )
+                pending
+                    .copy(title = estimate.title, photo = estimate.photo ?: pending.photo)
+                    .markReady(estimate.items, estimate.clarification)
             ready to EstimateOutcome.Ready
         } catch (e: EstimationException) {
-            if (e.reason == EstimationException.Reason.OFFLINE) {
-                pending.copy(status = MealStatus.QUEUED, errorMessage = null) to EstimateOutcome.Queued
+            if (e.reason == EstimationErrorReason.OFFLINE) {
+                pending.markQueued(input) to EstimateOutcome.Queued
             } else {
-                pending.copy(status = MealStatus.ERROR, errorMessage = e.reason.name) to EstimateOutcome.Failed(e)
+                pending.markFailed(e.reason) to EstimateOutcome.Failed(e)
             }
         }
     }
@@ -152,6 +158,7 @@ class MealEstimator(
          * off again at every run.
          */
         const val QUEUED_ESTIMATE_MS = 8 * 60_000L
-        val TIMED_OUT = EstimationException.Reason.TIMEOUT.name
+
+        fun nothingToEstimate() = EstimationException("Nothing to estimate from")
     }
 }

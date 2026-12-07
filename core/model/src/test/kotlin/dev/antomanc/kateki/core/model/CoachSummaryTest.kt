@@ -19,11 +19,21 @@ class CoachSummaryTest {
         id = id,
         time = LocalTime.of(8 + id.toInt(), 0),
         title = title,
-        items =
-            listOf(
-                MealItem(id, "k$id", title, 200.0, Nutrients(kcalPer100g, 10.0, 20.0, 5.0), WeightState.AS_SERVED, NutritionSource.USDA),
+        state =
+            stateOf(
+                status,
+                listOf(
+                    MealItem(
+                        id,
+                        "k$id",
+                        title,
+                        200.0,
+                        Nutrients(kcalPer100g, 10.0, 20.0, 5.0),
+                        WeightState.AS_SERVED,
+                        NutritionSource.USDA,
+                    ),
+                ),
             ),
-        status = status,
     )
 
     private val input =

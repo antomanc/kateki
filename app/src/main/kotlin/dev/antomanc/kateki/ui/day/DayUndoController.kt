@@ -73,7 +73,7 @@ internal class DayUndoController(
                 diary.updateMeal(undoable.date, undoable.mealId) { meal ->
                     val items = meal.items.toMutableList()
                     items.add(undoable.index.coerceAtMost(items.size), undoable.item)
-                    meal.copy(items = items)
+                    meal.withItems(items)
                 }
             }
 

@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.data.secrets.InMemoryApiKeyStore
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
@@ -85,7 +86,7 @@ class AiSettingsViewModelTest {
             viewModel.onProviderSelect(AiProvider.GEMINI)
             viewModel.onApiKeySave("wrong")
             advanceUntilIdle()
-            assertThat(state.check).isEqualTo(KeyCheck.Failed(EstimationException.Reason.AUTH))
+            assertThat(state.check).isEqualTo(KeyCheck.Failed(EstimationErrorReason.AUTH))
 
             viewModel.onApiKeyClear()
             advanceUntilIdle()

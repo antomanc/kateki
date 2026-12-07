@@ -1,9 +1,12 @@
 package dev.antomanc.kateki.core.data.db
 
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.Preset
 import java.time.Instant
@@ -31,7 +34,7 @@ internal fun Meal.toEntity(
     photoUri = photo,
     rawInput = input?.text,
     status = status,
-    errorMessage = errorMessage,
+    errorMessage = errorReason?.name,
     clarificationJson = clarification?.encode(),
     clarificationResolved = clarificationResolved,
 )
@@ -74,13 +77,52 @@ internal fun MealWithItems.toModel(zone: ZoneId): Meal =
         id = meal.id,
         time = Instant.ofEpochMilli(meal.timestampMs).atZone(zone).toLocalTime(),
         title = meal.title,
-        items = items.sortedBy { it.position }.map { it.toModel() },
-        status = meal.status,
+        state = stateOf(meal, items),
         photo = meal.photoUri,
-        clarification = meal.clarificationJson?.let(::decodeClarification),
-        input = meal.rawInput?.let { MealInput(it, photoUri = meal.photoUri) },
-        errorMessage = meal.errorMessage,
     )
+
+/**
+ * The row's columns as one [MealState]. A row waiting for an estimate without its input (never
+ * written by the app) has nothing to estimate from and reads as failed, and an error message
+ * this version does not know reads as [LostFailureReason].
+ */
+private fun stateOf(
+    meal: MealEntity,
+    items: List<MealItemEntity>,
+): MealState {
+    val input = meal.rawInput?.let { MealInput(it, photoUri = meal.photoUri) }
+    return when (meal.status) {
+        MealStatus.READY -> {
+            MealState.Ready(
+                items = items.sortedBy { it.position }.map { it.toModel() },
+                clarification = meal.clarificationJson?.let(::decodeClarification),
+                input = input,
+            )
+        }
+
+        MealStatus.PENDING -> {
+            input?.let(MealState::Pending) ?: MealState.Failed(null, EstimationErrorReason.UNREADABLE)
+        }
+
+        MealStatus.QUEUED -> {
+            input?.let(MealState::Queued) ?: MealState.Failed(null, EstimationErrorReason.UNREADABLE)
+        }
+
+        MealStatus.ERROR -> {
+            MealState.Failed(input, reasonOf(meal.errorMessage))
+        }
+    }
+}
+
+/** The reason an `ERROR` row stores, by name. */
+internal fun reasonOf(errorMessage: String?): EstimationErrorReason =
+    EstimationErrorReason.entries.firstOrNull { it.name == errorMessage } ?: LostFailureReason
+
+/**
+ * What a failed meal whose reason was lost (a restored backup, an older row) reads as: the
+ * plain "tap to retry" the row shows for a meal that could not reach its provider.
+ */
+internal val LostFailureReason = EstimationErrorReason.OFFLINE
 
 internal fun Preset.toEntity(
     usageCount: Int,

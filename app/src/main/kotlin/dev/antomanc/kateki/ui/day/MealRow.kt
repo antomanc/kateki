@@ -30,7 +30,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.OdometerNumber
@@ -66,7 +66,7 @@ fun MealRow(
         Motion.settle(),
         label = "row",
     )
-    val pending = meal.status == MealStatus.PENDING
+    val pending = meal.state is MealState.Pending
     SwipeToRemove(
         onRemove = onDelete,
         removeLabel = stringResource(R.string.meal_delete),
@@ -165,7 +165,7 @@ private fun metaLine(
 ): AnnotatedString {
     val time = rememberFormats().time(meal.time)
     val estimating = stringResource(R.string.meal_estimating)
-    val failed = shortErrorLabel(meal.errorMessage)
+    val failed = shortErrorLabel(meal.errorReason)
     val queued = stringResource(R.string.meal_queued)
     val letters =
         listOf(
@@ -175,11 +175,11 @@ private fun metaLine(
         )
     return buildAnnotatedString {
         append(time)
-        when (meal.status) {
-            MealStatus.PENDING -> append(" · $estimating")
-            MealStatus.QUEUED -> append(" · $queued")
-            MealStatus.ERROR -> append(" · $failed")
-            MealStatus.READY -> appendMacros(meal.totals, letters)
+        when (meal.state) {
+            is MealState.Pending -> append(" · $estimating")
+            is MealState.Queued -> append(" · $queued")
+            is MealState.Failed -> append(" · $failed")
+            is MealState.Ready -> appendMacros(meal.totals, letters)
         }
     }
 }

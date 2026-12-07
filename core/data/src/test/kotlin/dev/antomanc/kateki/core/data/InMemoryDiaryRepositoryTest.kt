@@ -3,7 +3,7 @@ package dev.antomanc.kateki.core.data
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.LocalDate
@@ -16,7 +16,7 @@ class InMemoryDiaryRepositoryTest {
         id: Long,
         hour: Int,
         title: String = "m$id",
-    ) = Meal(id, LocalTime.of(hour, 0), title, emptyList(), MealStatus.READY)
+    ) = Meal(id, LocalTime.of(hour, 0), title, MealState.Ready(emptyList()))
 
     @Test
     fun `meals stay sorted by time and upsert replaces by id`() =

@@ -5,6 +5,7 @@ import dev.antomanc.kateki.core.data.db.DayKindEntity
 import dev.antomanc.kateki.core.data.db.FoodMemoryEntity
 import dev.antomanc.kateki.core.data.db.FoodPresetEntity
 import dev.antomanc.kateki.core.data.db.ItemJson
+import dev.antomanc.kateki.core.data.db.LostFailureReason
 import dev.antomanc.kateki.core.data.db.MealEntity
 import dev.antomanc.kateki.core.data.db.MealItemEntity
 import dev.antomanc.kateki.core.data.db.MealWithItems
@@ -55,6 +56,9 @@ internal fun MealWithItems.toBackup(
 )
 
 internal fun MealBackup.toEntity(photo: (String?) -> String?): Pair<MealEntity, List<MealItemEntity>> {
+    // An estimate in flight when the backup was taken will not finish: it restores as failed,
+    // and a backup carries no failure reason.
+    val restored = if (status == MealStatus.PENDING || status == MealStatus.QUEUED) MealStatus.ERROR else status
     val entity =
         MealEntity(
             id = id,
@@ -63,8 +67,8 @@ internal fun MealBackup.toEntity(photo: (String?) -> String?): Pair<MealEntity, 
             title = title,
             photoUri = photo(this.photo),
             rawInput = input,
-            status = if (status == MealStatus.PENDING || status == MealStatus.QUEUED) MealStatus.ERROR else status,
-            errorMessage = null,
+            status = restored,
+            errorMessage = LostFailureReason.name.takeIf { restored == MealStatus.ERROR },
             clarificationJson = clarification?.let { StorageJson.encodeToString(ClarificationJson.serializer(), it) },
             clarificationResolved = clarificationResolved,
         )

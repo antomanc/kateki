@@ -25,6 +25,7 @@ import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
@@ -312,7 +313,7 @@ class DayScreenshotTest : ScreenshotHarness() {
                     provider = AiProvider.CUSTOM,
                     model = "qwen3-vl",
                     baseUrl = "http://192.168.1.20:8080/v1",
-                    check = KeyCheck.Failed(EstimationException.Reason.OFFLINE),
+                    check = KeyCheck.Failed(EstimationErrorReason.OFFLINE),
                 ),
         )
 

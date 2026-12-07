@@ -12,8 +12,9 @@ import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.RoundedNutrients
@@ -36,20 +37,32 @@ class TodayWidgetTest {
     private fun meal(
         id: Long,
         kcalPer100g: Double,
-        status: MealStatus = MealStatus.READY,
+        state: MealState =
+            MealState.Ready(
+                listOf(
+                    MealItem(
+                        id,
+                        "k$id",
+                        "Cibo",
+                        100.0,
+                        Nutrients(kcalPer100g, 10.0, 20.0, 5.0),
+                        WeightState.AS_SERVED,
+                        NutritionSource.USDA,
+                    ),
+                ),
+            ),
     ) = Meal(
         id,
         LocalTime.NOON,
         "Pasto $id",
-        listOf(MealItem(id, "k$id", "Cibo", 100.0, Nutrients(kcalPer100g, 10.0, 20.0, 5.0), WeightState.AS_SERVED, NutritionSource.USDA)),
-        status,
+        state,
     )
 
     @Test
     fun `only estimated meals count and each one is a segment of the target`() {
         val state =
             TodayWidgetState.of(
-                listOf(meal(1, 500.0), meal(2, 300.0, MealStatus.QUEUED), meal(3, 200.0)),
+                listOf(meal(1, 500.0), meal(2, 300.0, MealState.Queued(MealInput("pasto"))), meal(3, 200.0)),
                 settings,
                 Targets(2000, 100, 250, 70),
             )

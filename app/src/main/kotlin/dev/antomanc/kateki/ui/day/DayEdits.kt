@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.Portions
@@ -40,9 +41,9 @@ internal class DayEdits(
     ): Pair<Meal, Preset> {
         val portion = Portions.scale(meal.items, share)
         val preset = Preset(ids.next(), meal.title, portion.map { it.copy(id = ids.next()) }, meal.photo)
-        repos.diary.updateMeal(day, meal.id) { it.copy(items = portion, clarification = null) }
+        repos.diary.updateMeal(day, meal.id) { it.withItems(portion).withoutClarification() }
         repos.presets.add(preset)
-        return meal.copy(items = portion) to preset
+        return meal.withItems(portion).withoutClarification() to preset
     }
 
     /** Logs the preset on [day]; null when it no longer exists. */
@@ -60,8 +61,7 @@ internal class DayEdits(
                 id = ids.next(),
                 time = time,
                 title = preset.name,
-                items = preset.items.map { it.copy(id = ids.next()) },
-                status = MealStatus.READY,
+                state = MealState.Ready(preset.items.map { it.copy(id = ids.next()) }),
                 photo = preset.photo,
             )
         repos.diary.upsert(day, meal)
@@ -116,7 +116,7 @@ internal class DayEdits(
                 micronutrientsPer100g = food.micronutrientsPer100g,
             )
         val checked = AtwaterValidator.validate(listOf(item)).items.singleOrNull() ?: return null
-        val meal = Meal(ids.next(), time, name, listOf(checked), MealStatus.READY)
+        val meal = Meal(ids.next(), time, name, MealState.Ready(listOf(checked)))
         repos.diary.upsert(day, meal)
         return meal
     }
@@ -131,7 +131,7 @@ internal class DayEdits(
         repos.diary.updateMeal(day, mealId) { meal ->
             val option = meal.clarification?.options?.getOrNull(optionIndex) ?: return@updateMeal meal
             chosen = option
-            meal.copy(items = option.items, clarification = null)
+            meal.withItems(option.items).withoutClarification()
         }
         chosen?.items?.forEach { repos.foodMemory.recordPortion(it) }
         return chosen
@@ -148,7 +148,7 @@ internal class DayEdits(
             val index = meal.items.indexOfFirst { it.id == itemId }
             if (index < 0) return@updateMeal meal
             removed = Undoable.ItemRemoval(day, mealId, index, meal.items[index])
-            meal.copy(items = meal.items.filterNot { it.id == itemId })
+            meal.withItems(meal.items.filterNot { it.id == itemId })
         }
         return removed
     }
@@ -159,10 +159,7 @@ internal class DayEdits(
     private fun Meal.freshCopy() =
         copy(
             id = ids.next(),
-            items = items.map { it.copy(id = ids.next()) },
-            status = MealStatus.READY,
-            clarification = null,
-            errorMessage = null,
+            state = MealState.Ready(items.map { it.copy(id = ids.next()) }, input = input),
         )
 
     private companion object {

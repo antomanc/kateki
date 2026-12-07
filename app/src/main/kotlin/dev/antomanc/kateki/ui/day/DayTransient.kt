@@ -31,7 +31,7 @@ internal fun List<Meal>.withDraft(draft: GramsDraft?): List<Meal> {
         if (meal.items.none { it.id == draft.itemId }) {
             meal
         } else {
-            meal.copy(items = meal.items.map { if (it.id == draft.itemId) it.copy(grams = draft.grams.toDouble()) else it })
+            meal.withItems(meal.items.map { if (it.id == draft.itemId) it.copy(grams = draft.grams.toDouble()) else it })
         }
     }
 }

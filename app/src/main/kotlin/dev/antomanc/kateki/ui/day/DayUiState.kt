@@ -5,6 +5,7 @@ import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Preset
@@ -96,7 +97,7 @@ sealed interface DayMessage {
 
     /** A meal or a correction could not be estimated, and why. */
     data class EstimateFailed(
-        val reason: EstimationException.Reason,
+        val reason: EstimationErrorReason,
     ) : DayMessage
 
     data class WeightLogged(

@@ -5,7 +5,8 @@ import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -39,17 +40,17 @@ class MirroredDiaryRepositoryTest {
     private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope)
 
     private fun meal(
-        status: MealStatus,
+        state: MealState,
         title: String = "Pasta",
-    ) = Meal(1, LocalTime.NOON, title, emptyList(), status)
+    ) = Meal(1, LocalTime.NOON, title, state)
 
     @Test
     fun `ready meals are written, edits replace them and deletion removes them`() =
         runTest {
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.PENDING))
+            diary.upsert(day, meal(MealState.Pending(MealInput("pasta"))))
             runCurrent()
-            diary.updateMeal(day, 1) { it.copy(status = MealStatus.READY) }
+            diary.updateMeal(day, 1) { it.markReady(emptyList()) }
             runCurrent()
             diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
             runCurrent()
@@ -63,7 +64,7 @@ class MirroredDiaryRepositoryTest {
     fun `changes that land together end in the latest state`() =
         runTest {
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.READY))
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
             diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
             runCurrent()
 
@@ -75,7 +76,7 @@ class MirroredDiaryRepositoryTest {
         runTest {
             settings.update { it.copy(healthConnect = false) }
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.READY))
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
             runCurrent()
 
             assertThat(written).isEmpty()
@@ -86,7 +87,7 @@ class MirroredDiaryRepositoryTest {
         runTest {
             revoked = true
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.READY))
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
             runCurrent()
 
             assertThat(settings.settings.first().healthConnect).isFalse()

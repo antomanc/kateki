@@ -9,7 +9,7 @@ import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Micronutrients
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
@@ -91,7 +91,7 @@ class TrendViewModelTest {
             val date = today.minusDays(d.toLong())
             val item =
                 MealItem(ids.next(), "base", "Meal", 100.0, Nutrients(2200.0, 140.0, 260.0, 65.0), WeightState.COOKED, NutritionSource.CREA)
-            diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", listOf(item), MealStatus.READY))
+            diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", MealState.Ready(listOf(item))))
             weights.log(date, 75.0)
         }
     }
@@ -187,12 +187,12 @@ class TrendViewModelTest {
                         NutritionSource.USDA,
                         micronutrientsPer100g = Micronutrients(mapOf(Nutrient.IRON to 12.0)),
                     )
-                diary.upsert(today.minusDays(d.toLong()), Meal(ids.next(), LocalTime.NOON, "Lentils", listOf(item), MealStatus.READY))
+                diary.upsert(today.minusDays(d.toLong()), Meal(ids.next(), LocalTime.NOON, "Lentils", MealState.Ready(listOf(item))))
             }
             // A day barely started is not complete, and does not count.
             diary.upsert(
                 today,
-                Meal(ids.next(), LocalTime.of(8, 0), "Coffee", emptyList(), MealStatus.READY),
+                Meal(ids.next(), LocalTime.of(8, 0), "Coffee", MealState.Ready(emptyList())),
             )
             advanceUntilIdle()
 
@@ -221,7 +221,7 @@ class TrendViewModelTest {
                         NutritionSource.USDA,
                         micronutrientsPer100g = Micronutrients(mapOf(Nutrient.IRON to 12.0)),
                     )
-                diary.upsert(today.minusDays(d.toLong()), Meal(ids.next(), LocalTime.NOON, "Lentils", listOf(item), MealStatus.READY))
+                diary.upsert(today.minusDays(d.toLong()), Meal(ids.next(), LocalTime.NOON, "Lentils", MealState.Ready(listOf(item))))
             }
             advanceUntilIdle()
 

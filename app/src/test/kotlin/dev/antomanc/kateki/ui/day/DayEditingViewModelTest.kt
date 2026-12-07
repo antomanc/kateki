@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.Meal
@@ -255,11 +256,11 @@ class DayEditingViewModelTest {
     fun `failed meal persists error reason`() =
         runTest(dispatcher) {
             subscribe()
-            failure = EstimationException("bad key", EstimationException.Reason.AUTH)
+            failure = EstimationException("bad key", EstimationErrorReason.AUTH)
             logTofu()
 
             val failed = state.meals.single()
             assertThat(failed.status).isEqualTo(MealStatus.ERROR)
-            assertThat(failed.errorMessage).isEqualTo(EstimationException.Reason.AUTH.name)
+            assertThat(failed.errorReason).isEqualTo(EstimationErrorReason.AUTH)
         }
 }

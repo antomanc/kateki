@@ -28,7 +28,7 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.NutrientPanel
@@ -203,9 +203,7 @@ abstract class ScreenshotHarness {
                     ids.next(),
                     LocalTime.of(17, 5),
                     "tofu e zucchine",
-                    emptyList(),
-                    MealStatus.PENDING,
-                    input = MealInput("tofu e zucchine"),
+                    MealState.Pending(MealInput("tofu e zucchine")),
                 ),
         )
 

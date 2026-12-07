@@ -7,10 +7,12 @@ import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -47,7 +49,7 @@ class MealEstimatorTest {
                 diet: DietPreferences,
             ): MealEstimate {
                 asked += input.text
-                return answers[input.text] ?: throw EstimationException("offline", EstimationException.Reason.OFFLINE)
+                return answers[input.text] ?: throw EstimationException("offline", EstimationErrorReason.OFFLINE)
             }
 
             override suspend fun refine(
@@ -62,7 +64,17 @@ class MealEstimatorTest {
         id: Long,
         text: String,
         status: MealStatus = MealStatus.PENDING,
-    ) = Meal(id, LocalTime.of(12, id.toInt()), text, emptyList(), status, input = MealInput(text))
+    ) = Meal(
+        id,
+        LocalTime.of(12, id.toInt()),
+        text,
+        when (status) {
+            MealStatus.PENDING -> MealState.Pending(MealInput(text))
+            MealStatus.QUEUED -> MealState.Queued(MealInput(text))
+            MealStatus.READY -> MealState.Ready(emptyList(), input = MealInput(text))
+            MealStatus.ERROR -> MealState.Failed(MealInput(text), EstimationErrorReason.PROVIDER)
+        },
+    )
 
     private fun answer(text: String) {
         val item = MealItem(1, text, text, 100.0, Nutrients(100.0, 1.0, 20.0, 1.0), WeightState.COOKED, NutritionSource.USDA)
@@ -122,7 +134,7 @@ class MealEstimatorTest {
     fun `other failures are errors, not queued`() =
         runTest {
             val outcome =
-                MealEstimator(diary, settings, FailingEngine(EstimationException.Reason.AUTH)) { schedules++ }
+                MealEstimator(diary, settings, FailingEngine(EstimationErrorReason.AUTH)) { schedules++ }
                     .submit(monday, meal(1, "riso"))
 
             assertThat(outcome).isInstanceOf(EstimateOutcome.Failed::class.java)
@@ -134,7 +146,7 @@ class MealEstimatorTest {
     fun `a provider that took too long is an error, not queued for the network`() =
         runTest {
             val outcome =
-                MealEstimator(diary, settings, FailingEngine(EstimationException.Reason.TIMEOUT)) { schedules++ }
+                MealEstimator(diary, settings, FailingEngine(EstimationErrorReason.TIMEOUT)) { schedules++ }
                     .submit(monday, meal(1, "riso"))
 
             assertThat(outcome).isInstanceOf(EstimateOutcome.Failed::class.java)
@@ -151,7 +163,7 @@ class MealEstimatorTest {
 
             val meal = diary.meals(monday).first().single()
             assertThat(meal.status).isEqualTo(MealStatus.ERROR)
-            assertThat(meal.errorMessage).isEqualTo(EstimationException.Reason.TIMEOUT.name)
+            assertThat(meal.errorReason).isEqualTo(EstimationErrorReason.TIMEOUT)
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -190,7 +202,7 @@ class MealEstimatorTest {
     }
 
     private class FailingEngine(
-        private val reason: EstimationException.Reason,
+        private val reason: EstimationErrorReason,
     ) : MealEstimationEngine {
         override suspend fun estimate(
             input: MealInput,

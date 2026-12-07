@@ -12,7 +12,7 @@ import dev.antomanc.kateki.core.model.DayTargets
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PlanBudget
@@ -58,7 +58,7 @@ class RoomRepositoriesTest {
         hour: Int,
         items: List<MealItem> = emptyList(),
         clarification: Clarification? = null,
-    ) = Meal(id, LocalTime.of(hour, 30), "m$id", items, MealStatus.READY, clarification = clarification, input = MealInput("text $id"))
+    ) = Meal(id, LocalTime.of(hour, 30), "m$id", MealState.Ready(items, clarification, MealInput("text $id")))
 
     @Test
     fun `a meal round-trips with its items in order, its clarification and its input`() =
@@ -97,7 +97,7 @@ class RoomRepositoriesTest {
             diary.meals(today).test {
                 assertThat(awaitItem().single().items).hasSize(2)
 
-                diary.updateMeal(today, 1) { meal -> meal.copy(items = meal.items.drop(1)) }
+                diary.updateMeal(today, 1) { meal -> meal.withItems(meal.items.drop(1)) }
                 assertThat(awaitItem().single().items.map { it.id }).containsExactly(3L)
 
                 diary.delete(today, 1)

@@ -5,6 +5,7 @@ import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
@@ -41,7 +42,7 @@ class ConfiguredEstimationEngineTest {
         for (missing in listOf(null, claude.copy(apiKey = null), claude.copy(apiKey = " "))) {
             setup = missing
             val error = assertThrows(EstimationException::class.java) { runBlocking { engine.estimate(MealInput("pasta"), diet) } }
-            assertThat(error.reason).isEqualTo(EstimationException.Reason.NOT_CONFIGURED)
+            assertThat(error.reason).isEqualTo(EstimationErrorReason.NOT_CONFIGURED)
         }
         assertThat(built).isEmpty()
     }
