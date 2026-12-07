@@ -30,6 +30,8 @@ internal data class ItemJson(
     val state: WeightState,
     val source: NutritionSource,
     val addedFat: Boolean = false,
+    /** Null in rows written before nutrients existed: the backfill fills them. */
+    val nutrients: Map<String, Double>? = null,
 )
 
 @Serializable
@@ -51,9 +53,20 @@ internal fun Nutrients.toJson() = NutrientsJson(kcal, protein, carbs, fat)
 
 internal fun NutrientsJson.toModel() = Nutrients(kcal, p, c, f)
 
-internal fun MealItem.toJson() = ItemJson(id, foodKey, name, grams, per100g.toJson(), weightState, source, isAddedFat)
+@Serializable
+internal data class MemoryValuesJson(
+    val kcal: Double,
+    val p: Double,
+    val c: Double,
+    val f: Double,
+    /** Null in memories written before nutrients existed: the backfill fills them. */
+    val nutrients: Map<String, Double>? = null,
+)
 
-internal fun ItemJson.toModel() = MealItem(id, key, name, grams, per100g.toModel(), state, source, addedFat)
+internal fun MealItem.toJson() =
+    ItemJson(id, foodKey, name, grams, per100g.toJson(), weightState, source, isAddedFat, micronutrientsPer100g.toKeyed())
+
+internal fun ItemJson.toModel() = MealItem(id, key, name, grams, per100g.toModel(), state, source, addedFat, nutrients.toMicronutrients())
 
 internal fun Clarification.encode(): String =
     StorageJson.encodeToString(

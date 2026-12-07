@@ -195,3 +195,46 @@ interface WeightLogDao {
     @Query("DELETE FROM weight_logs WHERE date_key = :dateKey")
     suspend fun delete(dateKey: String)
 }
+
+/** The rows written before nutrients existed (null), for [dev.antomanc.kateki.core.data.nutrition.NutrientBackfill]. */
+@Dao
+interface NutrientBackfillDao {
+    @Query("SELECT * FROM meal_items WHERE nutrients_per_100g IS NULL")
+    suspend fun itemsWithoutNutrients(): List<MealItemEntity>
+
+    @Query("UPDATE meal_items SET nutrients_per_100g = :json WHERE id = :id")
+    suspend fun setItemNutrients(
+        id: Long,
+        json: String,
+    )
+
+    @Query("SELECT * FROM meals WHERE id IN (:ids)")
+    suspend fun meals(ids: List<Long>): List<MealEntity>
+
+    @Query("SELECT * FROM meals WHERE clarification_json IS NOT NULL")
+    suspend fun mealsWithClarification(): List<MealEntity>
+
+    @Query("UPDATE meals SET clarification_json = :json WHERE id = :id")
+    suspend fun setClarification(
+        id: Long,
+        json: String,
+    )
+
+    @Query("SELECT * FROM food_presets")
+    suspend fun presets(): List<FoodPresetEntity>
+
+    @Query("UPDATE food_presets SET items_json = :json WHERE id = :id")
+    suspend fun setPresetItems(
+        id: Long,
+        json: String,
+    )
+
+    @Query("SELECT * FROM user_food_memory")
+    suspend fun memories(): List<FoodMemoryEntity>
+
+    @Query("UPDATE user_food_memory SET macros_per_100g_json = :json WHERE id = :id")
+    suspend fun setMemoryValues(
+        id: Long,
+        json: String,
+    )
+}

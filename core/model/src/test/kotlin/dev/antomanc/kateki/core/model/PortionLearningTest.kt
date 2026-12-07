@@ -5,7 +5,17 @@ import org.junit.Test
 
 class PortionLearningTest {
     private val oil =
-        MealItem(1, "olive_oil", "Olio EVO", 10.0, Nutrients(884.0, 0.0, 0.0, 100.0), WeightState.AS_SERVED, NutritionSource.USDA, true)
+        MealItem(
+            1,
+            "olive_oil",
+            "Olio EVO",
+            10.0,
+            Nutrients(884.0, 0.0, 0.0, 100.0),
+            WeightState.AS_SERVED,
+            NutritionSource.USDA,
+            true,
+            Micronutrients(mapOf(Nutrient.VITAMIN_E to 14.4)),
+        )
 
     @Test
     fun `the first correction sets the portion`() {
@@ -14,6 +24,7 @@ class PortionLearningTest {
         assertThat(memory.typicalGrams).isEqualTo(5.0)
         assertThat(memory.correctionCount).isEqualTo(1)
         assertThat(memory.preferredName).isEqualTo("Olio EVO")
+        assertThat(memory.micronutrientsPer100g).isEqualTo(oil.micronutrientsPer100g)
     }
 
     @Test

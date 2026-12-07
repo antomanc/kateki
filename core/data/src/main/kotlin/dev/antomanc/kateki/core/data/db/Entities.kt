@@ -58,6 +58,8 @@ data class MealItemEntity(
     @ColumnInfo(name = "fat_per_100g") val fatPer100g: Double,
     @ColumnInfo(name = "is_added_fat") val isAddedFat: Boolean,
     val source: NutritionSource,
+    /** JSON of nutrient key to amount per 100 g. Null: not looked up yet (rows from before version 4). */
+    @ColumnInfo(name = "nutrients_per_100g") val nutrientsPer100gJson: String?,
 )
 
 data class MealWithItems(
@@ -132,7 +134,8 @@ data class OffCacheEntity(
     @ColumnInfo(name = "protein_per_100g") val proteinPer100g: Double,
     @ColumnInfo(name = "carbs_per_100g") val carbsPer100g: Double,
     @ColumnInfo(name = "fat_per_100g") val fatPer100g: Double,
-    @ColumnInfo(name = "fiber_per_100g") val fiberPer100g: Double?,
+    /** JSON of nutrient key to amount per 100 g, as the label reports them. */
+    @ColumnInfo(name = "nutrients_per_100g") val nutrientsPer100gJson: String,
     @ColumnInfo(name = "serving_grams") val servingGrams: Double?,
     @ColumnInfo(name = "diet_class") val dietClass: DietClass,
     @ColumnInfo(name = "cached_ms") val cachedMs: Long,

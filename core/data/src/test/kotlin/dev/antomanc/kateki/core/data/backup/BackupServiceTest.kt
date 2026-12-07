@@ -20,6 +20,8 @@ import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.Micronutrients
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PlanBudget
@@ -101,9 +103,21 @@ class BackupServiceTest {
     @After
     fun close() = database.close()
 
-    private fun service(photos: File) = BackupService(database, settings, photos, "1.0", clock)
+    private var restores = 0
 
-    private val pasta = MealItem(7, "usda_1", "Pasta", 220.0, Nutrients(158.0, 5.8, 31.0, 0.9), WeightState.COOKED, NutritionSource.USDA)
+    private fun service(photos: File) = BackupService(database, settings, photos, "1.0", clock, afterRestore = { restores++ })
+
+    private val pasta =
+        MealItem(
+            7,
+            "usda_1",
+            "Pasta",
+            220.0,
+            Nutrients(158.0, 5.8, 31.0, 0.9),
+            WeightState.COOKED,
+            NutritionSource.USDA,
+            micronutrientsPer100g = Micronutrients(mapOf(Nutrient.FIBER to 1.8, Nutrient.IRON to 0.5)),
+        )
     private val oil =
         MealItem(
             8,
@@ -152,6 +166,7 @@ class BackupServiceTest {
             val restored = service(photos).restore(ByteArrayInputStream(out.toByteArray()))
 
             assertThat(restored).isEqualTo(exported)
+            assertThat(restores).isEqualTo(1)
             val after = diary.meals(today).first()
             assertThat(after.first()).isEqualTo(before.first())
             assertThat(after.last().status).isEqualTo(MealStatus.ERROR)
@@ -225,19 +240,47 @@ class BackupServiceTest {
 
             service(photos).restore(legacyBackup(photos, version = 1, mapOf("targets" to target(2100, 130, 240, 70))))
 
+            // Version 1 carried no nutrients: they stay unknown until the backfill looks them up.
             assertThat(
                 diary
                     .meals(today)
                     .first()
                     .single()
                     .items,
-            ).containsExactly(pasta, oil)
+            ).containsExactly(pasta.copy(micronutrientsPer100g = Micronutrients.UNKNOWN), oil)
             assertThat(
                 plan.budgets.first(),
             ).containsExactly(PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2100, 130, 240, 70), origin = BudgetOrigin.MANUAL))
             val now = settings.settings.first()
             assertThat(now.plan.mode).isEqualTo(PlanMode.MANUAL)
             assertThat(now.healthWeight).isTrue()
+        }
+
+    @Test
+    fun `a version 3 backup, from before nutrients, leaves its rows for the backfill`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta, oil), MealStatus.READY))
+            presets.add(Preset(3, "Colazione", listOf(pasta)))
+            memory.recordPortion(pasta, 250.0)
+
+            service(photos).restore(legacyBackup(photos, version = 3, oldSettings = emptyMap(), keepPlan = true))
+
+            val backfill = database.nutrientBackfill()
+            assertThat(backfill.itemsWithoutNutrients().map { it.id }).containsExactly(pasta.id, oil.id)
+            assertThat(backfill.presets().single().itemsJson).doesNotContain("nutrients")
+            assertThat(backfill.memories().single().macrosPer100gJson).doesNotContain("nutrients")
+            assertThat(restores).isEqualTo(1)
+            // Unknown until the backfill runs, never zero.
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items
+                    .first()
+                    .micronutrientsPer100g,
+            ).isEqualTo(Micronutrients.UNKNOWN)
         }
 
     private fun target(
@@ -263,6 +306,7 @@ class BackupServiceTest {
         version: Int,
         oldSettings: Map<String, JsonElement>,
         overrides: List<JsonElement> = emptyList(),
+        keepPlan: Boolean = false,
     ): ByteArrayInputStream {
         val out = ByteArrayOutputStream()
         service(photos).export(out)
@@ -272,11 +316,13 @@ class BackupServiceTest {
                 generateSequence { source.nextEntry }.forEach { entry ->
                     zip.putNextEntry(ZipEntry(entry.name))
                     val bytes = source.readBytes()
-                    zip.write(if (entry.name == BackupService.ENTRY) downgrade(bytes, version, oldSettings, overrides) else bytes)
+                    zip.write(if (entry.name == BackupService.ENTRY) downgrade(bytes, version, oldSettings, overrides, keepPlan) else bytes)
                 }
             }
         }
         database.backup().clearMeals()
+        database.backup().clearPresets()
+        database.backup().clearMemories()
         return ByteArrayInputStream(old.toByteArray())
     }
 
@@ -285,14 +331,24 @@ class BackupServiceTest {
         version: Int,
         oldSettings: Map<String, JsonElement>,
         overrides: List<JsonElement>,
+        keepPlan: Boolean,
     ): ByteArray {
-        val root = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
+        val root = stripNutrients(Json.parseToJsonElement(bytes.decodeToString())).jsonObject
+        if (keepPlan) return JsonObject(root + ("version" to JsonPrimitive(version))).toString().encodeToByteArray()
         val settings = JsonObject(root.getValue("settings").jsonObject - "plan" + oldSettings)
         val dropped = setOf("planBudgets", "dayKinds") + if (version < 2) setOf("weightLogs") else emptySet()
         val rewritten =
             root - dropped + mapOf("version" to JsonPrimitive(version), "settings" to settings, "dailyTargets" to JsonArray(overrides))
         return JsonObject(rewritten).toString().encodeToByteArray()
     }
+
+    /** Backups before version 4 carry no nutrients anywhere. */
+    private fun stripNutrients(element: JsonElement): JsonElement =
+        when (element) {
+            is JsonObject -> JsonObject((element - "nutrients").mapValues { stripNutrients(it.value) })
+            is JsonArray -> JsonArray(element.map { stripNutrients(it) })
+            else -> element
+        }
 
     @Test
     fun `entries that climb out of the photo folder are ignored, and a foreign zip is refused`() =

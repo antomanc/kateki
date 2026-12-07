@@ -20,6 +20,8 @@ import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.Micronutrients
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PersonalFoods
@@ -45,6 +47,7 @@ class AgentMealEstimationEngineTest {
             yieldFactor = 2.5,
             dietClass = DietClass.PLANT,
             source = NutritionSource.USDA,
+            micronutrientsPer100g = Micronutrients(mapOf(Nutrient.FIBER to 3.0)),
         )
     private val oil =
         pastaRaw.copy(
@@ -54,6 +57,7 @@ class AgentMealEstimationEngineTest {
             weightState = WeightState.AS_SERVED,
             per100g = Nutrients(884.0, 0.0, 0.0, 100.0),
             yieldFactor = null,
+            micronutrientsPer100g = Micronutrients(mapOf(Nutrient.VITAMIN_E to 14.4)),
         )
     private val parmesan =
         pastaRaw.copy(
@@ -138,6 +142,9 @@ class AgentMealEstimationEngineTest {
             assertThat(pasta.source).isEqualTo(NutritionSource.USDA)
             assertThat(pasta.foodKey).isEqualTo("usda_169736")
             assertThat(oilItem.per100g).isEqualTo(oil.per100g)
+            // Nutrients follow the row and its state like the macros: 3 g fibre dry, 1.2 g cooked.
+            assertThat(pasta.micronutrientsPer100g[Nutrient.FIBER]!!).isWithin(1e-9).of(1.2)
+            assertThat(oilItem.micronutrientsPer100g).isEqualTo(oil.micronutrientsPer100g)
             assertThat(oilItem.isAddedFat).isTrue()
             assertThat(estimate.title).isEqualTo("Pasta all'olio")
 
@@ -153,6 +160,8 @@ class AgentMealEstimationEngineTest {
             assertThat(candidates.image).isNull()
             assertThat(candidates.text).contains(""""choice":0""")
             assertThat(candidates.text).doesNotContain(""""ref":""")
+            // The model picks rows by name and macros; nutrients never enter a prompt.
+            assertThat(candidates.text).doesNotContain("fiber")
         }
 
     @Test

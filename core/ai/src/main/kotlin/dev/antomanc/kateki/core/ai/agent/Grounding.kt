@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.Micronutrients
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightConversion
@@ -20,6 +21,7 @@ internal data class KnownFood(
     val yieldFactor: Double?,
     val source: NutritionSource,
     val dietClass: DietClass?,
+    val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
 )
 
 /**
@@ -82,13 +84,14 @@ internal class Grounder(
         // Values come from the verified row, restated for the state the grams are in. When a
         // RAW↔COOKED pair has no yield factor and their energy density diverges sharply (e.g. dry
         // grain matched to cooked grams), keep the model's estimate instead of applying raw kcal.
-        val converted = WeightConversion.per100g(known.per100g, known.weightState, draft.weightState, known.yieldFactor)
-        if (converted == null && isIncompatibleState(known.weightState, draft.weightState, known.per100g.kcal, draft.per100g.kcal)) {
+        val factor = WeightConversion.densityFactor(known.weightState, draft.weightState, known.yieldFactor)
+        if (factor == null && isIncompatibleState(known.weightState, draft.weightState, known.per100g.kcal, draft.per100g.kcal)) {
             return base
         }
         return base.copy(
-            per100g = converted ?: known.per100g,
-            weightState = if (converted != null) draft.weightState else known.weightState,
+            per100g = known.per100g * (factor ?: 1.0),
+            micronutrientsPer100g = known.micronutrientsPer100g * (factor ?: 1.0),
+            weightState = if (factor != null) draft.weightState else known.weightState,
             source = known.source,
         )
     }

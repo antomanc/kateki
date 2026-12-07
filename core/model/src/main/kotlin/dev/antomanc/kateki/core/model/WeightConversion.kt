@@ -26,11 +26,18 @@ object WeightConversion {
         from: WeightState,
         to: WeightState,
         yieldFactor: Double?,
-    ): Nutrients? {
-        // 100 g in the target state come from this many grams in the source state.
-        val sourceGrams = grams(HUNDRED, to, from, yieldFactor) ?: return null
-        return per100g * (sourceGrams / HUNDRED)
-    }
+    ): Nutrients? = densityFactor(from, to, yieldFactor)?.let { per100g * it }
+
+    /**
+     * What per-100 g values in [from] state are multiplied by to restate them for [to]: 100 g in
+     * the target state come from this many hundred grams in the source state. Water moves, so
+     * every nutrient scales alike.
+     */
+    fun densityFactor(
+        from: WeightState,
+        to: WeightState,
+        yieldFactor: Double?,
+    ): Double? = grams(HUNDRED, to, from, yieldFactor)?.let { it / HUNDRED }
 
     private const val HUNDRED = 100.0
 }

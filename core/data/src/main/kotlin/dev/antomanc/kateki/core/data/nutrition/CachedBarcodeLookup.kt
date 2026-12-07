@@ -3,6 +3,8 @@ package dev.antomanc.kateki.core.data.nutrition
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.db.OffCacheDao
 import dev.antomanc.kateki.core.data.db.OffCacheEntity
+import dev.antomanc.kateki.core.data.db.decodeNutrients
+import dev.antomanc.kateki.core.data.db.encodeNutrients
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -67,7 +69,7 @@ class CachedBarcodeLookup(
                 proteinPer100g = food.per100g.protein,
                 carbsPer100g = food.per100g.carbs,
                 fatPer100g = food.per100g.fat,
-                fiberPer100g = food.fiberPer100g,
+                nutrientsPer100gJson = encodeNutrients(food.micronutrientsPer100g),
                 servingGrams = product.servingGrams,
                 dietClass = food.dietClass,
                 cachedMs = clock.millis(),
@@ -88,7 +90,7 @@ class CachedBarcodeLookup(
                     yieldFactor = null,
                     dietClass = dietClass,
                     source = NutritionSource.OFF,
-                    fiberPer100g = fiberPer100g,
+                    micronutrientsPer100g = decodeNutrients(nutrientsPer100gJson),
                 ),
             servingGrams = servingGrams,
         )

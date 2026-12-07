@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.FoodCandidate
+import dev.antomanc.kateki.core.model.Micronutrients
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
@@ -47,7 +49,7 @@ class CachedBarcodeLookupTest {
                     yieldFactor = null,
                     dietClass = DietClass.PLANT,
                     source = NutritionSource.OFF,
-                    fiberPer100g = 1.0,
+                    micronutrientsPer100g = Micronutrients(mapOf(Nutrient.FIBER to 1.0, Nutrient.CALCIUM to 120.0)),
                 ),
             servingGrams = 125.0,
         )

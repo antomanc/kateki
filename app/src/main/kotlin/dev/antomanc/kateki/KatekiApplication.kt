@@ -28,6 +28,7 @@ import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
 import dev.antomanc.kateki.core.data.health.SyncedWeightRepository
 import dev.antomanc.kateki.core.data.nutrition.CachedBarcodeLookup
+import dev.antomanc.kateki.core.data.nutrition.NutrientBackfill
 import dev.antomanc.kateki.core.data.nutrition.NutritionCoreAsset
 import dev.antomanc.kateki.core.data.photos.PhotoSweeper
 import dev.antomanc.kateki.core.data.plan.PlanRepository
@@ -84,13 +85,14 @@ class AppGraph(
 
     /** Work that outlives a screen, such as mirroring meals to Health Connect. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val diary: DiaryRepository =
+    private val mirroredDiary =
         MirroredDiaryRepository(
             diary = RoomDiaryRepository(database, clock),
             sink = HealthConnectSink({ HealthConnectClient.getOrCreate(context) }, clock),
             settings = settings,
             scope = appScope,
         )
+    val diary: DiaryRepository = mirroredDiary
     val plan: PlanRepository = RoomPlanRepository(database)
     val weights =
         SyncedWeightRepository(
@@ -108,6 +110,14 @@ class AppGraph(
     val barcodes =
         CachedBarcodeLookup(openFoodFacts, database, clock)
     val nutrition: NutritionCore = NutritionCore({ NutritionCoreAsset.path(context) })
+
+    /** Nutrients for rows from before they existed; Health Connect gets the meals that gained some. */
+    private val nutrientBackfill = NutrientBackfill(database, nutrition)
+
+    private suspend fun backfillNutrients() {
+        mirroredDiary.rewrite(nutrientBackfill.run())
+    }
+
     private val personal =
         object : PersonalFoods {
             override suspend fun memories(limit: Int): List<FoodMemory> = foodMemory.top(limit)
@@ -122,7 +132,7 @@ class AppGraph(
     private val photoSweeper = PhotoSweeper(database, photoDirectory, clock)
 
     /** The whole notebook as one zip, out and back in; keys stay out. */
-    val backup = BackupService(database, settings, photoDirectory, appVersion(context), clock)
+    val backup = BackupService(database, settings, photoDirectory, appVersion(context), clock, afterRestore = ::backfillNutrients)
 
     /** The provider adapter for a configuration; settings also use it to list models and check the key. */
     fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)
@@ -161,6 +171,7 @@ class AppGraph(
      */
     fun start() {
         appScope.launch { estimator.recoverInterrupted() }
+        appScope.launch { backfillNutrients() }
         appScope.launch { photoSweeper.sweep() }
         appScope.launch { weights.sync() }
         appScope.launch { widgetStates.drop(1).collectLatest { TodayWidget().updateAll(context) } }

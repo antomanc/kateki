@@ -8,6 +8,9 @@ import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.Nutrient
+import dev.antomanc.kateki.core.model.NutrientIntake
+import dev.antomanc.kateki.core.model.NutrientUnit
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import java.time.Clock
 import java.time.LocalDate
@@ -29,6 +32,18 @@ class HealthConnectSink(
         val start = date.atTime(meal.time).atZone(zone)
         val end = start.plusMinutes(MEAL_MINUTES)
         val totals = NutritionCalculator.mealTotals(meal.items)
+        val intake = NutrientIntake.of(meal.items)
+
+        // A nutrient goes out only when most of the meal's energy reports it: readers take a
+        // record's values as the whole meal, and a sum over a third of it would read as low.
+        fun mass(nutrient: Nutrient): Mass? {
+            val amount = intake[nutrient]?.takeIf { intake.coverage(nutrient) >= NutrientIntake.MIN_COVERAGE } ?: return null
+            return when (nutrient.unit) {
+                NutrientUnit.G -> Mass.grams(amount)
+                NutrientUnit.MG -> Mass.milligrams(amount)
+                NutrientUnit.UG -> Mass.micrograms(amount)
+            }
+        }
         val record =
             NutritionRecord(
                 startTime = start.toInstant(),
@@ -41,6 +56,35 @@ class HealthConnectSink(
                 protein = Mass.grams(totals.protein.toDouble()),
                 totalCarbohydrate = Mass.grams(totals.carbs.toDouble()),
                 totalFat = Mass.grams(totals.fat.toDouble()),
+                dietaryFiber = mass(Nutrient.FIBER),
+                sugar = mass(Nutrient.SUGARS),
+                saturatedFat = mass(Nutrient.SATURATED_FAT),
+                monounsaturatedFat = mass(Nutrient.MONOUNSATURATED_FAT),
+                polyunsaturatedFat = mass(Nutrient.POLYUNSATURATED_FAT),
+                cholesterol = mass(Nutrient.CHOLESTEROL),
+                sodium = mass(Nutrient.SODIUM),
+                potassium = mass(Nutrient.POTASSIUM),
+                calcium = mass(Nutrient.CALCIUM),
+                iron = mass(Nutrient.IRON),
+                magnesium = mass(Nutrient.MAGNESIUM),
+                phosphorus = mass(Nutrient.PHOSPHORUS),
+                zinc = mass(Nutrient.ZINC),
+                copper = mass(Nutrient.COPPER),
+                manganese = mass(Nutrient.MANGANESE),
+                selenium = mass(Nutrient.SELENIUM),
+                vitaminA = mass(Nutrient.VITAMIN_A),
+                vitaminC = mass(Nutrient.VITAMIN_C),
+                vitaminD = mass(Nutrient.VITAMIN_D),
+                vitaminE = mass(Nutrient.VITAMIN_E),
+                vitaminK = mass(Nutrient.VITAMIN_K),
+                thiamin = mass(Nutrient.THIAMIN),
+                riboflavin = mass(Nutrient.RIBOFLAVIN),
+                niacin = mass(Nutrient.NIACIN),
+                pantothenicAcid = mass(Nutrient.PANTOTHENIC_ACID),
+                vitaminB6 = mass(Nutrient.VITAMIN_B6),
+                folate = mass(Nutrient.FOLATE),
+                vitaminB12 = mass(Nutrient.VITAMIN_B12),
+                caffeine = mass(Nutrient.CAFFEINE),
                 metadata = Metadata.manualEntry(clientRecordId = recordId(meal.id), clientRecordVersion = clock.millis()),
             )
         guarded { client().insertRecords(listOf(record)) }

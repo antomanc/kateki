@@ -113,6 +113,7 @@ internal class DayEdits(
                 per100g = food.per100g,
                 weightState = food.weightState,
                 source = food.source,
+                micronutrientsPer100g = food.micronutrientsPer100g,
             )
         val checked = AtwaterValidator.validate(listOf(item)).items.singleOrNull() ?: return null
         val meal = Meal(ids.next(), time, name, listOf(checked), MealStatus.READY)

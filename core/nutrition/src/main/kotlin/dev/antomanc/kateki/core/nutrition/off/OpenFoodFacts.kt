@@ -127,7 +127,7 @@ class OpenFoodFacts(
                     yieldFactor = null,
                     dietClass = dietClassOf(json["ingredients_analysis_tags"]),
                     source = NutritionSource.OFF,
-                    fiberPer100g = nutriments.double("fiber_100g"),
+                    micronutrientsPer100g = OffNutrients.of(nutriments),
                 ),
             servingGrams = json.double("serving_quantity")?.takeIf { it > 0 && json.string("serving_quantity_unit") in GRAM_UNITS },
         )
