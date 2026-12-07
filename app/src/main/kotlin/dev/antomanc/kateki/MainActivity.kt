@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.platform.ContentDocuments
 import dev.antomanc.kateki.platform.QuickLogLaunch
+import dev.antomanc.kateki.platform.ShareLaunch
 import dev.antomanc.kateki.platform.SpeechDictation
 import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
@@ -51,6 +52,7 @@ import dev.antomanc.kateki.ui.settings.SettingsViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.trend.TrendViewModel
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DayViewModel by viewModels {
@@ -157,8 +159,8 @@ class MainActivity : ComponentActivity() {
         keepSplashUntilLoaded()
         QuickLogLaunch.publishShortcuts(this)
         savedInstanceState?.getString(TAB_KEY)?.let { saved -> KatekiTab.entries.firstOrNull { it.name == saved }?.let { tab = it } }
-        if (savedInstanceState == null) quickLog(intent)
-        addOnNewIntentListener(::quickLog)
+        if (savedInstanceState == null) launchedWith(intent)
+        addOnNewIntentListener(::launchedWith)
         syncWeightsOnResume()
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
@@ -233,12 +235,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun launchedWith(intent: Intent) {
+        quickLog(intent)
+        shared(intent)
+    }
+
     /** A launcher shortcut or the widget asked to start logging right away. */
     private fun quickLog(intent: Intent) {
         val request = QuickLogLaunch.parse(intent) ?: return
         QuickLogLaunch.reportUsed(this, request)
         tab = KatekiTab.DIARY
         viewModel.onQuickLog(request)
+    }
+
+    /**
+     * Another app shared a photo or words: the picture is copied into the app while this activity
+     * still holds the grant to read it, then both wait in the dock for the user to send.
+     */
+    private fun shared(intent: Intent) {
+        val shared = ShareLaunch.parse(intent) ?: return
+        tab = KatekiTab.DIARY
+        val image = shared.imageUri
+        if (image == null) {
+            viewModel.onSharedMeal(shared.text, photoUri = null)
+            return
+        }
+        val photos = (application as KatekiApplication).graph.photoStore
+        lifecycleScope.launch {
+            val photo =
+                try {
+                    photos.import(contentResolver, image)
+                } catch (_: IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                }
+            viewModel.onSharedMeal(shared.text, photo)
+            if (photo == null) viewModel.onPhotoFailed()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -33,6 +33,7 @@ import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.DictationProblem
 import dev.antomanc.kateki.platform.MealPhotos
+import dev.antomanc.kateki.platform.ShareLaunch
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.coroutines.CoroutineScope
@@ -429,7 +430,7 @@ class DayViewModelTest {
                     .first()
                     .grams,
             ).isEqualTo(tofu.grams)
-            assertThat(memory.memories.value).isEmpty()
+            assertThat(memory.byKey.value).isEmpty()
 
             assertThat(state.settings.knowsItemGestures).isFalse()
             viewModel.onGramsSettle(tofu.id)
@@ -452,7 +453,7 @@ class DayViewModelTest {
                     .grams,
             ).isEqualTo(190.0)
             assertThat(
-                memory.memories.value
+                memory.byKey.value
                     .getValue(tofu.foodKey)
                     .typicalGrams,
             ).isEqualTo(190.0)
@@ -471,16 +472,16 @@ class DayViewModelTest {
             advanceUntilIdle()
             viewModel.onToastAction()
             advanceUntilIdle()
-            assertThat(memory.memories.value).isEmpty()
+            assertThat(memory.byKey.value).isEmpty()
 
             viewModel.onRemoveItem(oil.id)
             advanceUntilIdle()
-            assertThat(memory.memories.value).isEmpty()
+            assertThat(memory.byKey.value).isEmpty()
             viewModel.onToastTimeout(state.toast!!.id)
             advanceUntilIdle()
 
             assertThat(
-                memory.memories.value
+                memory.byKey.value
                     .getValue(oil.foodKey)
                     .typicalGrams,
             ).isEqualTo(0.0)
@@ -500,7 +501,7 @@ class DayViewModelTest {
             viewModel.onClarificationAnswer(mealId, optionIndex = 0)
             advanceUntilIdle()
 
-            assertThat(memory.memories.value.keys).containsExactlyElementsIn(option.items.map { it.foodKey })
+            assertThat(memory.byKey.value.keys).containsExactlyElementsIn(option.items.map { it.foodKey })
         }
 
     @Test
@@ -607,7 +608,7 @@ class DayViewModelTest {
             viewModel.onToastTimeout(state.toast!!.id)
             advanceUntilIdle()
 
-            assertThat(memory.memories.value).isEmpty()
+            assertThat(memory.byKey.value).isEmpty()
             assertThat(state.meals).isEmpty()
         }
 
@@ -741,5 +742,39 @@ class DayViewModelTest {
 
             assertThat(state.draftPhoto).isNull()
             assertThat(deletedPhotos).containsExactly("file:///photos/a.webp", "file:///photos/b.webp").inOrder()
+        }
+
+    @Test
+    fun `a shared photo and caption wait in the dock on today, replacing an unsent photo`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onPhotoTaken("file:///photos/a.webp")
+            viewModel.onDraftChange("cena:")
+            viewModel.onPreviousDay()
+            viewModel.onOpenCamera()
+            viewModel.onSharedMeal("pasta al pomodoro", "file:///photos/shared.webp")
+            advanceUntilIdle()
+
+            assertThat(state.date).isEqualTo(today)
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
+            assertThat(state.draft).isEqualTo("cena: pasta al pomodoro")
+            assertThat(state.draftPhoto).isEqualTo("file:///photos/shared.webp")
+            assertThat(state.quickLog).isEqualTo(QuickLog.WRITE)
+            assertThat(deletedPhotos).containsExactly("file:///photos/a.webp")
+            assertThat(state.meals).isEmpty()
+        }
+
+    @Test
+    fun `shared words alone keep the unsent photo, and the draft stays capped`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onPhotoTaken("file:///photos/a.webp")
+            viewModel.onSharedMeal("x".repeat(ShareLaunch.MAX_TEXT), photoUri = null)
+            viewModel.onSharedMeal("more", photoUri = null)
+            advanceUntilIdle()
+
+            assertThat(state.draft).hasLength(ShareLaunch.MAX_TEXT)
+            assertThat(state.draftPhoto).isEqualTo("file:///photos/a.webp")
+            assertThat(deletedPhotos).isEmpty()
         }
 }

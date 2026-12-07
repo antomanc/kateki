@@ -1,6 +1,9 @@
 package dev.antomanc.kateki.ui.camera
 
 import android.util.Size
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,6 +64,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.platform.MealPhotoStore
+import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.diary.BarcodeScanState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -91,7 +97,8 @@ sealed interface CameraState {
  * at once; the shutter takes a photo of the meal instead. A barcode Open Food Facts does not know
  * ([BarcodeScanState.NotFound]) offers to photograph its nutrition label: while the user aims at
  * it, barcodes are not read and the shutter's photo goes to [onLabelPhoto]. [onPhoto] gets a meal
- * photo's URI.
+ * photo's URI. Beside the shutter, a picture from the gallery takes the shutter's place: it is
+ * copied into [photos] and goes where the shutter's photo would.
  */
 @Composable
 fun CameraSheetContent(
@@ -108,6 +115,30 @@ fun CameraSheetContent(
     val readsBarcodes = scanState !is BarcodeScanState.ScanningLabel && scanState !is BarcodeScanState.ExtractingLabel
     val camera = rememberMealCamera(onBarcode, readsBarcodes)
     val scope = rememberCoroutineScope()
+    val resolver = LocalContext.current.contentResolver
+    val currentScan by rememberUpdatedState(scanState)
+    val gallery =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
+            if (picked == null) return@rememberLauncherForActivityResult
+            val forLabel = currentScan is BarcodeScanState.ScanningLabel
+            // An unavailable camera stays unavailable once the picture is in.
+            val before = camera.state
+            camera.state = CameraState.Capturing
+            scope.launch {
+                try {
+                    val uri = photos.import(resolver, picked)
+                    if (forLabel) onLabelPhoto(uri) else onPhoto(uri)
+                } catch (_: IOException) {
+                    // Not a picture, or it could not be written.
+                    onPhotoError()
+                } catch (_: SecurityException) {
+                    // The grant to read it is gone.
+                    onPhotoError()
+                } finally {
+                    if (camera.state == CameraState.Capturing) camera.state = before
+                }
+            }
+        }
     CameraSheetLayout(
         scanState = scanState,
         cameraState = camera.state,
@@ -128,6 +159,7 @@ fun CameraSheetContent(
                 }
             }
         },
+        onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onScanLabel = onScanLabel,
         onKeepScanning = onKeepScanning,
         modifier = modifier,
@@ -138,13 +170,15 @@ fun CameraSheetContent(
 
 /**
  * The camera sheet without the camera: titles, the viewfinder frame around [viewfinder], the
- * status pill, the label actions and the shutter. Screenshot tests draw it with an empty frame.
+ * status pill, the label actions, and the shutter with the gallery beside it. Screenshot tests draw
+ * it with an empty frame.
  */
 @Composable
 internal fun CameraSheetLayout(
     scanState: BarcodeScanState,
     cameraState: CameraState,
     onShutter: () -> Unit,
+    onGallery: () -> Unit,
     onScanLabel: () -> Unit,
     onKeepScanning: () -> Unit,
     modifier: Modifier = Modifier,
@@ -190,11 +224,16 @@ internal fun CameraSheetLayout(
         }
         LabelActions(scanState, onScanLabel, onKeepScanning, Modifier.padding(top = 10.dp))
         val busy = scanState is BarcodeScanState.LookingUp || scanState is BarcodeScanState.ExtractingLabel
-        Shutter(
-            enabled = cameraState == CameraState.Ready && !busy,
-            onClick = onShutter,
-            modifier = Modifier.padding(top = 8.dp),
-        )
+        Row(
+            Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The gallery works without a camera; a matching space on the right keeps the shutter centred.
+            GalleryButton(enabled = cameraState != CameraState.Capturing && !busy, onClick = onGallery)
+            Shutter(enabled = cameraState == CameraState.Ready && !busy, onClick = onShutter)
+            Spacer(Modifier.size(48.dp))
+        }
     }
 }
 
@@ -289,6 +328,27 @@ private fun TextAction(
                 .pressScale(onClickLabel = text, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
     )
+}
+
+/** A quiet way to the gallery beside the shutter: a line icon, no ring. */
+@Composable
+private fun GalleryButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val label = stringResource(R.string.camera_gallery)
+    Box(
+        modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .pressScale(enabled = enabled, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(InkIcons.Photo, contentDescription = null, tint = if (enabled) colors.ink else colors.rule, modifier = Modifier.size(24.dp))
+    }
 }
 
 @Composable

@@ -28,7 +28,9 @@ class CameraScreenshotTest : ScreenshotHarness() {
         name,
         dark,
         state { copy(overlay = DayOverlay.Camera(scan)) },
-        camera = { CameraSheetLayout(scan, CameraState.Ready, onShutter = {}, onScanLabel = {}, onKeepScanning = {}) {} },
+        camera = {
+            CameraSheetLayout(scan, CameraState.Ready, onShutter = {}, onGallery = {}, onScanLabel = {}, onKeepScanning = {}) {}
+        },
     )
 
     private val notFound = BarcodeScanState.NotFound("8000000000001")

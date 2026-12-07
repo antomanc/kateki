@@ -15,6 +15,7 @@ import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.platform.DictationEvent
+import dev.antomanc.kateki.platform.ShareLaunch
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.Toast
 import dev.antomanc.kateki.ui.shared.ToastAction
@@ -411,6 +412,30 @@ class DayViewModel(
     }
 
     override fun onQuickLogHandled() = transient.update { it.copy(quickLog = null) }
+
+    /**
+     * Another app shared words, a photo already copied in ([photoUri]), or both: they wait in the
+     * dock on today, after what was typed, for the user to add a note and send. A shared photo
+     * replaces an unsent one.
+     */
+    fun onSharedMeal(
+        text: String?,
+        photoUri: String?,
+    ) {
+        dictationJob?.cancel()
+        onShown()
+        changeDay(today.value)
+        leaveOverlay(DayOverlay.None())
+        val replaced = transient.value.draftPhoto?.takeIf { photoUri != null && it != photoUri }
+        transient.update { ui ->
+            ui.copy(
+                draft = text?.let { joinWords(ui.draft.trim(), it).take(ShareLaunch.MAX_TEXT) } ?: ui.draft,
+                draftPhoto = photoUri ?: ui.draftPhoto,
+                quickLog = QuickLog.WRITE,
+            )
+        }
+        replaced?.let { viewModelScope.launch { services.photos.delete(it) } }
+    }
 
     /** Flips the viewed day between training and rest; back to the schedule clears the override. */
     override fun onToggleDayKind() {

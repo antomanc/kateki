@@ -465,4 +465,11 @@
     <string name="closer_empty_kcal">Weniger als %1$s kcal übrig: der Tag ist geschlossen.</string>
     <string name="closer_empty_met">%1$s: Ziel schon erreicht.</string>
     <string name="closer_empty_none">Nichts passt in den Rest. Probier ein anderes Makro.</string>
+    <string name="camera_gallery">Aus der Galerie wählen</string>
+    <string name="settings_memory">Gelernte Portionen</string>
+    <string name="settings_memory_body">Portionen, die Kateki sich aus deinen Korrekturen merkt und für Schätzungen nutzt.</string>
+    <string name="memory_edit">Portion von %1$s ändern</string>
+    <string name="memory_remove">%1$s vergessen</string>
+    <string name="memory_save">Portion speichern</string>
+    <string name="toast_memory_deleted">Portion vergessen: %1$s</string>
 </resources>
