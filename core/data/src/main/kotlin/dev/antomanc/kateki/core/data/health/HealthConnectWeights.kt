@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.data.health
 
+import android.os.RemoteException
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.WeightRecord
@@ -8,6 +9,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Mass
 import dev.antomanc.kateki.core.model.WeightEntry
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -74,14 +76,23 @@ class HealthConnectWeights(
         try {
             block()
         } catch (e: SecurityException) {
-            val granted =
-                try {
-                    client().permissionController.getGrantedPermissions()
-                } catch (_: SecurityException) {
-                    null
-                }
+            val granted = grantedOrNull()
             if (granted != null && !granted.containsAll(PERMISSIONS)) throw SinkRevokedException(e)
             throw HealthUnavailableException(e)
+        }
+
+    /** The granted permissions, or null when Health Connect cannot say right now. */
+    private suspend fun grantedOrNull(): Set<String>? =
+        try {
+            client().permissionController.getGrantedPermissions()
+        } catch (_: SecurityException) {
+            null
+        } catch (_: IllegalStateException) {
+            null
+        } catch (_: IOException) {
+            null
+        } catch (_: RemoteException) {
+            null
         }
 
     private fun recordId(date: LocalDate) = "weight-$date"

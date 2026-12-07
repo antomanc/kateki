@@ -19,8 +19,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
@@ -135,6 +137,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Health Connect refuses reads from the background, so weigh-ins are read on every resume. */
+    private fun syncWeightsOnResume() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { (application as KatekiApplication).graph.weights.sync() }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -143,8 +152,7 @@ class MainActivity : ComponentActivity() {
         savedInstanceState?.getString(TAB_KEY)?.let { saved -> KatekiTab.entries.firstOrNull { it.name == saved }?.let { tab = it } }
         if (savedInstanceState == null) quickLog(intent)
         addOnNewIntentListener(::quickLog)
-        // In the foreground: Health Connect refuses reads from the background.
-        lifecycleScope.launch { (application as KatekiApplication).graph.weights.sync() }
+        syncWeightsOnResume()
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val dark =
