@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.data.plan.targetsOn
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.IdSource
+import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealState
@@ -38,7 +39,8 @@ import java.time.temporal.ChronoUnit
 
 /**
  * The diary tab. What the repositories do not own lives in [Transient], one state machine per
- * concern: the [DayOverlay] (nothing, the camera with its [BarcodeScanState], or one meal's sheet),
+ * concern: the [DayOverlay] (nothing, the camera with its [BarcodeScanState], one meal's sheet, or
+ * the macro closer),
  * the [ComposerState], and the [ActiveToast] with the undo it carries.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,6 +62,7 @@ class DayViewModel(
     private val toaster = Toaster(::toast)
     private val sheet = MealSheetEdits(transient, repos, services, edits, viewModelScope, toaster)
     private val scan = BarcodeScan(transient, services, edits, clock, viewModelScope, toaster)
+    private val closer = MacroCloserFlow(transient, repos, ids, viewModelScope, toaster, italian = language == Language.IT)
     private var dictationJob: Job? = null
 
     private val daySnapshot =
@@ -128,6 +131,7 @@ class DayViewModel(
 
     private fun leaveOverlay(next: DayOverlay) {
         scan.close()
+        closer.close()
         sheet.leave(next)
     }
 
@@ -270,7 +274,7 @@ class DayViewModel(
             when (val overlay = transient.value.overlay) {
                 is DayOverlay.MealDetail -> if (overlay.mealId == mealId) leaveOverlay(DayOverlay.None())
                 is DayOverlay.None -> if (overlay.selectedMealId == mealId) transient.update { it.copy(overlay = DayOverlay.None()) }
-                is DayOverlay.Camera -> Unit
+                is DayOverlay.Camera, is DayOverlay.MacroCloser -> Unit
             }
             toast(AppMessage.MealDeleted, ToastAction.UNDO, Undoable.MealDeletion(day, meal))
         }
@@ -359,6 +363,15 @@ class DayViewModel(
             toast(AppMessage.PresetDeleted(preset.name), ToastAction.UNDO, Undoable.PresetDeletion(preset))
         }
     }
+
+    override fun onOpenMacroCloser() {
+        leaveOverlay(DayOverlay.None())
+        closer.open(state.value.summary)
+    }
+
+    override fun onMacroCloserFocusChange(focus: MacroFocus) = closer.focus(focus, state.value.summary)
+
+    override fun onLogCloserSuggestion(index: Int) = closer.log(index, date.value, now(), ::leaveOverlay)
 
     /** Moves to [next], closing what was open over the day left behind. */
     private fun changeDay(next: LocalDate) {

@@ -458,4 +458,15 @@
     <string name="supplement_days">Days you take it</string>
     <string name="supplement_save">Save</string>
     <string name="supplement_cancel">Cancel</string>
+
+    <!-- Macro closer -->
+    <string name="closer_title">Close your macros</string>
+    <string name="hero_open_closer">Macros, suggest how to close them</string>
+    <string name="closer_remaining">%1$s kcal left</string>
+    <string name="closer_serving_whole">1 serving</string>
+    <string name="closer_serving_half">½ serving</string>
+    <string name="closer_add">Log %1$s</string>
+    <string name="closer_empty_kcal">Under %1$s kcal left: today is closed.</string>
+    <string name="closer_empty_met">%1$s: target already reached.</string>
+    <string name="closer_empty_none">Nothing fits what is left. Try another macro.</string>
 </resources>

@@ -27,6 +27,12 @@ internal sealed interface Undoable {
         val mealId: Long,
     ) : Undoable
 
+    /** A meal the macro closer logged. */
+    data class CloserAdd(
+        val date: LocalDate,
+        val mealId: Long,
+    ) : Undoable
+
     data class Split(
         val date: LocalDate,
         val meal: Meal,
@@ -72,6 +78,10 @@ internal class DayUndoController(
             }
 
             is Undoable.Repeat -> {
+                diary.delete(undoable.date, undoable.mealId)
+            }
+
+            is Undoable.CloserAdd -> {
                 diary.delete(undoable.date, undoable.mealId)
             }
 

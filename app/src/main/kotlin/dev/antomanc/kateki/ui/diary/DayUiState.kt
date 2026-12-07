@@ -1,8 +1,10 @@
 package dev.antomanc.kateki.ui.diary
 
 import androidx.compose.runtime.Immutable
+import dev.antomanc.kateki.core.model.CloserSuggestion
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DaySummary
+import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
@@ -16,7 +18,7 @@ import java.time.LocalTime
 
 /**
  * What is open over the day, one thing at a time: nothing (a meal may stay selected in the hero),
- * the camera, or one meal's sheet.
+ * the camera, one meal's sheet, or the macro closer.
  */
 @Immutable
 sealed interface DayOverlay {
@@ -35,6 +37,22 @@ sealed interface DayOverlay {
         val isRefining: Boolean = false,
         val activePanel: MealPanel = MealPanel.None,
     ) : DayOverlay
+
+    /** Ways to close the day's [focus] macro gap from the user's own foods and the core's staples. */
+    data class MacroCloser(
+        val focus: MacroFocus,
+        val suggestions: CloserSuggestions = CloserSuggestions.Loading,
+    ) : DayOverlay
+}
+
+/** The closer's list: being ranked, or ranked (possibly empty: nothing fits what is left). */
+@Immutable
+sealed interface CloserSuggestions {
+    data object Loading : CloserSuggestions
+
+    data class Ready(
+        val items: ImmutableList<CloserSuggestion>,
+    ) : CloserSuggestions
 }
 
 /** The ingredient whose ruler is open, and the grams it shows while it moves (saved when it settles). */
@@ -130,7 +148,7 @@ data class DayUiState(
             when (overlay) {
                 is DayOverlay.None -> overlay.selectedMealId
                 is DayOverlay.MealDetail -> overlay.mealId
-                is DayOverlay.Camera -> null
+                is DayOverlay.Camera, is DayOverlay.MacroCloser -> null
             }
 
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
@@ -204,6 +222,17 @@ interface PresetActions {
     fun onDeletePreset(presetId: Long)
 }
 
+/** The macro closer: open it, pick the macro to close, log a suggestion in one tap. */
+interface CloserActions {
+    /** Opens the closer on the viewed day, focused on the macro furthest from its target. */
+    fun onOpenMacroCloser()
+
+    fun onMacroCloserFocusChange(focus: MacroFocus)
+
+    /** Logs the suggestion at [index] as a meal now, undoable from the toast. */
+    fun onLogCloserSuggestion(index: Int)
+}
+
 /** Navigating between days and copying a previous day onto an empty day. */
 interface DayNavigationActions {
     fun onPreviousDay()
@@ -223,6 +252,7 @@ interface DayActions :
     MealActions,
     IngredientActions,
     PresetActions,
+    CloserActions,
     DayNavigationActions {
     fun onDraftChange(text: String)
 

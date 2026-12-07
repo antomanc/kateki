@@ -55,8 +55,9 @@ internal fun filterPresets(
         }.toImmutableList()
 }
 
+/** P, C and F with their earth pigments, in [dev.antomanc.kateki.core.model.MacroFocus] order. */
 @Composable
-private fun macroLetters(): List<Pair<String, Color>> {
+internal fun macroLetters(): List<Pair<String, Color>> {
     val colors = KatekiTheme.colors
     return listOf(
         stringResource(R.string.macro_protein_letter) to colors.protein,

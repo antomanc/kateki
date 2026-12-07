@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                             settings = graph.settings,
                             foodMemory = graph.foodMemory,
                             plan = graph.plan,
+                            catalog = graph.nutrition,
                         ),
                     services =
                         DayServices(

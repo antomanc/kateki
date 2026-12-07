@@ -134,6 +134,7 @@ private fun CompactDay(
                         gutter = CompactGutter,
                         onSegmentClick = actions::onMealClick,
                         onTargetClick = links.openPlan,
+                        onMacrosClick = actions::onOpenMacroCloser,
                     )
                 }
                 if (state.isToday) item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
@@ -170,6 +171,7 @@ private fun WideDay(
                     gutter = WideGutter,
                     onSegmentClick = actions::onMealClick,
                     onTargetClick = links.openPlan,
+                    onMacrosClick = actions::onOpenMacroCloser,
                 )
                 if (state.isToday) links.checkIn(Modifier.padding(horizontal = WideGutter, vertical = 8.dp))
                 if (state.presets.isNotEmpty()) {
@@ -556,6 +558,10 @@ private fun Sheets(
             )
         }
     }
+    val closer = rememberLastCloser(state.overlay as? DayOverlay.MacroCloser)
+    InkSheet(visible = state.overlay is DayOverlay.MacroCloser, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
+        closer?.let { MacroCloserSheetContent(state.summary, it, actions) }
+    }
     InkSheet(visible = state.overlay is DayOverlay.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         camera()
     }
@@ -573,6 +579,18 @@ private fun rememberLast(open: OpenMeal?): OpenMeal? {
     val holder = remember { LastOpen() }
     if (open != null) holder.value = open
     return holder.value
+}
+
+/** Keeps showing the last closer while its sheet animates out. */
+@Composable
+private fun rememberLastCloser(open: DayOverlay.MacroCloser?): DayOverlay.MacroCloser? {
+    val holder = remember { LastCloser() }
+    if (open != null) holder.value = open
+    return holder.value
+}
+
+private class LastCloser {
+    var value: DayOverlay.MacroCloser? = null
 }
 
 private class LastOpen {

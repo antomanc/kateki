@@ -47,6 +47,7 @@ fun Hero(
     onSegmentClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onTargetClick: () -> Unit = {},
+    onMacrosClick: () -> Unit = {},
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -101,11 +102,16 @@ fun Hero(
             description = stringResource(R.string.bar_description, formats.integer(summary.consumed.kcal), formats.integer(target)),
             onSegmentClick = onSegmentClick,
         )
+        // The macros open the closer; nothing marks them at rest.
         MacroRow(
             consumed = summary.consumed,
             targets = summary.targets,
             labels = macroLabels(),
-            modifier = Modifier.padding(top = 6.dp),
+            modifier =
+                Modifier
+                    .padding(top = 6.dp)
+                    .pressScale(onClickLabel = stringResource(R.string.hero_open_closer), onClick = onMacrosClick)
+                    .testTag("hero_macros"),
         )
     }
 }

@@ -8,6 +8,7 @@ import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.plan.InMemoryPlanRepository
 import dev.antomanc.kateki.core.data.plan.PlanRepository
+import dev.antomanc.kateki.core.model.MacroCatalog
 import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
 import dev.antomanc.kateki.core.nutrition.off.ProductCache
 import dev.antomanc.kateki.estimation.MealEstimator
@@ -22,6 +23,8 @@ class DayRepositories(
     val settings: SettingsRepository,
     val foodMemory: FoodMemoryRepository,
     val plan: PlanRepository = InMemoryPlanRepository(),
+    /** The nutrition core's staples the macro closer offers; none by default. */
+    val catalog: MacroCatalog = MacroCatalog { _, _ -> emptyList() },
 )
 
 /** Estimation, dictation, barcode, label and photo services for [DayViewModel]. */

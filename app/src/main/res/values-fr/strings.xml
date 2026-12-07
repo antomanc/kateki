@@ -461,4 +461,15 @@
     <string name="supplement_days">Jours de prise</string>
     <string name="supplement_save">Enregistrer</string>
     <string name="supplement_cancel">Annuler</string>
+
+    <!-- Macro closer -->
+    <string name="closer_title">Boucle tes macros</string>
+    <string name="hero_open_closer">Macros, suggérer comment les boucler</string>
+    <string name="closer_remaining">%1$s kcal restantes</string>
+    <string name="closer_serving_whole">1 portion</string>
+    <string name="closer_serving_half">½ portion</string>
+    <string name="closer_add">Noter %1$s</string>
+    <string name="closer_empty_kcal">Moins de %1$s kcal restantes : la journée est bouclée.</string>
+    <string name="closer_empty_met">%1$s : objectif déjà atteint.</string>
+    <string name="closer_empty_none">Rien ne tient dans ce qui reste. Essaie un autre macro.</string>
 </resources>

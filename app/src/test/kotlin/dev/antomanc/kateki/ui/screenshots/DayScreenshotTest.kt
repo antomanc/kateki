@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
@@ -540,6 +541,12 @@ internal object NoActions : DayActions {
     override fun onQuickAdd(presetId: Long) = Unit
 
     override fun onDeletePreset(presetId: Long) = Unit
+
+    override fun onOpenMacroCloser() = Unit
+
+    override fun onMacroCloserFocusChange(focus: MacroFocus) = Unit
+
+    override fun onLogCloserSuggestion(index: Int) = Unit
 
     override fun onPreviousDay() = Unit
 
