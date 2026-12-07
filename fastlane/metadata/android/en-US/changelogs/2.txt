@@ -1,0 +1,6 @@
+- Vitamins, minerals and fibre from the food tables, in the meal sheet and Health Connect
+- Weekly nutrient panel with EFSA references, and supplements in settings
+- Copy the last 14 days as Markdown for an AI coach
+- Spanish, French, German and Brazilian Portuguese
+- Estimates: timeouts end in a retryable error, rereads of incomplete meals
+- Health Connect: the weight switch no longer turns itself off
