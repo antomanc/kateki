@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val graph = (application as KatekiApplication).graph
-                SettingsViewModel(graph.settings, graph.presets, graph.initialSettings, graph.ids, graph.clock)
+                SettingsViewModel(graph.settings, graph.presets, graph.foodMemory, graph.initialSettings, graph.ids, graph.clock)
             }
         }
     }

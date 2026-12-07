@@ -35,6 +35,10 @@ fun AppMessage.text(): String =
             stringResource(R.string.toast_preset_renamed, name)
         }
 
+        is AppMessage.MemoryDeleted -> {
+            stringResource(R.string.toast_memory_deleted, name.lowercaseFirst())
+        }
+
         AppMessage.DayCopied -> {
             stringResource(R.string.toast_day_copied)
         }

@@ -105,7 +105,7 @@ fun SettingsScreen(
             )
             SettingsSections(state, actions, slots)
         }
-        // Renaming or deleting a usual confirms (and undoes) here.
+        // Renaming or deleting a usual, or editing or forgetting a portion, confirms (and undoes) here.
         ToastHost(
             toast = state.toast,
             onTimeout = actions::onToastTimeout,
@@ -173,6 +173,10 @@ private fun SettingsSections(
 
         if (state.presets.isNotEmpty()) {
             UsualsManagementSection(state.presets, actions::onRenamePreset, actions::onDeletePreset)
+        }
+
+        if (state.memories.isNotEmpty()) {
+            FoodMemorySection(state.memories, actions::onUpdateMemoryGrams, actions::onDeleteMemory)
         }
 
         slots.backup()

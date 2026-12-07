@@ -33,6 +33,11 @@ sealed interface AppMessage {
         val name: String,
     ) : AppMessage
 
+    /** A learned portion was forgotten in settings. */
+    data class MemoryDeleted(
+        val name: String,
+    ) : AppMessage
+
     data object DayCopied : AppMessage
 
     data class TimeUpdated(

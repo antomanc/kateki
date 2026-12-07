@@ -1,15 +1,19 @@
 package dev.antomanc.kateki.ui.settings
 
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Nutrient
+import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.coroutines.Dispatchers
@@ -36,12 +40,14 @@ class SettingsViewModelTest {
     private val initial = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
     private val clock = Clock.fixed(Instant.parse("2026-12-04T09:00:00Z"), ZoneId.of("Europe/Rome"))
     private val presets = InMemoryPresetRepository(listOf(Preset(id = 7, name = "Pane", items = emptyList())))
+    private val rice = FoodMemory("usda_169756", "Riso basmati", 80.0, WeightState.RAW, "usda_169756", Nutrients(360.0, 7.0, 79.0, 1.0), 3, 42)
+    private val memory = InMemoryFoodMemoryRepository(listOf(rice))
     private lateinit var viewModel: SettingsViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = SettingsViewModel(InMemorySettingsRepository(initial), presets, initial, SequentialIds(start = 100), clock)
+        viewModel = SettingsViewModel(InMemorySettingsRepository(initial), presets, memory, initial, SequentialIds(start = 100), clock)
     }
 
     @After
@@ -133,6 +139,37 @@ class SettingsViewModelTest {
                     .single()
                     .name,
             ).isEqualTo("Pane integrale")
+            assertThat(viewModel.state.value.toast).isNull()
+        }
+
+    @Test
+    fun `a learned portion is set by hand within bounds, and forgetting it can be undone exactly`() =
+        runTest(dispatcher) {
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.memories).containsExactly(rice)
+
+            viewModel.onUpdateMemoryGrams(rice.canonicalKey, 0)
+            viewModel.onUpdateMemoryGrams(rice.canonicalKey, 3001)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.memories.single().typicalGrams).isEqualTo(80.0)
+            assertThat(viewModel.state.value.toast).isNull()
+
+            viewModel.onUpdateMemoryGrams(rice.canonicalKey, 120)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.memories.single().typicalGrams).isEqualTo(120.0)
+            assertThat(viewModel.state.value.toast?.message).isEqualTo(AppMessage.GramsRemembered(120, "Riso basmati"))
+
+            val edited = viewModel.state.value.memories.single()
+            viewModel.onDeleteMemory(rice.canonicalKey)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.memories).isEmpty()
+            assertThat(viewModel.state.value.toast?.message).isEqualTo(AppMessage.MemoryDeleted("Riso basmati"))
+            assertThat(viewModel.state.value.toast?.action).isEqualTo(ToastAction.UNDO)
+
+            viewModel.onToastAction()
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.memories).containsExactly(edited)
             assertThat(viewModel.state.value.toast).isNull()
         }
 }

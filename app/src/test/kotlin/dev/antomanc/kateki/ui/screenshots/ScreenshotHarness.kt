@@ -21,6 +21,7 @@ import dev.antomanc.kateki.core.model.BudgetOrigin
 import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
@@ -58,6 +59,8 @@ import dev.antomanc.kateki.ui.settings.SettingsUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.trend.TrendUiState
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Rule
 import java.time.LocalDate
@@ -122,6 +125,7 @@ abstract class ScreenshotHarness {
         clickTimes: Int = 1,
         scrollToClick: Boolean = false,
         camera: @Composable () -> Unit = {},
+        memories: ImmutableList<FoodMemory> = persistentListOf(),
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
@@ -135,7 +139,8 @@ abstract class ScreenshotHarness {
                         trend = trend,
                         trendActions = NoTrendActions,
                         plan = PlanTab(plan, NoPlanActions),
-                        settings = SettingsTab(SettingsUiState(themed.settings, themed.presets), NoSettingsActions, slots(ai, backup)),
+                        settings =
+                            SettingsTab(SettingsUiState(themed.settings, themed.presets, memories), NoSettingsActions, slots(ai, backup)),
                         camera = camera,
                     )
                 }

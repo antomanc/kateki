@@ -591,6 +591,13 @@ internal object NoSettingsActions : SettingsActions {
 
     override fun onDeletePreset(presetId: Long) = Unit
 
+    override fun onUpdateMemoryGrams(
+        canonicalKey: String,
+        grams: Int,
+    ) = Unit
+
+    override fun onDeleteMemory(canonicalKey: String) = Unit
+
     override fun onToastAction() = Unit
 
     override fun onToastTimeout(toastId: Long) = Unit

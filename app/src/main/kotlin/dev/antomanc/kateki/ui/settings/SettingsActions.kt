@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.settings
 
 import androidx.compose.runtime.Immutable
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.ThemePreference
@@ -11,11 +12,12 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.DayOfWeek
 
-/** What the settings tab shows: the preferences, the usuals to rename or delete, and its toast. */
+/** What the settings tab shows: the preferences, the usuals and learned portions to manage, and its toast. */
 @Immutable
 data class SettingsUiState(
     val settings: UserSettings,
     val presets: ImmutableList<Preset> = persistentListOf(),
+    val memories: ImmutableList<FoodMemory> = persistentListOf(),
     val toast: Toast? = null,
 )
 
@@ -45,6 +47,15 @@ interface SettingsActions {
 
     /** Deletes a usual, undoable from the toast. */
     fun onDeletePreset(presetId: Long)
+
+    /** Sets the portion learned for a food by hand (1–3000 g). */
+    fun onUpdateMemoryGrams(
+        canonicalKey: String,
+        grams: Int,
+    )
+
+    /** Forgets a learned portion, undoable from the toast. */
+    fun onDeleteMemory(canonicalKey: String)
 
     /** The toast's undo. */
     fun onToastAction()
@@ -82,4 +93,15 @@ sealed interface UsualEditState {
         val presetId: Long,
         val draft: String,
     ) : UsualEditState
+}
+
+/** The learned portions in settings: none edited, or one with the grams being typed. */
+@Immutable
+sealed interface FoodMemoryEditState {
+    data object Idle : FoodMemoryEditState
+
+    data class Editing(
+        val canonicalKey: String,
+        val draftGrams: Int,
+    ) : FoodMemoryEditState
 }
