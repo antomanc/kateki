@@ -130,7 +130,7 @@ class ReadmeScreenshotTest {
                                 SettingsUiState(state.settings, state.presets),
                                 NoSettingsActions,
                                 SettingsSlots(
-                                    ai = { AiSection(AiSettingsState(), NoAiActions) },
+                                    ai = { AiSection(AiSettingsState(isLoaded = true), NoAiActions) },
                                     backup = { BackupSection(BackupState.Idle, NoBackupActions) },
                                 ),
                             ),

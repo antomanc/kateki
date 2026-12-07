@@ -14,10 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,17 +43,13 @@ fun BackupSection(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
-    var confirming by rememberSaveable { mutableStateOf(false) }
     val export =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { uri ->
             uri?.let { actions.onExport(it.toString()) }
         }
     val restore =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                confirming = false
-                actions.onRestore(uri.toString())
-            }
+            if (uri != null) actions.onRestore(uri.toString()) else actions.onCancelRestore()
         }
     val working = state == BackupState.Working
     Column(modifier) {
@@ -67,8 +59,8 @@ fun BackupSection(
             ActionRow(stringResource(R.string.backup_export), enabled = !working, showDivider = false) {
                 export.launch(actions.suggestedName())
             }
-            ActionRow(stringResource(R.string.backup_restore), enabled = !working, showDivider = true) { confirming = !confirming }
-            AnimatedVisibility(confirming) {
+            ActionRow(stringResource(R.string.backup_restore), enabled = !working, showDivider = true) { actions.onRequestRestore() }
+            AnimatedVisibility(state == BackupState.ConfirmingRestore) {
                 Column {
                     Text(stringResource(R.string.backup_restore_warning), style = KatekiTheme.type.small, color = colors.inkSecondary)
                     ActionRow(
@@ -90,7 +82,7 @@ fun BackupSection(
 private fun BackupStatus(state: BackupState) {
     val text =
         when (state) {
-            BackupState.Idle -> {
+            BackupState.Idle, BackupState.ConfirmingRestore -> {
                 return
             }
 

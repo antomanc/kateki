@@ -109,7 +109,7 @@ abstract class ScreenshotHarness {
         dark: Boolean,
         state: DayUiState,
         openComposer: Boolean = false,
-        ai: AiSettingsState = AiSettingsState(),
+        ai: AiSettingsState = AiSettingsState(isLoaded = true),
         scrollTo: String? = null,
         backup: BackupState = BackupState.Idle,
         click: String? = null,

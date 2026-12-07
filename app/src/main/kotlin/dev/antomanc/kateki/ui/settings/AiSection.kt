@@ -69,12 +69,13 @@ fun AiSection(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
-    // A provider already set up shows as one line; the form opens on a tap. Decided once, so the
-    // form stays open while it is being filled in.
-    var expanded by rememberSaveable { mutableStateOf(!state.isConfigured) }
+    // A provider already set up shows as one line; the form opens on a tap. Decided once the saved
+    // settings are read, and then kept, so the form stays open while it is being filled in.
+    var expanded by rememberSaveable(state.isLoaded) { mutableStateOf(!state.isConfigured) }
     Column(modifier) {
         SectionTitle(stringResource(R.string.ai_title))
         Text(stringResource(R.string.ai_body), style = KatekiTheme.type.small, color = colors.inkSecondary)
+        if (!state.isLoaded) return@Column
         val configured = state.provider
         if (!expanded && configured != null) {
             AiSummary(providerName(configured), state.model) { expanded = true }

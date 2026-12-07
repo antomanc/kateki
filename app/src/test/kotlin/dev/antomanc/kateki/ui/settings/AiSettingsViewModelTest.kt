@@ -59,6 +59,15 @@ class AiSettingsViewModelTest {
     private val state get() = viewModel.state.value
 
     @Test
+    fun `the state says when the saved settings have been read`() =
+        runTest(dispatcher) {
+            assertThat(state.isLoaded).isFalse()
+            subscribe()
+            advanceUntilIdle()
+            assertThat(state.isLoaded).isTrue()
+        }
+
+    @Test
     fun `choosing a provider suggests its model and a saved key is checked`() =
         runTest(dispatcher) {
             subscribe()

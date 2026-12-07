@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -84,6 +86,36 @@ class PlanViewModel(
         today.value = LocalDate.now(clock)
     }
 
+    /** Plan changes run one at a time, each on the plan as it is saved: rapid taps never overwrite each other. */
+    private val mutations = Mutex()
+
+    /** The plan as saved right now, read for each change instead of from the screen's last state. */
+    private class Current(
+        val day: LocalDate,
+        val settings: UserSettings,
+        val budget: PlanBudget,
+        val weightKg: Double?,
+        val estimatedTdee: Int?,
+    ) {
+        val plan: PlanSettings get() = settings.plan
+    }
+
+    private suspend fun current(): Current {
+        val day = LocalDate.now(clock)
+        val metabolic = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings).first()
+        return Current(
+            day = day,
+            settings = repos.settings.settings.first(),
+            budget = PlanBudget.on(repos.plan.budgets.first(), day),
+            weightKg = metabolic.latestEwmaKg ?: metabolic.latestRawKg,
+            estimatedTdee = metabolic.estimatedTdee,
+        )
+    }
+
+    private fun mutate(block: suspend () -> Unit) {
+        viewModelScope.launch { mutations.withLock { block() } }
+    }
+
     override fun onModeChange(mode: PlanMode) =
         edit { plan ->
             if (mode == PlanMode.COLLABORATIVE) plan.copy(mode = mode, lastCheckIn = LocalDate.now(clock)) else plan.copy(mode = mode)
@@ -91,17 +123,12 @@ class PlanViewModel(
 
     override fun onProfileChange(profile: BodyProfile) = edit { it.copy(profile = profile) }
 
-    override fun onWeightChange(weightKg: Double) {
-        viewModelScope.launch {
+    /** Logs today's weigh-in; a guided plan follows the new weight at once. */
+    override fun onWeightChange(weightKg: Double) =
+        mutate {
             repos.weights.log(LocalDate.now(clock), weightKg)
-            recompute(
-                repos.settings.settings
-                    .first()
-                    .plan,
-                weightKg,
-            )
+            recompute(current(), weightKg)
         }
-    }
 
     override fun onGoalChange(goal: PlanGoal) = edit { it.copy(goal = goal) }
 
@@ -109,37 +136,34 @@ class PlanViewModel(
 
     override fun onMacroStyleChange(style: MacroStyle) = edit { it.copy(macroStyle = style, customFat = false) }
 
-    override fun onManualKcalChange(kcal: Int) = manual { current, plan -> split(plan, kcal, current.protein, current.fat) }
+    override fun onManualKcalChange(kcal: Int) = manual { average -> average.copy(kcal = kcal) }
 
-    override fun onManualProteinChange(grams: Int) = manual { current, plan -> split(plan, current.kcal, grams, current.fat) }
+    override fun onManualProteinChange(grams: Int) = manual { average -> average.copy(protein = grams) }
 
-    override fun onManualFatChange(grams: Int) {
-        viewModelScope.launch {
+    override fun onManualFatChange(grams: Int) =
+        mutate {
             repos.settings.update { it.copy(plan = it.plan.copy(customFat = true)) }
-            val current = state.value.budget.average
-            val plan =
-                repos.settings.settings
-                    .first()
-                    .plan
-            save(split(plan, current.kcal, current.protein, grams), state.value.budget.training, BudgetOrigin.MANUAL)
+            val now = current()
+            val average = now.budget.average
+            save(split(now, average.kcal, average.protein, grams), now.budget.training, BudgetOrigin.MANUAL)
         }
-    }
 
-    override fun onTrainingChange(split: TrainingSplit) {
-        viewModelScope.launch { save(state.value.budget.average, split, BudgetOrigin.MANUAL) }
-    }
+    override fun onTrainingChange(split: TrainingSplit) =
+        mutate {
+            save(current().budget.average, split, BudgetOrigin.MANUAL)
+        }
 
-    override fun onCheckInDayChange(day: DayOfWeek) {
-        viewModelScope.launch {
+    override fun onCheckInDayChange(day: DayOfWeek) =
+        mutate {
             // Moving the day never makes a check-in due at once: this week counts as done.
             repos.settings.update { it.copy(plan = it.plan.copy(checkInDay = day, lastCheckIn = LocalDate.now(clock))) }
         }
-    }
 
+    /** Applies the proposal the card showed. */
     override fun onApplyCheckIn() {
         val due = state.value.checkIn as? CheckInStatus.Due ?: return
-        viewModelScope.launch {
-            save(due.proposal.targets, state.value.budget.training, BudgetOrigin.CHECK_IN)
+        mutate {
+            save(due.proposal.targets, current().budget.training, BudgetOrigin.CHECK_IN)
             repos.settings.update { settings ->
                 val goal = if (due.goalReached) settings.plan.goal.copy(direction = GoalDirection.MAINTAIN) else settings.plan.goal
                 settings.copy(plan = settings.plan.copy(goal = goal, lastCheckIn = LocalDate.now(clock)))
@@ -148,25 +172,23 @@ class PlanViewModel(
         }
     }
 
-    override fun onKeepCheckIn() {
-        viewModelScope.launch {
+    override fun onKeepCheckIn() =
+        mutate {
             repos.settings.update { it.copy(plan = it.plan.copy(lastCheckIn = LocalDate.now(clock))) }
         }
-    }
 
-    override fun onFinishOnboarding() {
-        val current = state.value
-        viewModelScope.launch {
-            val guided = current.guidedTargets
-            val day = LocalDate.now(clock)
+    /** Ends the setup with what was chosen in it, read after every choice made in it has landed. */
+    override fun onFinishOnboarding() =
+        mutate {
+            val now = current()
+            val guided = guidedTargets(now.plan, now.weightKg, now.estimatedTdee, now.day)
             repos.settings.update { settings ->
                 val mode = if (guided != null) PlanMode.COLLABORATIVE else PlanMode.MANUAL
-                settings.copy(onboardingDone = true, plan = settings.plan.copy(mode = mode, lastCheckIn = day))
+                settings.copy(onboardingDone = true, plan = settings.plan.copy(mode = mode, lastCheckIn = now.day))
             }
             // Nothing is logged yet, so the first plan reaches back to any day.
-            repos.plan.put(PlanBudget(PlanBudget.SINCE_ALWAYS, guided ?: Targets.DEFAULT, current.budget.training, BudgetOrigin.SETUP))
+            repos.plan.put(PlanBudget(PlanBudget.SINCE_ALWAYS, guided ?: Targets.DEFAULT, now.budget.training, BudgetOrigin.SETUP))
         }
-    }
 
     override fun onToastTimeout(toastId: Long) = toast.update { if (it?.id == toastId) null else it }
 
@@ -174,51 +196,44 @@ class PlanViewModel(
         toast.value = Toast(ids.next(), message)
     }
 
-    private fun edit(transform: (PlanSettings) -> PlanSettings) {
-        viewModelScope.launch {
+    private fun edit(transform: (PlanSettings) -> PlanSettings) =
+        mutate {
             repos.settings.update { it.copy(plan = transform(it.plan)) }
-            recompute(
-                repos.settings.settings
-                    .first()
-                    .plan,
-                state.value.weightKg,
-            )
+            val now = current()
+            recompute(now, now.weightKg)
         }
-    }
 
-    private fun manual(next: (Targets, PlanSettings) -> Targets) {
-        viewModelScope.launch {
-            val plan =
-                repos.settings.settings
-                    .first()
-                    .plan
-            save(next(state.value.budget.average, plan), state.value.budget.training, BudgetOrigin.MANUAL)
+    /** A manual change to kcal or protein: the rest is split again around it. */
+    private fun manual(change: (Targets) -> Targets) =
+        mutate {
+            val now = current()
+            val wanted = change(now.budget.average)
+            save(split(now, wanted.kcal, wanted.protein, wanted.fat), now.budget.training, BudgetOrigin.MANUAL)
         }
-    }
 
     private fun split(
-        plan: PlanSettings,
+        now: Current,
         kcal: Int,
         protein: Int,
         fat: Int,
-    ): Targets = MacroPlanner.split(kcal, protein, plan.macroStyle, state.value.weightKg, fat.takeIf { plan.customFat })
+    ): Targets = MacroPlanner.split(kcal, protein, now.plan.macroStyle, now.weightKg, fat.takeIf { now.plan.customFat })
 
     /** A guided plan follows its choices; a manual one keeps kcal and protein and re-splits the rest. */
     private suspend fun recompute(
-        plan: PlanSettings,
+        now: Current,
         weightKg: Double?,
     ) {
-        val current = state.value
         // During the first-launch setup nothing is saved until it ends.
-        if (!current.onboardingDone) return
-        val average = current.budget.average
+        if (!now.settings.onboardingDone) return
+        val plan = now.plan
+        val average = now.budget.average
         val next =
             if (plan.mode == PlanMode.COLLABORATIVE) {
-                guidedTargets(plan, weightKg, current.estimatedTdee, current.today) ?: PlanCalculator.targets(plan, average.kcal, weightKg)
+                guidedTargets(plan, weightKg, now.estimatedTdee, now.day) ?: PlanCalculator.targets(plan, average.kcal, weightKg)
             } else {
                 MacroPlanner.split(average.kcal, average.protein, plan.macroStyle, weightKg, average.fat.takeIf { plan.customFat })
             }
-        if (next != average) save(next, current.budget.training, BudgetOrigin.MANUAL)
+        if (next != average) save(next, now.budget.training, BudgetOrigin.MANUAL)
     }
 
     /** Saves today's version; before the first one, the default keeps the days already logged. */

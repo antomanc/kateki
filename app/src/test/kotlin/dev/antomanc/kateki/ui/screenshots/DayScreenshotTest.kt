@@ -237,6 +237,7 @@ class DayScreenshotTest : ScreenshotHarness() {
             baseUrl = AiProvider.ANTHROPIC.defaultBaseUrl.orEmpty(),
             hasKey = true,
             check = KeyCheck.Valid(persistentListOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5")),
+            isLoaded = true,
         )
 
     @Test
@@ -267,6 +268,7 @@ class DayScreenshotTest : ScreenshotHarness() {
                     model = "qwen3-vl",
                     baseUrl = "http://192.168.1.20:8080/v1",
                     check = KeyCheck.Failed(EstimationErrorReason.OFFLINE),
+                    isLoaded = true,
                 ),
         )
 
@@ -450,6 +452,10 @@ internal object NoBackupActions : BackupActions {
     override fun suggestedName() = "kateki-backup.zip"
 
     override fun onExport(uri: String) = Unit
+
+    override fun onRequestRestore() = Unit
+
+    override fun onCancelRestore() = Unit
 
     override fun onRestore(uri: String) = Unit
 }

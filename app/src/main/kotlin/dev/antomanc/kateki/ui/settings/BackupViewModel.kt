@@ -8,6 +8,7 @@ import dev.antomanc.kateki.core.data.backup.InvalidBackupException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.io.InputStream
@@ -24,6 +25,9 @@ interface Documents {
 
 sealed interface BackupState {
     data object Idle : BackupState
+
+    /** Restoring overwrites the notebook: the section asks before opening the file picker. */
+    data object ConfirmingRestore : BackupState
 
     data object Working : BackupState
 
@@ -48,6 +52,11 @@ interface BackupActions {
 
     fun onExport(uri: String)
 
+    /** Asks to confirm a restore, or takes the question back if it is showing. */
+    fun onRequestRestore()
+
+    fun onCancelRestore()
+
     fun onRestore(uri: String)
 }
 
@@ -66,6 +75,17 @@ class BackupViewModel(
         run(restoring = false) {
             BackupState.Exported(documents.output(uri).use { backup.export(it) })
         }
+
+    override fun onRequestRestore() =
+        mutableState.update {
+            when (it) {
+                BackupState.Working -> it
+                BackupState.ConfirmingRestore -> BackupState.Idle
+                else -> BackupState.ConfirmingRestore
+            }
+        }
+
+    override fun onCancelRestore() = mutableState.update { if (it == BackupState.ConfirmingRestore) BackupState.Idle else it }
 
     override fun onRestore(uri: String) =
         run(restoring = true) {

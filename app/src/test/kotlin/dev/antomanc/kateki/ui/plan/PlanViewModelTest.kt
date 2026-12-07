@@ -25,6 +25,7 @@ import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.ui.shared.AppMessage
@@ -43,6 +44,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -195,5 +197,45 @@ class PlanViewModelTest {
                     .first()
                     .plan.mode,
             ).isEqualTo(PlanMode.MANUAL)
+        }
+
+    @Test
+    fun `rapid manual changes each build on the one before`() =
+        runTest(dispatcher) {
+            subscribe()
+            advanceUntilIdle()
+
+            viewModel.onManualKcalChange(1800)
+            viewModel.onManualProteinChange(150)
+            viewModel.onTrainingChange(TrainingSplit(enabled = true, days = setOf(DayOfWeek.MONDAY)))
+            advanceUntilIdle()
+
+            val saved = PlanBudget.on(plan.budgets.first(), today)
+            assertThat(saved.average.kcal).isEqualTo(1800)
+            assertThat(saved.average.protein).isEqualTo(150)
+            assertThat(saved.training.days).containsExactly(DayOfWeek.MONDAY)
+        }
+
+    @Test
+    fun `finishing the setup right after the last choices uses them`() =
+        runTest(dispatcher) {
+            settings.update { it.copy(onboardingDone = false) }
+            subscribe()
+            advanceUntilIdle()
+
+            viewModel.onWeightChange(80.0)
+            viewModel.onProfileChange(BodyProfile(Sex.MALE, 1990, 180, ActivityLevel.LIGHT))
+            viewModel.onGoalChange(PlanGoal(GoalDirection.LOSE, weeklyRatePct = 0.5))
+            viewModel.onFinishOnboarding()
+            advanceUntilIdle()
+
+            val saved = plan.budgets.first().single()
+            assertThat(saved.average).isEqualTo(state.guidedTargets)
+            assertThat(saved.average).isNotEqualTo(Targets.DEFAULT)
+            assertThat(
+                settings.settings
+                    .first()
+                    .plan.mode,
+            ).isEqualTo(PlanMode.COLLABORATIVE)
         }
 }

@@ -49,6 +49,8 @@ data class AiSettingsState(
     val baseUrl: String = "",
     val hasKey: Boolean = false,
     val check: KeyCheck = KeyCheck.Idle,
+    /** False until the saved settings are read: the section waits before deciding how to open. */
+    val isLoaded: Boolean = false,
 ) {
     /** A provider, a model, and a key when the provider needs one. */
     val isConfigured: Boolean
@@ -95,6 +97,7 @@ class AiSettingsViewModel(
                 baseUrl = ai?.baseUrl.orEmpty(),
                 hasKey = ai != null && ai.provider in withKey,
                 check = check,
+                isLoaded = true,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AiSettingsState())
 

@@ -27,6 +27,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,8 +191,7 @@ private fun UsualsManagementSection(
     val type = KatekiTheme.type
     val renameLabel = stringResource(R.string.usual_rename)
     val removeLabel = stringResource(R.string.usual_remove)
-    var editingId by remember { mutableStateOf<Long?>(null) }
-    var editingName by remember { mutableStateOf("") }
+    var editState by rememberSaveable(stateSaver = UsualEditSaver) { mutableStateOf<UsualEditState>(UsualEditState.Idle) }
 
     Column {
         SectionTitle(stringResource(R.string.settings_usuals))
@@ -197,11 +199,12 @@ private fun UsualsManagementSection(
         Spacer(Modifier.height(8.dp))
         presets.forEachIndexed { index, preset ->
             if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
-            if (editingId == preset.id) {
+            val renaming = (editState as? UsualEditState.Renaming)?.takeIf { it.presetId == preset.id }
+            if (renaming != null) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PillField(
-                        value = editingName,
-                        onValueChange = { editingName = it },
+                        value = renaming.draft,
+                        onValueChange = { editState = renaming.copy(draft = it) },
                         placeholder = preset.name,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         modifier = Modifier.weight(1f),
@@ -213,8 +216,8 @@ private fun UsualsManagementSection(
                             .clip(CircleShape)
                             .background(colors.ink)
                             .pressScale(onClickLabel = stringResource(R.string.meal_time_done)) {
-                                onRenamePreset(preset.id, editingName)
-                                editingId = null
+                                onRenamePreset(preset.id, renaming.draft)
+                                editState = UsualEditState.Idle
                             }.semantics { contentDescription = renameLabel },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -232,8 +235,7 @@ private fun UsualsManagementSection(
                             .size(44.dp)
                             .clip(CircleShape)
                             .pressScale(onClickLabel = renameLabel) {
-                                editingId = preset.id
-                                editingName = preset.name
+                                editState = UsualEditState.Renaming(preset.id, preset.name)
                             }.semantics { contentDescription = renameLabel },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -350,3 +352,17 @@ private fun HealthSwitch(
         showCheck = false,
     )
 }
+
+/** The usual being renamed, kept across a fold or a rotation. */
+private val UsualEditSaver: Saver<UsualEditState, Any> =
+    listSaver(
+        save = { state ->
+            when (state) {
+                UsualEditState.Idle -> emptyList()
+                is UsualEditState.Renaming -> listOf(state.presetId, state.draft)
+            }
+        },
+        restore = { values ->
+            if (values.isEmpty()) UsualEditState.Idle else UsualEditState.Renaming(values[0] as Long, values[1] as String)
+        },
+    )

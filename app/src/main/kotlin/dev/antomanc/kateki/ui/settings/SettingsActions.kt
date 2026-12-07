@@ -60,3 +60,26 @@ data class SupplementDraft(
     val doses: Map<Nutrient, Double> = emptyMap(),
     val days: Set<DayOfWeek> = emptySet(),
 )
+
+/** The supplements list: nothing open, or one supplement (new when its id is null) being written. */
+@Immutable
+sealed interface SupplementEditorState {
+    data object Idle : SupplementEditorState
+
+    data class Editing(
+        val draft: SupplementDraft,
+        /** The nutrient list is open to add a dose; it opens by itself while there is none. */
+        val pickingNutrient: Boolean = draft.doses.isEmpty(),
+    ) : SupplementEditorState
+}
+
+/** The usuals in settings: none renamed, or one with the name being typed. */
+@Immutable
+sealed interface UsualEditState {
+    data object Idle : UsualEditState
+
+    data class Renaming(
+        val presetId: Long,
+        val draft: String,
+    ) : UsualEditState
+}

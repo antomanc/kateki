@@ -30,8 +30,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -84,36 +86,44 @@ internal fun SupplementsSection(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    var editing by remember { mutableStateOf<SupplementDraft?>(null) }
+    // Saved with the screen: folding or unfolding the phone keeps a supplement half written.
+    var editor by rememberSaveable(stateSaver = SupplementEditorSaver) { mutableStateOf<SupplementEditorState>(SupplementEditorState.Idle) }
+    val editing = (editor as? SupplementEditorState.Editing)
+    val close = { editor = SupplementEditorState.Idle }
+    val save = { draft: SupplementDraft ->
+        onSave(draft)
+        editor = SupplementEditorState.Idle
+    }
     Column {
         SectionTitle(stringResource(R.string.settings_supplements))
         Text(stringResource(R.string.settings_supplements_body), style = type.small, color = colors.inkSecondary)
         Spacer(Modifier.height(8.dp))
         supplements.forEachIndexed { index, supplement ->
             if (index > 0) Hairline()
-            val draft = editing
-            if (draft != null && draft.id == supplement.id) {
-                SupplementEditor(draft, onChange = { editing = it }, onSave = {
-                    onSave(it)
-                    editing = null
-                }, onCancel = { editing = null })
+            if (editing != null && editing.draft.id == supplement.id) {
+                SupplementEditor(editing, onChange = { editor = it }, onSave = save, onCancel = close)
             } else {
                 SupplementRow(
                     supplement,
-                    onEdit = { editing = SupplementDraft(supplement.id, supplement.name, supplement.doses, supplement.days) },
+                    onEdit = {
+                        editor =
+                            SupplementEditorState.Editing(
+                                SupplementDraft(supplement.id, supplement.name, supplement.doses, supplement.days),
+                            )
+                    },
                     onDelete = { onDelete(supplement.id) },
                 )
             }
         }
-        val draft = editing
-        if (draft != null && draft.id == null) {
+        if (editing != null && editing.draft.id == null) {
             if (supplements.isNotEmpty()) Hairline()
-            SupplementEditor(draft, onChange = { editing = it }, onSave = {
-                onSave(it)
-                editing = null
-            }, onCancel = { editing = null })
+            SupplementEditor(editing, onChange = { editor = it }, onSave = save, onCancel = close)
         } else if (editing == null) {
-            AddRow(stringResource(R.string.supplement_add), { editing = SupplementDraft() }, Modifier.testTag("supplement_add"))
+            AddRow(
+                stringResource(R.string.supplement_add),
+                { editor = SupplementEditorState.Editing(SupplementDraft()) },
+                Modifier.testTag("supplement_add"),
+            )
         }
     }
 }
@@ -198,18 +208,19 @@ private fun daysLabel(days: ImmutableSet<DayOfWeek>): String {
 
 @Composable
 private fun SupplementEditor(
-    draft: SupplementDraft,
-    onChange: (SupplementDraft) -> Unit,
+    editing: SupplementEditorState.Editing,
+    onChange: (SupplementEditorState.Editing) -> Unit,
     onSave: (SupplementDraft) -> Unit,
     onCancel: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    var picking by remember { mutableStateOf(draft.doses.isEmpty()) }
+    val draft = editing.draft
+    val change = { next: SupplementDraft -> onChange(editing.copy(draft = next)) }
     Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).testTag("supplement_editor")) {
         PillField(
             value = draft.name,
-            onValueChange = { onChange(draft.copy(name = it)) },
+            onValueChange = { change(draft.copy(name = it)) },
             placeholder = stringResource(R.string.supplement_name_hint),
         )
         draft.doses.entries.sortedBy { it.key.ordinal }.forEach { (nutrient, amount) ->
@@ -218,18 +229,21 @@ private fun SupplementEditor(
                 DoseRow(
                     nutrient = nutrient,
                     amount = amount,
-                    onAmount = { onChange(draft.copy(doses = draft.doses + (nutrient to it))) },
-                    onRemove = { onChange(draft.copy(doses = draft.doses - nutrient)) },
+                    onAmount = { change(draft.copy(doses = draft.doses + (nutrient to it))) },
+                    onRemove = { change(draft.copy(doses = draft.doses - nutrient)) },
                 )
             }
         }
-        if (picking) {
+        if (editing.pickingNutrient) {
             NutrientPicker(exclude = draft.doses.keys.toImmutableSet()) { nutrient ->
-                onChange(draft.copy(doses = draft.doses + (nutrient to 0.0)))
-                picking = false
+                onChange(SupplementEditorState.Editing(draft.copy(doses = draft.doses + (nutrient to 0.0)), pickingNutrient = false))
             }
         } else {
-            AddRow(stringResource(R.string.supplement_add_nutrient), { picking = true }, Modifier.padding(top = 4.dp))
+            AddRow(
+                stringResource(R.string.supplement_add_nutrient),
+                { onChange(editing.copy(pickingNutrient = true)) },
+                Modifier.padding(top = 4.dp),
+            )
         }
         Text(
             stringResource(R.string.supplement_days),
@@ -237,7 +251,7 @@ private fun SupplementEditor(
             color = colors.inkSecondary,
             modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
         )
-        DayPicker(draft.days.toImmutableSet()) { onChange(draft.copy(days = it)) }
+        DayPicker(draft.days.toImmutableSet()) { change(draft.copy(days = it)) }
         val ready = draft.name.isNotBlank() && draft.doses.values.any { it > 0.0 }
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pill(stringResource(R.string.supplement_save), filled = true, enabled = ready) { onSave(draft) }
@@ -432,3 +446,51 @@ private fun Pill(
         Text(label, style = KatekiTheme.type.small, color = if (filled && enabled) colors.canvas else colors.ink)
     }
 }
+
+/** The open editor as plain values, so rememberSaveable keeps it across a fold or a rotation. */
+private val SupplementEditorSaver: Saver<SupplementEditorState, Any> =
+    listSaver(
+        save = { state ->
+            when (state) {
+                SupplementEditorState.Idle -> {
+                    emptyList()
+                }
+
+                is SupplementEditorState.Editing -> {
+                    val draft = state.draft
+                    listOf(
+                        draft.id ?: NEW_SUPPLEMENT,
+                        draft.name,
+                        draft.doses.entries.joinToString(";") { (nutrient, amount) -> "${nutrient.name}=$amount" },
+                        draft.days.joinToString(",") { it.value.toString() },
+                        state.pickingNutrient,
+                    )
+                }
+            }
+        },
+        restore = { values ->
+            if (values.isEmpty()) {
+                SupplementEditorState.Idle
+            } else {
+                val doses =
+                    (values[2] as String)
+                        .split(';')
+                        .filter { it.isNotEmpty() }
+                        .associate { entry ->
+                            val (name, amount) = entry.split('=')
+                            Nutrient.valueOf(name) to amount.toDouble()
+                        }
+                val days =
+                    (values[3] as String)
+                        .split(',')
+                        .filter { it.isNotEmpty() }
+                        .map { DayOfWeek.of(it.toInt()) }
+                        .toSet()
+                val id = (values[0] as Long).takeUnless { it == NEW_SUPPLEMENT }
+                SupplementEditorState.Editing(SupplementDraft(id, values[1] as String, doses, days), values[4] as Boolean)
+            }
+        },
+    )
+
+/** Stands for a null id, which a saved list cannot hold. */
+private const val NEW_SUPPLEMENT = -1L
