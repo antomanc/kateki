@@ -47,9 +47,10 @@ class InMemoryDiaryRepository(
         mealId: Long,
         transform: (Meal) -> Meal,
     ) {
+        // Like Room, the meal stays on the day it is saved on, whatever day the caller had in view.
         days.update { all ->
-            val meals = all[date] ?: return@update all
-            all + (date to meals.map { if (it.id == mealId) transform(it) else it }.sortedBy { it.time })
+            val day = all.entries.firstOrNull { (_, meals) -> meals.any { it.id == mealId } }?.key ?: return@update all
+            all + (day to all.getValue(day).map { if (it.id == mealId) transform(it) else it }.sortedBy { it.time })
         }
     }
 
@@ -64,6 +65,9 @@ class InMemoryDiaryRepository(
         days.value
             .toSortedMap()
             .flatMap { (date, meals) -> meals.filter { it.status == status }.map { DatedMeal(date, it) } }
+
+    override suspend fun find(mealId: Long): DatedMeal? =
+        days.value.firstNotNullOfOrNull { (date, meals) -> meals.firstOrNull { it.id == mealId }?.let { DatedMeal(date, it) } }
 }
 
 class InMemoryPresetRepository(

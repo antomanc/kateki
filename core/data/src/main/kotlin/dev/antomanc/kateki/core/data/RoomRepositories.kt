@@ -68,6 +68,9 @@ class RoomDiaryRepository(
     override suspend fun withStatus(status: MealStatus): List<DatedMeal> =
         dao.withStatus(status).map { DatedMeal(LocalDate.parse(it.meal.dateKey), it.toModel(clock.zone)) }
 
+    override suspend fun find(mealId: Long): DatedMeal? =
+        dao.find(mealId)?.let { DatedMeal(LocalDate.parse(it.meal.dateKey), it.toModel(clock.zone)) }
+
     private suspend fun write(block: suspend () -> Unit) =
         database.useWriterConnection { connection -> connection.immediateTransaction { block() } }
 

@@ -109,4 +109,17 @@ class MirroredDiaryRepositoryTest {
             assertThat(settings.settings.first().healthConnect).isTrue()
             assertThat(written).containsExactly("write 1 Pasta al pesto")
         }
+
+    @Test
+    fun `an edit passed a stale day mirrors the meal on its own day instead of deleting it`() =
+        runTest {
+            val diary = diary()
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
+            runCurrent()
+            diary.updateMeal(day.plusDays(1), 1) { it.copy(title = "Pasta al pesto") }
+            runCurrent()
+
+            assertThat(written).containsExactly("write 1 Pasta", "write 1 Pasta al pesto").inOrder()
+            assertThat(diary.find(1)?.date).isEqualTo(day)
+        }
 }

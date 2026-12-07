@@ -65,7 +65,7 @@ class MirroredDiaryRepository(
         meal: Meal,
     ) {
         diary.upsert(date, meal)
-        mirror(date, meal.id)
+        mirror(meal.id)
     }
 
     override suspend fun updateMeal(
@@ -74,7 +74,7 @@ class MirroredDiaryRepository(
         transform: (Meal) -> Meal,
     ) {
         diary.updateMeal(date, mealId, transform)
-        mirror(date, mealId)
+        mirror(mealId)
     }
 
     override suspend fun delete(
@@ -82,26 +82,30 @@ class MirroredDiaryRepository(
         mealId: Long,
     ) {
         diary.delete(date, mealId)
-        mirror(date, mealId)
+        mirror(mealId)
     }
 
     override suspend fun withStatus(status: MealStatus): List<DatedMeal> = diary.withStatus(status)
 
+    override suspend fun find(mealId: Long): DatedMeal? = diary.find(mealId)
+
     /** Writes [meals] again, as they are now: their values changed without an edit (the nutrient backfill). */
     fun rewrite(meals: List<MealRef>) {
-        meals.forEach { mirror(it.date, it.mealId) }
+        meals.forEach { mirror(it.mealId) }
     }
 
-    private fun mirror(
-        date: LocalDate,
-        mealId: Long,
-    ) {
+    /** Mirrors the meal as it is saved now, found by id: the day a caller passed may be stale. */
+    private fun mirror(mealId: Long) {
         scope.launch {
             mutex.withLock {
                 if (!settings.settings.first().healthConnect) return@withLock
-                val meal = diary.meals(date).first().firstOrNull { it.id == mealId }
+                val saved = diary.find(mealId)
                 try {
-                    if (meal != null && meal.status == MealStatus.READY) sink.write(date, meal) else sink.delete(mealId)
+                    if (saved != null && saved.meal.status == MealStatus.READY) {
+                        sink.write(saved.date, saved.meal)
+                    } else {
+                        sink.delete(mealId)
+                    }
                 } catch (_: SinkRevokedException) {
                     settings.update { it.copy(healthConnect = false) }
                 } catch (_: HealthUnavailableException) {

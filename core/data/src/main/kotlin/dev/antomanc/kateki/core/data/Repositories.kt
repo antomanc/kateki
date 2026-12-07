@@ -46,6 +46,9 @@ interface DiaryRepository {
 
     /** Every meal in [status], on any day, oldest first. */
     suspend fun withStatus(status: MealStatus): List<DatedMeal>
+
+    /** The meal with [mealId] and the day it is saved on, whatever day it is; null once it is gone. */
+    suspend fun find(mealId: Long): DatedMeal?
 }
 
 /** The usuals, most used first. */
