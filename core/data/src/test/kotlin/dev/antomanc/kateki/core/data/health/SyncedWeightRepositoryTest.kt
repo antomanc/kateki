@@ -25,11 +25,13 @@ class SyncedWeightRepositoryTest {
     private val calls = mutableListOf<String>()
     private var remote = emptyList<WeightEntry>()
     private var revoked = false
+    private var unavailable = false
     private var readFrom: LocalDate? = null
     private val health =
         object : HealthWeights {
             override suspend fun read(from: LocalDate): List<WeightEntry> {
                 if (revoked) throw SinkRevokedException(SecurityException("revoked"))
+                if (unavailable) throw HealthUnavailableException(SecurityException("background read"))
                 readFrom = from
                 return remote
             }
@@ -106,5 +108,14 @@ class SyncedWeightRepositoryTest {
             repo().sync()
 
             assertThat(settings.settings.first().healthWeight).isFalse()
+        }
+
+    @Test
+    fun `a refusal with the permissions still granted leaves the switch on`() =
+        runTest {
+            unavailable = true
+            repo().sync()
+
+            assertThat(settings.settings.first().healthWeight).isTrue()
         }
 }

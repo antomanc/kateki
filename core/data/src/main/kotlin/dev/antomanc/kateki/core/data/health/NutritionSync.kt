@@ -31,6 +31,14 @@ class SinkRevokedException(
 ) : Exception("Write permission revoked", cause)
 
 /**
+ * Health Connect refused a call although the permissions are still granted, as it does for a
+ * read while the app is in the background: skip this time, and leave the switch on.
+ */
+class HealthUnavailableException(
+    cause: Throwable,
+) : Exception("Health Connect refused the call for now", cause)
+
+/**
  * The diary, mirrored to a [NutritionSink] while `settings.healthConnect` is on (SPEC §3.4).
  * Writes run in [scope] so logging never waits for Health Connect; only meals with values
  * (`READY`) are mirrored, and a meal that stops being one loses its record.

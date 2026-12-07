@@ -167,13 +167,13 @@ class AppGraph(
 
     /**
      * Work for app start: meals cut off by a killed process go back in the queue, unused
-     * photos are deleted, and the widget follows every change to today.
+     * photos are deleted, and the widget follows every change to today. Weigh-ins are read
+     * from Health Connect when a screen opens, since it refuses reads from the background.
      */
     fun start() {
         appScope.launch { estimator.recoverInterrupted() }
         appScope.launch { backfillNutrients() }
         appScope.launch { photoSweeper.sweep() }
-        appScope.launch { weights.sync() }
         appScope.launch { widgetStates.drop(1).collectLatest { TodayWidget().updateAll(context) } }
         appScope.launch { publishWidgetPreview(context, versionCode(context)) }
     }

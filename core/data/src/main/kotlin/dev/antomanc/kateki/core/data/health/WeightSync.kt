@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Body weight in a health store: weigh-ins other apps and scales wrote, and the ones Kateki writes. */
 interface HealthWeights {
@@ -36,6 +37,7 @@ class SyncedWeightRepository(
     private val clock: Clock,
 ) : WeightRepository {
     private val mutex = Mutex()
+    private val syncing = AtomicBoolean(false)
 
     override val weights: Flow<List<WeightEntry>> = local.weights
 
@@ -59,8 +61,20 @@ class SyncedWeightRepository(
         mirror { health.delete(date) }
     }
 
-    /** Reads new weigh-ins from the health store; does nothing while the switch is off. */
+    /**
+     * Reads new weigh-ins from the health store; does nothing while the switch is off. A call
+     * while another sync runs returns at once (the activity and the trend tab both ask on resume).
+     */
     suspend fun sync() {
+        if (!syncing.compareAndSet(false, true)) return
+        try {
+            read()
+        } finally {
+            syncing.set(false)
+        }
+    }
+
+    private suspend fun read() {
         mutex.withLock {
             if (!settings.settings.first().healthWeight) return
             val from = LocalDate.now(clock).minusDays(SYNC_DAYS)
@@ -69,6 +83,8 @@ class SyncedWeightRepository(
                     health.read(from)
                 } catch (_: SinkRevokedException) {
                     settings.update { it.copy(healthWeight = false) }
+                    return
+                } catch (_: HealthUnavailableException) {
                     return
                 }
             val mine = local.weights.first().associateBy { it.date }
@@ -88,6 +104,8 @@ class SyncedWeightRepository(
                     block()
                 } catch (_: SinkRevokedException) {
                     settings.update { it.copy(healthWeight = false) }
+                } catch (_: HealthUnavailableException) {
+                    // Refused although granted: this change stays local, the switch stays on.
                 }
             }
         }
