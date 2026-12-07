@@ -6,9 +6,12 @@ import androidx.glance.appwidget.updateAll
 import androidx.health.connect.client.HealthConnectClient
 import dev.antomanc.kateki.core.ai.AiSetup
 import dev.antomanc.kateki.core.ai.ConfiguredEstimationEngine
+import dev.antomanc.kateki.core.ai.ConfiguredLabelExtractor
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.ai.NutritionLabelExtractor
 import dev.antomanc.kateki.core.ai.PresetShortcut
+import dev.antomanc.kateki.core.ai.agent.AgentLabelExtractor
 import dev.antomanc.kateki.core.ai.agent.AgentMealEstimationEngine
 import dev.antomanc.kateki.core.ai.llm.LlmClient
 import dev.antomanc.kateki.core.ai.llm.LlmClients
@@ -138,14 +141,16 @@ class AppGraph(
     /** The provider adapter for a configuration; settings also use it to list models and check the key. */
     fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)
 
+    /** The provider the user chose, with its key; read on every call so a change in settings applies at once. */
+    private suspend fun aiSetup(): AiSetup? =
+        settings.settings
+            .first()
+            .ai
+            ?.let { AiSetup(it, apiKeys.read(it.provider)) }
+
     val engine: MealEstimationEngine =
         ConfiguredEstimationEngine(
-            setup = {
-                settings.settings
-                    .first()
-                    .ai
-                    ?.let { AiSetup(it, apiKeys.read(it.provider)) }
-            },
+            setup = ::aiSetup,
             presets = PresetShortcut(personal, ids),
             build = { setup ->
                 AgentMealEstimationEngine(
@@ -159,6 +164,13 @@ class AppGraph(
                     fastLlm = LlmClients.createFast(setup.config, setup.apiKey, http),
                 )
             },
+        )
+
+    /** Reads a pack's nutrition label for a barcode Open Food Facts does not know. */
+    val labels: NutritionLabelExtractor =
+        ConfiguredLabelExtractor(
+            setup = ::aiSetup,
+            build = { setup -> AgentLabelExtractor(llmClient(setup), language, photos) },
         )
 
     /** Estimates for the day screen and the offline queue; one instance knows what is in flight. */

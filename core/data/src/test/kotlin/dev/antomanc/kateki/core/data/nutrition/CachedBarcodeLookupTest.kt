@@ -85,4 +85,26 @@ class CachedBarcodeLookupTest {
             assertThat(offlineFallback).isEqualTo(ProductLookup.Found(sample))
             assertThat(remoteCalls).isEqualTo(2)
         }
+
+    @Test
+    fun `a product read from its label resolves locally and outlives the cache's freshness`() =
+        runTest {
+            var remoteCalls = 0
+            val remote =
+                BarcodeLookup {
+                    remoteCalls++
+                    ProductLookup.NotFound
+                }
+            val cached = CachedBarcodeLookup(remote, database, clock, ttl = Duration.ofDays(7))
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.NotFound)
+
+            cached.cacheProduct("8001234567890", sample)
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.Found(sample))
+            assertThat(remoteCalls).isEqualTo(1)
+
+            // Open Food Facts still does not know it once the entry is stale: the label's values stay.
+            now = start.plus(Duration.ofDays(40))
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.Found(sample))
+            assertThat(remoteCalls).isEqualTo(2)
+        }
 }

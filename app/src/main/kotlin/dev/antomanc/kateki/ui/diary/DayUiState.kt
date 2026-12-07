@@ -47,12 +47,31 @@ data class ExpandedItem(
 /** The one panel open under the meal's header: the time editor, the nutrients or the batch split. */
 enum class MealPanel { None, EditingTime, Nutrients, Splitting }
 
-/** The camera reads barcodes until one is looked up; a code that found nothing rests for a while. */
+/**
+ * The camera's barcode reading. It reads codes until one is looked up; a code Open Food Facts
+ * does not know offers to read the pack's nutrition label instead ([NotFound], then
+ * [ScanningLabel] while the user aims at the table and [ExtractingLabel] while the AI reads it).
+ */
 @Immutable
 sealed interface BarcodeScanState {
     data object Scanning : BarcodeScanState
 
     data class LookingUp(
+        val code: String,
+    ) : BarcodeScanState
+
+    /** Open Food Facts does not know [code]; the camera ignores it until the user picks what to do. */
+    data class NotFound(
+        val code: String,
+    ) : BarcodeScanState
+
+    /** The shutter photographs [code]'s nutrition label; barcodes are not read meanwhile. */
+    data class ScanningLabel(
+        val code: String,
+    ) : BarcodeScanState
+
+    /** The label photo is with the AI; the shutter waits. */
+    data class ExtractingLabel(
         val code: String,
     ) : BarcodeScanState
 
@@ -228,6 +247,15 @@ interface DayActions :
 
     /** The camera read a barcode: look the product up and log it at its declared serving. */
     fun onBarcode(code: String)
+
+    /** A barcode Open Food Facts does not know: the next photo is its nutrition label. */
+    fun onScanLabel()
+
+    /** Leaves the unknown barcode or its label behind and reads barcodes again. */
+    fun onKeepScanning()
+
+    /** The label photo for the barcode being scanned: read it, keep the product for next time, and log it. */
+    fun onLabelPhotoTaken(uri: String)
 
     fun onMealClick(mealId: Long)
 

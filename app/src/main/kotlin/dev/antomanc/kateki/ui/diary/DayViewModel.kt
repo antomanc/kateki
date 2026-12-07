@@ -126,7 +126,10 @@ class DayViewModel(
 
     private fun editableDetail(): DayOverlay.MealDetail? = sheet.editableDetail()
 
-    private fun leaveOverlay(next: DayOverlay) = sheet.leave(next)
+    private fun leaveOverlay(next: DayOverlay) {
+        scan.close()
+        sheet.leave(next)
+    }
 
     override fun onDraftChange(text: String) = transient.update { it.copy(draft = text) }
 
@@ -203,6 +206,12 @@ class DayViewModel(
 
     /** The camera read a barcode; [BarcodeScan] decides whether to look it up. */
     override fun onBarcode(code: String) = scan.onCode(code, date.value, now(), italian = language == Language.IT)
+
+    override fun onScanLabel() = scan.startLabelScan()
+
+    override fun onKeepScanning() = scan.keepScanning()
+
+    override fun onLabelPhotoTaken(uri: String) = scan.onLabelPhoto(uri, date.value, now(), italian = language == Language.IT)
 
     /**
      * Opens a ready meal's sheet. A failed or queued meal is estimated again instead; one still

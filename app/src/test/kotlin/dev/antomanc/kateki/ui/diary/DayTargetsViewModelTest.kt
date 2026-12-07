@@ -81,6 +81,8 @@ class DayTargetsViewModelTest {
                                 override fun stop() = Unit
                             },
                         barcodes = { ProductLookup.NotFound },
+                        labels = { error("No label scans here") },
+                        productCache = { _, _ -> },
                         photos = MealPhotos {},
                         background = CoroutineScope(dispatcher),
                     ),

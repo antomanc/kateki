@@ -129,6 +129,13 @@
     <string name="camera_shutter">Scatta</string>
     <string name="camera_looking_up">Cerco il prodotto…</string>
     <string name="camera_unavailable">La fotocamera non è disponibile ora</string>
+    <string name="camera_label_title">Etichetta nutrizionale</string>
+    <string name="camera_label_body">Fotografa la tabella nutrizionale, dritta e a fuoco</string>
+    <string name="camera_not_found">Non è su Open Food Facts</string>
+    <string name="camera_scan_label">Scansiona l\'etichetta</string>
+    <string name="camera_keep_scanning">Continua</string>
+    <string name="camera_back_to_scanning">Torna ai codici</string>
+    <string name="camera_reading_label">Leggo l\'etichetta…</string>
     <string name="toast_photo_failed">Foto non riuscita: riprova</string>
     <string name="toast_camera_denied">Consenti la fotocamera nelle impostazioni di sistema per fotografare i pasti</string>
     <string name="dock_photo_remove">Togli la foto</string>

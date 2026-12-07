@@ -129,6 +129,13 @@
     <string name="camera_shutter">Hacer foto</string>
     <string name="camera_looking_up">Buscando el producto…</string>
     <string name="camera_unavailable">La cámara no está disponible ahora</string>
+    <string name="camera_label_title">Etiqueta nutricional</string>
+    <string name="camera_label_body">Fotografía la tabla nutricional, recta y enfocada</string>
+    <string name="camera_not_found">No está en Open Food Facts</string>
+    <string name="camera_scan_label">Escanear la etiqueta</string>
+    <string name="camera_keep_scanning">Seguir</string>
+    <string name="camera_back_to_scanning">Volver a escanear</string>
+    <string name="camera_reading_label">Leyendo la etiqueta…</string>
     <string name="toast_photo_failed">La foto no ha funcionado: inténtalo de nuevo</string>
     <string name="toast_camera_denied">Permite la cámara en los ajustes del sistema para fotografiar comidas</string>
     <string name="dock_photo_remove">Quitar foto</string>

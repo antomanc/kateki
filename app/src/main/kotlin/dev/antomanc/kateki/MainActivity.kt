@@ -34,8 +34,11 @@ import dev.antomanc.kateki.ui.app.KatekiTab
 import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
 import dev.antomanc.kateki.ui.camera.CameraSheetContent
+import dev.antomanc.kateki.ui.diary.BarcodeScanState
+import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.DayRepositories
 import dev.antomanc.kateki.ui.diary.DayServices
+import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.diary.DayViewModel
 import dev.antomanc.kateki.ui.plan.PlanRepositories
 import dev.antomanc.kateki.ui.plan.PlanViewModel
@@ -69,6 +72,8 @@ class MainActivity : ComponentActivity() {
                             estimator = graph.estimator,
                             dictation = SpeechDictation(applicationContext),
                             barcodes = graph.barcodes,
+                            labels = graph.labels,
+                            productCache = graph.barcodes,
                             photos = graph.photoStore,
                             background = graph.appScope,
                         ),
@@ -191,18 +196,25 @@ class MainActivity : ComponentActivity() {
                                     },
                                 ),
                         ),
-                    camera = {
-                        CameraSheetContent(
-                            isLookingUp = state.isLookingUpProduct,
-                            photos = (application as KatekiApplication).graph.photoStore,
-                            onBarcode = viewModel::onBarcode,
-                            onPhoto = viewModel::onPhotoTaken,
-                            onPhotoError = viewModel::onPhotoFailed,
-                        )
-                    },
+                    camera = { DayCamera(state) },
                 )
             }
         }
+    }
+
+    /** The diary's camera sheet, wired to the day's scan state. */
+    @Composable
+    private fun DayCamera(state: DayUiState) {
+        CameraSheetContent(
+            scanState = (state.overlay as? DayOverlay.Camera)?.scanState ?: BarcodeScanState.Scanning,
+            photos = (application as KatekiApplication).graph.photoStore,
+            onBarcode = viewModel::onBarcode,
+            onPhoto = viewModel::onPhotoTaken,
+            onLabelPhoto = viewModel::onLabelPhotoTaken,
+            onScanLabel = viewModel::onScanLabel,
+            onKeepScanning = viewModel::onKeepScanning,
+            onPhotoError = viewModel::onPhotoFailed,
+        )
     }
 
     /** Status and navigation bar icons follow the app theme, not the system one. */

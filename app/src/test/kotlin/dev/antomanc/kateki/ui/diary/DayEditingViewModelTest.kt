@@ -129,6 +129,8 @@ class DayEditingViewModelTest {
                         barcodes = { code ->
                             if (code == "5201054015667") ProductLookup.Found(BrandedProduct(fage, 170.0)) else ProductLookup.NotFound
                         },
+                        labels = { error("No label scans here") },
+                        productCache = { _, _ -> },
                         photos = MealPhotos {},
                         background = CoroutineScope(dispatcher),
                     ),

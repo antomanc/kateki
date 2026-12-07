@@ -160,6 +160,8 @@ class DayViewModelTest {
                         estimator = MealEstimator(diary, settingsRepository, engine) { queueRuns++ },
                         dictation = dictation,
                         barcodes = { code -> products[code] ?: ProductLookup.NotFound },
+                        labels = { error("No label scans here") },
+                        productCache = { _, _ -> },
                         photos = photos,
                         background = CoroutineScope(dispatcher),
                     ),
@@ -696,7 +698,8 @@ class DayViewModelTest {
             viewModel.onOpenCamera()
             viewModel.onBarcode("0000000000000")
             advanceUntilIdle()
-            assertThat(state.toast?.message).isEqualTo(AppMessage.ProductNotFound)
+            assertThat((state.overlay as DayOverlay.Camera).scanState).isEqualTo(BarcodeScanState.NotFound("0000000000000"))
+            assertThat(state.toast).isNull()
 
             viewModel.onBarcode("80177173")
             advanceUntilIdle()

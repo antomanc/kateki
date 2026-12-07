@@ -39,6 +39,14 @@ fun interface BarcodeLookup {
     suspend fun product(barcode: String): ProductLookup
 }
 
+/** Keeps a product under its barcode, so the next scan of it needs no network. */
+fun interface ProductCache {
+    suspend fun cacheProduct(
+        barcode: String,
+        product: BrandedProduct,
+    )
+}
+
 sealed interface ProductLookup {
     data class Found(
         val product: BrandedProduct,

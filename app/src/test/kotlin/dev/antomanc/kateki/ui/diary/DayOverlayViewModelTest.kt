@@ -105,6 +105,8 @@ class DayOverlayViewModelTest {
                             lookups += code
                             answer.await()
                         },
+                        labels = { error("No label scans here") },
+                        productCache = { _, _ -> },
                         photos = MealPhotos {},
                         background = CoroutineScope(dispatcher),
                     ),
@@ -144,8 +146,14 @@ class DayOverlayViewModelTest {
                 advanceUntilIdle()
             }
             assertThat(lookups).containsExactly("0000000000000")
+            assertThat((state.overlay as DayOverlay.Camera).scanState).isEqualTo(BarcodeScanState.NotFound("0000000000000"))
+            assertThat(state.toast).isNull()
+
+            viewModel.onKeepScanning()
+            viewModel.onBarcode("0000000000000")
+            advanceUntilIdle()
+            assertThat(lookups).hasSize(1)
             assertThat((state.overlay as DayOverlay.Camera).scanState).isInstanceOf(BarcodeScanState.Cooldown::class.java)
-            assertThat(state.toast?.message).isEqualTo(AppMessage.ProductNotFound)
 
             clock.advance(Duration.ofSeconds(6))
             viewModel.onBarcode("0000000000000")

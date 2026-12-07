@@ -495,6 +495,12 @@ internal object NoActions : DayActions {
 
     override fun onBarcode(code: String) = Unit
 
+    override fun onScanLabel() = Unit
+
+    override fun onKeepScanning() = Unit
+
+    override fun onLabelPhotoTaken(uri: String) = Unit
+
     override fun onPhotoTaken(uri: String) = Unit
 
     override fun onPhotoFailed() = Unit

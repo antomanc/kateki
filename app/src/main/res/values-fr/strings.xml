@@ -132,6 +132,13 @@
     <string name="camera_shutter">Prendre une photo</string>
     <string name="camera_looking_up">Recherche du produit…</string>
     <string name="camera_unavailable">L\'appareil photo n\'est pas disponible pour le moment</string>
+    <string name="camera_label_title">Étiquette nutritionnelle</string>
+    <string name="camera_label_body">Photographiez le tableau nutritionnel, à plat et net</string>
+    <string name="camera_not_found">Absent d\'Open Food Facts</string>
+    <string name="camera_scan_label">Scanner l\'étiquette</string>
+    <string name="camera_keep_scanning">Continuer</string>
+    <string name="camera_back_to_scanning">Retour aux codes-barres</string>
+    <string name="camera_reading_label">Lecture de l\'étiquette…</string>
     <string name="toast_photo_failed">La photo n\'a pas marché : réessaie</string>
     <string name="toast_camera_denied">Autorise l\'appareil photo dans les réglages du système pour photographier les repas</string>
     <string name="dock_photo_remove">Retirer la photo</string>

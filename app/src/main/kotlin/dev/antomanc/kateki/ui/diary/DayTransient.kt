@@ -20,6 +20,9 @@ internal data class Transient(
     fun withMealDetail(transform: (DayOverlay.MealDetail) -> DayOverlay.MealDetail): Transient =
         mealDetail?.let { copy(overlay = transform(it)) } ?: this
 
+    /** The open camera's scan state; null while the camera is closed. */
+    val scanState: BarcodeScanState? get() = (overlay as? DayOverlay.Camera)?.scanState
+
     /** Changes the camera's scan state; does nothing once the camera has closed. */
     fun withScan(transform: (BarcodeScanState) -> BarcodeScanState): Transient =
         (overlay as? DayOverlay.Camera)?.let { copy(overlay = it.copy(scanState = transform(it.scanState))) } ?: this

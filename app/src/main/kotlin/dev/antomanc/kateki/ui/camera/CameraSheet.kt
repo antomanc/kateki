@@ -17,10 +17,14 @@ import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,11 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,6 +60,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.platform.MealPhotoStore
 import dev.antomanc.kateki.ui.components.pressScale
+import dev.antomanc.kateki.ui.diary.BarcodeScanState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.coroutines.Dispatchers
@@ -80,28 +88,83 @@ sealed interface CameraState {
 
 /**
  * One camera for both inputs (SPEC §3.3): a barcode in view is read continuously and looked up
- * at once; the shutter takes a photo of the meal instead. [onPhoto] gets the saved photo's URI.
+ * at once; the shutter takes a photo of the meal instead. A barcode Open Food Facts does not know
+ * ([BarcodeScanState.NotFound]) offers to photograph its nutrition label: while the user aims at
+ * it, barcodes are not read and the shutter's photo goes to [onLabelPhoto]. [onPhoto] gets a meal
+ * photo's URI.
  */
 @Composable
 fun CameraSheetContent(
-    isLookingUp: Boolean,
+    scanState: BarcodeScanState,
     photos: MealPhotoStore,
     onBarcode: (String) -> Unit,
     onPhoto: (String) -> Unit,
+    onLabelPhoto: (String) -> Unit,
+    onScanLabel: () -> Unit,
+    onKeepScanning: () -> Unit,
     onPhotoError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val readsBarcodes = scanState !is BarcodeScanState.ScanningLabel && scanState !is BarcodeScanState.ExtractingLabel
+    val camera = rememberMealCamera(onBarcode, readsBarcodes)
+    val scope = rememberCoroutineScope()
+    CameraSheetLayout(
+        scanState = scanState,
+        cameraState = camera.state,
+        onShutter = {
+            val forLabel = scanState is BarcodeScanState.ScanningLabel
+            camera.state = CameraState.Capturing
+            scope.launch {
+                try {
+                    val uri = camera.capture(photos)
+                    if (forLabel) onLabelPhoto(uri) else onPhoto(uri)
+                } catch (_: ImageCaptureException) {
+                    onPhotoError()
+                } catch (_: IOException) {
+                    // The photo could not be written: storage full or gone.
+                    onPhotoError()
+                } finally {
+                    if (camera.state == CameraState.Capturing) camera.state = CameraState.Ready
+                }
+            }
+        },
+        onScanLabel = onScanLabel,
+        onKeepScanning = onKeepScanning,
+        modifier = modifier,
+    ) {
+        camera.surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.matchParentSize()) }
+    }
+}
+
+/**
+ * The camera sheet without the camera: titles, the viewfinder frame around [viewfinder], the
+ * status pill, the label actions and the shutter. Screenshot tests draw it with an empty frame.
+ */
+@Composable
+internal fun CameraSheetLayout(
+    scanState: BarcodeScanState,
+    cameraState: CameraState,
+    onShutter: () -> Unit,
+    onScanLabel: () -> Unit,
+    onKeepScanning: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewfinder: @Composable BoxScope.() -> Unit,
+) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val camera = rememberMealCamera(onBarcode)
-    val scope = rememberCoroutineScope()
+    val label = scanState is BarcodeScanState.ScanningLabel || scanState is BarcodeScanState.ExtractingLabel
     Column(
         modifier.navigationBarsPadding().padding(horizontal = Gutter).padding(top = 6.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.camera_title), style = type.title, color = colors.ink, modifier = Modifier.fillMaxWidth())
         Text(
-            stringResource(R.string.camera_body),
+            stringResource(if (label) R.string.camera_label_title else R.string.camera_title),
+            style = type.title,
+            color = colors.ink,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            stringResource(if (label) R.string.camera_label_body else R.string.camera_body),
             style = type.small,
             color = colors.inkSecondary,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
@@ -114,8 +177,8 @@ fun CameraSheetContent(
                 .background(colors.inverse),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            camera.surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.matchParentSize()) }
-            if (camera.state == CameraState.Unavailable) {
+            viewfinder()
+            if (cameraState == CameraState.Unavailable) {
                 Text(
                     stringResource(R.string.camera_unavailable),
                     style = type.small,
@@ -123,40 +186,109 @@ fun CameraSheetContent(
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
                 )
             }
-            val lookingUp by animateFloatAsState(if (isLookingUp) 1f else 0f, Motion.settle(), label = "lookingUp")
-            Text(
-                stringResource(R.string.camera_looking_up),
-                style = type.small,
-                color = colors.onInverse,
-                modifier =
-                    Modifier
-                        .padding(bottom = 14.dp)
-                        .graphicsLayer { alpha = lookingUp }
-                        .clip(CircleShape)
-                        .background(colors.inverse)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+            StatusPill(scanState)
         }
+        LabelActions(scanState, onScanLabel, onKeepScanning, Modifier.padding(top = 10.dp))
+        val busy = scanState is BarcodeScanState.LookingUp || scanState is BarcodeScanState.ExtractingLabel
         Shutter(
-            enabled = camera.state == CameraState.Ready && !isLookingUp,
-            onClick = {
-                camera.state = CameraState.Capturing
-                scope.launch {
-                    try {
-                        onPhoto(camera.capture(photos))
-                    } catch (_: ImageCaptureException) {
-                        onPhotoError()
-                    } catch (_: IOException) {
-                        // The photo could not be written: storage full or gone.
-                        onPhotoError()
-                    } finally {
-                        if (camera.state == CameraState.Capturing) camera.state = CameraState.Ready
-                    }
-                }
-            },
-            modifier = Modifier.padding(top = 18.dp),
+            enabled = cameraState == CameraState.Ready && !busy,
+            onClick = onShutter,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
+}
+
+/** What the camera is doing with a code, over the bottom of the viewfinder; it fades out when there is nothing to say. */
+@Composable
+private fun StatusPill(scanState: BarcodeScanState) {
+    val colors = KatekiTheme.colors
+    val status =
+        when (scanState) {
+            is BarcodeScanState.LookingUp -> R.string.camera_looking_up
+            is BarcodeScanState.NotFound -> R.string.camera_not_found
+            is BarcodeScanState.ExtractingLabel -> R.string.camera_reading_label
+            BarcodeScanState.Scanning, is BarcodeScanState.ScanningLabel, is BarcodeScanState.Cooldown -> null
+        }
+    // The last thing said stays while the pill fades out.
+    var shown by remember { mutableIntStateOf(R.string.camera_looking_up) }
+    if (status != null) shown = status
+    val visible by animateFloatAsState(if (status != null) 1f else 0f, Motion.settle(), label = "status")
+    Text(
+        stringResource(shown),
+        style = KatekiTheme.type.small,
+        color = colors.onInverse,
+        modifier =
+            Modifier
+                .padding(bottom = 14.dp)
+                .graphicsLayer { alpha = visible }
+                .clip(CircleShape)
+                .background(colors.inverse)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+    )
+}
+
+/**
+ * Under the viewfinder, a line that is empty while barcodes are read: for an unknown code, "scan
+ * the label" and "keep scanning"; while aiming at the label, the way back. Its height never
+ * changes, so the viewfinder stays put.
+ */
+@Composable
+private fun LabelActions(
+    scanState: BarcodeScanState,
+    onScanLabel: () -> Unit,
+    onKeepScanning: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    Row(
+        modifier.fillMaxWidth().height(40.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (scanState is BarcodeScanState.NotFound) {
+            TextAction(
+                stringResource(R.string.camera_scan_label),
+                colors.ink,
+                filled = true,
+                onClick = onScanLabel,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            TextAction(
+                stringResource(R.string.camera_keep_scanning),
+                colors.inkSecondary,
+                filled = false,
+                onClick = onKeepScanning,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        } else if (scanState is BarcodeScanState.ScanningLabel) {
+            TextAction(stringResource(R.string.camera_back_to_scanning), colors.inkSecondary, filled = false, onClick = onKeepScanning)
+        }
+    }
+}
+
+/** A quiet text button: the chosen one on the Warm Stone Fill, the other bare in Muted Ink. */
+@Composable
+private fun TextAction(
+    text: String,
+    color: Color,
+    filled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    Text(
+        text,
+        style = KatekiTheme.type.small,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (filled) colors.fill else Color.Transparent)
+                .pressScale(onClickLabel = text, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+    )
 }
 
 @Composable
@@ -223,10 +355,14 @@ private class MealCamera {
 }
 
 @Composable
-private fun rememberMealCamera(onBarcode: (String) -> Unit): MealCamera {
+private fun rememberMealCamera(
+    onBarcode: (String) -> Unit,
+    readsBarcodes: Boolean,
+): MealCamera {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnBarcode by rememberUpdatedState(onBarcode)
+    val reading by rememberUpdatedState(readsBarcodes)
     val camera = remember { MealCamera() }
     val scanner =
         remember {
@@ -243,7 +379,7 @@ private fun rememberMealCamera(onBarcode: (String) -> Unit): MealCamera {
         camera.analysis.setAnalyzer(
             executor,
             MlKitAnalyzer(listOf(scanner), ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL, executor) { result ->
-                result.getValue(scanner)?.firstNotNullOfOrNull { it.rawValue }?.let { currentOnBarcode(it) }
+                if (reading) result.getValue(scanner)?.firstNotNullOfOrNull { it.rawValue }?.let { currentOnBarcode(it) }
             },
         )
         val provider = ProcessCameraProvider.awaitInstance(context)

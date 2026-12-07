@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.ui.screenshots
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
@@ -120,6 +121,7 @@ abstract class ScreenshotHarness {
         clickTag: String? = null,
         clickTimes: Int = 1,
         scrollToClick: Boolean = false,
+        camera: @Composable () -> Unit = {},
     ) {
         val themed = state.copy(settings = state.settings.copy(theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI))
         compose.setContent {
@@ -134,7 +136,7 @@ abstract class ScreenshotHarness {
                         trendActions = NoTrendActions,
                         plan = PlanTab(plan, NoPlanActions),
                         settings = SettingsTab(SettingsUiState(themed.settings, themed.presets), NoSettingsActions, slots(ai, backup)),
-                        camera = {},
+                        camera = camera,
                     )
                 }
             }
