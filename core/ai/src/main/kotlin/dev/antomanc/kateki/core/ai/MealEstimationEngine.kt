@@ -25,8 +25,20 @@ interface MealEstimationEngine {
     ): MealEstimate
 }
 
-/** Language of user-facing names the engine produces. */
-enum class Language { IT, EN }
+/**
+ * Language of user-facing names the engine produces; [promptName] is what the prompt asks for
+ * when the user's words do not settle it. Database names come in Italian or English only.
+ */
+enum class Language(
+    val promptName: String,
+) {
+    EN("English"),
+    IT("Italian"),
+    ES("Spanish"),
+    FR("French"),
+    DE("German"),
+    PT_BR("Brazilian Portuguese"),
+}
 
 /** What a provider failure means for the user. */
 fun reasonFor(kind: LlmException.Kind): EstimationErrorReason =

@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.llm.Effort
+import dev.antomanc.kateki.core.ai.llm.ImageInput
 import dev.antomanc.kateki.core.ai.llm.LlmClient
 import dev.antomanc.kateki.core.ai.llm.LlmException
 import dev.antomanc.kateki.core.ai.llm.LlmMessage
@@ -13,6 +14,7 @@ import dev.antomanc.kateki.core.ai.llm.StopReason
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.FoodSearch
@@ -451,6 +453,62 @@ class AgentMealEstimationEngineTest {
                 assertThat(llm.requests).hasSize(2)
             }
         }
+
+    @Test
+    fun `a photo is read by the main model and matched by the fast one`() =
+        runTest {
+            val llm = ScriptedLlm(answer(pastaPlan))
+            val fast = ScriptedLlm(matches(0, 0))
+            val engine =
+                AgentMealEstimationEngine(
+                    llm,
+                    foods,
+                    personal,
+                    SequentialIds(100),
+                    Language.IT,
+                    photos = { ImageInput("image/webp", "AAAA") },
+                    fastLlm = fast,
+                )
+
+            val estimate = engine.estimate(MealInput("", photoUri = "content://meal.webp"), vegan)
+
+            assertThat(estimate.items).hasSize(2)
+            assertThat(
+                (
+                    llm.requests
+                        .single()
+                        .conversation
+                        .single() as LlmMessage.User
+                ).image,
+            ).isNotNull()
+            assertThat(fast.requests.single().outputSchema).isEqualTo(MatchSchema.schema)
+        }
+
+    @Test
+    fun `a photo that cannot be read with no words fails as unreadable without a call`() {
+        val llm = ScriptedLlm()
+
+        val error =
+            assertThrows(EstimationException::class.java) {
+                runBlocking { engine(llm).estimate(MealInput(" ", photoUri = "content://gone.webp"), vegan) }
+            }
+
+        assertThat(error.reason).isEqualTo(EstimationErrorReason.UNREADABLE)
+        assertThat(llm.requests).isEmpty()
+    }
+
+    @Test
+    fun `a refinement that leaves no food fails instead of emptying the meal`() {
+        val meal = Meal(1, LocalTime.NOON, "Pane", MealState.Ready(listOf(bread)))
+        val llm = ScriptedLlm(answer("""{"meal_title":"","items":[],"clarification":{"question":"","options":[]}}"""))
+
+        val error =
+            assertThrows(EstimationException::class.java) {
+                runBlocking { engine(llm).refine(meal, "niente pane", vegan) }
+            }
+
+        assertThat(error.message).isEqualTo("No food recognised")
+    }
 
     @Test
     fun `provider failures, refusals and non-meals end in an estimation error`() =

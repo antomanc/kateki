@@ -5,6 +5,7 @@ import dev.antomanc.kateki.core.ai.ClarificationGate
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.ai.PresetShortcut
 import dev.antomanc.kateki.core.ai.llm.Effort
 import dev.antomanc.kateki.core.ai.llm.ImageInput
 import dev.antomanc.kateki.core.ai.llm.LlmClient
@@ -37,8 +38,8 @@ fun interface PhotoReader {
 /**
  * The two-call estimate of SPEC §5.1. A preset named exactly costs no call. Otherwise the first
  * call reads the meal (words, photo or both) into items with their state, grams and a database
- * query; the engine looks every item up itself, in parallel; the second call, text only, picks
- * each item's row among those candidates. Items the first call already tied to a personal food
+ * query; the engine looks every item up itself, in parallel; the second call, text only and on
+ * the fast model when there is one, picks each item's row among those candidates. Items the first call already tied to a personal food
  * or a current item skip the lookup, and with nothing to match the second call is skipped too.
  * Both calls answer in a JSON schema and neither uses provider tools, so every provider behaves
  * the same. Values are grounded in Kotlin, then checked by [AtwaterValidator] and
@@ -54,14 +55,22 @@ class AgentMealEstimationEngine(
     private val branded: BrandedFoodSearch? = null,
     private val fastLlm: LlmClient? = null,
 ) : MealEstimationEngine {
+    private val presets = PresetShortcut(personal, ids)
+
+    /** The client for text-only steps: the provider's fast model when it has one. */
+    private val fast = fastLlm ?: llm
+
     override suspend fun estimate(
         input: MealInput,
         diet: DietPreferences,
     ): MealEstimate {
-        if (input.photoUri == null) presetNamed(input.text)?.let { return it }
+        presets.match(input)?.let { return it }
         val image = input.photoUri?.let { photos.read(it) }
+        if (input.photoUri != null && image == null && input.text.isBlank()) {
+            throw EstimationException("Photo could not be read", EstimationErrorReason.UNREADABLE)
+        }
         val text = input.text.ifBlank { PHOTO_ONLY }
-        val client = if (image == null && input.audioUri == null && fastLlm != null) fastLlm else llm
+        val client = if (image == null && input.audioUri == null) fast else llm
         return run(LlmMessage.User(text, image), diet, photo = input.photoUri, current = emptyList(), client = client)
     }
 
@@ -94,7 +103,7 @@ class AgentMealEstimationEngine(
             current = meal.items,
             registry = registry,
             title = meal.title,
-            client = fastLlm ?: llm,
+            client = fast,
         )
     }
 
@@ -113,10 +122,12 @@ class AgentMealEstimationEngine(
         val readEffort = if (message.image == null) Effort.LOW else Effort.DEFAULT
         val readRequest = LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort)
         val plan = read(client, readRequest, recheck = message.text.takeIf { message.image == null && current.isEmpty() })
-        val draft = match(client, plan, lookup, registry)
+        // Matching is text only, whatever the read saw: the fast model is enough.
+        val draft = match(fast, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
         val checked = checked(grounder.items(draft))
-        if (checked.isEmpty() && current.isEmpty()) throw EstimationException("No food recognised")
+        // A refine that leaves nothing would empty the meal: removing it is the user's own gesture.
+        if (checked.isEmpty()) throw EstimationException("No food recognised")
         val clarification =
             ClarificationGate.filter(
                 clarification = grounder.clarification(draft, checked),
@@ -203,18 +214,6 @@ class AgentMealEstimationEngine(
             }
         if (problem != null) throw EstimationException(problem, EstimationErrorReason.PROVIDER)
         return turn
-    }
-
-    /** SPEC §5.1 fast path: typing a saved meal's exact name logs it without a call. */
-    private suspend fun presetNamed(text: String): MealEstimate? {
-        val name = text.trim()
-        if (name.isEmpty()) return null
-        val preset = personal.presets().firstOrNull { it.name.equals(name, ignoreCase = true) } ?: return null
-        return MealEstimate(
-            title = preset.name,
-            items = preset.items.map { it.copy(id = ids.next()) },
-            photo = preset.photo,
-        )
     }
 
     /**

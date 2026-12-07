@@ -8,6 +8,7 @@ import dev.antomanc.kateki.core.ai.AiSetup
 import dev.antomanc.kateki.core.ai.ConfiguredEstimationEngine
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.ai.PresetShortcut
 import dev.antomanc.kateki.core.ai.agent.AgentMealEstimationEngine
 import dev.antomanc.kateki.core.ai.llm.LlmClient
 import dev.antomanc.kateki.core.ai.llm.LlmClients
@@ -145,6 +146,7 @@ class AppGraph(
                     .ai
                     ?.let { AiSetup(it, apiKeys.read(it.provider)) }
             },
+            presets = PresetShortcut(personal, ids),
             build = { setup ->
                 AgentMealEstimationEngine(
                     llm = llmClient(setup),
@@ -179,7 +181,15 @@ class AppGraph(
     }
 
     companion object {
-        fun languageFor(locale: Locale): Language = if (locale.language == "it") Language.IT else Language.EN
+        fun languageFor(locale: Locale): Language =
+            when (locale.language) {
+                "it" -> Language.IT
+                "es" -> Language.ES
+                "fr" -> Language.FR
+                "de" -> Language.DE
+                "pt" -> Language.PT_BR
+                else -> Language.EN
+            }
 
         private fun versionCode(context: Context): Long = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
 

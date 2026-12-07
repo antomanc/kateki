@@ -20,10 +20,12 @@ data class AiSetup(
 /**
  * Follows the user's current provider: each call reads the setup and reuses the engine built
  * for it until the setup changes. Without a usable setup the meal fails as `NOT_CONFIGURED`,
- * so the user is sent to settings instead of seeing made-up numbers.
+ * so the user is sent to settings instead of seeing made-up numbers; only a saved meal named
+ * exactly ([presets]) still logs, since it needs no model.
  */
 class ConfiguredEstimationEngine(
     private val setup: suspend () -> AiSetup?,
+    private val presets: PresetShortcut? = null,
     private val build: (AiSetup) -> MealEstimationEngine,
 ) : MealEstimationEngine {
     private val mutex = Mutex()
@@ -32,20 +34,25 @@ class ConfiguredEstimationEngine(
     override suspend fun estimate(
         input: MealInput,
         diet: DietPreferences,
-    ): MealEstimate = engine().estimate(input, diet)
+    ): MealEstimate {
+        val engine = engineOrNull() ?: return presets?.match(input) ?: throw notConfigured()
+        return engine.estimate(input, diet)
+    }
 
     override suspend fun refine(
         meal: Meal,
         instruction: String,
         diet: DietPreferences,
-    ): MealEstimate = engine().refine(meal, instruction, diet)
+    ): MealEstimate = (engineOrNull() ?: throw notConfigured()).refine(meal, instruction, diet)
 
-    private suspend fun engine(): MealEstimationEngine {
+    private suspend fun engineOrNull(): MealEstimationEngine? {
         val next =
             setup()?.takeIf { it.config.isComplete && (!it.config.provider.needsKey || !it.apiKey.isNullOrBlank()) }
-                ?: throw EstimationException("No AI provider configured", EstimationErrorReason.NOT_CONFIGURED)
+                ?: return null
         return mutex.withLock {
             current?.takeIf { it.first == next }?.second ?: build(next).also { current = next to it }
         }
     }
 }
+
+private fun notConfigured() = EstimationException("No AI provider configured", EstimationErrorReason.NOT_CONFIGURED)

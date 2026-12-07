@@ -70,4 +70,22 @@ class ClarificationGateTest {
 
         assertThat(ClarificationGate.filter(clarification(100.0 to 0.0, 400.0 to 0.0), mealItems = listOf(preset))).isNull()
     }
+
+    @Test
+    fun `drops the question when the diet rules out the current option`() {
+        val question =
+            Clarification(
+                "Butter or oil?",
+                listOf(
+                    ClarificationOption("Butter", true, listOf(item(220.0, 0.0).copy(foodKey = "butter"))),
+                    ClarificationOption("Oil", false, listOf(item(300.0, 0.0).copy(foodKey = "oil"))),
+                    ClarificationOption("None", false, listOf(item(0.0, 0.0).copy(foodKey = "none"))),
+                ),
+            )
+        val dietClass = { meal: MealItem -> if (meal.foodKey == "butter") DietClass.VEGETARIAN else DietClass.PLANT }
+
+        // Oil and none would still be two options 300 kcal apart, but neither is what the meal holds.
+        assertThat(ClarificationGate.filter(question, diet = DietaryProfile.VEGAN, dietClassOf = dietClass)).isNull()
+        assertThat(ClarificationGate.filter(question, diet = DietaryProfile.VEGETARIAN, dietClassOf = dietClass)).isNotNull()
+    }
 }

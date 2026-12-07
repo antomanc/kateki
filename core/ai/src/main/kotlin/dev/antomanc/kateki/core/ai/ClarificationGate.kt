@@ -10,7 +10,8 @@ import dev.antomanc.kateki.core.model.allows
 
 /**
  * Keeps a clarification only when the answer matters (SPEC §5.2):
- * - options the diet profile rules out are dropped first;
+ * - options the diet profile rules out are dropped first, and if that drops the current one, the
+ *   question goes with it;
  * - a meal built only from presets is never questioned: the user already answered once;
  * - 2–3 options must remain, and their totals must differ by at least 120 kcal or 5 g protein.
  */
@@ -36,6 +37,8 @@ object ClarificationGate {
                 option.items.all { item -> dietClassOf(item)?.let(diet::allows) ?: true }
             }
         if (options.size !in OPTION_COUNT) return null
+        // The meal's items are the current option: without it, any answer would change the meal unasked.
+        if (clarification.options.any { it.isCurrent } && options.none { it.isCurrent }) return null
         val totals = options.map { NutritionCalculator.exactTotals(it.items) }
         val kcalSpread = totals.maxOf { it.kcal } - totals.minOf { it.kcal }
         val proteinSpread = totals.maxOf { it.protein } - totals.minOf { it.protein }

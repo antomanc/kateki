@@ -25,7 +25,7 @@ internal object Prompts {
             if (personalFoods.isEmpty()) "" else load("personal") + personalFoods.joinToString("\n")
         return fill(
             load("read"),
-            "fallback_language" to if (language == Language.IT) "Italian" else "English",
+            "fallback_language" to language.promptName,
             "diet" to dietText,
             "personal" to personal,
         )
