@@ -91,6 +91,7 @@ Barcodes skip the model entirely and go straight to Open Food Facts. For the ful
 - Grounded estimates: food database on the device (SQLite full-text search), Open Food Facts, deterministic totals
 - Editable ingredients: gram ruler, source badges, swipe to remove, refine in words
 - Nutrients beyond the macros from the food tables: fiber, sugars, fats, salt, minerals and vitamins for every meal, with how much of it the tables cover
+- A weekly nutrient panel on the trend tab: averages over your complete days against EFSA references for your sex and age, what to look at first, and the supplements you take on a schedule
 - Learns your typical portions from the corrections you make
 - Diet profiles (omnivore, vegetarian, vegan, pescatarian) with free-text notes
 - One calorie plan: a goal with its projected date, macros derived from it, training days that get more and rest days less over the same week, the day as an ink progress bar, browsing past days and copying yesterday

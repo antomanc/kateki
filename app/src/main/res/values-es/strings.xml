@@ -411,4 +411,33 @@
     <string name="meal_nutrients_hide">Ocultar los nutrientes</string>
     <string name="meal_nutrients_coverage">De las tablas de alimentos para el %1$d%% de las kcal. Las estimaciones de la IA no tienen micronutrientes.</string>
     <string name="nutrient_saturated_fat_short">Saturadas</string>
+    <string name="trend_nutrients_section">Nutrientes</string>
+    <string name="trend_nutrients_average">media de %1$d días</string>
+    <plurals name="trend_nutrients_waiting">
+        <item quantity="one">%d día completo más y aparecen aquí.</item>
+        <item quantity="other">%d días completos más y aparecen aquí.</item>
+    </plurals>
+    <string name="trend_nutrients_all_fine">Todo dentro del rango esta semana.</string>
+    <string name="trend_nutrients_open_all">Todos los nutrientes</string>
+    <string name="nutrients_sheet_title">Todos los nutrientes</string>
+    <string name="nutrients_sheet_subtitle">Media diaria de %1$d días completos, suplementos incluidos.</string>
+    <string name="nutrient_low">bajo · %1$d%% de la referencia</string>
+    <string name="nutrient_over_limit">por encima del límite</string>
+    <string name="nutrient_over_upper">por encima del nivel máximo tolerable</string>
+    <string name="nutrient_unknown">datos insuficientes (%1$d%%)</string>
+    <string name="nutrient_limit_max">máx. %1$s</string>
+    <string name="nutrient_from_supplements">%1$s de suplementos</string>
+    <string name="nutrients_sources">Referencias: valores de la EFSA para adultos, por sexo y edad; grasas saturadas de la OMS, azúcares totales de la ingesta de referencia de la UE. Un valor aparece cuando los alimentos que lo indican cubren al menos el 70% de la energía. Una orientación, no un consejo médico.</string>
+    <string name="settings_supplements">Suplementos</string>
+    <string name="settings_supplements_body">Cuentan en el panel de nutrientes de Tendencia desde el día en que los añades, nunca en las comidas ni en Health Connect.</string>
+    <string name="supplement_add">Añadir un suplemento</string>
+    <string name="supplement_edit">Editar suplemento</string>
+    <string name="supplement_remove">Quitar suplemento</string>
+    <string name="supplement_every_day">todos los días</string>
+    <string name="supplement_name_hint">Nombre, p. ej. Vitamina D3</string>
+    <string name="supplement_add_nutrient">Añadir un nutriente</string>
+    <string name="supplement_remove_nutrient">Quitar %1$s</string>
+    <string name="supplement_days">Días en que lo tomas</string>
+    <string name="supplement_save">Guardar</string>
+    <string name="supplement_cancel">Cancelar</string>
 </resources>

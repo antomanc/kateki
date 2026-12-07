@@ -8,6 +8,8 @@ import dev.antomanc.kateki.core.data.plan.targetKcalIn
 import dev.antomanc.kateki.core.model.EnergyMath
 import dev.antomanc.kateki.core.model.MetabolicEngine
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
+import dev.antomanc.kateki.core.model.NutrientPanel
+import dev.antomanc.kateki.core.model.NutrientReport
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.PlanBudget
 import kotlinx.coroutines.flow.Flow
@@ -43,3 +45,20 @@ fun metabolicSnapshots(
         MetabolicEngine.analyze(day, entries, intakes, targetKcalOn, reference)
     }
 }
+
+/**
+ * Each snapshot with the nutrient panel for its week: the same complete days as "Last 7 days",
+ * with the supplements taken on them, rated for the profile in the settings.
+ */
+fun withNutrients(
+    day: LocalDate,
+    snapshots: Flow<MetabolicSnapshot>,
+    diary: DiaryRepository,
+    settings: SettingsRepository,
+): Flow<Pair<MetabolicSnapshot, NutrientReport>> =
+    combine(snapshots, diary.mealsInRange(day.minusDays(WEEK_DAYS - 1), day), settings.settings) { snapshot, meals, current ->
+        val complete = snapshot.weeklySummary.completeDays.associateWith { meals[it].orEmpty() }
+        snapshot to NutrientPanel.report(complete, current.supplements, current.plan.profile, current.diet.profile, day)
+    }
+
+private const val WEEK_DAYS = 7L

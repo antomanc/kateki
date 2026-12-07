@@ -8,13 +8,13 @@ Toolchain: Gradle 9.9 with AGP 9.5 (built-in Kotlin), Kotlin 2.5, Compose BOM 20
 
 ## Scope
 
-Work on the milestone the user asked for (SPEC §7) and stop at its boundary. Milestones 0, 1 and 2 are done: estimation runs on the BYOK agent (`AgentMealEstimationEngine`) for every meal, with no local estimator and no manual food search, and `FakeMealEstimationEngine` remains for tests. v0.2 work so far: backup and restore, the offline queue, repeat and portions, the widget and launcher shortcuts, the three tabs, day navigation, the weight trend with adaptive TDEE, the plan (body profile, goal, derived macros, training split, versioned budgets, weekly check-in, three-step onboarding), Health Connect weight sync, the Open Food Facts cache, nutrients beyond the macros in the data and the meal sheet (SPEC §3, §4).
+Work on the milestone the user asked for (SPEC §7) and stop at its boundary. Milestones 0, 1 and 2 are done: estimation runs on the BYOK agent (`AgentMealEstimationEngine`) for every meal, with no local estimator and no manual food search, and `FakeMealEstimationEngine` remains for tests. v0.2 work so far: backup and restore, the offline queue, repeat and portions, the widget and launcher shortcuts, the three tabs, day navigation, the weight trend with adaptive TDEE, the plan (body profile, goal, derived macros, training split, versioned budgets, weekly check-in, three-step onboarding), Health Connect weight sync, the Open Food Facts cache, nutrients beyond the macros in the data, the meal sheet and the trend tab's weekly panel with supplements (SPEC §3, §4).
 
 ## Modules
 
 | Module | Kind | Holds | May depend on |
 | --- | --- | --- | --- |
-| `core:model` | pure JVM | domain models (`Meal`, `MealItem`, `MealInput`, `MealEstimate`, `WeightState`, `Clarification`), nutrition math, nutrients beyond the macros (`Nutrient`, `Micronutrients`, `NutrientIntake`), `MetabolicEngine` (weight trend, TDEE), the plan (`PlanSettings`, `PlanBudget`, `EnergyMath`, `MacroPlanner`, `CheckIns`) | nothing |
+| `core:model` | pure JVM | domain models (`Meal`, `MealItem`, `MealInput`, `MealEstimate`, `WeightState`, `Clarification`), nutrition math, nutrients beyond the macros (`Nutrient`, `Micronutrients`, `NutrientIntake`, `NutrientReferences`, `NutrientPanel`, `Supplement`), `MetabolicEngine` (weight trend, TDEE), the plan (`PlanSettings`, `PlanBudget`, `EnergyMath`, `MacroPlanner`, `CheckIns`) | nothing |
 | `core:ai` | pure JVM | `LlmClient` adapters, `MealEstimationEngine`, `AtwaterValidator`, `ClarificationGate`, prompts | core:model |
 | `core:data` | Android lib | Room (`kateki.db`), `PlanRepository` (versioned budgets, day kinds), `nutrition_core.db` asset install, API key store, Health Connect meal writer and weight sync | core:model, core:nutrition |
 | `core:nutrition` | pure JVM | the food sources the agent grounds in: `nutrition_core.db` reader (FTS5 search, ranking) on the bundled SQLite, Open Food Facts client | core:model |

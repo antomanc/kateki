@@ -5,14 +5,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
+import dev.antomanc.kateki.core.model.NutrientReport
 import dev.antomanc.kateki.ui.plan.PlanRepositories
 import dev.antomanc.kateki.ui.plan.metabolicSnapshots
+import dev.antomanc.kateki.ui.plan.withNutrients
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +27,8 @@ data class TrendUiState(
     val today: LocalDate,
     val snapshot: MetabolicSnapshot? = null,
     val toast: Toast? = null,
+    /** The week's nutrients; null until the first snapshot. */
+    val nutrients: NutrientReport? = null,
 ) {
     /** Today's scale reading, once logged. */
     val todayWeightKg: Double?
@@ -60,11 +65,16 @@ class TrendViewModel(
     private val today = MutableStateFlow(LocalDate.now(clock))
     private val toast = MutableStateFlow<Toast?>(null)
 
-    private val snapshot =
-        today.flatMapLatest { day -> metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings) }
+    private val week =
+        today.flatMapLatest { day ->
+            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings)
+            withNutrients(day, snapshots, repos.diary, repos.settings).map { (snapshot, nutrients) ->
+                TrendUiState(day, snapshot, nutrients = nutrients)
+            }
+        }
 
     val state: StateFlow<TrendUiState> =
-        combine(snapshot, toast, today) { metabolic, message, day -> TrendUiState(day, metabolic, message) }
+        combine(week, toast) { current, message -> current.copy(toast = message) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrendUiState(LocalDate.now(clock)))
 
     override fun onShown() {

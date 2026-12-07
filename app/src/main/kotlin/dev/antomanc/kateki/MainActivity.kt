@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val graph = (application as KatekiApplication).graph
-                SettingsViewModel(graph.settings, graph.initialSettings)
+                SettingsViewModel(graph.settings, graph.initialSettings, graph.ids, graph.clock)
             }
         }
     }
