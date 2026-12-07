@@ -35,18 +35,18 @@ import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
 import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
-import dev.antomanc.kateki.ui.day.AiSection
-import dev.antomanc.kateki.ui.day.AiSettingsState
-import dev.antomanc.kateki.ui.day.BackupSection
-import dev.antomanc.kateki.ui.day.BackupState
-import dev.antomanc.kateki.ui.day.DayScreen
-import dev.antomanc.kateki.ui.day.DaySheet
-import dev.antomanc.kateki.ui.day.DayUiState
-import dev.antomanc.kateki.ui.day.SettingsSlots
-import dev.antomanc.kateki.ui.day.TrendUiState
+import dev.antomanc.kateki.ui.diary.DaySheet
+import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.plan.PlanUiState
+import dev.antomanc.kateki.ui.settings.AiSection
+import dev.antomanc.kateki.ui.settings.AiSettingsState
+import dev.antomanc.kateki.ui.settings.BackupSection
+import dev.antomanc.kateki.ui.settings.BackupState
+import dev.antomanc.kateki.ui.settings.SettingsSlots
+import dev.antomanc.kateki.ui.settings.SettingsUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.trend.TrendUiState
 import dev.antomanc.kateki.widget.TodayWidgetContent
 import dev.antomanc.kateki.widget.TodayWidgetState
 import kotlinx.collections.immutable.toImmutableList
@@ -125,7 +125,7 @@ class ReadmeScreenshotTest {
                             ),
                         settings =
                             SettingsTab(
-                                state.settings,
+                                SettingsUiState(state.settings, state.presets),
                                 NoSettingsActions,
                                 SettingsSlots(
                                     ai = { AiSection(AiSettingsState(), NoAiActions) },

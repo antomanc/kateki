@@ -7,7 +7,7 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import dev.antomanc.kateki.MainActivity
 import dev.antomanc.kateki.R
-import dev.antomanc.kateki.ui.day.QuickLog
+import dev.antomanc.kateki.ui.diary.QuickLog
 
 /**
  * Launcher shortcuts and widget taps that open the day straight into typing, dictating or the

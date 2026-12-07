@@ -24,8 +24,8 @@ import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.ui.day.DayMessage
-import dev.antomanc.kateki.ui.day.Toast
+import dev.antomanc.kateki.ui.shared.AppMessage
+import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,7 +144,7 @@ class PlanViewModel(
                 val goal = if (due.goalReached) settings.plan.goal.copy(direction = GoalDirection.MAINTAIN) else settings.plan.goal
                 settings.copy(plan = settings.plan.copy(goal = goal, lastCheckIn = LocalDate.now(clock)))
             }
-            show(DayMessage.AdaptiveTargetsApplied(due.proposal.targets.kcal))
+            show(AppMessage.AdaptiveTargetsApplied(due.proposal.targets.kcal))
         }
     }
 
@@ -170,7 +170,7 @@ class PlanViewModel(
 
     override fun onToastTimeout(toastId: Long) = toast.update { if (it?.id == toastId) null else it }
 
-    private fun show(message: DayMessage) {
+    private fun show(message: AppMessage) {
         toast.value = Toast(ids.next(), message)
     }
 

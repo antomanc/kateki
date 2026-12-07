@@ -37,8 +37,8 @@ import dev.antomanc.kateki.core.model.MacroPlanner
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
-import dev.antomanc.kateki.ui.day.ChoiceRow
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.shared.ChoiceRow
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
 private val OnboardingGutter = 22.dp

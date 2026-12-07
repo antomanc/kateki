@@ -13,7 +13,7 @@ import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.TrainingSplit
-import dev.antomanc.kateki.ui.day.Toast
+import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 import java.time.DayOfWeek

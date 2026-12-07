@@ -27,7 +27,7 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
-import dev.antomanc.kateki.ui.day.DayMessage
+import dev.antomanc.kateki.ui.shared.AppMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -112,7 +112,7 @@ class PlanViewModelTest {
             // The days already logged keep the plan they had.
             assertThat(PlanBudget.on(budgets, today.minusDays(1)).average).isEqualTo(Targets.DEFAULT)
             assertThat(state.checkIn).isInstanceOf(CheckInStatus.Upcoming::class.java)
-            assertThat(state.toast?.message).isEqualTo(DayMessage.AdaptiveTargetsApplied(1790))
+            assertThat(state.toast?.message).isEqualTo(AppMessage.AdaptiveTargetsApplied(1790))
         }
 
     @Test

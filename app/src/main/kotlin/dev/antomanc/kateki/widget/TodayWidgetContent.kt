@@ -39,7 +39,7 @@ import androidx.glance.unit.ColorProvider
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.platform.QuickLogLaunch
-import dev.antomanc.kateki.ui.day.QuickLog
+import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.theme.KatekiColors
 import dev.antomanc.kateki.ui.theme.SumiColors
 import dev.antomanc.kateki.ui.theme.WashiColors

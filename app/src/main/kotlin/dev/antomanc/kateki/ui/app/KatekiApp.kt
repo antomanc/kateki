@@ -4,12 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,39 +18,33 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
-import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.components.InkSheet
-import dev.antomanc.kateki.ui.components.InkToast
-import dev.antomanc.kateki.ui.components.InkToastContent
-import dev.antomanc.kateki.ui.day.DayActions
-import dev.antomanc.kateki.ui.day.DayLinks
-import dev.antomanc.kateki.ui.day.DayScreen
-import dev.antomanc.kateki.ui.day.DayToast
-import dev.antomanc.kateki.ui.day.DayUiState
-import dev.antomanc.kateki.ui.day.NutrientSheetContent
-import dev.antomanc.kateki.ui.day.SettingsActions
-import dev.antomanc.kateki.ui.day.SettingsScreen
-import dev.antomanc.kateki.ui.day.SettingsSlots
-import dev.antomanc.kateki.ui.day.TrendActions
-import dev.antomanc.kateki.ui.day.TrendPlan
-import dev.antomanc.kateki.ui.day.TrendScreen
-import dev.antomanc.kateki.ui.day.TrendUiState
-import dev.antomanc.kateki.ui.day.text
+import dev.antomanc.kateki.ui.diary.DayActions
+import dev.antomanc.kateki.ui.diary.DayLinks
+import dev.antomanc.kateki.ui.diary.DayScreen
+import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.plan.CheckInCard
 import dev.antomanc.kateki.ui.plan.OnboardingContent
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanSheetContent
 import dev.antomanc.kateki.ui.plan.PlanUiState
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
+import dev.antomanc.kateki.ui.settings.SettingsActions
+import dev.antomanc.kateki.ui.settings.SettingsScreen
+import dev.antomanc.kateki.ui.settings.SettingsSlots
+import dev.antomanc.kateki.ui.settings.SettingsUiState
+import dev.antomanc.kateki.ui.shared.ToastHost
+import dev.antomanc.kateki.ui.trend.NutrientSheetContent
+import dev.antomanc.kateki.ui.trend.TrendActions
+import dev.antomanc.kateki.ui.trend.TrendPlan
+import dev.antomanc.kateki.ui.trend.TrendScreen
+import dev.antomanc.kateki.ui.trend.TrendUiState
 
 private const val SHEET_PANE_FRACTION = 0.55f
-private val PlanToastDuration = 2400.milliseconds
 
 /** The settings tab's state and what it does, plus the sections that own their own state. */
 @Immutable
 class SettingsTab(
-    val settings: UserSettings,
+    val state: SettingsUiState,
     val actions: SettingsActions,
     val slots: SettingsSlots,
 )
@@ -112,18 +103,7 @@ fun KatekiApp(
                 }
 
                 KatekiTab.SETTINGS -> {
-                    Box(Modifier.fillMaxSize()) {
-                        SettingsScreen(
-                            settings = settings.settings,
-                            actions = settings.actions,
-                            slots = settings.slots,
-                            presets = day.presets,
-                            onRenamePreset = dayActions::onRenamePreset,
-                            onDeletePreset = dayActions::onDeletePreset,
-                        )
-                        // Renaming or deleting a usual confirms (and undoes) here too.
-                        DayToast(day, dayActions, links, Modifier.align(Alignment.BottomCenter), bottomPadding = 16.dp)
-                    }
+                    SettingsScreen(settings.state, settings.actions, settings.slots)
                 }
             }
         }
@@ -181,7 +161,7 @@ private fun PlanSheets(
         OnboardingContent(
             state = plan.state,
             actions = plan.actions,
-            diet = settings.settings.diet.profile,
+            diet = settings.state.settings.diet.profile,
             onDietChange = settings.actions::onDietProfileChange,
             onFinish = onFinishOnboarding,
         )
@@ -193,16 +173,5 @@ private fun PlanToast(
     plan: PlanTab,
     modifier: Modifier = Modifier,
 ) {
-    val toast = plan.state.toast
-    toast?.let {
-        LaunchedEffect(it.id) {
-            delay(PlanToastDuration)
-            plan.actions.onToastTimeout(it.id)
-        }
-    }
-    InkToast(
-        content = toast?.let { InkToastContent(key = it.id, message = it.message.text(), actionLabel = null) },
-        onAction = {},
-        modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp),
-    )
+    ToastHost(toast = plan.state.toast, onTimeout = plan.actions::onToastTimeout, modifier = modifier)
 }
