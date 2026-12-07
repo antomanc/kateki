@@ -422,6 +422,9 @@
     <string name="trend_nutrients_all_fine">Diese Woche alles im Rahmen.</string>
     <string name="trend_nutrients_no_data">Zu wenig vom Essen dieser Woche stammt aus den Tabellen, um es zu sagen.</string>
     <string name="trend_nutrients_open_all">Alle Nährstoffe</string>
+    <string name="trend_coach_copy">Für deinen KI-Coach kopieren</string>
+    <string name="trend_coach_copy_body">Die letzten 14 Tage als Text: Mahlzeiten, Ziele, Gewicht und Nährstoffe, zum Einfügen in jeden Assistenten</string>
+    <string name="trend_coach_clip_label">Kateki, letzte 14 Tage</string>
     <string name="nutrients_sheet_title">Alle Nährstoffe</string>
     <string name="nutrients_sheet_subtitle">Tagesschnitt aus %1$d vollständigen Tagen, Nahrungsergänzung inklusive.</string>
     <string name="nutrient_low">niedrig · %1$d %% des Referenzwerts</string>

@@ -119,22 +119,22 @@ class NutrientScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = COMPACT)
     fun trendNutrientsWashi() =
-        capture("trend_nutrients_360", dark = false, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Tutti i nutrienti")
+        capture("trend_nutrients_360", dark = false, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Copia per il tuo coach AI")
 
     @Test
     @Config(qualifiers = COMPACT)
     fun trendNutrientsSumi() =
-        capture("trend_nutrients_360", dark = true, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Tutti i nutrienti")
+        capture("trend_nutrients_360", dark = true, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Copia per il tuo coach AI")
 
     @Test
     @Config(qualifiers = UNFOLDED)
     fun trendNutrients720Washi() =
-        capture("trend_nutrients_720", dark = false, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Tutti i nutrienti")
+        capture("trend_nutrients_720", dark = false, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Copia per il tuo coach AI")
 
     @Test
     @Config(qualifiers = UNFOLDED)
     fun trendNutrients720Sumi() =
-        capture("trend_nutrients_720", dark = true, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Tutti i nutrienti")
+        capture("trend_nutrients_720", dark = true, state(), tab = KatekiTab.TREND, trend = nutrientTrend, scrollTo = "Copia per il tuo coach AI")
 
     @Test
     @Config(qualifiers = COMPACT)

@@ -618,6 +618,8 @@ internal object NoTrendActions : TrendActions {
 
     override fun onLogWeight(weightKg: Double) = Unit
 
+    override fun onCopyForCoach() = Unit
+
     override fun onToastTimeout(toastId: Long) = Unit
 }
 

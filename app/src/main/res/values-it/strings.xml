@@ -422,6 +422,9 @@
     <string name="trend_nutrients_all_fine">Tutto nel range questa settimana.</string>
     <string name="trend_nutrients_no_data">Troppo poco del cibo di questa settimana viene dalle tabelle per dirlo.</string>
     <string name="trend_nutrients_open_all">Tutti i nutrienti</string>
+    <string name="trend_coach_copy">Copia per il tuo coach AI</string>
+    <string name="trend_coach_copy_body">Gli ultimi 14 giorni come testo: pasti, obiettivi, peso e nutrienti, da incollare in qualsiasi assistente</string>
+    <string name="trend_coach_clip_label">Kateki, ultimi 14 giorni</string>
     <string name="nutrients_sheet_title">Tutti i nutrienti</string>
     <string name="nutrients_sheet_subtitle">Media giornaliera di %1$d giorni completi, integratori compresi.</string>
     <string name="nutrient_low">basso · %1$d%% del riferimento</string>

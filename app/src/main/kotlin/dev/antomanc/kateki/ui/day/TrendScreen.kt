@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,6 +106,7 @@ fun TrendScreen(
                 snapshot = snapshot,
                 plan = plan,
                 onLogWeight = actions::onLogWeight,
+                onCopyForCoach = actions::onCopyForCoach,
                 modifier = Modifier.align(Alignment.TopCenter).widthIn(max = MaxContentWidth),
             )
         }
@@ -122,6 +124,7 @@ private fun TrendContent(
     snapshot: MetabolicSnapshot,
     plan: TrendPlan,
     onLogWeight: (Double) -> Unit,
+    onCopyForCoach: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -170,6 +173,32 @@ private fun TrendContent(
             Hairline()
             NutrientWeek(report, plan.onOpenNutrients)
         }
+
+        Hairline()
+        CoachExport(onCopyForCoach)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Copies the last two weeks for an AI assistant: one tap, no account, nothing leaves until pasted. */
+@Composable
+private fun CoachExport(
+    onCopy: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val label = stringResource(R.string.trend_coach_copy)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .pressScale(onClickLabel = label, onClick = onCopy)
+            .padding(vertical = 6.dp)
+            .testTag("trend_coach_copy"),
+    ) {
+        Text(label, style = type.body, color = colors.ink)
+        Text(stringResource(R.string.trend_coach_copy_body), style = type.small, color = colors.inkSecondary)
     }
 }
 

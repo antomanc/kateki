@@ -61,12 +61,20 @@ class TrendViewModelTest {
     private val diary = InMemoryDiaryRepository()
     private val weights = InMemoryWeightRepository()
     private var syncs = 0
+    private val copied = mutableListOf<String>()
     private lateinit var viewModel: TrendViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = TrendViewModel(PlanRepositories(settings, InMemoryPlanRepository(), weights, diary), ids, clock) { syncs++ }
+        viewModel =
+            TrendViewModel(
+                PlanRepositories(settings, InMemoryPlanRepository(), weights, diary),
+                ids,
+                clock,
+                syncWeights = { syncs++ },
+                copyText = { copied += it },
+            )
     }
 
     @After
@@ -97,6 +105,24 @@ class TrendViewModelTest {
 
             assertThat(state.snapshot?.latestEwmaKg).isWithin(0.05).of(75.0)
             assertThat(state.snapshot?.estimatedTdee).isEqualTo(2200)
+        }
+
+    @Test
+    fun `copying for the coach puts the last fortnight on the clipboard as Markdown`() =
+        runTest(dispatcher) {
+            subscribe()
+            seedFlatFortnight()
+            advanceUntilIdle()
+
+            viewModel.onCopyForCoach()
+            advanceUntilIdle()
+
+            val text = copied.single()
+            assertThat(text).startsWith("# Kateki food log: 2026-11-21 to 2026-12-04\n")
+            assertThat(text).contains("| Sat 2026-11-21 | - | 2200 |")
+            assertThat(text).contains("| Fri 2026-12-04 | - | not logged |")
+            assertThat(text).contains("- Trend weight 75.0 kg")
+            assertThat(text).contains("- Diet: vegan")
         }
 
     @Test
