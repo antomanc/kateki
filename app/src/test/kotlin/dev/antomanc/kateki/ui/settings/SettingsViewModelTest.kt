@@ -40,7 +40,8 @@ class SettingsViewModelTest {
     private val initial = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
     private val clock = Clock.fixed(Instant.parse("2026-12-04T09:00:00Z"), ZoneId.of("Europe/Rome"))
     private val presets = InMemoryPresetRepository(listOf(Preset(id = 7, name = "Pane", items = emptyList())))
-    private val rice = FoodMemory("usda_169756", "Riso basmati", 80.0, WeightState.RAW, "usda_169756", Nutrients(360.0, 7.0, 79.0, 1.0), 3, 42)
+    private val rice =
+        FoodMemory("usda_169756", "Riso basmati", 80.0, WeightState.RAW, "usda_169756", Nutrients(360.0, 7.0, 79.0, 1.0), 3, updatedMs = 42)
     private val memory = InMemoryFoodMemoryRepository(listOf(rice))
     private lateinit var viewModel: SettingsViewModel
 
@@ -152,20 +153,39 @@ class SettingsViewModelTest {
             viewModel.onUpdateMemoryGrams(rice.canonicalKey, 0)
             viewModel.onUpdateMemoryGrams(rice.canonicalKey, 3001)
             advanceUntilIdle()
-            assertThat(viewModel.state.value.memories.single().typicalGrams).isEqualTo(80.0)
+            assertThat(
+                viewModel.state.value.memories
+                    .single()
+                    .typicalGrams,
+            ).isEqualTo(80.0)
             assertThat(viewModel.state.value.toast).isNull()
 
             viewModel.onUpdateMemoryGrams(rice.canonicalKey, 120)
             advanceUntilIdle()
-            assertThat(viewModel.state.value.memories.single().typicalGrams).isEqualTo(120.0)
-            assertThat(viewModel.state.value.toast?.message).isEqualTo(AppMessage.GramsRemembered(120, "Riso basmati"))
+            assertThat(
+                viewModel.state.value.memories
+                    .single()
+                    .typicalGrams,
+            ).isEqualTo(120.0)
+            assertThat(
+                viewModel.state.value.toast
+                    ?.message,
+            ).isEqualTo(AppMessage.GramsRemembered(120, "Riso basmati"))
 
-            val edited = viewModel.state.value.memories.single()
+            val edited =
+                viewModel.state.value.memories
+                    .single()
             viewModel.onDeleteMemory(rice.canonicalKey)
             advanceUntilIdle()
             assertThat(viewModel.state.value.memories).isEmpty()
-            assertThat(viewModel.state.value.toast?.message).isEqualTo(AppMessage.MemoryDeleted("Riso basmati"))
-            assertThat(viewModel.state.value.toast?.action).isEqualTo(ToastAction.UNDO)
+            assertThat(
+                viewModel.state.value.toast
+                    ?.message,
+            ).isEqualTo(AppMessage.MemoryDeleted("Riso basmati"))
+            assertThat(
+                viewModel.state.value.toast
+                    ?.action,
+            ).isEqualTo(ToastAction.UNDO)
 
             viewModel.onToastAction()
             advanceUntilIdle()
