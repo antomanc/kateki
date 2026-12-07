@@ -111,15 +111,10 @@ class AgentMealEstimationEngine(
         val system = Prompts.read(diet, language, personalFoods)
         val readEffort = if (message.image == null) Effort.LOW else Effort.DEFAULT
         val readRequest = LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort)
-        var plan =
-            DraftParser.parse(complete(client, readRequest).text)
-                ?: throw EstimationException("The answer was not a meal")
-        if (message.image == null && current.isEmpty() && looksUnrelated(message.text, plan)) {
-            DraftParser.parse(complete(client, readRequest).text)?.let { plan = it }
-        }
+        val plan = read(client, readRequest, recheck = message.text.takeIf { message.image == null && current.isEmpty() })
         val draft = match(client, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
-        val checked = AtwaterValidator.validate(grounder.items(draft)).items
+        val checked = checked(grounder.items(draft))
         if (checked.isEmpty() && current.isEmpty()) throw EstimationException("No food recognised")
         val clarification =
             ClarificationGate.filter(
@@ -179,6 +174,13 @@ class AgentMealEstimationEngine(
         )
     }
 
+    /** Atwater-checked items. Dropping one would leave the meal short without a word, so impossible values fail it. */
+    private fun checked(items: List<MealItem>): List<MealItem> {
+        val validated = AtwaterValidator.validate(items)
+        if (validated.rejected.isNotEmpty()) throw EstimationException("An item came with impossible values")
+        return validated.items
+    }
+
     /** Items asking for the same food in the same state share one match. */
     private fun matchKey(item: DraftItem): String = "${item.search.lowercase()}|${item.name.lowercase()}|${item.weightState}"
 
@@ -212,6 +214,44 @@ class AgentMealEstimationEngine(
             items = preset.items.map { it.copy(id = ids.next()) },
             photo = preset.photo,
         )
+    }
+
+    /**
+     * Call 1. A fresh text read ([recheck] holds its text) that looks wrong is read once more; the second answer replaces
+     * the first only when it is no worse, and a meal that still looks misread fails rather than
+     * being saved with foods missing.
+     */
+    private suspend fun read(
+        client: LlmClient,
+        request: LlmRequest,
+        recheck: String?,
+    ): Draft {
+        val first = DraftParser.parse(complete(client, request).text) ?: throw EstimationException("The answer was not a meal")
+        val input = recheck ?: return first
+        if (!misread(input, first)) return first
+        val again = DraftParser.parse(complete(client, request).text)
+        val plan = if (again != null && (looksUnrelated(input, first) || again.items.size > first.items.size)) again else first
+        if (misread(input, plan)) throw EstimationException("The answer left out foods the text names")
+        return plan
+    }
+
+    /** A text read worth one retry: a meal unrelated to the text, or one that stopped early. */
+    private fun misread(
+        input: String,
+        plan: Draft,
+    ): Boolean = looksUnrelated(input, plan) || looksIncomplete(input, plan)
+
+    /**
+     * Guards against a read that stopped early: a text stating at least three weights ("160 g of
+     * wine, 90 g of bread, …") that came back with fewer than half as many items, as when a
+     * seven-food meal returned its first food alone.
+     */
+    private fun looksIncomplete(
+        input: String,
+        plan: Draft,
+    ): Boolean {
+        val weights = STATED_WEIGHT.findAll(input).count()
+        return weights >= MIN_STATED_WEIGHTS && plan.items.size * 2 < weights
     }
 
     /**
@@ -256,6 +296,9 @@ class AgentMealEstimationEngine(
         const val MIN_CHECK_WORDS = 4
         const val LONG_INPUT_WORDS = 8
         val WORD = Regex("""\p{L}+""")
+        val STATED_WEIGHT =
+            Regex("""\d+(?:[.,]\d+)?[\s\u00A0\u202F]?(?:kg|g|gr|grams?|grammi|grammes?|gramos?|gramm|ml|cl|l)\b""", RegexOption.IGNORE_CASE)
+        const val MIN_STATED_WEIGHTS = 3
         val MEAL_FILLER =
             setOf(
                 "breakfast",

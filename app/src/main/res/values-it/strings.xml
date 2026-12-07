@@ -87,6 +87,7 @@
     <string name="error_rate_limit">Troppe richieste: riprova tra poco</string>
     <string name="error_offline">Nessuna connessione: tocca il pasto per riprovare</string>
     <string name="error_provider">Il provider non ha risposto: tocca il pasto per riprovare</string>
+    <string name="error_timeout">L\'AI ci ha messo troppo: tocca il pasto per riprovare</string>
     <string name="error_unreadable">Non ho trovato un pasto: prova con altre parole</string>
     <string name="ai_title">Modello AI</string>
     <string name="ai_change">Cambia</string>
@@ -208,6 +209,7 @@
     <string name="error_short_auth">chiave rifiutata · tocca per riprovare</string>
     <string name="error_short_rate_limit">troppe richieste · tocca per riprovare</string>
     <string name="error_short_provider">errore provider · tocca per riprovare</string>
+    <string name="error_short_timeout">troppo lenta · tocca per riprovare</string>
     <string name="error_short_unreadable">non leggibile · tocca per riprovare</string>
     <string name="onboarding_title">Il tuo taccuino nutrizionale</string>
     <string name="onboarding_body">Le stime risolvono gli alimenti ambigui come la tua alimentazione prevede. Puoi cambiare tutto in seguito.</string>

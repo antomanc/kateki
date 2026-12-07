@@ -89,6 +89,7 @@
     <string name="error_rate_limit">Trop de requêtes : réessaie dans un instant</string>
     <string name="error_offline">Pas de connexion : touche le repas pour réessayer</string>
     <string name="error_provider">Le fournisseur a échoué : touche le repas pour réessayer</string>
+    <string name="error_timeout">L\'IA a mis trop de temps : touche le repas pour réessayer</string>
     <string name="error_unreadable">Aucun repas trouvé : essaie d\'autres mots</string>
     <string name="ai_title">Modèle d\'IA</string>
     <string name="ai_change">Modifier</string>
@@ -213,6 +214,7 @@
     <string name="error_short_auth">clé refusée · touche pour réessayer</string>
     <string name="error_short_rate_limit">limite atteinte · touche pour réessayer</string>
     <string name="error_short_provider">erreur du fournisseur · touche pour réessayer</string>
+    <string name="error_short_timeout">trop lente · touche pour réessayer</string>
     <string name="error_short_unreadable">illisible · touche pour réessayer</string>
     <string name="onboarding_title">Ton carnet de nutrition</string>
     <string name="onboarding_body">Les estimations tranchent les aliments ambigus comme le fait ton alimentation. Tu pourras tout changer plus tard.</string>

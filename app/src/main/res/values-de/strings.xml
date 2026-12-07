@@ -87,6 +87,7 @@
     <string name="error_rate_limit">Zu viele Anfragen: Versuche es gleich noch einmal</string>
     <string name="error_offline">Keine Verbindung: Tippe auf die Mahlzeit, um es erneut zu versuchen</string>
     <string name="error_provider">Der Anbieter ist ausgefallen: Tippe auf die Mahlzeit, um es erneut zu versuchen</string>
+    <string name="error_timeout">Die KI hat zu lange gebraucht: Tippe auf die Mahlzeit, um es erneut zu versuchen</string>
     <string name="error_unreadable">Keine Mahlzeit gefunden: Versuche es mit anderen Worten</string>
     <string name="ai_title">KI-Modell</string>
     <string name="ai_change">Ändern</string>
@@ -208,6 +209,7 @@
     <string name="error_short_auth">Schlüssel abgelehnt · zum Wiederholen tippen</string>
     <string name="error_short_rate_limit">Limit erreicht · zum Wiederholen tippen</string>
     <string name="error_short_provider">Anbieterfehler · zum Wiederholen tippen</string>
+    <string name="error_short_timeout">zu langsam · zum Wiederholen tippen</string>
     <string name="error_short_unreadable">nicht lesbar · zum Wiederholen tippen</string>
     <string name="onboarding_title">Dein Ernährungstagebuch</string>
     <string name="onboarding_body">Schätzungen lösen unklare Lebensmittel so auf, wie es deine Ernährung tut. Alles lässt sich später ändern.</string>

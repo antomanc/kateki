@@ -6,7 +6,11 @@ import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
@@ -76,7 +80,19 @@ class MealEstimator(
             inFlight += next.meal.id
             val pending = next.meal.copy(status = MealStatus.PENDING)
             diary.updateMeal(next.date, pending.id) { pending }
-            if (fill(next.date, pending, scheduleWhenOffline = false) == EstimateOutcome.Queued) return false
+            val outcome =
+                try {
+                    withTimeoutOrNull(QUEUED_ESTIMATE_MS) { fill(next.date, pending, scheduleWhenOffline = false) }
+                } catch (e: CancellationException) {
+                    // The worker was stopped mid-estimate: back in the queue for its next run.
+                    withContext(NonCancellable) { diary.updateMeal(next.date, pending.id) { it.copy(status = MealStatus.QUEUED) } }
+                    throw e
+                }
+            when (outcome) {
+                null -> diary.updateMeal(next.date, pending.id) { it.copy(status = MealStatus.ERROR, errorMessage = TIMED_OUT) }
+                EstimateOutcome.Queued -> return false
+                else -> Unit
+            }
         }
     }
 
@@ -127,5 +143,15 @@ class MealEstimator(
                 pending.copy(status = MealStatus.ERROR, errorMessage = e.reason.name) to EstimateOutcome.Failed(e)
             }
         }
+    }
+
+    private companion object {
+        /**
+         * WorkManager stops a worker after 10 minutes; a queued meal gets 8, so a read, a re-read
+         * and a match that each crawl up to the request timeout end in ERROR instead of being cut
+         * off again at every run.
+         */
+        const val QUEUED_ESTIMATE_MS = 8 * 60_000L
+        val TIMED_OUT = EstimationException.Reason.TIMEOUT.name
     }
 }

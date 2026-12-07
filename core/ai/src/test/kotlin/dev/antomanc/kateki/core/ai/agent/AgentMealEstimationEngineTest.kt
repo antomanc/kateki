@@ -125,6 +125,11 @@ class AgentMealEstimationEngineTest {
         ],"clarification":{"question":"","options":[]}}
         """.trimIndent()
 
+    private val oneItem =
+        """{"meal_title":"Vino","items":[{"name":"Vino rosso","search":"wine red table","brand":"","ref":"",
+        "weight_state":"AS_SERVED","portion_reasoning":"","grams":160,"per_100g":{"kcal":85,"protein":0.1,"carbs":2.6,"fat":0},
+        "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+
     private fun matches(vararg choices: Int) =
         answer(choices.mapIndexed { index, choice -> """{"index":$index,"choice":$choice}""" }.joinToString(",", """{"matches":[""", "]}"))
 
@@ -162,6 +167,56 @@ class AgentMealEstimationEngineTest {
             assertThat(candidates.text).doesNotContain(""""ref":""")
             // The model picks rows by name and macros; nutrients never enter a prompt.
             assertThat(candidates.text).doesNotContain("fiber")
+        }
+
+    @Test
+    fun `rows close to the model's energy estimate join the best text matches`() =
+        runTest {
+            val drinks =
+                (1..8).map { n ->
+                    oil.copy(
+                        id = "usda_drink$n",
+                        nameEn = "Milk, chocolate, drink $n",
+                        nameIt = null,
+                        per100g = Nutrients(60.0 + n, 3.0, 10.0, 1.0),
+                    )
+                }
+            val candy =
+                oil.copy(
+                    id = "usda_candy",
+                    nameEn = "Candies, milk chocolate",
+                    nameIt = null,
+                    per100g = Nutrients(535.0, 7.6, 59.0, 29.7),
+                )
+            val cooked = candy.copy(id = "usda_cooked", weightState = WeightState.COOKED)
+            val pool = drinks + cooked + candy
+            val chocolate =
+                object : FoodSearch {
+                    override suspend fun search(
+                        queries: List<String>,
+                        diet: DietaryProfile,
+                        weightStateHint: WeightState?,
+                        limit: Int,
+                    ) = queries.associateWith { pool.take(limit) }
+
+                    override suspend fun find(id: String) = pool.firstOrNull { it.id == id }
+                }
+            val json =
+                """{"meal_title":"Cioccolato","items":[{"name":"Milk chocolate","search":"chocolate milk","brand":"","ref":"",
+                "weight_state":"AS_SERVED","portion_reasoning":"","grams":10,"per_100g":{"kcal":535,"protein":7.6,"carbs":59,"fat":29.7},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(json), matches(6))
+            val engine = AgentMealEstimationEngine(llm, chocolate, personal, SequentialIds(100), Language.IT, photos = { null })
+
+            val item = engine.estimate(MealInput("cioccolato al latte"), vegan).items.single()
+
+            val candidates = (llm.requests[1].conversation.single() as LlmMessage.User).text
+            assertThat(candidates).contains("drink 6")
+            assertThat(candidates).doesNotContain("drink 7")
+            // The cooked twin is as close in energy, but not in the item's state.
+            assertThat(candidates.split("Candies, milk chocolate")).hasSize(2)
+            assertThat(item.foodKey).isEqualTo("usda_candy")
+            assertThat(item.per100g).isEqualTo(candy.per100g)
         }
 
     @Test
@@ -205,6 +260,58 @@ class AgentMealEstimationEngineTest {
             assertThat(item.source).isEqualTo(NutritionSource.AI_ESTIMATE)
             assertThat(item.per100g.kcal).isEqualTo(4 * 5.0 + 4 * 50.0 + 9 * 15.0)
             assertThat(item.foodKey).isEqualTo("ai:torta_della_nonna")
+        }
+
+    @Test
+    fun `values written for the whole portion are scaled back to 100 g`() =
+        runTest {
+            val json =
+                """{"meal_title":"Pasta","items":[{"name":"Pasta al pomodoro","search":"grandma special dish","brand":"","ref":"",
+                "weight_state":"COOKED","portion_reasoning":"","grams":300,"per_100g":{"kcal":480,"protein":15,"carbs":90,"fat":6},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+            val item = engine(ScriptedLlm(answer(json), matches(-1))).estimate(MealInput("pasta"), vegan).items.single()
+
+            assertThat(item.grams).isEqualTo(300.0)
+            assertThat(item.per100g.protein).isWithin(1e-9).of(5.0)
+            assertThat(item.per100g.carbs).isWithin(1e-9).of(30.0)
+            assertThat(item.per100g.fat).isWithin(1e-9).of(2.0)
+            assertThat(item.per100g.kcal).isWithin(1e-9).of(160.0)
+        }
+
+    @Test
+    fun `an item with impossible values fails the meal instead of vanishing from it`() =
+        runTest {
+            val json =
+                """{"meal_title":"Pane","items":[{"name":"Pane","search":"grandma special loaf","brand":"","ref":"",
+                "weight_state":"AS_SERVED","portion_reasoning":"","grams":80,"per_100g":{"kcal":1200,"protein":40,"carbs":90,"fat":10},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+
+            assertThrows(EstimationException::class.java) {
+                runBlocking { engine(ScriptedLlm(answer(json), matches(-1))).estimate(MealInput("pane"), vegan) }
+            }
+        }
+
+    @Test
+    fun `a clarification whose current option has impossible values is dropped`() =
+        runTest {
+            fun item(
+                name: String,
+                values: String,
+            ) = """"name":"$name","search":"grandma special $name","brand":"","ref":"","weight_state":"AS_SERVED",
+                "portion_reasoning":"","grams":50,"per_100g":$values,"is_added_fat":false"""
+            val good = """{"kcal":300,"protein":10,"carbs":40,"fat":10}"""
+            val broken = """{"kcal":300,"protein":60,"carbs":60,"fat":10}"""
+            val json =
+                """{"meal_title":"Torta","items":[{${item("torta", good)}}],"clarification":{"question":"Quale torta?","options":[
+                {"label":"Torta","is_current":true,"item_index":0,${item("torta", broken)}},
+                {"label":"Crostata","is_current":false,"item_index":0,${item("crostata", good)}},
+                {"label":"Sacher","is_current":false,"item_index":0,${item("sacher", """{"kcal":450,"protein":6,"carbs":50,"fat":25}""")}}
+                ]}}"""
+
+            val estimate = engine(ScriptedLlm(answer(json))).estimate(MealInput("torta"), vegan)
+
+            assertThat(estimate.items).hasSize(1)
+            assertThat(estimate.clarification).isNull()
         }
 
     @Test
@@ -316,6 +423,33 @@ class AgentMealEstimationEngineTest {
 
             assertThat(llm.requests).hasSize(3)
             assertThat(est.items.map { it.name }).containsExactly("Pasta di semola", "Olio EVO")
+        }
+
+    @Test
+    fun `a read that returns far fewer items than the weights the text states is retried once`() =
+        runTest {
+            val llm = ScriptedLlm(answer(oneItem), answer(pastaPlan), matches(0, 0))
+            val text = "160g di vino rosso, 200 g di pasta, 10g di olio"
+
+            val estimate = engine(llm).estimate(MealInput(text), vegan)
+
+            assertThat(llm.requests).hasSize(3)
+            assertThat(estimate.items.map { it.name }).containsExactly("Pasta di semola", "Olio EVO")
+        }
+
+    @Test
+    fun `a meal still missing foods after the re-read fails instead of being saved short`() =
+        runTest {
+            // Weights as people write them: decimal commas, kg, "gr", a narrow no-break space.
+            val text = "160g di vino rosso, 1,5 kg di anguria, 200gr di tofu, 30\u202Fg di pane, 160 ml di acqua"
+            for (second in listOf(answer(oneItem), answer(pastaPlan))) {
+                val llm = ScriptedLlm(answer(oneItem), second)
+
+                assertThrows(EstimationException::class.java) {
+                    runBlocking { engine(llm).estimate(MealInput(text), vegan) }
+                }
+                assertThat(llm.requests).hasSize(2)
+            }
         }
 
     @Test

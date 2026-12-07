@@ -87,6 +87,7 @@
     <string name="error_rate_limit">Demasiadas peticiones: inténtalo de nuevo en un momento</string>
     <string name="error_offline">Sin conexión: toca la comida para reintentar</string>
     <string name="error_provider">El proveedor ha fallado: toca la comida para reintentar</string>
+    <string name="error_timeout">La IA tardó demasiado: toca la comida para reintentar</string>
     <string name="error_unreadable">No se ha encontrado ninguna comida: prueba con otras palabras</string>
     <string name="ai_title">Modelo de IA</string>
     <string name="ai_change">Cambiar</string>
@@ -208,6 +209,7 @@
     <string name="error_short_auth">clave rechazada · toca para reintentar</string>
     <string name="error_short_rate_limit">límite de peticiones · toca para reintentar</string>
     <string name="error_short_provider">error del proveedor · toca para reintentar</string>
+    <string name="error_short_timeout">demasiado lenta · toca para reintentar</string>
     <string name="error_short_unreadable">ilegible · toca para reintentar</string>
     <string name="onboarding_title">Tu cuaderno de nutrición</string>
     <string name="onboarding_body">Las estimaciones resuelven los alimentos ambiguos como lo hace tu dieta. Puedes cambiarlo todo más tarde.</string>

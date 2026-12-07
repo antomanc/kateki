@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.ai.agent
 
+import dev.antomanc.kateki.core.ai.AtwaterValidator
 import dev.antomanc.kateki.core.model.Clarification
 import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DietClass
@@ -62,7 +63,13 @@ internal class Grounder(
             draft.options.mapNotNull { option ->
                 if (option.itemIndex !in items.indices) return@mapNotNull null
                 val replaced = items.toMutableList().apply { set(option.itemIndex, item(option.item)) }
-                ClarificationOption(label = option.label, isCurrent = option.isCurrent, items = replaced)
+                val checked = AtwaterValidator.validate(replaced)
+                // Without its current option the row would select and compare against another one.
+                if (checked.rejected.isNotEmpty()) {
+                    if (option.isCurrent) return null
+                    return@mapNotNull null
+                }
+                ClarificationOption(label = option.label, isCurrent = option.isCurrent, items = checked.items)
             }
         return Clarification(draft.question, options)
     }

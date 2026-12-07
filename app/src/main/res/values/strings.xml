@@ -88,6 +88,7 @@
     <string name="error_rate_limit">Too many requests: try again in a moment</string>
     <string name="error_offline">No connection: tap the meal to retry</string>
     <string name="error_provider">The provider failed: tap the meal to retry</string>
+    <string name="error_timeout">The AI took too long: tap the meal to retry</string>
     <string name="error_unreadable">No meal found there: try other words</string>
     <string name="ai_title">AI model</string>
     <string name="ai_change">Change</string>
@@ -209,6 +210,7 @@
     <string name="error_short_auth">key rejected · tap to retry</string>
     <string name="error_short_rate_limit">rate limited · tap to retry</string>
     <string name="error_short_provider">provider error · tap to retry</string>
+    <string name="error_short_timeout">too slow · tap to retry</string>
     <string name="error_short_unreadable">unreadable · tap to retry</string>
     <string name="onboarding_title">Your nutrition notebook</string>
     <string name="onboarding_body">Estimates resolve ambiguous foods the way your diet does. You can change everything later.</string>

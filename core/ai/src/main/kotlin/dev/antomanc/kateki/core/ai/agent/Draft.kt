@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.ai.agent
 
+import dev.antomanc.kateki.core.ai.AtwaterValidator
 import dev.antomanc.kateki.core.ai.llm.WireJson
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.WeightState
@@ -64,7 +65,7 @@ internal object DraftParser {
             brand = json.text("brand"),
             weightState = json.text("weight_state").toWeightState(),
             grams = json.number("grams").coerceIn(0.0, MAX_GRAMS),
-            per100g = nutrients(json["per_100g"] as? JsonObject),
+            per100g = perHundred(nutrients(json["per_100g"] as? JsonObject), json.number("grams").coerceIn(0.0, MAX_GRAMS)),
             isAddedFat = (json["is_added_fat"] as? JsonPrimitive)?.booleanOrNull ?: false,
         )
     }
@@ -90,8 +91,28 @@ internal object DraftParser {
     private fun String.toWeightState(): WeightState =
         WeightState.entries.firstOrNull { it.name == trim().uppercase() } ?: WeightState.AS_SERVED
 
+    /**
+     * The model's own values, per 100 g, made usable before anything reads them. A model sometimes
+     * writes the whole portion's values in per_100g: values no food holds (more kcal than pure
+     * fat, more than 100 g of macros) on a portion above 100 g are scaled back to 100 g. Energy
+     * still above what any food holds becomes the macros' Atwater energy.
+     */
+    fun perHundred(
+        values: Nutrients,
+        grams: Double,
+    ): Nutrients {
+        val impossible = values.kcal > MAX_KCAL_PER_100G || values.protein + values.carbs + values.fat > AtwaterValidator.MAX_MACRO_GRAMS
+        val scaled = if (impossible && grams > HUNDRED) values * (HUNDRED / grams) else values
+        if (scaled.kcal <= MAX_KCAL_PER_100G) return scaled
+        return scaled.copy(kcal = AtwaterValidator.expectedKcal(scaled.protein, scaled.carbs, scaled.fat))
+    }
+
     /** A single dish never weighs more than this; anything above is a unit mistake. */
     private const val MAX_GRAMS = 3_000.0
+
+    /** Pure fat is about 900 kcal per 100 g; tables list fats up to 902, so leave some room. */
+    private const val MAX_KCAL_PER_100G = 950.0
+    private const val HUNDRED = 100.0
 }
 
 /** Reads the second call's answer into the 0-based candidate index chosen for each item (-1 for none). */
