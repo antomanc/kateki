@@ -1,0 +1,18 @@
+Kateki est un carnet de nutrition tranquille : enregistre un repas en trois secondes environ en écrivant, en parlant, en photographiant l'assiette ou en scannant un code-barres, et vois ce qu'il te reste de calories, de protéines, de glucides et de lipides pour la journée.
+
+Un modèle d'IA avec ta propre clé API (Anthropic, Gemini, OpenAI, OpenRouter ou tout serveur compatible OpenAI) découpe le repas en aliments et en portions. Les valeurs viennent de tables nutritionnelles (USDA, aliments végétaux sélectionnés, Open Food Facts) et sont calculées sur le téléphone : les comptes tombent toujours juste, et chaque ingrédient reste modifiable au gramme près.
+
+<b>Fonctions</b>
+<ul>
+<li>Enregistrement par texte, voix, photo et code-barres ; tes repas habituels à un geste</li>
+<li>Règle des grammes, état cru ou cuit et source pour chaque ingrédient</li>
+<li>Questions d'un geste quand un aliment est ambigu, sans coût d'IA</li>
+<li>Apprend tes portions ; découpe en portions ce que tu cuisines en grande quantité</li>
+<li>File hors ligne : les repas enregistrés sans réseau sont estimés plus tard</li>
+<li>Widget pour l'écran d'accueil et raccourcis depuis l'icône</li>
+<li>Profils alimentaires : omnivore, végétarien, végan, pescétarien</li>
+<li>Health Connect facultatif (écriture seule) et sauvegarde dans un zip</li>
+<li>Thèmes clair et sombre, anglais, italien, espagnol, français, allemand et portugais brésilien, dispositions pour pliables</li>
+</ul>
+
+Pas de compte, pas d'abonnement, pas de publicité, pas d'analyse d'usage. Ton journal reste sur l'appareil ; seul le repas que tu enregistres part vers le fournisseur d'IA que tu as choisi, et les recherches de codes-barres vers Open Food Facts.

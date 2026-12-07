@@ -12,7 +12,7 @@ An AI model on your own API key (Anthropic, Gemini, OpenAI, OpenRouter or any Op
 <li>Home screen widget and launcher shortcuts</li>
 <li>Diet profiles: omnivore, vegetarian, vegan, pescatarian</li>
 <li>Optional Health Connect sync (write-only) and zip backup</li>
-<li>Light and dark themes, English and Italian, foldable layouts</li>
+<li>Light and dark themes, English, Italian, Spanish, French, German and Brazilian Portuguese, foldable layouts</li>
 </ul>
 
 No account, no subscription, no ads, no analytics. Your diary stays on the device; only the meal you log goes to the AI provider you chose, and barcode searches to Open Food Facts.

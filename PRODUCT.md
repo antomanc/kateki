@@ -22,7 +22,7 @@ Estimates are grounded, not guessed: an LLM decomposes the meal and estimates po
 
 - Logging happens at meal time: type or dictate a short phrase, snap the plate, or scan a packaged product's barcode. The app can be closed while the estimate finishes.
 - Reviewing happens in passing: remaining kcal and protein for the day, a glance at one meal's ingredients, a correction ("it was breast, not thigh", or dragging grams).
-- Italian food culture is first-class (CREA tables, Italian dishes and phrasing); English and Italian UI from day one.
+- Italian food culture is first-class (CREA tables, Italian dishes and phrasing); English and Italian UI from day one, then Spanish, French, German and Brazilian Portuguese.
 
 ## Capabilities and Constraints
 

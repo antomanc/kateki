@@ -22,7 +22,7 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("en", "it")
+        localeFilters += listOf("en", "it", "es", "fr", "de", "pt-rBR")
     }
 
     // Release signing comes from the environment: the release workflow decodes the keystore from the

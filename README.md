@@ -65,7 +65,7 @@
 
 **Watch the trend, not the scale.** The Trend tab turns morning weigh-ins into a smoothed trend line you can scrub day by day, estimates what you actually burn (TDEE) from your log and your weight, and, in a guided plan, proposes new targets each week for you to apply. One plan holds the goal (lose, maintain or gain at a share of body weight a week), the macros derived from it and an optional training and rest split, and weigh-ins sync with Health Connect, so a smart scale fills the log for you.
 
-Made for phones and foldables (a bottom bar on the cover screen, a rail and a two-pane diary on the inner one), with a home screen widget, a light theme on warm paper and a dark one on charcoal, in English and Italian.
+Made for phones and foldables (a bottom bar on the cover screen, a rail and a two-pane diary on the inner one), with a home screen widget, a light theme on warm paper and a dark one on charcoal, in English, Italian, Spanish, French, German and Brazilian Portuguese.
 
 ## How an estimate works
 
@@ -98,7 +98,7 @@ Barcodes skip the model entirely and go straight to Open Food Facts. For the ful
 - Home screen widget and launcher shortcuts (write, dictate, camera)
 - Optional Health Connect sync: meals written out, weight read and written
 - Backup and restore of the whole notebook as one zip (API keys never included)
-- Light and dark themes, English and Italian, compact and two-pane layouts
+- Light and dark themes, English, Italian, Spanish, French, German and Brazilian Portuguese, compact and two-pane layouts
 
 ## Privacy
 
