@@ -236,9 +236,10 @@ object MetabolicEngine {
         val bars =
             (WEEK_DAYS - 1 downTo 0).map { offset ->
                 val day = lastDay.minusDays(offset.toLong())
-                DayIntake(day, intakes[day] ?: RoundedNutrients.ZERO, targetKcalOn(day))
+                val nutrients = intakes[day] ?: RoundedNutrients.ZERO
+                DayIntake(day, nutrients, targetKcalOn(day), complete = nutrients.kcal >= minValidKcal(day))
             }
-        val valid = bars.filter { it.nutrients.kcal >= minValidKcal(it.date) }
+        val valid = bars.filter { it.complete }
         if (valid.isEmpty()) {
             return WeeklyIntakeSummary(0, 0, 0, 0, 0, 0, bars)
         }

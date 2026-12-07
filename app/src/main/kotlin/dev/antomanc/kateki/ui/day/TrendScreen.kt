@@ -73,11 +73,12 @@ class TrendPlan(
     val state: PlanUiState,
     val actions: PlanActions,
     val onOpen: () -> Unit,
+    val onOpenNutrients: () -> Unit = {},
 )
 
 /**
  * The Andamento tab: the plan in three lines (and the check-in when due), the morning weigh-in
- * ruler, the trend weight chart, what you burn, and the last seven finished days.
+ * ruler, the trend weight chart, what you burn, the last seven finished days and their nutrients.
  */
 @Composable
 fun TrendScreen(
@@ -164,6 +165,11 @@ private fun TrendContent(
 
         Hairline()
         WeeklySummaryBlock(snapshot.weeklySummary)
+
+        state.nutrients?.let { report ->
+            Hairline()
+            NutrientWeek(report, plan.onOpenNutrients)
+        }
     }
 }
 

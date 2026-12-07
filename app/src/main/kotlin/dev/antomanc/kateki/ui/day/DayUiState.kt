@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.Targets
@@ -14,6 +15,7 @@ import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.platform.DictationProblem
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -187,7 +189,21 @@ interface SettingsActions {
 
     /** Turns weight sync with Health Connect (read and write) on (permissions granted) or off. */
     fun onHealthWeightChange(enabled: Boolean)
+
+    /** Adds a supplement ([SupplementDraft.id] null) or replaces the one with that id. */
+    fun onSaveSupplement(draft: SupplementDraft)
+
+    fun onDeleteSupplement(id: Long)
 }
+
+/** A supplement being written in settings: doses per day taken, on [days] (empty: every day). */
+@Immutable
+data class SupplementDraft(
+    val id: Long? = null,
+    val name: String = "",
+    val doses: Map<Nutrient, Double> = emptyMap(),
+    val days: Set<DayOfWeek> = emptySet(),
+)
 
 /** What the meal sheet does with the open meal as a whole. */
 interface MealActions {

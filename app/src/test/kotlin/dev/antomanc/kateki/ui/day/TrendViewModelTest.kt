@@ -10,9 +10,12 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.Micronutrients
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.Supplement
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
@@ -121,5 +124,67 @@ class TrendViewModelTest {
                     ?.last()
                     ?.date,
             ).isEqualTo(today)
+        }
+
+    @Test
+    fun `the nutrient panel averages the week's complete days, with the supplements taken on them`() =
+        runTest(dispatcher) {
+            subscribe()
+            val since = today.minusDays(1)
+            settings.update { it.copy(supplements = listOf(Supplement(1, "B12", mapOf(Nutrient.VITAMIN_B12 to 50.0), since = since))) }
+            for (d in 4 downTo 1) {
+                val item =
+                    MealItem(
+                        ids.next(),
+                        "usda_1",
+                        "Lentils",
+                        100.0,
+                        Nutrients(2200.0, 140.0, 260.0, 65.0),
+                        WeightState.COOKED,
+                        NutritionSource.USDA,
+                        micronutrientsPer100g = Micronutrients(mapOf(Nutrient.IRON to 12.0)),
+                    )
+                diary.upsert(today.minusDays(d.toLong()), Meal(ids.next(), LocalTime.NOON, "Lentils", listOf(item), MealStatus.READY))
+            }
+            // A day barely started is not complete, and does not count.
+            diary.upsert(
+                today,
+                Meal(ids.next(), LocalTime.of(8, 0), "Coffee", emptyList(), MealStatus.READY),
+            )
+            advanceUntilIdle()
+
+            val report = state.nutrients!!
+            assertThat(report.days).isEqualTo(4)
+            val iron = report.statuses.single { it.nutrient == Nutrient.IRON }
+            assertThat(iron.average!!).isWithin(1e-9).of(12.0)
+            // Taken on the last complete day only, of four.
+            val b12 = report.statuses.single { it.nutrient == Nutrient.VITAMIN_B12 }
+            assertThat(b12.fromSupplements).isWithin(1e-9).of(12.5)
+        }
+
+    @Test
+    fun `the oldest day of the week brings its meals to the nutrient panel`() =
+        runTest(dispatcher) {
+            subscribe()
+            for (d in 7 downTo 5) {
+                val item =
+                    MealItem(
+                        ids.next(),
+                        "usda_1",
+                        "Lentils",
+                        100.0,
+                        Nutrients(2200.0, 140.0, 260.0, 65.0),
+                        WeightState.COOKED,
+                        NutritionSource.USDA,
+                        micronutrientsPer100g = Micronutrients(mapOf(Nutrient.IRON to 12.0)),
+                    )
+                diary.upsert(today.minusDays(d.toLong()), Meal(ids.next(), LocalTime.NOON, "Lentils", listOf(item), MealStatus.READY))
+            }
+            advanceUntilIdle()
+
+            val report = state.nutrients!!
+            assertThat(state.snapshot!!.weeklySummary.completeDays).contains(today.minusDays(7))
+            assertThat(report.days).isEqualTo(3)
+            assertThat(report.statuses.single { it.nutrient == Nutrient.IRON }.average!!).isWithin(1e-9).of(12.0)
         }
 }

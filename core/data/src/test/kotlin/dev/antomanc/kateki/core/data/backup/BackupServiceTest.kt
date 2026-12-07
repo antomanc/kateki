@@ -29,6 +29,7 @@ import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.Supplement
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingSplit
@@ -86,6 +87,11 @@ class BackupServiceTest {
                     goal = PlanGoal(GoalDirection.LOSE, 0.5, targetWeightKg = 70.0),
                     proteinPerKg = 2.0,
                     lastCheckIn = LocalDate.of(2026, 11, 30),
+                ),
+            supplements =
+                listOf(
+                    Supplement(1, "D3", mapOf(Nutrient.VITAMIN_D to 25.0), setOf(DayOfWeek.MONDAY), LocalDate.of(2026, 11, 1)),
+                    Supplement(2, "B12", mapOf(Nutrient.VITAMIN_B12 to 250.0), since = LocalDate.of(2026, 10, 1)),
                 ),
         )
     private val budgets =
@@ -257,14 +263,20 @@ class BackupServiceTest {
         }
 
     @Test
-    fun `a version 3 backup, from before nutrients, leaves its rows for the backfill`() =
+    fun `a version 3 backup, from before nutrients and supplements, leaves its rows for the backfill`() =
         runTest {
             val photos = temp.newFolder("meal_photos")
             diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta, oil), MealStatus.READY))
             presets.add(Preset(3, "Colazione", listOf(pasta)))
             memory.recordPortion(pasta, 250.0)
+            val backup = legacyBackup(photos, version = 3, oldSettings = emptyMap(), keepPlan = true)
+            val onThisPhone = listOf(Supplement(9, "Iron", mapOf(Nutrient.IRON to 14.0), since = today))
+            settings.update { it.copy(supplements = onThisPhone) }
 
-            service(photos).restore(legacyBackup(photos, version = 3, oldSettings = emptyMap(), keepPlan = true))
+            service(photos).restore(backup)
+
+            // The backup knows no supplements: the phone's stay.
+            assertThat(settings.settings.first().supplements).isEqualTo(onThisPhone)
 
             val backfill = database.nutrientBackfill()
             assertThat(backfill.itemsWithoutNutrients().map { it.id }).containsExactly(pasta.id, oil.id)
@@ -333,7 +345,9 @@ class BackupServiceTest {
         overrides: List<JsonElement>,
         keepPlan: Boolean,
     ): ByteArray {
-        val root = stripNutrients(Json.parseToJsonElement(bytes.decodeToString())).jsonObject
+        val exported = stripNutrients(Json.parseToJsonElement(bytes.decodeToString())).jsonObject
+        // Backups before version 5 carry no supplements.
+        val root = JsonObject(exported + ("settings" to JsonObject(exported.getValue("settings").jsonObject - "supplements")))
         if (keepPlan) return JsonObject(root + ("version" to JsonPrimitive(version))).toString().encodeToByteArray()
         val settings = JsonObject(root.getValue("settings").jsonObject - "plan" + oldSettings)
         val dropped = setOf("planBudgets", "dayKinds") + if (version < 2) setOf("weightLogs") else emptySet()
@@ -374,5 +388,41 @@ class BackupServiceTest {
             val foreign = ByteArrayOutputStream().also { ZipOutputStream(it).use { zip -> zip.putNextEntry(ZipEntry("other.json")) } }
             val error = runCatching { service(photos).restore(ByteArrayInputStream(foreign.toByteArray())) }.exceptionOrNull()
             assertThat(error).isInstanceOf(InvalidBackupException::class.java)
+        }
+
+    @Test
+    fun `a backup with a supplement this version cannot read is refused, and nothing changes`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta), MealStatus.READY))
+            val out = ByteArrayOutputStream()
+            service(photos).export(out)
+            val tampered = ByteArrayOutputStream()
+            ZipOutputStream(tampered).use { zip ->
+                ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { source ->
+                    generateSequence { source.nextEntry }.forEach { entry ->
+                        zip.putNextEntry(ZipEntry(entry.name))
+                        val text = source.readBytes().decodeToString()
+                        zip.write(
+                            (
+                                if (entry.name ==
+                                    BackupService.ENTRY
+                                ) {
+                                    text.replace("\"2026-11-01\"", "\"someday\"")
+                                } else {
+                                    text
+                                }
+                            ).encodeToByteArray(),
+                        )
+                    }
+                }
+            }
+            diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", emptyList(), MealStatus.READY))
+
+            val error = runCatching { service(photos).restore(ByteArrayInputStream(tampered.toByteArray())) }.exceptionOrNull()
+
+            assertThat(error).isInstanceOf(InvalidBackupException::class.java)
+            assertThat(diary.meals(today).first().map { it.id }).containsExactly(1L, 2L)
+            assertThat(settings.settings.first().supplements).isEqualTo(mine.supplements)
         }
 }

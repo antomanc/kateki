@@ -69,6 +69,7 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 
 private val Gutter = 22.dp
@@ -163,6 +164,12 @@ private fun SettingsSections(
             value = settings.diet.notes,
             onValueChange = actions::onDietNotesChange,
             placeholder = stringResource(R.string.settings_diet_notes_hint),
+        )
+
+        SupplementsSection(
+            settings.supplements.filter { it.isActive }.toImmutableList(),
+            actions::onSaveSupplement,
+            actions::onDeleteSupplement,
         )
 
         HealthSection(settings, actions)

@@ -411,4 +411,34 @@
     <string name="meal_nutrients_hide">Ocultar os nutrientes</string>
     <string name="meal_nutrients_coverage">Das tabelas de alimentos para %1$d%% das kcal. As estimativas da IA não têm micronutrientes.</string>
     <string name="nutrient_saturated_fat_short">Saturadas</string>
+    <string name="trend_nutrients_section">Nutrientes</string>
+    <string name="trend_nutrients_average">média de %1$d dias</string>
+    <plurals name="trend_nutrients_waiting">
+        <item quantity="one">Mais %d dia completo e eles aparecem aqui.</item>
+        <item quantity="other">Mais %d dias completos e eles aparecem aqui.</item>
+    </plurals>
+    <string name="trend_nutrients_all_fine">Tudo dentro da faixa nesta semana.</string>
+    <string name="trend_nutrients_no_data">Pouco demais da comida desta semana vem das tabelas para dizer.</string>
+    <string name="trend_nutrients_open_all">Todos os nutrientes</string>
+    <string name="nutrients_sheet_title">Todos os nutrientes</string>
+    <string name="nutrients_sheet_subtitle">Média diária de %1$d dias completos, suplementos incluídos.</string>
+    <string name="nutrient_low">baixo · %1$d%% da referência</string>
+    <string name="nutrient_over_limit">acima do limite</string>
+    <string name="nutrient_over_upper">acima do nível máximo tolerável</string>
+    <string name="nutrient_unknown">dados insuficientes (%1$d%%)</string>
+    <string name="nutrient_limit_max">máx. %1$s</string>
+    <string name="nutrient_from_supplements">%1$s de suplementos</string>
+    <string name="nutrients_sources">Referências: valores da EFSA para adultos, por sexo e idade; gorduras saturadas da OMS, açúcares totais da ingestão de referência da UE. Um valor aparece quando os alimentos que o informam cobrem pelo menos 70% da energia, ou quando um suplemento o fornece. Uma orientação, não um conselho médico.</string>
+    <string name="settings_supplements">Suplementos</string>
+    <string name="settings_supplements_body">Contam no painel de nutrientes de Tendência a partir do dia em que você os adiciona, nunca nas refeições nem no Health Connect.</string>
+    <string name="supplement_add">Adicionar um suplemento</string>
+    <string name="supplement_edit">Editar suplemento</string>
+    <string name="supplement_remove">Remover suplemento</string>
+    <string name="supplement_every_day">todos os dias</string>
+    <string name="supplement_name_hint">Nome, ex. Vitamina D3</string>
+    <string name="supplement_add_nutrient">Adicionar um nutriente</string>
+    <string name="supplement_remove_nutrient">Remover %1$s</string>
+    <string name="supplement_days">Dias em que você toma</string>
+    <string name="supplement_save">Salvar</string>
+    <string name="supplement_cancel">Cancelar</string>
 </resources>

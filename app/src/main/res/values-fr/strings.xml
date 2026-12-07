@@ -418,4 +418,34 @@
     <string name="meal_nutrients_hide">Masquer les nutriments</string>
     <string name="meal_nutrients_coverage">Des tables nutritionnelles pour %1$d %% des kcal. Les estimations de l’IA n’ont pas de micronutriments.</string>
     <string name="nutrient_saturated_fat_short">Saturés</string>
+    <string name="trend_nutrients_section">Nutriments</string>
+    <string name="trend_nutrients_average">moyenne sur %1$d jours</string>
+    <plurals name="trend_nutrients_waiting">
+        <item quantity="one">Encore %d journée complète et ils apparaissent ici.</item>
+        <item quantity="other">Encore %d journées complètes et ils apparaissent ici.</item>
+    </plurals>
+    <string name="trend_nutrients_all_fine">Tout est dans les repères cette semaine.</string>
+    <string name="trend_nutrients_no_data">Trop peu des aliments de cette semaine viennent des tables pour le dire.</string>
+    <string name="trend_nutrients_open_all">Tous les nutriments</string>
+    <string name="nutrients_sheet_title">Tous les nutriments</string>
+    <string name="nutrients_sheet_subtitle">Moyenne quotidienne sur %1$d journées complètes, compléments compris.</string>
+    <string name="nutrient_low">bas · %1$d %% de la référence</string>
+    <string name="nutrient_over_limit">au-dessus de la limite</string>
+    <string name="nutrient_over_upper">au-dessus de la limite supérieure de sécurité</string>
+    <string name="nutrient_unknown">données insuffisantes (%1$d %%)</string>
+    <string name="nutrient_limit_max">max %1$s</string>
+    <string name="nutrient_from_supplements">%1$s des compléments</string>
+    <string name="nutrients_sources">Références : valeurs de l\'EFSA pour les adultes, selon le sexe et l\'âge ; graisses saturées de l\'OMS, sucres totaux de l\'apport de référence de l\'UE. Une valeur s\'affiche quand les aliments qui l\'indiquent couvrent au moins 70 % de l\'énergie, ou quand un complément l\'apporte. Un repère, pas un avis médical.</string>
+    <string name="settings_supplements">Compléments</string>
+    <string name="settings_supplements_body">Ils comptent dans le panneau des nutriments de Tendance à partir du jour où vous les ajoutez, jamais dans les repas ni dans Health Connect.</string>
+    <string name="supplement_add">Ajouter un complément</string>
+    <string name="supplement_edit">Modifier le complément</string>
+    <string name="supplement_remove">Supprimer le complément</string>
+    <string name="supplement_every_day">tous les jours</string>
+    <string name="supplement_name_hint">Nom, p. ex. Vitamine D3</string>
+    <string name="supplement_add_nutrient">Ajouter un nutriment</string>
+    <string name="supplement_remove_nutrient">Retirer %1$s</string>
+    <string name="supplement_days">Jours de prise</string>
+    <string name="supplement_save">Enregistrer</string>
+    <string name="supplement_cancel">Annuler</string>
 </resources>

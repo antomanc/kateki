@@ -24,6 +24,7 @@ data class DayIntake(
     val date: LocalDate,
     val nutrients: RoundedNutrients,
     val targetKcal: Int = 0,
+    val complete: Boolean = false,
 )
 
 /** Rolling 7-day intake summary; [adherencePct] is the average intake against the days' own targets. */
@@ -35,7 +36,10 @@ data class WeeklyIntakeSummary(
     val avgFat: Int,
     val adherencePct: Int,
     val dailyBars: List<DayIntake>,
-)
+) {
+    /** The days that count: logged enough to be complete. The nutrient panel averages the same ones. */
+    val completeDays: List<LocalDate> get() = dailyBars.filter { it.complete }.map { it.date }
+}
 
 /** The check-in's proposal for the average day (never applied without a tap). */
 data class TargetProposal(

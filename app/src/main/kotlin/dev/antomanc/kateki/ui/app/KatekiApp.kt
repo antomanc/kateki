@@ -30,6 +30,7 @@ import dev.antomanc.kateki.ui.day.DayLinks
 import dev.antomanc.kateki.ui.day.DayScreen
 import dev.antomanc.kateki.ui.day.DayToast
 import dev.antomanc.kateki.ui.day.DayUiState
+import dev.antomanc.kateki.ui.day.NutrientSheetContent
 import dev.antomanc.kateki.ui.day.SettingsActions
 import dev.antomanc.kateki.ui.day.SettingsScreen
 import dev.antomanc.kateki.ui.day.SettingsSlots
@@ -84,6 +85,7 @@ fun KatekiApp(
     val wide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     var planOpen by rememberSaveable { mutableStateOf(false) }
+    var nutrientsOpen by rememberSaveable { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         plan.actions.onShown()
         onPauseOrDispose {}
@@ -102,7 +104,11 @@ fun KatekiApp(
                 }
 
                 KatekiTab.TREND -> {
-                    TrendScreen(trend, trendActions, TrendPlan(plan.state, plan.actions) { planOpen = true })
+                    TrendScreen(
+                        trend,
+                        trendActions,
+                        TrendPlan(plan.state, plan.actions, onOpen = { planOpen = true }, onOpenNutrients = { nutrientsOpen = true }),
+                    )
                 }
 
                 KatekiTab.SETTINGS -> {
@@ -137,6 +143,16 @@ fun KatekiApp(
             ) { openSettings ->
                 plan.actions.onFinishOnboarding()
                 if (openSettings) onTabSelect(KatekiTab.SETTINGS)
+            }
+            trend.nutrients?.let { report ->
+                InkSheet(
+                    visible = nutrientsOpen && tab == KatekiTab.TREND,
+                    onDismiss = { nutrientsOpen = false },
+                    dismissLabel = stringResource(R.string.sheet_close),
+                    topInset = 72.dp,
+                ) {
+                    NutrientSheetContent(report)
+                }
             }
             PlanToast(plan, Modifier.align(Alignment.BottomCenter))
         }

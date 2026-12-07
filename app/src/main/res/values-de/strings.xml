@@ -411,4 +411,34 @@
     <string name="meal_nutrients_hide">Nährstoffe ausblenden</string>
     <string name="meal_nutrients_coverage">Aus Nährwerttabellen für %1$d %% der kcal. KI-Schätzungen haben keine Mikronährstoffe.</string>
     <string name="nutrient_saturated_fat_short">Ges. Fett</string>
+    <string name="trend_nutrients_section">Nährstoffe</string>
+    <string name="trend_nutrients_average">Schnitt aus %1$d Tagen</string>
+    <plurals name="trend_nutrients_waiting">
+        <item quantity="one">Noch %d vollständiger Tag, dann erscheinen sie hier.</item>
+        <item quantity="other">Noch %d vollständige Tage, dann erscheinen sie hier.</item>
+    </plurals>
+    <string name="trend_nutrients_all_fine">Diese Woche alles im Rahmen.</string>
+    <string name="trend_nutrients_no_data">Zu wenig vom Essen dieser Woche stammt aus den Tabellen, um es zu sagen.</string>
+    <string name="trend_nutrients_open_all">Alle Nährstoffe</string>
+    <string name="nutrients_sheet_title">Alle Nährstoffe</string>
+    <string name="nutrients_sheet_subtitle">Tagesschnitt aus %1$d vollständigen Tagen, Nahrungsergänzung inklusive.</string>
+    <string name="nutrient_low">niedrig · %1$d %% des Referenzwerts</string>
+    <string name="nutrient_over_limit">über dem Grenzwert</string>
+    <string name="nutrient_over_upper">über der tolerierbaren Höchstmenge</string>
+    <string name="nutrient_unknown">zu wenige Daten (%1$d %%)</string>
+    <string name="nutrient_limit_max">max. %1$s</string>
+    <string name="nutrient_from_supplements">%1$s aus Nahrungsergänzung</string>
+    <string name="nutrients_sources">Referenzwerte: EFSA-Werte für Erwachsene nach Geschlecht und Alter; gesättigte Fettsäuren nach WHO, Gesamtzucker nach der EU-Referenzmenge. Ein Wert erscheint, wenn die Lebensmittel, die ihn angeben, mindestens 70 % der Energie liefern, oder wenn eine Nahrungsergänzung ihn beisteuert. Eine Orientierung, kein ärztlicher Rat.</string>
+    <string name="settings_supplements">Nahrungsergänzung</string>
+    <string name="settings_supplements_body">Zählt ab dem Tag, an dem du sie hinzufügst, in den Nährstoffen unter Trend, nie in Mahlzeiten oder Health Connect.</string>
+    <string name="supplement_add">Nahrungsergänzung hinzufügen</string>
+    <string name="supplement_edit">Nahrungsergänzung bearbeiten</string>
+    <string name="supplement_remove">Nahrungsergänzung entfernen</string>
+    <string name="supplement_every_day">täglich</string>
+    <string name="supplement_name_hint">Name, z. B. Vitamin D3</string>
+    <string name="supplement_add_nutrient">Nährstoff hinzufügen</string>
+    <string name="supplement_remove_nutrient">%1$s entfernen</string>
+    <string name="supplement_days">Tage der Einnahme</string>
+    <string name="supplement_save">Speichern</string>
+    <string name="supplement_cancel">Abbrechen</string>
 </resources>

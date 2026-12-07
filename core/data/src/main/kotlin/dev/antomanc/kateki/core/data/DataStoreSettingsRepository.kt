@@ -39,7 +39,8 @@ class DataStoreSettingsRepository(
 
     override suspend fun update(transform: (UserSettings) -> UserSettings) {
         store.edit { prefs ->
-            val next = transform(prefs.toSettings())
+            val current = prefs.toSettings()
+            val next = transform(current)
             prefs[THEME] = next.theme.name
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
@@ -48,6 +49,8 @@ class DataStoreSettingsRepository(
             prefs[HEALTH_WEIGHT] = next.healthWeight
             prefs[ONBOARDING_DONE] = next.onboardingDone
             writePlan(prefs, next.plan)
+            // Untouched supplements keep their stored text, even one this version cannot read.
+            if (next.supplements != current.supplements) prefs[SUPPLEMENTS] = encodeSupplements(next.supplements)
             val ai = next.ai
             if (ai == null) {
                 prefs.remove(AI_PROVIDER)
@@ -78,6 +81,7 @@ class DataStoreSettingsRepository(
             healthWeight = this[HEALTH_WEIGHT] ?: defaults.healthWeight,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
             plan = toPlan(),
+            supplements = decodeSupplements(this[SUPPLEMENTS]),
         )
 
     private fun writePlan(
@@ -223,6 +227,7 @@ class DataStoreSettingsRepository(
         private val CUSTOM_FAT = booleanPreferencesKey("custom_fat")
         private val CHECK_IN_DAY = intPreferencesKey("check_in_day")
         private val LAST_CHECK_IN = stringPreferencesKey("last_check_in")
+        private val SUPPLEMENTS = stringPreferencesKey("supplements")
 
         private fun <T> MutablePreferences.putOrRemove(
             key: Preferences.Key<T>,

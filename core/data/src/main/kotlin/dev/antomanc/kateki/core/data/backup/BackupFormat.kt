@@ -1,8 +1,10 @@
 package dev.antomanc.kateki.core.data.backup
 
+import dev.antomanc.kateki.core.data.SupplementJson
 import dev.antomanc.kateki.core.data.db.ClarificationJson
 import dev.antomanc.kateki.core.data.db.WeightLogEntity
 import dev.antomanc.kateki.core.data.plan.LegacyTargets
+import dev.antomanc.kateki.core.data.toModel
 import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
@@ -72,6 +74,8 @@ internal data class SettingsBackup(
     val ai: AiBackup? = null,
     val knowsItemGestures: Boolean = false,
     val plan: PlanBackup? = null,
+    /** Version 5; older backups have none and leave the current supplements alone. */
+    val supplements: List<SupplementJson>? = null,
     /** Versions 1 and 2. */
     val targets: TargetsBackup? = null,
     val trainingTargets: TrainingTargetsBackup? = null,
@@ -84,6 +88,7 @@ internal data class SettingsBackup(
             ai = ai?.let { AiConfig(it.provider, it.model, it.baseUrl, it.fastModel) },
             knowsItemGestures = knowsItemGestures || current.knowsItemGestures,
             onboardingDone = true,
+            supplements = supplements?.mapNotNull { it.toModel() } ?: current.supplements,
             plan =
                 plan?.toModel() ?: legacy().applyTo(PlanSettings(proteinPerKg = goal?.proteinPerKg ?: PlanSettings.DEFAULT_PROTEIN_PER_KG)),
         )

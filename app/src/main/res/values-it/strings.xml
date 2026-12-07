@@ -411,4 +411,34 @@
     <string name="meal_nutrients_hide">Nascondi i nutrienti</string>
     <string name="meal_nutrients_coverage">Dalle tabelle per il %1$d%% delle kcal. Le stime AI non hanno micronutrienti.</string>
     <string name="nutrient_saturated_fat_short">Saturi</string>
+    <string name="trend_nutrients_section">Nutrienti</string>
+    <string name="trend_nutrients_average">media di %1$d giorni</string>
+    <plurals name="trend_nutrients_waiting">
+        <item quantity="one">Ancora %d giorno completo e compaiono qui.</item>
+        <item quantity="other">Ancora %d giorni completi e compaiono qui.</item>
+    </plurals>
+    <string name="trend_nutrients_all_fine">Tutto nel range questa settimana.</string>
+    <string name="trend_nutrients_no_data">Troppo poco del cibo di questa settimana viene dalle tabelle per dirlo.</string>
+    <string name="trend_nutrients_open_all">Tutti i nutrienti</string>
+    <string name="nutrients_sheet_title">Tutti i nutrienti</string>
+    <string name="nutrients_sheet_subtitle">Media giornaliera di %1$d giorni completi, integratori compresi.</string>
+    <string name="nutrient_low">basso · %1$d%% del riferimento</string>
+    <string name="nutrient_over_limit">oltre il limite</string>
+    <string name="nutrient_over_upper">oltre il livello massimo tollerabile</string>
+    <string name="nutrient_unknown">dati insufficienti (%1$d%%)</string>
+    <string name="nutrient_limit_max">max %1$s</string>
+    <string name="nutrient_from_supplements">%1$s dagli integratori</string>
+    <string name="nutrients_sources">Riferimenti: valori EFSA per adulti, per sesso ed età; grassi saturi dall\'OMS, zuccheri totali dall\'assunzione di riferimento UE. Un valore compare quando i cibi che lo riportano coprono almeno il 70% dell\'energia, o quando lo aggiunge un integratore. Un\'indicazione, non un consiglio medico.</string>
+    <string name="settings_supplements">Integratori</string>
+    <string name="settings_supplements_body">Contano nel pannello nutrienti di Andamento dal giorno in cui li aggiungi, mai nei pasti né in Health Connect.</string>
+    <string name="supplement_add">Aggiungi un integratore</string>
+    <string name="supplement_edit">Modifica integratore</string>
+    <string name="supplement_remove">Rimuovi integratore</string>
+    <string name="supplement_every_day">ogni giorno</string>
+    <string name="supplement_name_hint">Nome, es. Vitamina D3</string>
+    <string name="supplement_add_nutrient">Aggiungi un nutriente</string>
+    <string name="supplement_remove_nutrient">Rimuovi %1$s</string>
+    <string name="supplement_days">Giorni in cui lo prendi</string>
+    <string name="supplement_save">Salva</string>
+    <string name="supplement_cancel">Annulla</string>
 </resources>
