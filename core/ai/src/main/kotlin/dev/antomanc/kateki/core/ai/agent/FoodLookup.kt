@@ -51,11 +51,30 @@ internal class FoodLookup(
 
     private suspend fun database(item: DraftItem): List<JsonObject> {
         val queries = listOf(item.search, item.name).map(String::trim).filter(String::isNotEmpty).distinct()
-        val found = foods.search(queries, diet, item.weightState, DB_RESULTS)
+        val found = foods.search(queries, diet, item.weightState, POOL)
         // The English query leads; the name adds the staples it finds under their Italian name.
-        val byQuery = found[queries.first()].orEmpty()
+        val pool = found[queries.first()].orEmpty()
+        val byQuery = pool.take(DB_RESULTS)
+        val byEnergy = closeInEnergy(pool.drop(DB_RESULTS), item).take(ENERGY_RESULTS)
         val byName = queries.drop(1).flatMap { found[it].orEmpty().take(NAME_RESULTS) }
-        return (byQuery + byName).distinctBy { it.id }.take(DB_RESULTS + NAME_RESULTS).map { candidate(it) }
+        return (byQuery + byEnergy + byName).distinctBy { it.id }.map { candidate(it) }
+    }
+
+    /**
+     * Rows further down the query's pool whose energy is close to the model's own estimate, in
+     * the item's state: words alone confuse "milk chocolate" with chocolate milk, while 535
+     * kcal/100 g tells them apart. The match call still decides.
+     */
+    private fun closeInEnergy(
+        pool: List<FoodCandidate>,
+        item: DraftItem,
+    ): List<FoodCandidate> {
+        val estimate = item.per100g.kcal
+        if (estimate <= 0.0) return emptyList()
+        return pool.filter { row ->
+            val kcal = row.per100g.kcal
+            row.weightState == item.weightState && kcal > 0.0 && maxOf(kcal, estimate) / minOf(kcal, estimate) <= MAX_ENERGY_RATIO
+        }
     }
 
     private suspend fun brandedFoods(item: DraftItem): List<JsonObject> {
@@ -128,6 +147,9 @@ internal class FoodLookup(
 
     companion object {
         private const val DB_RESULTS = 6
+        private const val POOL = 30
+        private const val ENERGY_RESULTS = 2
+        private const val MAX_ENERGY_RATIO = 1.25
         private const val NAME_RESULTS = 2
         private const val BRANDED_RESULTS = 3
         private const val MINE_RESULTS = 3

@@ -165,6 +165,56 @@ class AgentMealEstimationEngineTest {
         }
 
     @Test
+    fun `rows close to the model's energy estimate join the best text matches`() =
+        runTest {
+            val drinks =
+                (1..8).map { n ->
+                    oil.copy(
+                        id = "usda_drink$n",
+                        nameEn = "Milk, chocolate, drink $n",
+                        nameIt = null,
+                        per100g = Nutrients(60.0 + n, 3.0, 10.0, 1.0),
+                    )
+                }
+            val candy =
+                oil.copy(
+                    id = "usda_candy",
+                    nameEn = "Candies, milk chocolate",
+                    nameIt = null,
+                    per100g = Nutrients(535.0, 7.6, 59.0, 29.7),
+                )
+            val cooked = candy.copy(id = "usda_cooked", weightState = WeightState.COOKED)
+            val pool = drinks + cooked + candy
+            val chocolate =
+                object : FoodSearch {
+                    override suspend fun search(
+                        queries: List<String>,
+                        diet: DietaryProfile,
+                        weightStateHint: WeightState?,
+                        limit: Int,
+                    ) = queries.associateWith { pool.take(limit) }
+
+                    override suspend fun find(id: String) = pool.firstOrNull { it.id == id }
+                }
+            val json =
+                """{"meal_title":"Cioccolato","items":[{"name":"Milk chocolate","search":"chocolate milk","brand":"","ref":"",
+                "weight_state":"AS_SERVED","portion_reasoning":"","grams":10,"per_100g":{"kcal":535,"protein":7.6,"carbs":59,"fat":29.7},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(json), matches(6))
+            val engine = AgentMealEstimationEngine(llm, chocolate, personal, SequentialIds(100), Language.IT, photos = { null })
+
+            val item = engine.estimate(MealInput("cioccolato al latte"), vegan).items.single()
+
+            val candidates = (llm.requests[1].conversation.single() as LlmMessage.User).text
+            assertThat(candidates).contains("drink 6")
+            assertThat(candidates).doesNotContain("drink 7")
+            // The cooked twin is as close in energy, but not in the item's state.
+            assertThat(candidates.split("Candies, milk chocolate")).hasSize(2)
+            assertThat(item.foodKey).isEqualTo("usda_candy")
+            assertThat(item.per100g).isEqualTo(candy.per100g)
+        }
+
+    @Test
     fun `a choice that is out of bounds or negative is dropped`() =
         runTest {
             val llm = ScriptedLlm(answer(pastaPlan), matches(-1, 99))
