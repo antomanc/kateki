@@ -166,7 +166,11 @@ private fun SettingsSections(
             placeholder = stringResource(R.string.settings_diet_notes_hint),
         )
 
-        SupplementsSection(settings.supplements.toImmutableList(), actions::onSaveSupplement, actions::onDeleteSupplement)
+        SupplementsSection(
+            settings.supplements.filter { it.isActive }.toImmutableList(),
+            actions::onSaveSupplement,
+            actions::onDeleteSupplement,
+        )
 
         HealthSection(settings, actions)
 

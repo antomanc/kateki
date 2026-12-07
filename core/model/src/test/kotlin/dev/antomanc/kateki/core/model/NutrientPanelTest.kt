@@ -44,7 +44,8 @@ class NutrientPanelTest {
         supplements: List<Supplement> = emptyList(),
         profile: BodyProfile = woman,
         diet: DietaryProfile = DietaryProfile.OMNIVORE,
-    ) = NutrientPanel.report(days, supplements, profile, diet, today = monday.plusDays(6))
+        weightKg: Double? = null,
+    ) = NutrientPanel.report(days, supplements, profile, diet, today = monday.plusDays(6), weightKg = weightKg)
 
     private fun NutrientReport.of(nutrient: Nutrient) = statuses.single { it.nutrient == nutrient }
 
@@ -158,5 +159,42 @@ class NutrientPanelTest {
         val fish = meal(2000.0, mapOf(Nutrient.EPA to 0.5))
 
         assertThat(report(week(3, fish)).of(Nutrient.EPA).standing).isEqualTo(NutrientStanding.UNRATED)
+    }
+
+    @Test
+    fun `a stopped supplement counts only up to its last day`() {
+        val food = meal(2000.0, emptyMap())
+        val stopped = Supplement(1, "B12", mapOf(Nutrient.VITAMIN_B12 to 40.0), since = monday, until = monday.plusDays(1))
+
+        val b12 = report(week(4, food), listOf(stopped)).of(Nutrient.VITAMIN_B12)
+
+        assertThat(b12.average!!).isWithin(1e-9).of(20.0)
+    }
+
+    @Test
+    fun `folic acid counts as 1,7 times its weight in folate, and against the upper level as it is`() {
+        val food = meal(2000.0, mapOf(Nutrient.FOLATE to 100.0))
+        val pill = Supplement(1, "Folic acid", mapOf(Nutrient.FOLATE to 200.0), since = monday)
+
+        val folate = report(week(3, food), listOf(pill)).of(Nutrient.FOLATE)
+
+        assertThat(folate.average!!).isWithin(1e-9).of(100.0 + 340.0)
+        assertThat(folate.fromSupplements).isWithin(1e-9).of(200.0)
+        assertThat(folate.standing).isEqualTo(NutrientStanding.ENOUGH)
+    }
+
+    @Test
+    fun `copper's safe intake follows the body weight`() {
+        val liver = meal(2000.0, mapOf(Nutrient.COPPER to 4.0))
+
+        assertThat(report(week(3, liver), weightKg = 50.0).of(Nutrient.COPPER).standing).isEqualTo(NutrientStanding.OVER_UPPER_LIMIT)
+        assertThat(report(week(3, liver), weightKg = 80.0).of(Nutrient.COPPER).standing).isEqualTo(NutrientStanding.ENOUGH)
+    }
+
+    @Test
+    fun `vitamin A has no reference, since the tables and EFSA count carotenes differently`() {
+        val carrots = meal(2000.0, mapOf(Nutrient.VITAMIN_A to 300.0))
+
+        assertThat(report(week(3, carrots)).of(Nutrient.VITAMIN_A).standing).isEqualTo(NutrientStanding.UNRATED)
     }
 }

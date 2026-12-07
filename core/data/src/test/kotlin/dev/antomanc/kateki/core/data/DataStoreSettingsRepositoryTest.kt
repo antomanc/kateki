@@ -96,6 +96,21 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `supplements this version cannot read survive unrelated changes`() =
+        runTest {
+            val file = folder.root.resolve("u.preferences_pb")
+            val store = PreferenceDataStoreFactory.create(produceFile = { file })
+            val future = """[{"id":1,"name":"D3","doses":{"vitamin_d":25.0},"days":[9],"since":"2026-11-01"}]"""
+            store.edit { it[stringPreferencesKey("supplements")] = future }
+            val repo = DataStoreSettingsRepository(store)
+
+            assertThat(repo.settings.first().supplements).isEmpty()
+            repo.update { it.copy(theme = ThemePreference.SUMI) }
+
+            assertThat(store.data.first()[stringPreferencesKey("supplements")]).isEqualTo(future)
+        }
+
+    @Test
     fun `the plan's choices are written and read back`() =
         runTest {
             val repo = DataStoreSettingsRepository.create(folder.root.resolve("d.preferences_pb"))

@@ -418,6 +418,7 @@
         <item quantity="other">Mais %d dias completos e eles aparecem aqui.</item>
     </plurals>
     <string name="trend_nutrients_all_fine">Tudo dentro da faixa nesta semana.</string>
+    <string name="trend_nutrients_no_data">Pouco demais da comida desta semana vem das tabelas para dizer.</string>
     <string name="trend_nutrients_open_all">Todos os nutrientes</string>
     <string name="nutrients_sheet_title">Todos os nutrientes</string>
     <string name="nutrients_sheet_subtitle">Média diária de %1$d dias completos, suplementos incluídos.</string>
@@ -427,7 +428,7 @@
     <string name="nutrient_unknown">dados insuficientes (%1$d%%)</string>
     <string name="nutrient_limit_max">máx. %1$s</string>
     <string name="nutrient_from_supplements">%1$s de suplementos</string>
-    <string name="nutrients_sources">Referências: valores da EFSA para adultos, por sexo e idade; gorduras saturadas da OMS, açúcares totais da ingestão de referência da UE. Um valor aparece quando os alimentos que o informam cobrem pelo menos 70% da energia. Uma orientação, não um conselho médico.</string>
+    <string name="nutrients_sources">Referências: valores da EFSA para adultos, por sexo e idade; gorduras saturadas da OMS, açúcares totais da ingestão de referência da UE. Um valor aparece quando os alimentos que o informam cobrem pelo menos 70% da energia, ou quando um suplemento o fornece. Uma orientação, não um conselho médico.</string>
     <string name="settings_supplements">Suplementos</string>
     <string name="settings_supplements_body">Contam no painel de nutrientes de Tendência a partir do dia em que você os adiciona, nunca nas refeições nem no Health Connect.</string>
     <string name="supplement_add">Adicionar um suplemento</string>

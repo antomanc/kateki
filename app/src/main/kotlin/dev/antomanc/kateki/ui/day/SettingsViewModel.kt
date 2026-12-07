@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
-import dev.antomanc.kateki.core.model.Supplement
+import dev.antomanc.kateki.core.model.SupplementHistory
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,28 +37,23 @@ class SettingsViewModel(
 
     override fun onHealthWeightChange(enabled: Boolean) = update { it.copy(healthWeight = enabled) }
 
-    /** A new supplement counts from today; an edited one keeps its start. Nameless or empty ones are not saved. */
+    /**
+     * Saves a supplement; a new dose or schedule counts from today and leaves the past as it was
+     * (SupplementHistory). Nameless or empty ones are not saved.
+     */
     override fun onSaveSupplement(draft: SupplementDraft) {
         val name = draft.name.trim().take(MAX_NAME)
         val doses = draft.doses.filterValues { it > 0.0 }
         if (name.isEmpty() || doses.isEmpty()) return
         update { current ->
-            val existing = current.supplements.firstOrNull { it.id == draft.id }
-            val saved =
-                existing?.copy(name = name, doses = doses, days = draft.days)
-                    ?: Supplement(ids.next(), name, doses, draft.days, LocalDate.now(clock))
-            val supplements =
-                if (existing == null) current.supplements + saved else current.supplements.map { if (it.id == saved.id) saved else it }
-            current.copy(supplements = supplements)
+            val today = LocalDate.now(clock)
+            current.copy(supplements = SupplementHistory.save(current.supplements, draft.id, name, doses, draft.days, today, ids::next))
         }
     }
 
+    /** Stops a supplement from today: the days it was taken keep counting. */
     override fun onDeleteSupplement(id: Long) =
-        update { current ->
-            current.copy(
-                supplements = current.supplements.filterNot { it.id == id },
-            )
-        }
+        update { current -> current.copy(supplements = SupplementHistory.stop(current.supplements, id, LocalDate.now(clock))) }
 
     private fun update(transform: (UserSettings) -> UserSettings) {
         viewModelScope.launch { settings.update(transform) }

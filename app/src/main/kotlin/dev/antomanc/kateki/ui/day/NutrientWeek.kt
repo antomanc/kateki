@@ -76,7 +76,13 @@ internal fun NutrientWeek(
         }
         val watch = report.watch
         if (watch.isEmpty()) {
-            Text(stringResource(R.string.trend_nutrients_all_fine), style = type.small, color = colors.inkSecondary)
+            // "All in range" only when there is something to rate: AI-only weeks know no nutrient.
+            val rated = report.statuses.any { it.reference != null && it.standing != NutrientStanding.UNKNOWN }
+            Text(
+                stringResource(if (rated) R.string.trend_nutrients_all_fine else R.string.trend_nutrients_no_data),
+                style = type.small,
+                color = colors.inkSecondary,
+            )
         }
         watch.forEach { status -> WatchRow(status) }
         val openLabel = stringResource(R.string.trend_nutrients_open_all)

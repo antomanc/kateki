@@ -389,4 +389,40 @@ class BackupServiceTest {
             val error = runCatching { service(photos).restore(ByteArrayInputStream(foreign.toByteArray())) }.exceptionOrNull()
             assertThat(error).isInstanceOf(InvalidBackupException::class.java)
         }
+
+    @Test
+    fun `a backup with a supplement this version cannot read is refused, and nothing changes`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta), MealStatus.READY))
+            val out = ByteArrayOutputStream()
+            service(photos).export(out)
+            val tampered = ByteArrayOutputStream()
+            ZipOutputStream(tampered).use { zip ->
+                ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { source ->
+                    generateSequence { source.nextEntry }.forEach { entry ->
+                        zip.putNextEntry(ZipEntry(entry.name))
+                        val text = source.readBytes().decodeToString()
+                        zip.write(
+                            (
+                                if (entry.name ==
+                                    BackupService.ENTRY
+                                ) {
+                                    text.replace("\"2026-11-01\"", "\"someday\"")
+                                } else {
+                                    text
+                                }
+                            ).encodeToByteArray(),
+                        )
+                    }
+                }
+            }
+            diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", emptyList(), MealStatus.READY))
+
+            val error = runCatching { service(photos).restore(ByteArrayInputStream(tampered.toByteArray())) }.exceptionOrNull()
+
+            assertThat(error).isInstanceOf(InvalidBackupException::class.java)
+            assertThat(diary.meals(today).first().map { it.id }).containsExactly(1L, 2L)
+            assertThat(settings.settings.first().supplements).isEqualTo(mine.supplements)
+        }
 }

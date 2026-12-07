@@ -418,6 +418,7 @@
         <item quantity="other">Ancora %d giorni completi e compaiono qui.</item>
     </plurals>
     <string name="trend_nutrients_all_fine">Tutto nel range questa settimana.</string>
+    <string name="trend_nutrients_no_data">Troppo poco del cibo di questa settimana viene dalle tabelle per dirlo.</string>
     <string name="trend_nutrients_open_all">Tutti i nutrienti</string>
     <string name="nutrients_sheet_title">Tutti i nutrienti</string>
     <string name="nutrients_sheet_subtitle">Media giornaliera di %1$d giorni completi, integratori compresi.</string>
@@ -427,7 +428,7 @@
     <string name="nutrient_unknown">dati insufficienti (%1$d%%)</string>
     <string name="nutrient_limit_max">max %1$s</string>
     <string name="nutrient_from_supplements">%1$s dagli integratori</string>
-    <string name="nutrients_sources">Riferimenti: valori EFSA per adulti, per sesso ed età; grassi saturi dall\'OMS, zuccheri totali dall\'assunzione di riferimento UE. Un valore compare quando i cibi che lo riportano coprono almeno il 70% dell\'energia. Un\'indicazione, non un consiglio medico.</string>
+    <string name="nutrients_sources">Riferimenti: valori EFSA per adulti, per sesso ed età; grassi saturi dall\'OMS, zuccheri totali dall\'assunzione di riferimento UE. Un valore compare quando i cibi che lo riportano coprono almeno il 70% dell\'energia, o quando lo aggiunge un integratore. Un\'indicazione, non un consiglio medico.</string>
     <string name="settings_supplements">Integratori</string>
     <string name="settings_supplements_body">Contano nel pannello nutrienti di Andamento dal giorno in cui li aggiungi, mai nei pasti né in Health Connect.</string>
     <string name="supplement_add">Aggiungi un integratore</string>

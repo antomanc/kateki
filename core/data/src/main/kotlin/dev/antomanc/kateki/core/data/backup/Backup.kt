@@ -18,6 +18,7 @@ import dev.antomanc.kateki.core.data.db.decodeItems
 import dev.antomanc.kateki.core.data.db.encodeItems
 import dev.antomanc.kateki.core.data.plan.toEntity
 import dev.antomanc.kateki.core.data.plan.toModel
+import dev.antomanc.kateki.core.data.toModel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
@@ -187,6 +188,7 @@ class BackupService(
             when {
                 backup.format != FORMAT -> "Not a Kateki backup"
                 backup.version > VERSION -> "Backup version ${backup.version} is newer than this app"
+                backup.settings.supplements?.any { it.toModel() == null } == true -> "Unreadable supplement in $ENTRY"
                 else -> return backup
             }
         throw InvalidBackupException(problem)

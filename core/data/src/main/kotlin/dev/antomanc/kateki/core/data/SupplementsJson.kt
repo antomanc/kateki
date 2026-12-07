@@ -19,26 +19,38 @@ internal data class SupplementJson(
     /** ISO day numbers (1 = Monday); empty means every day. */
     val days: List<Int> = emptyList(),
     val since: String,
+    /** The last day taken; null while it still is. */
+    val until: String? = null,
 )
 
 internal fun Supplement.toJson() =
-    SupplementJson(id, name, doses.entries.associate { it.key.key to it.value }, days.map { it.value }.sorted(), since.toString())
-
-/** Null when the row cannot be read (a date this version does not parse); unknown nutrients are dropped. */
-internal fun SupplementJson.toModel(): Supplement? {
-    val start =
-        try {
-            LocalDate.parse(since)
-        } catch (_: DateTimeParseException) {
-            return null
-        }
-    return Supplement(
+    SupplementJson(
         id = id,
         name = name,
-        doses = doses.entries.mapNotNull { (key, amount) -> Nutrient.fromKey(key)?.let { it to amount } }.toMap(),
-        days = days.mapNotNull { day -> DayOfWeek.entries.getOrNull(day - 1) }.toSet(),
-        since = start,
+        doses = doses.entries.associate { it.key.key to it.value },
+        days = days.map { it.value }.sorted(),
+        since = since.toString(),
+        until = until?.toString(),
     )
+
+/**
+ * Null when the row cannot be read as it was meant (a date or a weekday this version does not
+ * know), rather than guessing a schedule; nutrients this version does not know are dropped.
+ */
+internal fun SupplementJson.toModel(): Supplement? {
+    val weekdays = days.map { day -> DayOfWeek.entries.getOrNull(day - 1) ?: return null }.toSet()
+    return try {
+        Supplement(
+            id = id,
+            name = name,
+            doses = doses.entries.mapNotNull { (key, amount) -> Nutrient.fromKey(key)?.let { it to amount } }.toMap(),
+            days = weekdays,
+            since = LocalDate.parse(since),
+            until = until?.let(LocalDate::parse),
+        )
+    } catch (_: DateTimeParseException) {
+        null
+    }
 }
 
 private val SupplementList = ListSerializer(SupplementJson.serializer())

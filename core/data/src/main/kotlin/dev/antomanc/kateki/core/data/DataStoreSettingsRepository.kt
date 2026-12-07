@@ -39,7 +39,8 @@ class DataStoreSettingsRepository(
 
     override suspend fun update(transform: (UserSettings) -> UserSettings) {
         store.edit { prefs ->
-            val next = transform(prefs.toSettings())
+            val current = prefs.toSettings()
+            val next = transform(current)
             prefs[THEME] = next.theme.name
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
@@ -48,7 +49,8 @@ class DataStoreSettingsRepository(
             prefs[HEALTH_WEIGHT] = next.healthWeight
             prefs[ONBOARDING_DONE] = next.onboardingDone
             writePlan(prefs, next.plan)
-            if (next.supplements.isEmpty()) prefs.remove(SUPPLEMENTS) else prefs[SUPPLEMENTS] = encodeSupplements(next.supplements)
+            // Untouched supplements keep their stored text, even one this version cannot read.
+            if (next.supplements != current.supplements) prefs[SUPPLEMENTS] = encodeSupplements(next.supplements)
             val ai = next.ai
             if (ai == null) {
                 prefs.remove(AI_PROVIDER)

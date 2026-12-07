@@ -56,9 +56,19 @@ fun withNutrients(
     diary: DiaryRepository,
     settings: SettingsRepository,
 ): Flow<Pair<MetabolicSnapshot, NutrientReport>> =
-    combine(snapshots, diary.mealsInRange(day.minusDays(WEEK_DAYS - 1), day), settings.settings) { snapshot, meals, current ->
+    // The week may end yesterday or today: read a day more, so its first day has its meals.
+    combine(snapshots, diary.mealsInRange(day.minusDays(WEEK_DAYS), day), settings.settings) { snapshot, meals, current ->
         val complete = snapshot.weeklySummary.completeDays.associateWith { meals[it].orEmpty() }
-        snapshot to NutrientPanel.report(complete, current.supplements, current.plan.profile, current.diet.profile, day)
+        val report =
+            NutrientPanel.report(
+                days = complete,
+                supplements = current.supplements,
+                profile = current.plan.profile,
+                diet = current.diet.profile,
+                today = day,
+                weightKg = snapshot.latestEwmaKg,
+            )
+        snapshot to report
     }
 
 private const val WEEK_DAYS = 7L

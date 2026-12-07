@@ -418,6 +418,7 @@
         <item quantity="other">Noch %d vollständige Tage, dann erscheinen sie hier.</item>
     </plurals>
     <string name="trend_nutrients_all_fine">Diese Woche alles im Rahmen.</string>
+    <string name="trend_nutrients_no_data">Zu wenig vom Essen dieser Woche stammt aus den Tabellen, um es zu sagen.</string>
     <string name="trend_nutrients_open_all">Alle Nährstoffe</string>
     <string name="nutrients_sheet_title">Alle Nährstoffe</string>
     <string name="nutrients_sheet_subtitle">Tagesschnitt aus %1$d vollständigen Tagen, Nahrungsergänzung inklusive.</string>
@@ -427,7 +428,7 @@
     <string name="nutrient_unknown">zu wenige Daten (%1$d %%)</string>
     <string name="nutrient_limit_max">max. %1$s</string>
     <string name="nutrient_from_supplements">%1$s aus Nahrungsergänzung</string>
-    <string name="nutrients_sources">Referenzwerte: EFSA-Werte für Erwachsene nach Geschlecht und Alter; gesättigte Fettsäuren nach WHO, Gesamtzucker nach der EU-Referenzmenge. Ein Wert erscheint, wenn die Lebensmittel, die ihn angeben, mindestens 70 % der Energie liefern. Eine Orientierung, kein ärztlicher Rat.</string>
+    <string name="nutrients_sources">Referenzwerte: EFSA-Werte für Erwachsene nach Geschlecht und Alter; gesättigte Fettsäuren nach WHO, Gesamtzucker nach der EU-Referenzmenge. Ein Wert erscheint, wenn die Lebensmittel, die ihn angeben, mindestens 70 % der Energie liefern, oder wenn eine Nahrungsergänzung ihn beisteuert. Eine Orientierung, kein ärztlicher Rat.</string>
     <string name="settings_supplements">Nahrungsergänzung</string>
     <string name="settings_supplements_body">Zählt ab dem Tag, an dem du sie hinzufügst, in den Nährstoffen unter Trend, nie in Mahlzeiten oder Health Connect.</string>
     <string name="supplement_add">Nahrungsergänzung hinzufügen</string>

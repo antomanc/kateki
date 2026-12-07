@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -56,6 +57,8 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.flow.drop
+import java.text.DecimalFormatSymbols
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 
@@ -204,12 +207,15 @@ private fun SupplementEditor(
             placeholder = stringResource(R.string.supplement_name_hint),
         )
         draft.doses.entries.sortedBy { it.key.ordinal }.forEach { (nutrient, amount) ->
-            DoseRow(
-                nutrient = nutrient,
-                amount = amount,
-                onAmount = { onChange(draft.copy(doses = draft.doses + (nutrient to it))) },
-                onRemove = { onChange(draft.copy(doses = draft.doses - nutrient)) },
-            )
+            // Keyed, so a field's text stays with its nutrient when rows come and go.
+            key(nutrient) {
+                DoseRow(
+                    nutrient = nutrient,
+                    amount = amount,
+                    onAmount = { onChange(draft.copy(doses = draft.doses + (nutrient to it))) },
+                    onRemove = { onChange(draft.copy(doses = draft.doses - nutrient)) },
+                )
+            }
         }
         if (picking) {
             NutrientPicker(exclude = draft.doses.keys.toImmutableSet()) { nutrient ->
@@ -257,6 +263,16 @@ private fun DoseRow(
     }
 }
 
+internal fun exactText(
+    amount: Double,
+    separator: Char,
+): String =
+    amount
+        .toBigDecimal()
+        .stripTrailingZeros()
+        .toPlainString()
+        .replace('.', separator)
+
 private val DecimalOnly =
     InputTransformation.maxLengthReject(MAX_AMOUNT_CHARS).then {
         if (!isDecimal(asCharSequence())) revertAllChanges()
@@ -275,11 +291,13 @@ private fun AmountField(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
-    val formats = rememberFormats()
-    val state = rememberTextFieldState(if (amount > 0.0) formats.decimal2(amount).replace(" ", "") else "")
+    val separator = DecimalFormatSymbols.getInstance(LocalConfiguration.current.locales[0]).decimalSeparator
+    // The saved dose exactly, without grouping or rounding, so opening it changes nothing.
+    val state = rememberTextFieldState(if (amount > 0.0) exactText(amount, separator) else "")
     val current by rememberUpdatedState(onAmount)
     LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect { text ->
+        // Only what the user types reaches the draft.
+        snapshotFlow { state.text.toString() }.drop(1).collect { text ->
             current(text.replace(',', '.').toDoubleOrNull() ?: 0.0)
         }
     }

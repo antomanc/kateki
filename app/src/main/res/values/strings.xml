@@ -422,6 +422,7 @@
         <item quantity="other">%d more complete days and they show up here.</item>
     </plurals>
     <string name="trend_nutrients_all_fine">Everything in range this week.</string>
+    <string name="trend_nutrients_no_data">Too little of this week\'s food comes from the tables to say.</string>
     <string name="trend_nutrients_open_all">All nutrients</string>
     <string name="nutrients_sheet_title">All nutrients</string>
     <string name="nutrients_sheet_subtitle">Daily average over %1$d complete days, supplements included.</string>
@@ -431,7 +432,7 @@
     <string name="nutrient_unknown">not enough data (%1$d%%)</string>
     <string name="nutrient_limit_max">max %1$s</string>
     <string name="nutrient_from_supplements">%1$s from supplements</string>
-    <string name="nutrients_sources">References: EFSA values for adults, by sex and age; saturated fat from WHO, total sugars from the EU reference intake. A value shows when the foods reporting it carry at least 70% of the energy. A guide, not medical advice.</string>
+    <string name="nutrients_sources">References: EFSA values for adults, by sex and age; saturated fat from WHO, total sugars from the EU reference intake. A value shows when the foods reporting it carry at least 70% of the energy, or when a supplement adds it. A guide, not medical advice.</string>
     <string name="settings_supplements">Supplements</string>
     <string name="settings_supplements_body">They count in the nutrient panel on Trend from the day you add them, never in meals or Health Connect.</string>
     <string name="supplement_add">Add a supplement</string>

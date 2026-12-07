@@ -161,4 +161,30 @@ class TrendViewModelTest {
             val b12 = report.statuses.single { it.nutrient == Nutrient.VITAMIN_B12 }
             assertThat(b12.fromSupplements).isWithin(1e-9).of(12.5)
         }
+
+    @Test
+    fun `the oldest day of the week brings its meals to the nutrient panel`() =
+        runTest(dispatcher) {
+            subscribe()
+            for (d in 7 downTo 5) {
+                val item =
+                    MealItem(
+                        ids.next(),
+                        "usda_1",
+                        "Lentils",
+                        100.0,
+                        Nutrients(2200.0, 140.0, 260.0, 65.0),
+                        WeightState.COOKED,
+                        NutritionSource.USDA,
+                        micronutrientsPer100g = Micronutrients(mapOf(Nutrient.IRON to 12.0)),
+                    )
+                diary.upsert(today.minusDays(d.toLong()), Meal(ids.next(), LocalTime.NOON, "Lentils", listOf(item), MealStatus.READY))
+            }
+            advanceUntilIdle()
+
+            val report = state.nutrients!!
+            assertThat(state.snapshot!!.weeklySummary.completeDays).contains(today.minusDays(7))
+            assertThat(report.days).isEqualTo(3)
+            assertThat(report.statuses.single { it.nutrient == Nutrient.IRON }.average!!).isWithin(1e-9).of(12.0)
+        }
 }

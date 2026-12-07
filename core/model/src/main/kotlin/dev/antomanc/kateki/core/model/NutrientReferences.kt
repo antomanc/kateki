@@ -28,7 +28,9 @@ data class NutrientReference(
  * free sugars, while the tables report total sugars (fruit and milk included), so sugars take
  * the EU reference intake for total sugars, 90 g (Regulation 1169/2011, Annex XIII). Sodium
  * takes EFSA's 2 g, caffeine its 400 mg safe intake. Nutrients without a sound reference here
- * (niacin, which EFSA counts with tryptophan; the separate omega-3s; cholesterol; alcohol)
+ * (niacin, which EFSA counts with tryptophan; vitamin A, which EFSA counts in retinol
+ * equivalents while the tables give retinol activity equivalents, half as much for carotenes, so
+ * a plant-based week would read low; the separate omega-3s; cholesterol; alcohol)
  * have none and are shown as plain amounts.
  *
  * EFSA, Dietary Reference Values for nutrients, Summary report (2017, updated 2019), and the
@@ -45,9 +47,14 @@ object NutrientReferences {
     private const val MJ_PER_KCAL = 0.004184
     private const val THIAMIN_MG_PER_MJ = 0.1
 
+    /** EFSA's 2023 acceptable daily intake of copper, per kg of body weight; without a weight, the older 5 mg. */
+    private const val COPPER_ADI_MG_PER_KG = 0.07
+    private const val COPPER_UL_MG = 5.0
+
     /**
      * The references for [sex] at [age], for a day of [kcal] (the energy actually eaten, which
-     * scales the shares of energy). Plant-based diets carry more phytate, which raises the zinc
+     * scales the shares of energy) and a body of [weightKg], which sets copper's safe intake.
+     * Plant-based diets carry more phytate, which raises the zinc
      * EFSA asks for.
      */
     fun forPerson(
@@ -55,6 +62,7 @@ object NutrientReferences {
         age: Int?,
         diet: DietaryProfile,
         kcal: Double,
+        weightKg: Double? = null,
     ): Map<Nutrient, NutrientReference> {
         val male = sex == Sex.MALE
         val female = sex == Sex.FEMALE
@@ -86,10 +94,9 @@ object NutrientReferences {
                 target(Nutrient.MAGNESIUM, bySex(350.0, 300.0), UpperLimit(250.0, supplementsOnly = true)),
                 target(Nutrient.PHOSPHORUS, 550.0),
                 target(Nutrient.ZINC, zinc, UpperLimit(25.0)),
-                target(Nutrient.COPPER, bySex(1.6, 1.3), UpperLimit(5.0)),
+                target(Nutrient.COPPER, bySex(1.6, 1.3), UpperLimit(weightKg?.let { it * COPPER_ADI_MG_PER_KG } ?: COPPER_UL_MG)),
                 target(Nutrient.MANGANESE, 3.0),
                 target(Nutrient.SELENIUM, 70.0, UpperLimit(255.0)),
-                target(Nutrient.VITAMIN_A, bySex(750.0, 650.0)),
                 target(Nutrient.VITAMIN_C, bySex(110.0, 95.0)),
                 target(Nutrient.VITAMIN_D, 15.0, UpperLimit(100.0)),
                 target(Nutrient.VITAMIN_E, bySex(13.0, 11.0), UpperLimit(300.0)),
