@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.ai.agent
 
+import dev.antomanc.kateki.core.ai.AtwaterValidator
 import dev.antomanc.kateki.core.model.Clarification
 import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DietClass
@@ -62,7 +63,9 @@ internal class Grounder(
             draft.options.mapNotNull { option ->
                 if (option.itemIndex !in items.indices) return@mapNotNull null
                 val replaced = items.toMutableList().apply { set(option.itemIndex, item(option.item)) }
-                ClarificationOption(label = option.label, isCurrent = option.isCurrent, items = replaced)
+                val checked = AtwaterValidator.validate(replaced)
+                if (checked.rejected.isNotEmpty()) return@mapNotNull null
+                ClarificationOption(label = option.label, isCurrent = option.isCurrent, items = checked.items)
             }
         return Clarification(draft.question, options)
     }
@@ -75,7 +78,7 @@ internal class Grounder(
                 foodKey = known?.key ?: estimateKey(draft.name),
                 name = draft.name,
                 grams = draft.grams,
-                per100g = draft.per100g,
+                per100g = perHundred(draft),
                 weightState = draft.weightState,
                 source = NutritionSource.AI_ESTIMATE,
                 isAddedFat = draft.isAddedFat,
@@ -119,10 +122,23 @@ internal class Grounder(
         return ratio > MAX_UNCONVERTED_KCAL_RATIO
     }
 
+    /**
+     * The model's own values, per 100 g. A model sometimes writes the whole portion's values in
+     * per_100g; values no food holds (more kcal than pure fat, more than 100 g of macros) on a
+     * portion above 100 g are read as the portion's and scaled back to 100 g.
+     */
+    private fun perHundred(draft: DraftItem): Nutrients {
+        val n = draft.per100g
+        val impossible = n.kcal > MAX_KCAL_PER_100G || n.protein + n.carbs + n.fat > AtwaterValidator.MAX_MACRO_GRAMS
+        return if (impossible && draft.grams > HUNDRED) n * (HUNDRED / draft.grams) else n
+    }
+
     private fun estimateKey(name: String): String = Refs.ESTIMATE + name.lowercase().replace(NON_WORD, "_").trim('_')
 
     private companion object {
         val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
         const val MAX_UNCONVERTED_KCAL_RATIO = 1.5
+        const val MAX_KCAL_PER_100G = 900.0
+        const val HUNDRED = 100.0
     }
 }

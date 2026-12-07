@@ -119,7 +119,7 @@ class AgentMealEstimationEngine(
         }
         val draft = match(client, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
-        val checked = AtwaterValidator.validate(grounder.items(draft)).items
+        val checked = checked(grounder.items(draft))
         if (checked.isEmpty() && current.isEmpty()) throw EstimationException("No food recognised")
         val clarification =
             ClarificationGate.filter(
@@ -177,6 +177,13 @@ class AgentMealEstimationEngine(
             items = plan.items.map { it.copy(ref = refs[it].orEmpty()) },
             options = plan.options.map { it.copy(item = it.item.copy(ref = refs[it.item].orEmpty())) },
         )
+    }
+
+    /** Atwater-checked items. Dropping one would leave the meal short without a word, so impossible values fail it. */
+    private fun checked(items: List<MealItem>): List<MealItem> {
+        val validated = AtwaterValidator.validate(items)
+        if (validated.rejected.isNotEmpty()) throw EstimationException("An item came with impossible values")
+        return validated.items
     }
 
     /** Items asking for the same food in the same state share one match. */

@@ -208,6 +208,35 @@ class AgentMealEstimationEngineTest {
         }
 
     @Test
+    fun `values written for the whole portion are scaled back to 100 g`() =
+        runTest {
+            val json =
+                """{"meal_title":"Pasta","items":[{"name":"Pasta al pomodoro","search":"grandma special dish","brand":"","ref":"",
+                "weight_state":"COOKED","portion_reasoning":"","grams":300,"per_100g":{"kcal":480,"protein":15,"carbs":90,"fat":6},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+            val item = engine(ScriptedLlm(answer(json), matches(-1))).estimate(MealInput("pasta"), vegan).items.single()
+
+            assertThat(item.grams).isEqualTo(300.0)
+            assertThat(item.per100g.protein).isWithin(1e-9).of(5.0)
+            assertThat(item.per100g.carbs).isWithin(1e-9).of(30.0)
+            assertThat(item.per100g.fat).isWithin(1e-9).of(2.0)
+            assertThat(item.per100g.kcal).isWithin(1e-9).of(160.0)
+        }
+
+    @Test
+    fun `an item with impossible values fails the meal instead of vanishing from it`() =
+        runTest {
+            val json =
+                """{"meal_title":"Pane","items":[{"name":"Pane","search":"grandma special loaf","brand":"","ref":"",
+                "weight_state":"AS_SERVED","portion_reasoning":"","grams":80,"per_100g":{"kcal":1200,"protein":40,"carbs":90,"fat":10},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+
+            assertThrows(EstimationException::class.java) {
+                runBlocking { engine(ScriptedLlm(answer(json), matches(-1))).estimate(MealInput("pane"), vegan) }
+            }
+        }
+
+    @Test
     fun `a saved meal typed by name costs no call`() =
         runTest {
             val llm = ScriptedLlm()
