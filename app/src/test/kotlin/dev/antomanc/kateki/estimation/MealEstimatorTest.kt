@@ -16,11 +16,12 @@ import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
-import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -180,6 +181,43 @@ class MealEstimatorTest {
             assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.QUEUED)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a retry while the meal is being estimated does nothing`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val estimator = MealEstimator(diary, settings, GatedEngine(gate, asked)) { schedules++ }
+            val meal = meal(1, "riso", MealStatus.ERROR)
+            diary.upsert(monday, meal)
+            val first = async { estimator.retry(monday, meal) }
+            runCurrent()
+
+            assertThat(estimator.retry(monday, meal)).isEqualTo(EstimateOutcome.AlreadyInFlight)
+            gate.complete(Unit)
+
+            assertThat(first.await()).isEqualTo(EstimateOutcome.Ready)
+            assertThat(asked).containsExactly("riso")
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.READY)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a cancelled estimate releases the meal for the next retry`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val estimator = MealEstimator(diary, settings, GatedEngine(gate, asked)) { schedules++ }
+            val meal = meal(1, "riso", MealStatus.ERROR)
+            diary.upsert(monday, meal)
+            val stuck = launch { estimator.retry(monday, meal) }
+            runCurrent()
+            stuck.cancelAndJoin()
+
+            gate.complete(Unit)
+
+            assertThat(estimator.retry(monday, meal)).isEqualTo(EstimateOutcome.Ready)
+            assertThat(asked).containsExactly("riso", "riso")
+        }
+
     @Test
     fun `nothing to recover asks for no run`() =
         runTest {
@@ -193,6 +231,27 @@ class MealEstimatorTest {
             input: MealInput,
             diet: DietPreferences,
         ): MealEstimate = awaitCancellation()
+
+        override suspend fun refine(
+            meal: Meal,
+            instruction: String,
+            diet: DietPreferences,
+        ): MealEstimate = awaitCancellation()
+    }
+
+    /** Answers every meal once [gate] opens, recording what it was asked. */
+    private class GatedEngine(
+        private val gate: CompletableDeferred<Unit>,
+        private val asked: MutableList<String>,
+    ) : MealEstimationEngine {
+        override suspend fun estimate(
+            input: MealInput,
+            diet: DietPreferences,
+        ): MealEstimate {
+            asked += input.text
+            gate.await()
+            return MealEstimate(input.text.uppercase(), emptyList())
+        }
 
         override suspend fun refine(
             meal: Meal,

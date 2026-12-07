@@ -30,6 +30,9 @@ sealed interface EstimateOutcome {
     data class Failed(
         val error: EstimationException,
     ) : EstimateOutcome
+
+    /** The meal was already being estimated: nothing was done, the running estimate will land. */
+    data object AlreadyInFlight : EstimateOutcome
 }
 
 /**
@@ -44,35 +47,53 @@ class MealEstimator(
     private val engine: MealEstimationEngine,
     private val scheduler: QueueScheduler,
 ) {
-    /** Meals this process is estimating right now; the queue leaves them alone. */
+    /**
+     * Meals this process is estimating right now: one estimate per meal at a time, and the queue
+     * leaves them alone. An id is claimed with [claim] and always released, also when the
+     * estimate fails, throws or is cancelled.
+     */
     private val inFlight = ConcurrentHashMap.newKeySet<Long>()
+
+    /** Runs [block] holding [mealId], or returns [EstimateOutcome.AlreadyInFlight] if another estimate holds it. */
+    private suspend fun claim(
+        mealId: Long,
+        block: suspend () -> EstimateOutcome,
+    ): EstimateOutcome {
+        if (!inFlight.add(mealId)) return EstimateOutcome.AlreadyInFlight
+        return try {
+            block()
+        } finally {
+            inFlight -= mealId
+        }
+    }
 
     /** Saves [pending] and fills it. */
     suspend fun submit(
         day: LocalDate,
         pending: Meal,
-    ): EstimateOutcome {
-        inFlight += pending.id
-        diary.upsert(day, pending)
-        return fill(day, pending, scheduleWhenOffline = true)
-    }
+    ): EstimateOutcome =
+        claim(pending.id) {
+            diary.upsert(day, pending)
+            fill(day, pending, scheduleWhenOffline = true)
+        }
 
-    /** Estimates a failed or queued meal again, now. */
+    /** Estimates a failed or queued meal again, now; does nothing while it is already being estimated. */
     suspend fun retry(
         day: LocalDate,
         meal: Meal,
-    ): EstimateOutcome {
-        val input = meal.input
-        if (input == null) {
-            val error = nothingToEstimate()
-            diary.updateMeal(day, meal.id) { it.markFailed(error.reason) }
-            return EstimateOutcome.Failed(error)
+    ): EstimateOutcome =
+        claim(meal.id) {
+            val input = meal.input
+            if (input == null) {
+                val error = nothingToEstimate()
+                diary.updateMeal(day, meal.id) { it.markFailed(error.reason) }
+                EstimateOutcome.Failed(error)
+            } else {
+                val pending = meal.markPending(input)
+                diary.updateMeal(day, meal.id) { pending }
+                fill(day, pending, scheduleWhenOffline = true)
+            }
         }
-        val pending = meal.markPending(input)
-        inFlight += meal.id
-        diary.updateMeal(day, meal.id) { pending }
-        return fill(day, pending, scheduleWhenOffline = true)
-    }
 
     /**
      * Estimates every queued meal, oldest first, until none is left or the network fails again.
@@ -84,25 +105,35 @@ class MealEstimator(
             val next =
                 diary.withStatus(MealStatus.QUEUED).firstOrNull { it.meal.id !in tried && it.meal.id !in inFlight } ?: return true
             tried += next.meal.id
-            inFlight += next.meal.id
-            val input = checkNotNull(next.meal.input) { "A queued meal holds its input" }
-            val pending = next.meal.markPending(input)
-            diary.updateMeal(next.date, pending.id) { pending }
-            val outcome =
-                try {
-                    withTimeoutOrNull(QUEUED_ESTIMATE_MS) { fill(next.date, pending, scheduleWhenOffline = false) }
-                } catch (e: CancellationException) {
-                    // The worker was stopped mid-estimate: back in the queue for its next run.
-                    withContext(NonCancellable) { diary.updateMeal(next.date, pending.id) { it.markQueued(input) } }
-                    throw e
-                }
-            when (outcome) {
-                null -> diary.updateMeal(next.date, pending.id) { it.markFailed(EstimationErrorReason.TIMEOUT) }
-                EstimateOutcome.Queued -> return false
-                else -> Unit
-            }
+            if (drainOne(next.date, next.meal) == EstimateOutcome.Queued) return false
         }
     }
+
+    /** One queued meal, within [QUEUED_ESTIMATE_MS]; a meal the day screen is estimating is skipped. */
+    private suspend fun drainOne(
+        date: LocalDate,
+        meal: Meal,
+    ): EstimateOutcome =
+        claim(meal.id) {
+            val input = checkNotNull(meal.input) { "A queued meal holds its input" }
+            val pending = meal.markPending(input)
+            diary.updateMeal(date, pending.id) { pending }
+            val outcome =
+                try {
+                    withTimeoutOrNull(QUEUED_ESTIMATE_MS) { fill(date, pending, scheduleWhenOffline = false) }
+                } catch (e: CancellationException) {
+                    // The worker was stopped mid-estimate: back in the queue for its next run.
+                    withContext(NonCancellable) { diary.updateMeal(date, pending.id) { it.markQueued(input) } }
+                    throw e
+                }
+            if (outcome == null) {
+                val error = EstimationException("Took too long", EstimationErrorReason.TIMEOUT)
+                diary.updateMeal(date, pending.id) { it.markFailed(error.reason) }
+                EstimateOutcome.Failed(error)
+            } else {
+                outcome
+            }
+        }
 
     /** At start: meals still PENDING were cut off with the process that estimated them. */
     suspend fun recoverInterrupted() {
@@ -118,16 +149,13 @@ class MealEstimator(
         day: LocalDate,
         pending: Meal,
         scheduleWhenOffline: Boolean,
-    ): EstimateOutcome =
-        try {
-            val (meal, outcome) = estimated(pending)
-            // Only if the meal is still there: the user may have deleted it meanwhile.
-            diary.updateMeal(day, pending.id) { meal }
-            if (outcome == EstimateOutcome.Queued && scheduleWhenOffline) scheduler.schedule()
-            outcome
-        } finally {
-            inFlight -= pending.id
-        }
+    ): EstimateOutcome {
+        val (meal, outcome) = estimated(pending)
+        // Only if the meal is still there: the user may have deleted it meanwhile.
+        diary.updateMeal(day, pending.id) { meal }
+        if (outcome == EstimateOutcome.Queued && scheduleWhenOffline) scheduler.schedule()
+        return outcome
+    }
 
     private suspend fun estimated(pending: Meal): Pair<Meal, EstimateOutcome> {
         val input = pending.input
