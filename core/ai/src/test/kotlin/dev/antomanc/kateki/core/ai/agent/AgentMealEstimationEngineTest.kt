@@ -398,6 +398,22 @@ class AgentMealEstimationEngineTest {
         }
 
     @Test
+    fun `a read that returns far fewer items than the weights the text states is retried once`() =
+        runTest {
+            val oneItem =
+                """{"meal_title":"Vino","items":[{"name":"Vino rosso","search":"wine red table","brand":"","ref":"",
+                "weight_state":"AS_SERVED","portion_reasoning":"","grams":160,"per_100g":{"kcal":85,"protein":0.1,"carbs":2.6,"fat":0},
+                "is_added_fat":false}],"clarification":{"question":"","options":[]}}"""
+            val llm = ScriptedLlm(answer(oneItem), answer(pastaPlan), matches(0, 0))
+            val text = "160g di vino rosso, 90 g di pane, 200 g di pasta, 10g di olio, 160 ml di acqua"
+
+            val estimate = engine(llm).estimate(MealInput(text), vegan)
+
+            assertThat(llm.requests).hasSize(3)
+            assertThat(estimate.items.map { it.name }).containsExactly("Pasta di semola", "Olio EVO")
+        }
+
+    @Test
     fun `provider failures, refusals and non-meals end in an estimation error`() =
         runTest {
             val failing =

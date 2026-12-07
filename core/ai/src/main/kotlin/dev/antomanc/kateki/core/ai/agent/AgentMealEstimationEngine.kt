@@ -114,7 +114,7 @@ class AgentMealEstimationEngine(
         var plan =
             DraftParser.parse(complete(client, readRequest).text)
                 ?: throw EstimationException("The answer was not a meal")
-        if (message.image == null && current.isEmpty() && looksUnrelated(message.text, plan)) {
+        if (message.image == null && current.isEmpty() && misread(message.text, plan)) {
             DraftParser.parse(complete(client, readRequest).text)?.let { plan = it }
         }
         val draft = match(client, plan, lookup, registry)
@@ -221,6 +221,25 @@ class AgentMealEstimationEngine(
         )
     }
 
+    /** A text read worth one retry: a meal unrelated to the text, or one that stopped early. */
+    private fun misread(
+        input: String,
+        plan: Draft,
+    ): Boolean = looksUnrelated(input, plan) || looksIncomplete(input, plan)
+
+    /**
+     * Guards against a read that stopped early: a text stating at least three weights ("160 g of
+     * wine, 90 g of bread, …") that came back with fewer than half as many items, as when a
+     * seven-food meal returned its first food alone.
+     */
+    private fun looksIncomplete(
+        input: String,
+        plan: Draft,
+    ): Boolean {
+        val weights = STATED_WEIGHT.findAll(input).count()
+        return weights >= MIN_STATED_WEIGHTS && plan.items.size * 2 < weights
+    }
+
     /**
      * Guards against a model ignoring the user's text and hallucinating an unrelated meal.
      * Only fires on long text inputs (>= 4 food words) when almost none of the user's words
@@ -263,6 +282,8 @@ class AgentMealEstimationEngine(
         const val MIN_CHECK_WORDS = 4
         const val LONG_INPUT_WORDS = 8
         val WORD = Regex("""\p{L}+""")
+        val STATED_WEIGHT = Regex("""\d+(?:[.,]\d+)?\s?(?:g|gr|ml|grams?|grammi)\b""", RegexOption.IGNORE_CASE)
+        const val MIN_STATED_WEIGHTS = 3
         val MEAL_FILLER =
             setOf(
                 "breakfast",
