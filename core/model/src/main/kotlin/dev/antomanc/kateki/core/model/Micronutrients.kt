@@ -119,6 +119,14 @@ data class NutrientIntake(
         /** Below this share of the energy a total says too little to show or share. */
         const val MIN_COVERAGE = 0.7
 
+        /** The share of the items' energy that comes from items reporting any nutrient, from 0 to 1. */
+        fun knownShare(items: List<MealItem>): Double {
+            val known = items.filterNot { it.micronutrientsPer100g.isEmpty() }
+            if (known.isEmpty()) return 0.0
+            val total = items.sumOf { it.nutrients.kcal }
+            return if (total <= 0.0) 1.0 else known.sumOf { it.nutrients.kcal } / total
+        }
+
         fun of(items: List<MealItem>): NutrientIntake =
             items.fold(NONE) { acc, item ->
                 val kcal = item.nutrients.kcal

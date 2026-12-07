@@ -233,6 +233,24 @@ class DayScreenshotTest {
     @Config(qualifiers = UNFOLDED)
     fun mealSheet720Washi() = capture("meal_sheet_ruler_720", dark = false, sheetState())
 
+    private fun nutrientsState() = state { copy(selectedMealId = pasta.id, sheet = DaySheet.MealDetail(pasta.id)) }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun mealNutrientsWashi() = capture("meal_nutrients_360", dark = false, nutrientsState(), clickTag = "meal_nutrients")
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun mealNutrientsSumi() = capture("meal_nutrients_360", dark = true, nutrientsState(), clickTag = "meal_nutrients")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun mealNutrients720Washi() = capture("meal_nutrients_720", dark = false, nutrientsState(), clickTag = "meal_nutrients")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun mealNutrients720Sumi() = capture("meal_nutrients_720", dark = true, nutrientsState(), clickTag = "meal_nutrients")
+
     @Test
     @Config(qualifiers = COMPACT)
     fun pendingWashi() = capture("pending_360", dark = false, pendingState())
