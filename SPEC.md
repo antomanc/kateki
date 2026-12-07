@@ -1,4 +1,4 @@
-# Kateki — Technical & Product Specification (v0.1)
+# Kateki — Technical & Product Specification (v0.2)
 
 **Package:** `dev.antomanc.kateki` (debug suffix `.debug`)
 **License:** GPL-3.0 with a linking exception for Google Play services, ML Kit and AndroidX (`LICENSE-EXCEPTION.md`). Open source, BYOK, local-first.
@@ -12,7 +12,8 @@ Name: 糧記 — *kate* (nourishment, fuel) + *ki* (record, diary).
 
 - **Stack:** Kotlin, Jetpack Compose, Coroutines/Flow, Room (SQLite), Ktor Client, CameraX, ML Kit Barcode Scanning, Health Connect (Android 14+ system API).
 - **SDK:** `minSdk = 34` (Android 14+), `compileSdk = 37`, `targetSdk = 37` (same toolchain as Ameki and Tameki: AGP 9.x, Kotlin 2.x).
-- **Localization:** Full `values/strings.xml` (English, default) and `values-it/strings.xml` (Italian) from Day 1. Zero hardcoded UI strings. AI responses follow the language of user input.
+- **Localization:** six locales with the same keys: English (`values/`, default), Italian (`values-it`), Spanish (`values-es`), French (`values-fr`), German (`values-de`) and Brazilian Portuguese (`values-pt-rBR`). Zero hardcoded UI strings; `scripts/check_strings.py` checks the keys and format arguments agree. AI responses follow the language of user input.
+- **UI packages and state:** `ui/app/` (the shell: tabs, `AppOverlay`), `ui/diary/`, `ui/trend/`, `ui/settings/`, `ui/plan/` (plan sheet, onboarding), `ui/camera/`, `ui/shared/` (`AppMessage`, `Toast`, `ToastHost`, form fields), `ui/components/` (§2.3). What can be in one of several states is a sealed type with one value at a time: `MealState` for a meal's lifecycle, `DayOverlay` (nothing, the camera with its `BarcodeScanState`, or one meal's sheet with at most one `MealPanel`), `ComposerState`, `AppOverlay`, `CameraState`, `OnboardingState`, `BackupState`, `SupplementEditorState`.
 - **Responsive Layout (Foldable-aware):** Built with `WindowSizeClass`:
   - Compact (`360dp` narrow cover screen, single-hand use): single vertical column, all primary interactions reachable in the lower half.
   - Expanded (`720dp+` unfolded inner display): 2-pane split: `40%` left sticky summary + `Abituali`, `60%` right meal timeline + input dock (§2.4).
