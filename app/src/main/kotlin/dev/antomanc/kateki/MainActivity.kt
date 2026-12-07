@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.antomanc.kateki.core.model.ThemePreference
@@ -44,6 +45,7 @@ import dev.antomanc.kateki.ui.day.TrendViewModel
 import dev.antomanc.kateki.ui.plan.PlanRepositories
 import dev.antomanc.kateki.ui.plan.PlanViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DayViewModel by viewModels {
@@ -141,6 +143,8 @@ class MainActivity : ComponentActivity() {
         savedInstanceState?.getString(TAB_KEY)?.let { saved -> KatekiTab.entries.firstOrNull { it.name == saved }?.let { tab = it } }
         if (savedInstanceState == null) quickLog(intent)
         addOnNewIntentListener(::quickLog)
+        // In the foreground: Health Connect refuses reads from the background.
+        lifecycleScope.launch { (application as KatekiApplication).graph.weights.sync() }
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val dark =

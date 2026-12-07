@@ -70,6 +70,8 @@ class SyncedWeightRepository(
                 } catch (_: SinkRevokedException) {
                     settings.update { it.copy(healthWeight = false) }
                     return
+                } catch (_: HealthUnavailableException) {
+                    return
                 }
             val mine = local.weights.first().associateBy { it.date }
             remote
@@ -88,6 +90,8 @@ class SyncedWeightRepository(
                     block()
                 } catch (_: SinkRevokedException) {
                     settings.update { it.copy(healthWeight = false) }
+                } catch (_: HealthUnavailableException) {
+                    // Not now; the next weigh-in or sync tries again.
                 }
             }
         }

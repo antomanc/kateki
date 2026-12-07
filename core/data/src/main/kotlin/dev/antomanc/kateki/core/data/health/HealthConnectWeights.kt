@@ -66,11 +66,22 @@ class HealthConnectWeights(
         guarded { client().deleteRecords(WeightRecord::class, emptyList(), listOf(recordId(date))) }
     }
 
+    /**
+     * A refusal turns the switch off only when a permission is really gone: Health Connect also
+     * refuses reads from the background (a widget update or the estimate queue can start the app).
+     */
     private suspend fun <T> guarded(block: suspend () -> T): T =
         try {
             block()
         } catch (e: SecurityException) {
-            throw SinkRevokedException(e)
+            val granted =
+                try {
+                    client().permissionController.getGrantedPermissions()
+                } catch (_: SecurityException) {
+                    null
+                }
+            if (granted != null && !granted.containsAll(PERMISSIONS)) throw SinkRevokedException(e)
+            throw HealthUnavailableException(e)
         }
 
     private fun recordId(date: LocalDate) = "weight-$date"
