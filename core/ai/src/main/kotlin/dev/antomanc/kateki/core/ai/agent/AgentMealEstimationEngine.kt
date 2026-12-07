@@ -111,12 +111,7 @@ class AgentMealEstimationEngine(
         val system = Prompts.read(diet, language, personalFoods)
         val readEffort = if (message.image == null) Effort.LOW else Effort.DEFAULT
         val readRequest = LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort)
-        var plan =
-            DraftParser.parse(complete(client, readRequest).text)
-                ?: throw EstimationException("The answer was not a meal")
-        if (message.image == null && current.isEmpty() && misread(message.text, plan)) {
-            DraftParser.parse(complete(client, readRequest).text)?.let { plan = it }
-        }
+        val plan = read(client, readRequest, recheck = message.text.takeIf { message.image == null && current.isEmpty() })
         val draft = match(client, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
         val checked = checked(grounder.items(draft))
@@ -221,6 +216,25 @@ class AgentMealEstimationEngine(
         )
     }
 
+    /**
+     * Call 1. A fresh text read ([recheck] holds its text) that looks wrong is read once more; the second answer replaces
+     * the first only when it is no worse, and a meal that still looks misread fails rather than
+     * being saved with foods missing.
+     */
+    private suspend fun read(
+        client: LlmClient,
+        request: LlmRequest,
+        recheck: String?,
+    ): Draft {
+        val first = DraftParser.parse(complete(client, request).text) ?: throw EstimationException("The answer was not a meal")
+        val input = recheck ?: return first
+        if (!misread(input, first)) return first
+        val again = DraftParser.parse(complete(client, request).text)
+        val plan = if (again != null && (looksUnrelated(input, first) || again.items.size > first.items.size)) again else first
+        if (misread(input, plan)) throw EstimationException("The answer left out foods the text names")
+        return plan
+    }
+
     /** A text read worth one retry: a meal unrelated to the text, or one that stopped early. */
     private fun misread(
         input: String,
@@ -282,7 +296,8 @@ class AgentMealEstimationEngine(
         const val MIN_CHECK_WORDS = 4
         const val LONG_INPUT_WORDS = 8
         val WORD = Regex("""\p{L}+""")
-        val STATED_WEIGHT = Regex("""\d+(?:[.,]\d+)?\s?(?:g|gr|ml|grams?|grammi)\b""", RegexOption.IGNORE_CASE)
+        val STATED_WEIGHT =
+            Regex("""\d+(?:[.,]\d+)?[\s\u00A0\u202F]?(?:kg|g|gr|grams?|grammi|grammes?|gramos?|gramm|ml|cl|l)\b""", RegexOption.IGNORE_CASE)
         const val MIN_STATED_WEIGHTS = 3
         val MEAL_FILLER =
             setOf(

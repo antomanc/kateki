@@ -74,6 +74,12 @@ private suspend fun call(request: suspend () -> HttpResponse): JsonObject {
     return decode(text)
 }
 
+/**
+ * A provider that was reached but answers too slowly is a [LlmException.Kind.TIMEOUT]: retrying
+ * when the network comes back would pay for the same slow call again. A connection that cannot
+ * be opened, its connect timeout included (`ConnectTimeoutException` is an [IOException]), is
+ * [LlmException.Kind.NETWORK], which the offline queue retries.
+ */
 private suspend fun send(request: suspend () -> HttpResponse): HttpResponse =
     try {
         request()

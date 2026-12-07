@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.reasonFor
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertThrows
@@ -28,10 +29,12 @@ class HttpTest {
     }
 
     @Test
-    fun `a connection that fails is offline`() {
-        val error = failingWith(IOException("no route to host"))
+    fun `a connection that fails or cannot be opened in time is offline`() {
+        for (cause in listOf(IOException("no route to host"), ConnectTimeoutException("connect timed out"))) {
+            val error = failingWith(cause)
 
-        assertThat(error.kind).isEqualTo(LlmException.Kind.NETWORK)
-        assertThat(reasonFor(error.kind)).isEqualTo(EstimationException.Reason.OFFLINE)
+            assertThat(error.kind).isEqualTo(LlmException.Kind.NETWORK)
+            assertThat(reasonFor(error.kind)).isEqualTo(EstimationException.Reason.OFFLINE)
+        }
     }
 }

@@ -18,7 +18,12 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.LocalDate
@@ -138,12 +143,51 @@ class MealEstimatorTest {
         }
 
     @Test
+    fun `a queued meal that outlasts its budget ends in error instead of being cut off by the worker`() =
+        runTest {
+            diary.upsert(monday, meal(1, "riso", MealStatus.QUEUED))
+
+            assertThat(MealEstimator(diary, settings, SlowEngine()) { schedules++ }.drainQueue()).isTrue()
+
+            val meal = diary.meals(monday).first().single()
+            assertThat(meal.status).isEqualTo(MealStatus.ERROR)
+            assertThat(meal.errorMessage).isEqualTo(EstimationException.Reason.TIMEOUT.name)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a worker stopped mid-estimate leaves the meal queued, not pending`() =
+        runTest {
+            diary.upsert(monday, meal(1, "riso", MealStatus.QUEUED))
+            val drain = launch { MealEstimator(diary, settings, SlowEngine()) { schedules++ }.drainQueue() }
+            runCurrent()
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.PENDING)
+
+            drain.cancelAndJoin()
+
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.QUEUED)
+        }
+
+    @Test
     fun `nothing to recover asks for no run`() =
         runTest {
             estimator.recoverInterrupted()
 
             assertThat(schedules).isEqualTo(0)
         }
+
+    private class SlowEngine : MealEstimationEngine {
+        override suspend fun estimate(
+            input: MealInput,
+            diet: DietPreferences,
+        ): MealEstimate = awaitCancellation()
+
+        override suspend fun refine(
+            meal: Meal,
+            instruction: String,
+            diet: DietPreferences,
+        ): MealEstimate = awaitCancellation()
+    }
 
     private class FailingEngine(
         private val reason: EstimationException.Reason,
