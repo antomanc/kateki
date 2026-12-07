@@ -46,6 +46,10 @@ Inspecting per-meal traces (`KATEKI_EVAL_TRACE`) revealed two subtle failure mod
 - **Opaque ID typos:** asking Call 2 to copy strings like `"db:usda_169124"` occasionally dropped digits (`"db:usda_124"`), silently falling back to an ungrounded estimate. Switching to 0-based integer `choice` indices eliminated ID typos and reduced Call 2 tokens.
 - **Unconvertible RAW↔COOKED rows:** `match.md` initially stated that the app always converts raw and cooked states. When Match picked a dry/raw grain without a `yield_factor` (e.g. dry yellow rice mix at 343 kcal/100 g) for a `COOKED` item, `Grounder` silently applied raw calories to cooked grams. Exposing `convertible: true` only when `yield_factor != null` and guarding against unconvertible RAW↔COOKED mismatches with >1.5× kcal divergence closed this gap.
 - **Prepared dishes vs. raw staples & stated-weight conservation:** clarifying in `read.md` that ready-to-eat/jarred dishes (`instant noodles`, `baby food`, `soups`) and cooked volume measures (`a cup of cooked pasta`) are `COOKED`/`AS_SERVED` rather than `RAW`, and that splitting a weighed dish must conserve its stated weight, cut NutriBench MAPE in half.
+- **Timeouts are not offline (v3):** a provider timeout used to be a network failure, so the app put the meal in its offline queue, which retried it at every reconnection: a meal too long for the limit was paid for again and again. Timeouts now end in `ERROR`, and the limit is 240 s.
+- **Per-portion values and vanishing items (v3):** an unmatched item whose `per_100g` held the whole portion (more than 900 kcal or 102 g of macros per 100 g) was rejected by `AtwaterValidator` and silently dropped from the meal. Such values are scaled back to 100 g; values still impossible fail the estimate.
+- **Energy-close candidates (v3):** `"chocolate milk"` written for milk chocolate returned six chocolate drinks while the candy sat further down the pool. The lookup takes 30 rows and adds up to two in the item's state within 25 % of the model's own kcal estimate.
+- **Incomplete-read retry (v3):** a text stating at least three weights that comes back with fewer than half as many items is read once more. On the 192 traced NutriBench reads it fired once, on a made-up answer, and never on a good read.
 - **Hallucination retry guard:** on long text inputs (≥4 food words), if Call 1 returns a meal with virtually no lexical overlap with the user's words, Call 1 is retried once (zero cost on normal meals).
 
 ## Benchmark Results
@@ -59,9 +63,13 @@ All tuning was performed strictly on `--split=dev` (105 meals: 64 NutriBench tex
 | Original (timeout fixed) | 105/105* | 63.1 | 114.0 | — | — | 0.0 | — | — | — |
 | Tools, no schema on turn 1 | 96/105 | 57.7 | 119.0 | — | — | 78.0 | 20.5 s / — | 3 076 | — |
 | 2-call Read→Match v1 | 98/105 | 51.3 | 105.3 | 50.1 / 117.9 | 87.0 / 52.2 % | 92.8 | 47.6 s / 108.9 s | 4 208 | $0.0023 |
-| **2-call v2 (current)** | **103/105** | **34.1** | **91.7** | **22.7 / 97.5** | **82.0 / 46.0 %** | **96.1** | **31.8 s / 62.2 s** | **3 129** | **$0.0019** |
+| 2-call v2 | 103/105 | 34.1 | 91.7 | 22.7 / 97.5 | 82.0 / 46.0 % | 96.1 | 31.8 s / 62.2 s | 3 129 | $0.0019 |
+| v2 with nutrients, 2 runs (2026-12-07 baseline) | 194/210 | 31.5 | 75.3 | 22.3 / 69.9 | 83.6 / 41.6 % | 95.9 | 68.9 s / 176.5 s | 2 876 | $0.0017 |
+| **v3: 240 s timeout, energy-close candidates (current)** | **104/105** | 34.3 | 90.9 | **21.5** / 99.0 | **78.1 / 41.0 %** | 95.6 | 69.1 s / 203.1 s | 3 362 | $0.0021 |
 
 *\*Before the socket timeout fix, 30/105 meals failed with network timeouts. Atwater violations stayed `0` across all runs.*
+
+The 2026-12-07 rows ran with `--parallel=8` on a day the provider was about twice as slow as before (a single match call alone took 10–14 s), so their latencies compare with each other, not with the earlier rows. The baseline lost 15 of 210 meals to the 120 s timeout, nearly all long Italian NutriBench meals (9–21 items, 6–8k output tokens); v3 completes them, and those hard meals now count in its MAE, which is why the overall columns look worse. On the 101 meals both runs completed, v3 moves NutriBench grounding from 90.0 to 93.0 %, its median APE from 8.1 to 7.6 % and its MAE from 68.1 to 70.1 kcal, and Nutrition5k MAE from 84.0 to 78.5 kcal (within photo noise, `Kcal_Spread_%` 16.7), for 9 % more tokens.
 
 ### Holdout split (35 meals, single confirmation run per milestone)
 
@@ -69,9 +77,12 @@ All tuning was performed strictly on `--split=dev` (105 meals: 64 NutriBench tex
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Original (timeout fixed) | 32/35 | 36.2 | 82.7 | 43.9 | 28.4 % / 51.1 % | 0.0 | $0.0006 |
 | 2-call Read→Match v1 | 33/35 | 23.8 | 51.6 | 46.7 | 33.1 % / 31.7 % | 92.4 | $0.0022 |
-| **2-call v2 (current)** | **35/35** | 35.6 | 57.9 | **42.4** | **29.4 % / 28.1 %** | **95.7** | **$0.0016** |
+| 2-call v2 | 35/35 | 35.6 | 57.9 | 42.4 | 29.4 % / 28.1 % | 95.7 | $0.0016 |
+| **v3 (current)** | **35/35** | **31.1** | 87.7 | 104.7 | 33.5 % / — | **96.3** | $0.0017 |
 
 On the 35-meal holdout, v2 improves completion (35/35), grounding (95.7%, with 97.3% on NutriBench), photo gram accuracy (29.4% Grams MAPE, 28.1% median APE), NutriBench MAE (42.4 kcal), and cost ($0.0016/meal, −27%). Mean holdout kcal error is noisier on the 19-photo subset due to 1–2 single-photo outliers; we keep the single holdout run as reported rather than tuning against it.
+
+The v3 holdout's NutriBench MAE comes from one read: a seven-food meal returned its first food alone (136 kcal against 950), which did not happen again in three reruns; without that meal the other 15 average 57 kcal. That read is what the incomplete-read retry, added after this run, now catches (see below).
 
 ## What We Tried and Dropped
 
