@@ -188,6 +188,33 @@ class RoomRepositoriesTest {
         }
 
     @Test
+    fun `learned portions are listed, edited by hand, removed and restored exactly`() =
+        runTest {
+            val oil = item(1, "usda_171413", 10.0, kcal = 884.0).copy(name = "Olio EVO")
+            val pasta = item(2, "usda_169737", 180.0)
+            memory.recordPortion(oil, 6.0)
+            memory.recordPortion(oil, 10.0)
+            memory.recordPortion(pasta)
+
+            memory.memories.test {
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_171413", "usda_169737").inOrder()
+
+                memory.updateGrams("usda_169737", 120.0)
+                val edited = awaitItem().single { it.canonicalKey == "usda_169737" }
+                assertThat(edited.typicalGrams).isEqualTo(120.0)
+                assertThat(edited.correctionCount).isEqualTo(1)
+                assertThat(edited.updatedMs).isEqualTo(clock.millis())
+
+                val removed = memory.top(5).first()
+                memory.remove(removed.canonicalKey)
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_169737")
+
+                memory.restore(removed)
+                assertThat(awaitItem().first()).isEqualTo(removed)
+            }
+        }
+
+    @Test
     fun `plan budgets are versioned by day and each day reads its own`() =
         runTest {
             assertThat(plan.targetsOn(today).first()).isEqualTo(DayTargets(Targets.DEFAULT, null))

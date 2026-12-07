@@ -82,6 +82,20 @@ interface FoodMemoryRepository {
 
     /** The most corrected foods, for the engine's prompt. */
     suspend fun top(limit: Int): List<FoodMemory>
+
+    /** Every learned food, most corrected first, then most recent: what Settings shows. */
+    val memories: Flow<List<FoodMemory>>
+
+    /** The user set the portion by hand: it counts as at least one correction, so it reaches the prompt. */
+    suspend fun updateGrams(
+        canonicalKey: String,
+        grams: Double,
+    )
+
+    suspend fun remove(canonicalKey: String)
+
+    /** Puts [memory] back exactly as it was, counts and time included: the undo of [remove]. */
+    suspend fun restore(memory: FoodMemory)
 }
 
 /** User preferences. */

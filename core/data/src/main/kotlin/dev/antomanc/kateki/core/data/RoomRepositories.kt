@@ -138,6 +138,26 @@ class RoomFoodMemoryRepository(
     }
 
     override suspend fun top(limit: Int): List<FoodMemory> = dao.top(limit).map { it.toModel() }
+
+    override val memories: Flow<List<FoodMemory>> =
+        dao
+            .observeAll()
+            .map { rows -> rows.map { it.toModel() } }
+            .distinctUntilChanged()
+
+    override suspend fun updateGrams(
+        canonicalKey: String,
+        grams: Double,
+    ) = dao.updateGrams(canonicalKey, grams, clock.millis())
+
+    override suspend fun remove(canonicalKey: String) = dao.delete(canonicalKey)
+
+    override suspend fun restore(memory: FoodMemory) =
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                dao.upsert(memory.toEntity(id = dao.find(memory.canonicalKey)?.id ?: 0))
+            }
+        }
 }
 
 class RoomWeightRepository(

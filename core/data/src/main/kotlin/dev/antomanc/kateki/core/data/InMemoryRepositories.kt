@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
@@ -102,10 +103,18 @@ class InMemoryPresetRepository(
     }
 }
 
-class InMemoryFoodMemoryRepository : FoodMemoryRepository {
-    private val state = MutableStateFlow(emptyMap<String, FoodMemory>())
+class InMemoryFoodMemoryRepository(
+    initial: List<FoodMemory> = emptyList(),
+) : FoodMemoryRepository {
+    private val state = MutableStateFlow(initial.associateBy { it.canonicalKey })
 
-    val memories: StateFlow<Map<String, FoodMemory>> = state.asStateFlow()
+    /** Every memory by its canonical key, for tests. */
+    val byKey: StateFlow<Map<String, FoodMemory>> = state.asStateFlow()
+
+    override val memories: Flow<List<FoodMemory>> =
+        state
+            .map { all -> all.values.sortedWith(compareByDescending<FoodMemory> { it.correctionCount }.thenByDescending { it.updatedMs }) }
+            .distinctUntilChanged()
 
     override suspend fun recordPortion(
         item: MealItem,
@@ -114,10 +123,21 @@ class InMemoryFoodMemoryRepository : FoodMemoryRepository {
         state.update { all -> all + (item.foodKey to PortionLearning.learn(all[item.foodKey], item, grams, nowMs = 0)) }
     }
 
-    override suspend fun top(limit: Int): List<FoodMemory> =
-        state.value.values
-            .sortedByDescending { it.correctionCount }
-            .take(limit)
+    override suspend fun top(limit: Int): List<FoodMemory> = memories.first().take(limit)
+
+    override suspend fun updateGrams(
+        canonicalKey: String,
+        grams: Double,
+    ) {
+        state.update { all ->
+            val memory = all[canonicalKey] ?: return@update all
+            all + (canonicalKey to memory.copy(typicalGrams = grams, correctionCount = maxOf(memory.correctionCount, 1)))
+        }
+    }
+
+    override suspend fun remove(canonicalKey: String) = state.update { it - canonicalKey }
+
+    override suspend fun restore(memory: FoodMemory) = state.update { it + (memory.canonicalKey to memory) }
 }
 
 class InMemorySettingsRepository(

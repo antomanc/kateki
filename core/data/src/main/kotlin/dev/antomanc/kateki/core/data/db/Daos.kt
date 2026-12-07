@@ -80,6 +80,22 @@ interface FoodMemoryDao {
     @Query("SELECT * FROM user_food_memory ORDER BY correction_count DESC, updated_ms DESC LIMIT :limit")
     suspend fun top(limit: Int): List<FoodMemoryEntity>
 
+    @Query("SELECT * FROM user_food_memory ORDER BY correction_count DESC, updated_ms DESC")
+    fun observeAll(): Flow<List<FoodMemoryEntity>>
+
+    @Query(
+        "UPDATE user_food_memory SET typical_grams = :grams, updated_ms = :updatedMs, " +
+            "correction_count = MAX(correction_count, 1) WHERE canonical_key = :key",
+    )
+    suspend fun updateGrams(
+        key: String,
+        grams: Double,
+        updatedMs: Long,
+    )
+
+    @Query("DELETE FROM user_food_memory WHERE canonical_key = :key")
+    suspend fun delete(key: String)
+
     @Upsert
     suspend fun upsert(memory: FoodMemoryEntity)
 }
