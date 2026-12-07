@@ -48,6 +48,7 @@ class DataStoreSettingsRepository(
             prefs[HEALTH_WEIGHT] = next.healthWeight
             prefs[ONBOARDING_DONE] = next.onboardingDone
             writePlan(prefs, next.plan)
+            if (next.supplements.isEmpty()) prefs.remove(SUPPLEMENTS) else prefs[SUPPLEMENTS] = encodeSupplements(next.supplements)
             val ai = next.ai
             if (ai == null) {
                 prefs.remove(AI_PROVIDER)
@@ -78,6 +79,7 @@ class DataStoreSettingsRepository(
             healthWeight = this[HEALTH_WEIGHT] ?: defaults.healthWeight,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
             plan = toPlan(),
+            supplements = decodeSupplements(this[SUPPLEMENTS]),
         )
 
     private fun writePlan(
@@ -223,6 +225,7 @@ class DataStoreSettingsRepository(
         private val CUSTOM_FAT = booleanPreferencesKey("custom_fat")
         private val CHECK_IN_DAY = intPreferencesKey("check_in_day")
         private val LAST_CHECK_IN = stringPreferencesKey("last_check_in")
+        private val SUPPLEMENTS = stringPreferencesKey("supplements")
 
         private fun <T> MutablePreferences.putOrRemove(
             key: Preferences.Key<T>,

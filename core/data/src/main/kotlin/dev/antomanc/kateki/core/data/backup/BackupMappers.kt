@@ -11,6 +11,7 @@ import dev.antomanc.kateki.core.data.db.MealWithItems
 import dev.antomanc.kateki.core.data.db.MemoryValuesJson
 import dev.antomanc.kateki.core.data.db.NutrientsJson
 import dev.antomanc.kateki.core.data.db.StorageJson
+import dev.antomanc.kateki.core.data.toJson
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.UserSettings
 import kotlinx.serialization.builtins.ListSerializer
@@ -26,6 +27,7 @@ internal fun UserSettings.toBackup() =
         ai = ai?.let { AiBackup(it.provider, it.model, it.baseUrl, it.fastModel) },
         knowsItemGestures = knowsItemGestures,
         plan = plan.toBackup(),
+        supplements = supplements.map { it.toJson() },
     )
 
 internal fun DayKindEntity.toBackup() = DayKindBackup(dateKey, kind)

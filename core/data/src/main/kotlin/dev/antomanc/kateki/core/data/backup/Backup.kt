@@ -210,7 +210,7 @@ class BackupService(
 
     companion object {
         const val FORMAT = "kateki-backup"
-        const val VERSION = 4
+        const val VERSION = 5
         const val ENTRY = "kateki-backup.json"
         private const val PHOTOS = "photos/"
 

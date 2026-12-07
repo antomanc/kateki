@@ -18,4 +18,6 @@ data class UserSettings(
     val onboardingDone: Boolean = true,
     /** The choices behind the calorie plan; its numbers are the dated [PlanBudget]s. */
     val plan: PlanSettings = PlanSettings(),
+    /** Taken on a schedule and counted in the nutrient panel; never in a meal or in Health Connect. */
+    val supplements: List<Supplement> = emptyList(),
 )

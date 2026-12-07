@@ -14,10 +14,12 @@ import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.MacroStyle
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Sex
+import dev.antomanc.kateki.core.model.Supplement
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import kotlinx.coroutines.flow.first
@@ -67,6 +69,30 @@ class DataStoreSettingsRepositoryTest {
 
             repo.update { it.copy(ai = null) }
             assertThat(repo.settings.first().ai).isNull()
+        }
+
+    @Test
+    fun `supplements are written, read back and cleared`() =
+        runTest {
+            val file = folder.root.resolve("s.preferences_pb")
+            val repo = DataStoreSettingsRepository.create(file)
+            val supplements =
+                listOf(
+                    Supplement(
+                        1,
+                        "D3",
+                        mapOf(Nutrient.VITAMIN_D to 25.0),
+                        setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY),
+                        LocalDate.of(2026, 11, 1),
+                    ),
+                    Supplement(2, "Multi", mapOf(Nutrient.ZINC to 5.0), since = LocalDate.of(2026, 12, 1)),
+                )
+
+            repo.update { it.copy(supplements = supplements) }
+            assertThat(repo.settings.first().supplements).isEqualTo(supplements)
+
+            repo.update { it.copy(supplements = emptyList()) }
+            assertThat(repo.settings.first().supplements).isEmpty()
         }
 
     @Test
