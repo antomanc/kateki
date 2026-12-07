@@ -35,6 +35,7 @@ import dev.antomanc.kateki.platform.DictationProblem
 import dev.antomanc.kateki.platform.MealPhotos
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -160,6 +161,7 @@ class DayViewModelTest {
                         dictation = dictation,
                         barcodes = { code -> products[code] ?: ProductLookup.NotFound },
                         photos = photos,
+                        background = CoroutineScope(dispatcher),
                     ),
                 ids = ids,
                 clock = clock,
@@ -300,10 +302,10 @@ class DayViewModelTest {
 
             viewModel.onRefine("senza olio")
             advanceTimeBy(100)
-            assertThat(state.isRefining).isTrue()
+            assertThat(state.mealDetail?.isRefining).isTrue()
 
             advanceUntilIdle()
-            assertThat(state.isRefining).isFalse()
+            assertThat(state.mealDetail?.isRefining).isFalse()
             assertThat(state.openMeal!!.items.none { it.isAddedFat }).isTrue()
             assertThat(state.toast?.message).isEqualTo(AppMessage.Refined)
         }
@@ -333,7 +335,7 @@ class DayViewModelTest {
             advanceUntilIdle()
 
             assertThat(state.date).isEqualTo(today)
-            assertThat(state.sheet).isNull()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
             assertThat(state.quickLog).isEqualTo(QuickLog.CAMERA)
 
             viewModel.onQuickLogHandled()
@@ -519,7 +521,7 @@ class DayViewModelTest {
             assertThat(copy.items.map { it.grams }).isEqualTo(original.items.map { it.grams })
             assertThat(copy.items.map { it.id }).containsNoneIn(original.items.map { it.id })
             assertThat(copy.clarification).isNull()
-            assertThat(state.sheet).isNull()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
             assertThat(state.toast?.message).isEqualTo(AppMessage.Repeated)
 
             viewModel.onToastAction()
@@ -620,7 +622,7 @@ class DayViewModelTest {
 
             viewModel.onToastAction()
             advanceUntilIdle()
-            assertThat(state.sheet).isNull()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
             assertThat(state.toast).isNull()
             assertThat(state.meals.single().id).isEqualTo(mealId)
         }
@@ -640,7 +642,7 @@ class DayViewModelTest {
             advanceUntilIdle()
 
             assertThat(state.meals.single().status).isEqualTo(MealStatus.READY)
-            assertThat(state.sheet).isNull()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
         }
 
     @Test
@@ -661,7 +663,7 @@ class DayViewModelTest {
             assertThat(meal.id).isEqualTo(mealId)
             assertThat(meal.status).isEqualTo(MealStatus.READY)
             assertThat(meal.items).isNotEmpty()
-            assertThat(state.sheet).isNull()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
         }
 
     @Test
@@ -683,8 +685,7 @@ class DayViewModelTest {
             val item = meal.items.single()
             assertThat(item.grams).isEqualTo(170.0)
             assertThat(item.source).isEqualTo(NutritionSource.OFF)
-            assertThat(state.sheet).isEqualTo(DaySheet.MealDetail(meal.id))
-            assertThat(state.expandedItemId).isEqualTo(item.id)
+            assertThat(state.overlay).isEqualTo(DayOverlay.MealDetail(meal.id, ExpandedItem(item.id)))
             assertThat(meal.totalKcalRounded).isEqualTo(92)
         }
 
@@ -700,7 +701,7 @@ class DayViewModelTest {
             viewModel.onBarcode("80177173")
             advanceUntilIdle()
             assertThat(state.toast?.message).isEqualTo(AppMessage.ProductLookupFailed)
-            assertThat(state.sheet).isEqualTo(DaySheet.Camera)
+            assertThat(state.overlay).isInstanceOf(DayOverlay.Camera::class.java)
             assertThat(state.isLookingUpProduct).isFalse()
             assertThat(state.meals).isEmpty()
         }
@@ -712,7 +713,7 @@ class DayViewModelTest {
             viewModel.onOpenCamera()
             viewModel.onPhotoTaken("file:///photos/a.webp")
             advanceUntilIdle()
-            assertThat(state.sheet).isNull()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
             assertThat(state.draftPhoto).isEqualTo("file:///photos/a.webp")
 
             viewModel.onDraftChange("tofu e zucchine")

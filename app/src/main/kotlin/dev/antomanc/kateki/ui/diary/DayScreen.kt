@@ -544,32 +544,37 @@ private fun Sheets(
     camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
-    val meal = rememberLast(state.openMeal)
+    val open = rememberLast(state.openMeal?.let { meal -> state.mealDetail?.let { OpenMeal(meal, it) } })
     InkSheet(visible = state.openMeal != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
-        meal?.let {
+        open?.let {
             MealSheetContent(
-                meal = it,
-                expandedItemId = state.expandedItemId,
+                meal = it.meal,
+                detail = it.detail,
                 showHint = !state.settings.knowsItemGestures,
                 isSaved = state.isOpenMealSaved,
-                isRefining = state.isRefining,
                 actions = actions,
             )
         }
     }
-    InkSheet(visible = state.sheet == DaySheet.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
+    InkSheet(visible = state.overlay is DayOverlay.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         camera()
     }
 }
 
-/** Keeps showing the last non-null meal while its sheet animates out. */
+/** The open meal and its sheet's state, kept together while the sheet animates out. */
+private class OpenMeal(
+    val meal: Meal,
+    val detail: DayOverlay.MealDetail,
+)
+
+/** Keeps showing the last open meal while its sheet animates out. */
 @Composable
-private fun rememberLast(meal: Meal?): Meal? {
-    val holder = remember { LastMeal() }
-    if (meal != null) holder.value = meal
+private fun rememberLast(open: OpenMeal?): OpenMeal? {
+    val holder = remember { LastOpen() }
+    if (open != null) holder.value = open
     return holder.value
 }
 
-private class LastMeal {
-    var value: Meal? = null
+private class LastOpen {
+    var value: OpenMeal? = null
 }

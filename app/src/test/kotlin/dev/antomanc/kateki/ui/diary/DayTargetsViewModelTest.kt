@@ -22,6 +22,7 @@ import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.MealPhotos
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
@@ -81,6 +82,7 @@ class DayTargetsViewModelTest {
                             },
                         barcodes = { ProductLookup.NotFound },
                         photos = MealPhotos {},
+                        background = CoroutineScope(dispatcher),
                     ),
                 ids = ids,
                 clock = clock,

@@ -11,6 +11,7 @@ import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
 import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.MealPhotos
+import kotlinx.coroutines.CoroutineScope
 
 /** Storage and nutrition lookup dependencies for [DayViewModel]. */
 class DayRepositories(
@@ -28,4 +29,6 @@ class DayServices(
     val dictation: Dictation,
     val barcodes: BarcodeLookup,
     val photos: MealPhotos,
+    /** Outlives the screen: what a closing screen still has to save runs here. */
+    val background: CoroutineScope,
 )

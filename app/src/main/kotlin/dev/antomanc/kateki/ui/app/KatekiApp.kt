@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +58,23 @@ class PlanTab(
     val actions: PlanActions,
 )
 
+/** What the app shows above every tab: nothing, the plan sheet, or the week's nutrients (trend tab only). */
+@Immutable
+sealed interface AppOverlay {
+    data object None : AppOverlay
+
+    data object Plan : AppOverlay
+
+    data object Nutrients : AppOverlay
+
+    companion object {
+        private val all = listOf(None, Plan, Nutrients)
+
+        /** Kept across rotation and process death as its index. */
+        val Saver: Saver<AppOverlay, Int> = Saver(save = { all.indexOf(it) }, restore = { all.getOrElse(it) { None } })
+    }
+}
+
 /**
  * The whole app: the three tabs behind one navigation bar (or rail on the inner display), and
  * above them the plan sheet and the first-launch setup, which any tab can open.
@@ -75,16 +94,31 @@ fun KatekiApp(
 ) {
     val wide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    var planOpen by rememberSaveable { mutableStateOf(false) }
-    var nutrientsOpen by rememberSaveable { mutableStateOf(false) }
+    var overlay by rememberSaveable(stateSaver = AppOverlay.Saver) { mutableStateOf<AppOverlay>(AppOverlay.None) }
+    // The tab the overlay was opened on: moving to another tab, by hand or from a shortcut, closes it.
+    var overlayTab by rememberSaveable { mutableStateOf(tab) }
+    LaunchedEffect(tab) {
+        if (tab != overlayTab) {
+            overlay = AppOverlay.None
+            overlayTab = tab
+        }
+    }
+    // A shortcut or the widget starts logging on the diary: nothing may stay open over it.
+    LaunchedEffect(day.quickLog) {
+        if (day.quickLog != null) overlay = AppOverlay.None
+    }
     LifecycleResumeEffect(Unit) {
+        dayActions.onShown()
         plan.actions.onShown()
         onPauseOrDispose {}
     }
+    // First-launch setup outranks the other sheets.
+    val onboarding = day.showOnboarding && plan.state.isLoaded
+    val shown = if (onboarding) AppOverlay.None else overlay
     val links =
         DayLinks(
             openSettings = { onTabSelect(KatekiTab.SETTINGS) },
-            openPlan = { planOpen = true },
+            openPlan = { overlay = AppOverlay.Plan },
             checkIn = { cardModifier -> CheckInCard(plan.state, plan.actions, cardModifier) },
         )
     Box(modifier.fillMaxSize()) {
@@ -98,7 +132,12 @@ fun KatekiApp(
                     TrendScreen(
                         trend,
                         trendActions,
-                        TrendPlan(plan.state, plan.actions, onOpen = { planOpen = true }, onOpenNutrients = { nutrientsOpen = true }),
+                        TrendPlan(
+                            plan.state,
+                            plan.actions,
+                            onOpen = { overlay = AppOverlay.Plan },
+                            onOpenNutrients = { overlay = AppOverlay.Nutrients },
+                        ),
                     )
                 }
 
@@ -117,17 +156,17 @@ fun KatekiApp(
             PlanSheets(
                 plan,
                 settings,
-                planOpen,
-                onPlanDismiss = { planOpen = false },
-                showOnboarding = day.showOnboarding,
+                planOpen = shown == AppOverlay.Plan,
+                onPlanDismiss = { overlay = AppOverlay.None },
+                showOnboarding = onboarding,
             ) { openSettings ->
                 plan.actions.onFinishOnboarding()
                 if (openSettings) onTabSelect(KatekiTab.SETTINGS)
             }
             trend.nutrients?.let { report ->
                 InkSheet(
-                    visible = nutrientsOpen && tab == KatekiTab.TREND,
-                    onDismiss = { nutrientsOpen = false },
+                    visible = shown == AppOverlay.Nutrients && tab == KatekiTab.TREND,
+                    onDismiss = { overlay = AppOverlay.None },
                     dismissLabel = stringResource(R.string.sheet_close),
                     topInset = 72.dp,
                 ) {
@@ -153,7 +192,7 @@ private fun PlanSheets(
         PlanSheetContent(plan.state, plan.actions)
     }
     InkSheet(
-        visible = showOnboarding && plan.state.isLoaded,
+        visible = showOnboarding,
         onDismiss = { onFinishOnboarding(false) },
         dismissLabel = dismiss,
         topInset = 72.dp,

@@ -60,11 +60,23 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
+import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
 private val Gutter = 22.dp
 private const val VIEWFINDER_RATIO = 3f / 4f
+
+/** The camera's lifecycle in the sheet: binding, ready, taking a photo, or not available at all. */
+sealed interface CameraState {
+    data object Initializing : CameraState
+
+    data object Ready : CameraState
+
+    data object Capturing : CameraState
+
+    /** Binding failed (no back camera, or the camera is taken): the sheet says so instead of crashing. */
+    data object Unavailable : CameraState
+}
 
 /**
  * One camera for both inputs (SPEC §3.3): a barcode in view is read continuously and looked up
@@ -83,7 +95,6 @@ fun CameraSheetContent(
     val type = KatekiTheme.type
     val camera = rememberMealCamera(onBarcode)
     val scope = rememberCoroutineScope()
-    var capturing by remember { mutableStateOf(false) }
     Column(
         modifier.navigationBarsPadding().padding(horizontal = Gutter).padding(top = 6.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -104,6 +115,14 @@ fun CameraSheetContent(
             contentAlignment = Alignment.BottomCenter,
         ) {
             camera.surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.matchParentSize()) }
+            if (camera.state == CameraState.Unavailable) {
+                Text(
+                    stringResource(R.string.camera_unavailable),
+                    style = type.small,
+                    color = colors.onInverse,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                )
+            }
             val lookingUp by animateFloatAsState(if (isLookingUp) 1f else 0f, Motion.settle(), label = "lookingUp")
             Text(
                 stringResource(R.string.camera_looking_up),
@@ -119,16 +138,19 @@ fun CameraSheetContent(
             )
         }
         Shutter(
-            enabled = !capturing && !isLookingUp && camera.ready,
+            enabled = camera.state == CameraState.Ready && !isLookingUp,
             onClick = {
-                capturing = true
+                camera.state = CameraState.Capturing
                 scope.launch {
                     try {
                         onPhoto(camera.capture(photos))
                     } catch (_: ImageCaptureException) {
                         onPhotoError()
+                    } catch (_: IOException) {
+                        // The photo could not be written: storage full or gone.
+                        onPhotoError()
                     } finally {
-                        capturing = false
+                        if (camera.state == CameraState.Capturing) camera.state = CameraState.Ready
                     }
                 }
             },
@@ -161,7 +183,7 @@ private fun Shutter(
 /** Preview, photo capture and barcode analysis bound to the sheet's lifetime. */
 private class MealCamera {
     var surfaceRequest: SurfaceRequest? by mutableStateOf(null)
-    var ready: Boolean by mutableStateOf(false)
+    var state: CameraState by mutableStateOf(CameraState.Initializing)
     val preview = Preview.Builder().build().apply { setSurfaceProvider { surfaceRequest = it } }
     val capture: ImageCapture =
         ImageCapture
@@ -186,7 +208,8 @@ private class MealCamera {
                 capture.takePicture(
                     Runnable::run,
                     object : ImageCapture.OnImageCapturedCallback() {
-                        override fun onCaptureSuccess(image: ImageProxy) = continuation.resume(image)
+                        // A capture that lands after the sheet closed still closes its image.
+                        override fun onCaptureSuccess(image: ImageProxy) = continuation.resume(image) { _, captured, _ -> captured.close() }
 
                         override fun onError(exception: ImageCaptureException) = continuation.resumeWithException(exception)
                     },
@@ -224,12 +247,24 @@ private fun rememberMealCamera(onBarcode: (String) -> Unit): MealCamera {
             },
         )
         val provider = ProcessCameraProvider.awaitInstance(context)
-        provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, camera.preview, camera.capture, camera.analysis)
-        camera.ready = true
+        try {
+            provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, camera.preview, camera.capture, camera.analysis)
+        } catch (_: IllegalArgumentException) {
+            // No back camera on this device.
+            camera.state = CameraState.Unavailable
+        } catch (_: IllegalStateException) {
+            // The camera is closed or taken by another app.
+            camera.state = CameraState.Unavailable
+        }
+        if (camera.state == CameraState.Unavailable) {
+            camera.analysis.clearAnalyzer()
+            return@LaunchedEffect
+        }
+        camera.state = CameraState.Ready
         try {
             awaitCancellation()
         } finally {
-            camera.ready = false
+            camera.state = CameraState.Initializing
             provider.unbind(camera.preview, camera.capture, camera.analysis)
             camera.analysis.clearAnalyzer()
         }

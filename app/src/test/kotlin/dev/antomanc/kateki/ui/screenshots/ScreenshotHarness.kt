@@ -43,8 +43,9 @@ import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
 import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
-import dev.antomanc.kateki.ui.diary.DaySheet
+import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.DayUiState
+import dev.antomanc.kateki.ui.diary.ExpandedItem
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.plan.buildState
 import dev.antomanc.kateki.ui.settings.AiSection
@@ -161,7 +162,7 @@ abstract class ScreenshotHarness {
 
     protected fun sheetState() =
         state {
-            copy(selectedMealId = pasta.id, sheet = DaySheet.MealDetail(pasta.id), expandedItemId = pasta.items.first().id)
+            copy(overlay = DayOverlay.MealDetail(pasta.id, ExpandedItem(pasta.items.first().id)))
         }
 
     protected fun pendingState() =

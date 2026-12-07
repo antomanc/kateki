@@ -1,0 +1,313 @@
+package dev.antomanc.kateki.ui.diary
+
+import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
+import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
+import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
+import dev.antomanc.kateki.core.data.InMemoryPresetRepository
+import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.model.DietClass
+import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.FoodCandidate
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
+import dev.antomanc.kateki.core.nutrition.off.ProductLookup
+import dev.antomanc.kateki.estimation.MealEstimator
+import dev.antomanc.kateki.platform.Dictation
+import dev.antomanc.kateki.platform.DictationEvent
+import dev.antomanc.kateki.platform.MealPhotos
+import dev.antomanc.kateki.ui.shared.AppMessage
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** The day's overlay, camera and calendar state machines, and the edits they must not lose or race. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DayOverlayViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val clock = MovableClock(Instant.parse("2026-12-04T16:05:00Z"))
+    private val today = LocalDate.of(2026, 12, 4)
+    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
+    private val ids = SequentialIds(start = 1_000)
+    private val diary = InMemoryDiaryRepository()
+    private val engine = FakeMealEstimationEngine(Language.IT, ids)
+    private lateinit var viewModel: DayViewModel
+
+    /** Every code the camera asked Open Food Facts about, and an answer the test can hold back. */
+    private val lookups = mutableListOf<String>()
+    private var answer = CompletableDeferred<ProductLookup>().apply { complete(ProductLookup.NotFound) }
+
+    private val fage =
+        FoodCandidate(
+            id = "off_5201054015667",
+            nameEn = "Fage Total",
+            nameIt = "Yogurt greco Fage Total",
+            category = "Packaged",
+            weightState = WeightState.AS_SERVED,
+            per100g = Nutrients(54.0, 10.3, 3.0, 0.0),
+            yieldFactor = null,
+            dietClass = DietClass.VEGETARIAN,
+            source = NutritionSource.OFF,
+        )
+
+    private val silence =
+        object : Dictation {
+            override fun listen(): Flow<DictationEvent> = emptyFlow()
+
+            override fun stop() = Unit
+        }
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        val settingsRepository = InMemorySettingsRepository(settings)
+        viewModel =
+            DayViewModel(
+                repos = DayRepositories(diary, InMemoryPresetRepository(), settingsRepository, InMemoryFoodMemoryRepository()),
+                services =
+                    DayServices(
+                        engine = engine,
+                        estimator = MealEstimator(diary, settingsRepository, engine) {},
+                        dictation = silence,
+                        barcodes = { code ->
+                            lookups += code
+                            answer.await()
+                        },
+                        photos = MealPhotos {},
+                        background = CoroutineScope(dispatcher),
+                    ),
+                ids = ids,
+                clock = clock,
+                language = Language.IT,
+                initialSettings = settings,
+            )
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.subscribe() {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+    }
+
+    private val state get() = viewModel.state.value
+
+    private fun TestScope.openTofu(): Meal {
+        viewModel.onDraftChange("tofu e zucchine")
+        viewModel.onSubmit()
+        advanceUntilIdle()
+        val meal = state.meals.single()
+        viewModel.onMealClick(meal.id)
+        advanceUntilIdle()
+        return meal
+    }
+
+    @Test
+    fun `a code that found nothing is not looked up again on every frame`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onOpenCamera()
+            repeat(30) {
+                viewModel.onBarcode("0000000000000")
+                advanceUntilIdle()
+            }
+            assertThat(lookups).containsExactly("0000000000000")
+            assertThat((state.overlay as DayOverlay.Camera).scanState).isInstanceOf(BarcodeScanState.Cooldown::class.java)
+            assertThat(state.toast?.message).isEqualTo(AppMessage.ProductNotFound)
+
+            clock.advance(Duration.ofSeconds(6))
+            viewModel.onBarcode("0000000000000")
+            advanceUntilIdle()
+            assertThat(lookups).hasSize(2)
+        }
+
+    @Test
+    fun `a product found after the camera closed is not logged`() =
+        runTest(dispatcher) {
+            subscribe()
+            answer = CompletableDeferred()
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("5201054015667")
+            advanceUntilIdle()
+            assertThat(state.isLookingUpProduct).isTrue()
+
+            viewModel.onDismissSheet()
+            answer.complete(ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)))
+            advanceUntilIdle()
+
+            assertThat(state.meals).isEmpty()
+            assertThat(state.overlay).isEqualTo(DayOverlay.None())
+        }
+
+    @Test
+    fun `a meal still being estimated does not open, and a failed one with nothing to retry says why`() =
+        runTest(dispatcher) {
+            subscribe()
+            diary.upsert(today, Meal(1, LocalTime.NOON, "tofu", MealState.Pending(MealInput("tofu"))))
+            diary.upsert(today, Meal(2, LocalTime.MIDNIGHT, "", MealState.Failed(null, EstimationErrorReason.UNREADABLE)))
+            advanceUntilIdle()
+
+            viewModel.onMealClick(1)
+            advanceUntilIdle()
+            assertThat(state.overlay).isEqualTo(DayOverlay.None())
+
+            viewModel.onMealClick(2)
+            advanceUntilIdle()
+            assertThat(state.overlay).isEqualTo(DayOverlay.None())
+            assertThat(state.toast?.message).isEqualTo(AppMessage.EstimateFailed(EstimationErrorReason.UNREADABLE))
+        }
+
+    @Test
+    fun `closing the sheet mid-drag saves the grams the ruler showed`() =
+        runTest(dispatcher) {
+            subscribe()
+            val tofu = openTofu().items.first()
+            viewModel.onItemClick(tofu.id)
+            viewModel.onGramsChange(tofu.id, 230)
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+
+            assertThat(state.overlay).isEqualTo(DayOverlay.None())
+            assertThat(
+                state.meals
+                    .single()
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(230.0)
+        }
+
+    @Test
+    fun `closing the sheet cancels a correction, and none lands afterwards`() =
+        runTest(dispatcher) {
+            subscribe()
+            val meal = openTofu()
+            viewModel.onRefine("senza olio")
+            advanceTimeBy(100)
+            assertThat(state.mealDetail?.isRefining).isTrue()
+
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+
+            assertThat(state.meals.single().items).isEqualTo(meal.items)
+            assertThat(state.toast?.message).isNotEqualTo(AppMessage.Refined)
+        }
+
+    @Test
+    fun `while a correction runs the meal takes no other edit`() =
+        runTest(dispatcher) {
+            subscribe()
+            val meal = openTofu()
+            viewModel.onRefine("senza olio")
+            advanceTimeBy(100)
+
+            viewModel.onRemoveItem(meal.items.first().id)
+            viewModel.onItemClick(meal.items.first().id)
+            viewModel.onTogglePanel(MealPanel.Splitting)
+            viewModel.onSplitMeal(0.5)
+            advanceTimeBy(100)
+            assertThat(state.mealDetail).isEqualTo(DayOverlay.MealDetail(meal.id, isRefining = true))
+
+            advanceUntilIdle()
+            assertThat(state.toast?.message).isEqualTo(AppMessage.Refined)
+            assertThat(state.presets).isEmpty()
+        }
+
+    @Test
+    fun `one panel at a time, and opening an ingredient closes it`() =
+        runTest(dispatcher) {
+            subscribe()
+            val tofu = openTofu().items.first()
+
+            viewModel.onTogglePanel(MealPanel.EditingTime)
+            viewModel.onTogglePanel(MealPanel.Nutrients)
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.activePanel).isEqualTo(MealPanel.Nutrients)
+
+            viewModel.onItemClick(tofu.id)
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.activePanel).isEqualTo(MealPanel.None)
+            assertThat(state.mealDetail?.expandedItem).isEqualTo(ExpandedItem(tofu.id))
+
+            viewModel.onTogglePanel(MealPanel.Splitting)
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.expandedItem).isNull()
+            viewModel.onTogglePanel(MealPanel.Splitting)
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.activePanel).isEqualTo(MealPanel.None)
+        }
+
+    @Test
+    fun `past midnight the screen that showed today moves to the new today`() =
+        runTest(dispatcher) {
+            subscribe()
+            advanceUntilIdle()
+            clock.advance(Duration.ofHours(8))
+            viewModel.onShown()
+            advanceUntilIdle()
+
+            assertThat(state.today).isEqualTo(today.plusDays(1))
+            assertThat(state.date).isEqualTo(today.plusDays(1))
+        }
+
+    @Test
+    fun `past midnight a screen on an older day stays there`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onPreviousDay()
+            clock.advance(Duration.ofHours(8))
+            viewModel.onShown()
+            advanceUntilIdle()
+
+            assertThat(state.today).isEqualTo(today.plusDays(1))
+            assertThat(state.date).isEqualTo(today.minusDays(1))
+        }
+
+    /** A clock the test moves forward. */
+    private class MovableClock(
+        private var now: Instant,
+        private val zone: ZoneId = ZoneId.of("Europe/Rome"),
+    ) : Clock() {
+        fun advance(by: Duration) {
+            now = now.plus(by)
+        }
+
+        override fun instant(): Instant = now
+
+        override fun getZone(): ZoneId = zone
+
+        override fun withZone(zone: ZoneId): Clock = MovableClock(now, zone)
+    }
+}

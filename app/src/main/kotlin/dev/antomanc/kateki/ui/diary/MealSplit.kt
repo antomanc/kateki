@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,7 +46,20 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.roundToInt
 
 private const val DEFAULT_SERVINGS = 4
-private const val BY_WEIGHT = 1
+
+/** How the batch is divided: into equal servings, or by the weighed portion out of the weighed batch. */
+sealed interface SplitMode {
+    data object ByServings : SplitMode
+
+    data object ByWeight : SplitMode
+
+    companion object {
+        /** In the order of the switch's segments. */
+        val entries: List<SplitMode> = listOf(ByServings, ByWeight)
+
+        val Saver: Saver<SplitMode, Int> = Saver(save = { entries.indexOf(it) }, restore = { entries.getOrElse(it) { ByServings } })
+    }
+}
 
 /**
  * Batch cooking: the meal was the whole pot or tray. Split it into equal servings, or by the
@@ -59,12 +74,16 @@ fun MealSplit(
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val batchGrams = items.sumOf { it.grams }.roundToInt().coerceAtLeast(1)
-    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var mode by rememberSaveable(stateSaver = SplitMode.Saver) { mutableStateOf<SplitMode>(SplitMode.ByServings) }
     var servings by rememberSaveable { mutableIntStateOf(DEFAULT_SERVINGS) }
-    var total by rememberSaveable { mutableIntStateOf(batchGrams) }
-    var portion by rememberSaveable { mutableIntStateOf(batchGrams / DEFAULT_SERVINGS) }
+    // The weighed batch starts from the meal's own grams, and follows them when they change.
+    var total by rememberSaveable(batchGrams) { mutableIntStateOf(batchGrams) }
+    var portion by rememberSaveable(batchGrams) { mutableIntStateOf(batchGrams / DEFAULT_SERVINGS) }
     val share =
-        if (mode == BY_WEIGHT) Portions.ofWeights(portion.toDouble(), total.toDouble()) else Portions.ofServings(servings)
+        when (mode) {
+            SplitMode.ByWeight -> Portions.ofWeights(portion.toDouble(), total.toDouble())
+            SplitMode.ByServings -> Portions.ofServings(servings)
+        }
     Column(modifier) {
         Text(stringResource(R.string.split_title), style = type.sectionItalic, color = colors.ink)
         Text(
@@ -79,12 +98,12 @@ fun MealSplit(
                     Segment(stringResource(R.string.split_by_servings)),
                     Segment(stringResource(R.string.split_by_weight)),
                 ),
-            selectedIndex = mode,
-            onSelect = { mode = it },
+            selectedIndex = SplitMode.entries.indexOf(mode),
+            onSelect = { mode = SplitMode.entries[it] },
             showCheck = false,
         )
         Spacer(Modifier.height(14.dp))
-        if (mode == BY_WEIGHT) {
+        if (mode == SplitMode.ByWeight) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LabeledNumber(stringResource(R.string.split_total), total, { total = it }, Modifier.weight(1f))
                 LabeledNumber(stringResource(R.string.split_portion), portion, { portion = it }, Modifier.weight(1f))

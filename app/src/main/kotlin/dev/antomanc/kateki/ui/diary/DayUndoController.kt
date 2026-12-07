@@ -43,31 +43,21 @@ internal sealed interface Undoable {
     ) : Undoable
 }
 
-/** Holds the active undoable action and applies either its reversal or its final commit. */
+/**
+ * Applies an [Undoable]: its reversal when the toast's undo is tapped, or its final commit when
+ * the toast goes. Holds no state: which undoable is live travels with its toast ([ActiveToast]).
+ */
 internal class DayUndoController(
     private val diary: DiaryRepository,
     private val presets: PresetRepository,
     private val foodMemory: FoodMemoryRepository,
 ) {
-    private var pending: Undoable? = null
-
-    /**
-     * Closes the previous undo window synchronously and optionally stages [next]. Returns a
-     * removed ingredient whose portion should now be learned, or null if nothing needs recording.
-     */
-    fun rotate(next: Undoable? = null): MealItem? {
-        val previous = pending
-        pending = next
-        return (previous as? Undoable.ItemRemoval)?.item
+    /** The undo window closed: a removed ingredient is now learned as unwanted. */
+    suspend fun finalize(undoable: Undoable) {
+        if (undoable is Undoable.ItemRemoval) foodMemory.recordRemoval(undoable.item)
     }
 
-    suspend fun recordFinalized(item: MealItem?) {
-        if (item != null) foodMemory.recordRemoval(item)
-    }
-
-    suspend fun undo(): Boolean {
-        val undoable = pending ?: return false
-        pending = null
+    suspend fun undo(undoable: Undoable) {
         when (undoable) {
             is Undoable.ItemRemoval -> {
                 diary.updateMeal(undoable.date, undoable.mealId) { meal ->
@@ -98,6 +88,5 @@ internal class DayUndoController(
                 undoable.mealIds.forEach { diary.delete(undoable.date, it) }
             }
         }
-        return true
     }
 }

@@ -77,6 +77,7 @@ internal fun IngredientRow(
     item: MealItem,
     expanded: Boolean,
     showDivider: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
     onGramsChange: (Int) -> Unit,
@@ -100,12 +101,12 @@ internal fun IngredientRow(
                     .background(colors.hairline),
             )
         }
-        SwipeToRemove(onRemove = onRemove, removeLabel = removeLabel, surface = colors.sheet) {
+        SwipeToRemove(onRemove = onRemove, removeLabel = removeLabel, surface = colors.sheet, enabled = enabled) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 58.dp)
-                    .pressScale(onClick = onClick)
+                    .pressScale(enabled = enabled, onClick = onClick)
                     .padding(horizontal = RowGutter, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

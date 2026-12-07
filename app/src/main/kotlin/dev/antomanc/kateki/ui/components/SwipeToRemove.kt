@@ -62,6 +62,7 @@ fun SwipeToRemove(
     modifier: Modifier = Modifier,
     trashEndPadding: Dp = 22.dp,
     revealInset: Dp = 4.dp,
+    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = KatekiTheme.colors
@@ -116,6 +117,7 @@ fun SwipeToRemove(
                 .fillMaxWidth()
                 .background(surface)
                 .draggable(
+                    enabled = enabled,
                     orientation = Orientation.Horizontal,
                     // UNDISPATCHED keeps drag steps ordered and done before onDragStopped decides.
                     state =
@@ -139,13 +141,15 @@ fun SwipeToRemove(
                         armed = false
                     },
                 ).semantics {
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(removeLabel) {
-                                onRemove()
-                                true
-                            },
-                        )
+                    if (enabled) {
+                        customActions =
+                            listOf(
+                                CustomAccessibilityAction(removeLabel) {
+                                    onRemove()
+                                    true
+                                },
+                            )
+                    }
                 },
             content = content,
         )

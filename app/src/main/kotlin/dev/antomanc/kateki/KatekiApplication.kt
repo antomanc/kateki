@@ -85,7 +85,7 @@ class AppGraph(
     val initialSettings = DataStoreSettingsRepository.DEFAULTS
 
     /** Work that outlives a screen, such as mirroring meals to Health Connect. */
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mirroredDiary =
         MirroredDiaryRepository(
             diary = RoomDiaryRepository(database, clock),

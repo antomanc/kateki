@@ -128,6 +128,7 @@
     <string name="toast_product_lookup_failed">Open Food Facts hat nicht geantwortet: Versuche es erneut</string>
     <string name="camera_shutter">Foto aufnehmen</string>
     <string name="camera_looking_up">Produkt wird gesucht…</string>
+    <string name="camera_unavailable">Die Kamera ist gerade nicht verfügbar</string>
     <string name="toast_photo_failed">Das Foto hat nicht geklappt: Versuche es erneut</string>
     <string name="toast_camera_denied">Erlaube die Kamera in den Systemeinstellungen, um Mahlzeiten zu fotografieren</string>
     <string name="dock_photo_remove">Foto entfernen</string>

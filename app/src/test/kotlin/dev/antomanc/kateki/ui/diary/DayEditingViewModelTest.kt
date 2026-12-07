@@ -33,6 +33,7 @@ import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.MealPhotos
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -129,6 +130,7 @@ class DayEditingViewModelTest {
                             if (code == "5201054015667") ProductLookup.Found(BrandedProduct(fage, 170.0)) else ProductLookup.NotFound
                         },
                         photos = MealPhotos {},
+                        background = CoroutineScope(dispatcher),
                     ),
                 ids = ids,
                 clock = clock,

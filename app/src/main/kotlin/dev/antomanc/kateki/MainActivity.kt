@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
                             dictation = SpeechDictation(applicationContext),
                             barcodes = graph.barcodes,
                             photos = graph.photoStore,
+                            background = graph.appScope,
                         ),
                     ids = graph.ids,
                     clock = graph.clock,

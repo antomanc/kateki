@@ -16,8 +16,11 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.diary.ComposerState
 import dev.antomanc.kateki.ui.diary.DayActions
-import dev.antomanc.kateki.ui.diary.DaySheet
+import dev.antomanc.kateki.ui.diary.DayOverlay
+import dev.antomanc.kateki.ui.diary.ExpandedItem
+import dev.antomanc.kateki.ui.diary.MealPanel
 import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanUiState
@@ -76,23 +79,26 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = UNFOLDED)
     fun mealSheet720Washi() = capture("meal_sheet_ruler_720", dark = false, sheetState())
 
-    private fun nutrientsState() = state { copy(selectedMealId = pasta.id, sheet = DaySheet.MealDetail(pasta.id)) }
+    private fun splitState() =
+        state { copy(overlay = DayOverlay.MealDetail(pasta.id, ExpandedItem(pasta.items.first().id), activePanel = MealPanel.Splitting)) }
+
+    private fun nutrientsState() = state { copy(overlay = DayOverlay.MealDetail(pasta.id, activePanel = MealPanel.Nutrients)) }
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealNutrientsWashi() = capture("meal_nutrients_360", dark = false, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrientsWashi() = capture("meal_nutrients_360", dark = false, nutrientsState())
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealNutrientsSumi() = capture("meal_nutrients_360", dark = true, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrientsSumi() = capture("meal_nutrients_360", dark = true, nutrientsState())
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun mealNutrients720Washi() = capture("meal_nutrients_720", dark = false, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrients720Washi() = capture("meal_nutrients_720", dark = false, nutrientsState())
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun mealNutrients720Sumi() = capture("meal_nutrients_720", dark = true, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrients720Sumi() = capture("meal_nutrients_720", dark = true, nutrientsState())
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -168,7 +174,7 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = COMPACT)
     fun photoDraftSumi() = capture("photo_draft_360", dark = true, photoDraft)
 
-    private val listening = state { copy(isDictating = true, draft = "tofu affumicato con zucchine") }
+    private val listening = state { copy(composer = ComposerState.Dictating(baseText = ""), draft = "tofu affumicato con zucchine") }
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -185,11 +191,11 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealSplitWashi() = capture("meal_split_360", dark = false, sheetState(), click = "Porzioni", scrollTo = "Dividi e salva")
+    fun mealSplitWashi() = capture("meal_split_360", dark = false, splitState(), scrollTo = "Dividi e salva")
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealSplitSumi() = capture("meal_split_360", dark = true, sheetState(), click = "Porzioni", scrollTo = "Dividi e salva")
+    fun mealSplitSumi() = capture("meal_split_360", dark = true, splitState(), scrollTo = "Dividi e salva")
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -538,6 +544,10 @@ internal object NoActions : DayActions {
     override fun onQuickLog(request: QuickLog) = Unit
 
     override fun onQuickLogHandled() = Unit
+
+    override fun onShown() = Unit
+
+    override fun onTogglePanel(panel: MealPanel) = Unit
 }
 
 internal object NoSettingsActions : SettingsActions {

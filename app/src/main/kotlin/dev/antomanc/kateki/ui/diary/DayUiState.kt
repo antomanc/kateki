@@ -14,14 +14,63 @@ import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Which sheet is open over the day. */
+/**
+ * What is open over the day, one thing at a time: nothing (a meal may stay selected in the hero),
+ * the camera, or one meal's sheet.
+ */
 @Immutable
-sealed interface DaySheet {
+sealed interface DayOverlay {
+    data class None(
+        val selectedMealId: Long? = null,
+    ) : DayOverlay
+
+    data class Camera(
+        val scanState: BarcodeScanState = BarcodeScanState.Scanning,
+    ) : DayOverlay
+
     data class MealDetail(
         val mealId: Long,
-    ) : DaySheet
+        val expandedItem: ExpandedItem? = null,
+        /** A correction is with the AI: the meal takes no edits until it lands. */
+        val isRefining: Boolean = false,
+        val activePanel: MealPanel = MealPanel.None,
+    ) : DayOverlay
+}
 
-    data object Camera : DaySheet
+/** The ingredient whose ruler is open, and the grams it shows while it moves (saved when it settles). */
+@Immutable
+data class ExpandedItem(
+    val itemId: Long,
+    val draftGrams: Int? = null,
+)
+
+/** The one panel open under the meal's header: the time editor, the nutrients or the batch split. */
+enum class MealPanel { None, EditingTime, Nutrients, Splitting }
+
+/** The camera reads barcodes until one is looked up; a code that found nothing rests for a while. */
+@Immutable
+sealed interface BarcodeScanState {
+    data object Scanning : BarcodeScanState
+
+    data class LookingUp(
+        val code: String,
+    ) : BarcodeScanState
+
+    /** [failedCode] found nothing; the camera ignores it until [untilMs] instead of asking again every frame. */
+    data class Cooldown(
+        val failedCode: String,
+        val untilMs: Long,
+    ) : BarcodeScanState
+}
+
+/** The dock's field: typed, or filled by dictation on top of what was typed ([baseText]). */
+@Immutable
+sealed interface ComposerState {
+    data object Idle : ComposerState
+
+    data class Dictating(
+        val baseText: String,
+    ) : ComposerState
 }
 
 /** Where a launcher shortcut or the widget drops the user: typing, dictating or the camera. */
@@ -40,13 +89,8 @@ data class DayUiState(
     val draft: String = "",
     /** A photo attached to the draft, sent with it. */
     val draftPhoto: String? = null,
-    val isDictating: Boolean = false,
-    /** A scanned barcode is being looked up; the camera shows it and ignores further codes. */
-    val isLookingUpProduct: Boolean = false,
-    val selectedMealId: Long? = null,
-    val sheet: DaySheet? = null,
-    val expandedItemId: Long? = null,
-    val isRefining: Boolean = false,
+    val composer: ComposerState = ComposerState.Idle,
+    val overlay: DayOverlay = DayOverlay.None(),
     val toast: Toast? = null,
     /** A shortcut asked to start logging; the dock acts on it once and reports back. */
     val quickLog: QuickLog? = null,
@@ -55,8 +99,25 @@ data class DayUiState(
 ) {
     val isToday: Boolean get() = date == today
 
+    val isDictating: Boolean get() = composer is ComposerState.Dictating
+
+    /** A scanned barcode is being looked up; the camera shows it and ignores further codes. */
+    val isLookingUpProduct: Boolean
+        get() = (overlay as? DayOverlay.Camera)?.scanState is BarcodeScanState.LookingUp
+
+    /** The meal highlighted in the hero and the list: the open one, or the one last closed. */
+    val selectedMealId: Long?
+        get() =
+            when (overlay) {
+                is DayOverlay.None -> overlay.selectedMealId
+                is DayOverlay.MealDetail -> overlay.mealId
+                is DayOverlay.Camera -> null
+            }
+
+    val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
+
     val openMeal: Meal?
-        get() = (sheet as? DaySheet.MealDetail)?.let { open -> meals.firstOrNull { it.id == open.mealId } }
+        get() = mealDetail?.let { open -> meals.firstOrNull { it.id == open.mealId } }
 
     /** A meal counts as saved when a preset carries its name. */
     val isOpenMealSaved: Boolean
@@ -64,7 +125,7 @@ data class DayUiState(
 
     /** First-launch setup, only on a fresh install with no meals or provider yet. */
     val showOnboarding: Boolean
-        get() = isLoaded && !settings.onboardingDone && sheet == null && meals.isEmpty() && settings.ai == null
+        get() = isLoaded && !settings.onboardingDone && overlay is DayOverlay.None && meals.isEmpty() && settings.ai == null
 
     companion object {
         fun empty(
@@ -98,6 +159,9 @@ interface MealActions {
     fun onRefine(instruction: String)
 
     fun onUpdateMealTime(time: LocalTime)
+
+    /** Opens [panel] under the meal's header, or closes it if it is the one open. */
+    fun onTogglePanel(panel: MealPanel)
 }
 
 /** Ingredient-level gestures and editing inside an open meal. */
@@ -181,6 +245,9 @@ interface DayActions :
     fun onToastAction()
 
     fun onToastTimeout(toastId: Long)
+
+    /** The app came to the foreground: the date may have changed overnight. */
+    fun onShown()
 
     /** A launcher shortcut or the widget: back to today with nothing open, then the dock takes over. */
     fun onQuickLog(request: QuickLog)

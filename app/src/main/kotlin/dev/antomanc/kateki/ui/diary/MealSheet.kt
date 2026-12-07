@@ -31,12 +31,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,14 +65,17 @@ private val Gutter = 22.dp
 private const val REFINING_ALPHA = 0.4f
 private const val TIME_STEP_MINUTES = 15L
 
-/** Meal detail: itemized ingredients with grams, state and source; ruler, time editor, offline add, preset, refine. */
+/**
+ * Meal detail: itemized ingredients with grams, state and source; ruler, time editor, offline add, preset, refine.
+ * At most one panel ([MealPanel]) is open, and while a correction runs ([DayOverlay.MealDetail.isRefining])
+ * nothing in the sheet takes an edit.
+ */
 @Composable
 fun MealSheetContent(
     meal: Meal,
-    expandedItemId: Long?,
+    detail: DayOverlay.MealDetail,
     showHint: Boolean,
     isSaved: Boolean,
-    isRefining: Boolean,
     actions: DayActions,
     modifier: Modifier = Modifier,
 ) {
@@ -86,8 +85,9 @@ fun MealSheetContent(
     val totals = meal.totals
     val intake = remember(meal.items) { NutrientIntake.of(meal.items) }
     val knownShare = remember(meal.items) { NutrientIntake.knownShare(meal.items) }
-    var editingTime by rememberSaveable(meal.id) { mutableStateOf(false) }
-    var showingNutrients by rememberSaveable(meal.id) { mutableStateOf(false) }
+    val isRefining = detail.isRefining
+    val expandedItemId = detail.expandedItem?.itemId
+    val editingTime = detail.activePanel == MealPanel.EditingTime
 
     Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
         Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
@@ -101,8 +101,9 @@ fun MealSheetContent(
                         color = if (editingTime) colors.accent else colors.inkSecondary,
                         modifier =
                             Modifier
-                                .pressScale(onClickLabel = editTimeLabel) { editingTime = !editingTime }
-                                .testTag("meal_time_button"),
+                                .pressScale(enabled = !isRefining, onClickLabel = editTimeLabel) {
+                                    actions.onTogglePanel(MealPanel.EditingTime)
+                                }.testTag("meal_time_button"),
                     )
                     Text(
                         " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
@@ -131,7 +132,7 @@ fun MealSheetContent(
             MealTimeEditor(
                 time = meal.time,
                 onTimeChange = actions::onUpdateMealTime,
-                onDone = { editingTime = false },
+                onDone = { actions.onTogglePanel(MealPanel.EditingTime) },
                 modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp),
             )
         }
@@ -164,8 +165,8 @@ fun MealSheetContent(
         MealNutrients(
             intake = intake,
             knownShare = knownShare,
-            expanded = showingNutrients,
-            onToggle = { showingNutrients = !showingNutrients },
+            expanded = detail.activePanel == MealPanel.Nutrients,
+            onToggle = { actions.onTogglePanel(MealPanel.Nutrients) },
             modifier = Modifier.padding(start = Gutter, end = Gutter, bottom = 10.dp),
         )
         Box(
@@ -182,6 +183,7 @@ fun MealSheetContent(
                         item = item,
                         expanded = item.id == expandedItemId,
                         showDivider = index > 0,
+                        enabled = !isRefining,
                         onClick = { actions.onItemClick(item.id) },
                         onRemove = { actions.onRemoveItem(item.id) },
                         onGramsChange = { actions.onGramsChange(item.id, it) },
@@ -205,13 +207,14 @@ fun MealSheetContent(
             )
         }
         Spacer(Modifier.height(12.dp))
-        var splitting by rememberSaveable(meal.id) { mutableStateOf(false) }
+        val splitting = detail.activePanel == MealPanel.Splitting
         MealActionsRow(
             isSaved = isSaved,
             splitting = splitting,
+            enabled = !isRefining,
             onSave = actions::onSaveAsPreset,
             onRepeat = actions::onRepeatMeal,
-            onSplit = { splitting = !splitting },
+            onSplit = { actions.onTogglePanel(MealPanel.Splitting) },
             onDelete = { actions.onDeleteMeal(meal.id) },
             modifier = Modifier.padding(horizontal = Gutter - 8.dp),
         )
@@ -222,10 +225,7 @@ fun MealSheetContent(
         ) {
             MealSplit(
                 items = remember(meal.items) { meal.items.toImmutableList() },
-                onSplit = { share ->
-                    splitting = false
-                    actions.onSplitMeal(share)
-                },
+                onSplit = actions::onSplitMeal,
                 modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp),
             )
         }
@@ -298,6 +298,7 @@ private fun TimeStepButton(
 private fun MealActionsRow(
     isSaved: Boolean,
     splitting: Boolean,
+    enabled: Boolean,
     onSave: () -> Unit,
     onRepeat: () -> Unit,
     onSplit: () -> Unit,
@@ -311,7 +312,7 @@ private fun MealActionsRow(
             label = stringResource(R.string.sheet_action_preset),
             description = stringResource(if (isSaved) R.string.sheet_saved_preset else R.string.sheet_save_preset),
             tint = if (isSaved) colors.accent else colors.ink,
-            enabled = !isSaved,
+            enabled = enabled && !isSaved,
             onClick = onSave,
         )
         SheetAction(
@@ -319,6 +320,7 @@ private fun MealActionsRow(
             stringResource(R.string.sheet_action_repeat),
             stringResource(R.string.sheet_repeat),
             colors.ink,
+            enabled = enabled,
             onClick = onRepeat,
         )
         SheetAction(
@@ -326,6 +328,7 @@ private fun MealActionsRow(
             label = stringResource(R.string.sheet_action_split),
             description = stringResource(R.string.split_title),
             tint = if (splitting) colors.accent else colors.ink,
+            enabled = enabled,
             onClick = onSplit,
         )
         SheetAction(
@@ -333,6 +336,7 @@ private fun MealActionsRow(
             null,
             stringResource(R.string.meal_delete),
             colors.inkSecondary,
+            enabled = enabled,
             onClick = onDelete,
         )
     }
