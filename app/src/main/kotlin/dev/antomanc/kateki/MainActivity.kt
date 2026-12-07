@@ -1,9 +1,11 @@
 package dev.antomanc.kateki
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
@@ -78,10 +80,13 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val graph = (application as KatekiApplication).graph
-                val clipboard = applicationContext.getSystemService(ClipboardManager::class.java)
+                val app = applicationContext
+                val clipboard = app.getSystemService(ClipboardManager::class.java)
                 TrendViewModel(planRepositories(graph), graph.ids, graph.clock, graph.weights::sync) { text ->
-                    // Android shows its own confirmation when something is copied.
-                    clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.trend_coach_clip_label), text))
+                    // Health data: Android confirms the copy but hides the preview.
+                    val clip = ClipData.newPlainText(app.getString(R.string.trend_coach_clip_label), text)
+                    clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                    clipboard.setPrimaryClip(clip)
                 }
             }
         }

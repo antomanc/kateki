@@ -126,6 +126,23 @@ class TrendViewModelTest {
         }
 
     @Test
+    fun `a copy after midnight covers the new day with its own trend, whatever the screen still shows`() =
+        runTest(dispatcher) {
+            subscribe()
+            seedFlatFortnight()
+            advanceUntilIdle()
+            now = now.plusSeconds(24 * 3600)
+
+            viewModel.onCopyForCoach()
+            advanceUntilIdle()
+
+            val text = copied.single()
+            assertThat(text).startsWith("# Kateki food log: 2026-11-22 to 2026-12-05\n")
+            assertThat(text).contains("- Trend weight 75.0 kg")
+            assertThat(text).contains("## Last 7 days")
+        }
+
+    @Test
     fun `a weigh-in lands on today and showing the tab syncs and follows the date`() =
         runTest(dispatcher) {
             subscribe()

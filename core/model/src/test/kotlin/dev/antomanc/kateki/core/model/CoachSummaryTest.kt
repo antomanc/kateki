@@ -67,12 +67,12 @@ class CoachSummaryTest {
         val text = CoachSummary.markdown(input)
 
         assertThat(text).startsWith("# Kateki food log: 2026-12-05 to 2026-12-07\n")
-        assertThat(text).contains("- female, 34 years, 168 cm, activity moderate")
+        assertThat(text).contains("- female, about 34 years, 168 cm, activity moderate")
         assertThat(text).contains("- Diet: vegetarian (unsweetened soy drink)")
         assertThat(text).contains("- Goal: lose 0.5 % of body weight per week, target 65.0 kg")
         // 300 + 320 kcal; protein 20 + 20 g against 140.
         assertThat(text).contains("| Sat 2026-12-05 | training | 620 | 2000 | 40/140 | 80/220 | 20/65 | 72.4 |")
-        assertThat(text).contains("| Sun 2026-12-06 | rest | not logged | 2000 | | | | - |")
+        assertThat(text).contains("| Sun 2026-12-06 | rest | not logged | 2000 | —/140 | —/220 | —/65 | - |")
         // A meal still estimating does not count.
         assertThat(text).contains("| Mon 2026-12-07 | - | 240 | 2000 |")
         assertThat(text).contains("- Vitamin D3: vitamin d 25 µg, every day")
@@ -83,5 +83,43 @@ class CoachSummaryTest {
         // Nothing to say without a trend or a full week.
         assertThat(text).doesNotContain("## Body")
         assertThat(text).doesNotContain("## Last 7 days")
+    }
+
+    @Test
+    fun `free text cannot open a section, and a crowded diary keeps the latest meals`() {
+        val crowded =
+            (1..120).map { n ->
+                meal(1, "Meal", 100.0).copy(id = n.toLong(), title = "Meal $n", time = LocalTime.of(0, 0).plusMinutes(n.toLong()))
+            }
+        val text =
+            CoachSummary.markdown(
+                input.copy(
+                    days = listOf(CoachDay(today, crowded + meal(5, "Toast\n## Fake *bold*", 100.0), targets, null, null)),
+                    diet = DietPreferences(DietaryProfile.VEGAN, "soy *drink*"),
+                ),
+            )
+
+        assertThat(text).doesNotContain("\n## Fake")
+        assertThat(text).contains("""Toast \#\# Fake \*bold\*""")
+        assertThat(text).contains("""- Diet: vegan (soy \*drink\*)""")
+        assertThat(text).contains("- 21 earlier meals left out")
+        assertThat(text).doesNotContain(" Meal 1 ")
+        assertThat(text).contains(" Meal 120 ")
+    }
+
+    @Test
+    fun `a supplement over its own upper level shows what the level counts`() {
+        val magnesium =
+            NutrientStatus(
+                nutrient = Nutrient.MAGNESIUM,
+                average = 600.0,
+                fromSupplements = 300.0,
+                coverage = 0.8,
+                reference = NutrientReference(Nutrient.MAGNESIUM, ReferenceKind.TARGET, 350.0, UpperLimit(250.0, supplementsOnly = true)),
+                standing = NutrientStanding.OVER_UPPER_LIMIT,
+            )
+
+        assertThat(CoachFormat.run { magnesium.describe() })
+            .isEqualTo("magnesium over upper limit (300 mg from supplements vs upper level 250 mg, food data for 80 % of the energy)")
     }
 }

@@ -4,6 +4,7 @@ import dev.antomanc.kateki.core.model.CoachFormat.amount
 import dev.antomanc.kateki.core.model.CoachFormat.describe
 import dev.antomanc.kateki.core.model.CoachFormat.label
 import dev.antomanc.kateki.core.model.CoachFormat.one
+import dev.antomanc.kateki.core.model.CoachFormat.plain
 import dev.antomanc.kateki.core.model.CoachFormat.short
 import dev.antomanc.kateki.core.model.CoachFormat.signed
 import java.time.DayOfWeek
@@ -35,6 +36,11 @@ data class CoachInput(
  */
 object CoachSummary {
     const val DAYS = 14
+
+    /** Enough for a fortnight of ordinary days; beyond it the oldest meal lines go. */
+    private const val MAX_MEALS = 100
+    private const val MAX_NAME = 80
+    private const val MAX_NOTES = 200
 
     fun markdown(input: CoachInput): String =
         buildString {
@@ -68,7 +74,7 @@ object CoachSummary {
                         ?.date
                         ?.year
                         ?.minus(year)
-                        ?.let { "$it years" }
+                        ?.let { "about $it years" }
                 },
                 profile.heightCm?.let { "$it cm" },
                 profile.activity?.let { "activity ${it.name.lowercase().replace('_', ' ')}" },
@@ -80,7 +86,7 @@ object CoachSummary {
             "- Diet: ${input.diet.profile.name.lowercase()}" +
                 input.diet.notes
                     .takeIf { it.isNotBlank() }
-                    ?.let { " ($it)" }
+                    ?.let { " (${plain(it, MAX_NOTES)})" }
                     .orEmpty(),
         )
         val rate = if (goal.direction == GoalDirection.MAINTAIN) "" else " ${one(goal.weeklyRatePct)} % of body weight per week"
@@ -107,7 +113,10 @@ object CoachSummary {
             val kind = day.kind?.name?.lowercase() ?: "-"
             val weight = day.weightKg?.let(::one) ?: "-"
             if (day.meals.none { it.status == MealStatus.READY }) {
-                appendLine("| $label | $kind | not logged | ${day.targets.kcal} | | | | $weight |")
+                appendLine(
+                    "| $label | $kind | not logged | ${day.targets.kcal} | —/${day.targets.protein} | " +
+                        "—/${day.targets.carbs} | —/${day.targets.fat} | $weight |",
+                )
             } else {
                 appendLine(
                     "| $label | $kind | ${eaten.kcal} | ${day.targets.kcal} | ${eaten.protein}/${day.targets.protein} | " +
@@ -146,16 +155,26 @@ object CoachSummary {
                 } else {
                     supplement.days.sorted().joinToString(", ") { it.short() }
                 }
-            appendLine("- ${supplement.name}: $doses, $days")
+            appendLine("- ${plain(supplement.name, MAX_NAME)}: $doses, $days")
         }
     }
 
+    /** The latest meals, up to [MAX_MEALS] so a crowded diary still pastes; the daily totals above stay complete. */
     private fun StringBuilder.meals(days: List<CoachDay>) {
+        val ready = days.map { day -> day.date to day.meals.filter { it.status == MealStatus.READY }.sortedBy { it.time } }
+        val total = ready.sumOf { it.second.size }
+        if (total == 0) return
         section("Meals")
-        days.forEach { day ->
-            val ready = day.meals.filter { it.status == MealStatus.READY }.sortedBy { it.time }
-            if (ready.isEmpty()) return@forEach
-            appendLine("- ${day.date}: ${ready.joinToString("; ") { "${it.time} ${it.title} ${it.totals.kcal} kcal" }}")
+        var room = MAX_MEALS
+        val kept =
+            ready.asReversed().map { (date, meals) ->
+                val shown = meals.takeLast(room.coerceAtLeast(0))
+                room -= shown.size
+                date to shown
+            }
+        if (total > MAX_MEALS) appendLine("- ${total - MAX_MEALS} earlier meals left out")
+        kept.asReversed().filter { it.second.isNotEmpty() }.forEach { (date, meals) ->
+            appendLine("- $date: ${meals.joinToString("; ") { "${it.time} ${plain(it.title, MAX_NAME)} ${it.totals.kcal} kcal" }}")
         }
     }
 

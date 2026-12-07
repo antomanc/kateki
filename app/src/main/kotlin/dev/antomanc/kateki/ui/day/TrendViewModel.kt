@@ -116,8 +116,10 @@ class TrendViewModel(
                     val targets = PlanBudget.on(budgets, date).on(date, kinds[date])
                     CoachDay(date, meals[date].orEmpty(), targets.targets, targets.kind, weights[date])
                 }
-            val current = state.value.takeIf { it.today == day }
-            val input = CoachInput(days.toList(), settings.plan, settings.diet, current?.snapshot, current?.nutrients, settings.supplements)
+            // Computed for the tapped date, not taken from the screen, which may still show yesterday.
+            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings)
+            val (snapshot, nutrients) = withNutrients(day, snapshots, repos.diary, repos.settings).first()
+            val input = CoachInput(days.toList(), settings.plan, settings.diet, snapshot, nutrients, settings.supplements)
             copyText(CoachSummary.markdown(input))
         }
     }
