@@ -8,6 +8,8 @@ import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.FoodSearch
+import dev.antomanc.kateki.core.model.Micronutrients
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
@@ -37,19 +39,47 @@ class NutritionCore(
         limit: Int,
     ): Map<String, List<FoodCandidate>> =
         withConnection { db ->
-            queries.associateWith { query ->
-                val (matches, terms) = db.matches(query)
-                FoodRanking.rank(matches, diet, weightStateHint, limit, terms)
-            }
+            val ranked =
+                queries.associateWith { query ->
+                    val (matches, terms) = db.matches(query)
+                    FoodRanking.rank(matches, diet, weightStateHint, limit, terms)
+                }
+            val micros =
+                db.micronutrients(
+                    ranked.values
+                        .flatten()
+                        .map { it.id }
+                        .distinct(),
+                )
+            ranked.mapValues { (_, candidates) -> candidates.map { it.withMicronutrients(micros) } }
         }
 
     override suspend fun find(id: String): FoodCandidate? =
         withConnection { db ->
-            db.prepare("SELECT $COLUMNS, 0.0 FROM foods f WHERE f.id = ?").use { statement ->
-                statement.bindText(1, id)
-                if (statement.step()) statement.toMatch().candidate else null
+            db
+                .prepare("SELECT $COLUMNS, 0.0 FROM foods f WHERE f.id = ?")
+                .use { statement ->
+                    statement.bindText(1, id)
+                    if (statement.step()) statement.toMatch().candidate else null
+                }?.let { it.withMicronutrients(db.micronutrients(listOf(it.id))) }
+        }
+
+    private fun FoodCandidate.withMicronutrients(byId: Map<String, Micronutrients>) =
+        copy(micronutrientsPer100g = byId[id] ?: Micronutrients.UNKNOWN)
+
+    /** The nutrients each food reports, read only for the candidates a search returns. */
+    private fun SQLiteConnection.micronutrients(ids: List<String>): Map<String, Micronutrients> {
+        if (ids.isEmpty()) return emptyMap()
+        val amounts = HashMap<String, MutableMap<Nutrient, Double>>()
+        prepare(NUTRIENTS + ids.joinToString(",", "(", ")") { "?" }).use { statement ->
+            ids.forEachIndexed { index, id -> statement.bindText(index + 1, id) }
+            while (statement.step()) {
+                val nutrient = Nutrient.fromKey(statement.getText(1)) ?: continue
+                amounts.getOrPut(statement.getText(0)) { mutableMapOf() }[nutrient] = statement.getDouble(2)
             }
         }
+        return amounts.mapValues { Micronutrients(it.value) }
+    }
 
     /** One connection, opened lazily; SQLite connections are not safe to share across threads. */
     private suspend fun <T> withConnection(block: (SQLiteConnection) -> T): T =
@@ -120,18 +150,21 @@ class NutritionCore(
                 yieldFactor = if (isNull(9)) null else getDouble(9),
                 dietClass = DietClass.valueOf(getText(10)),
                 source = NutritionSource.valueOf(getText(11)),
-                fiberPer100g = if (isNull(12)) null else getDouble(12),
             )
         return FoodMatch(candidate, relevance = -getDouble(SCORE_COLUMN))
     }
 
     private companion object {
-        const val SCORE_COLUMN = 13
+        const val SCORE_COLUMN = 12
         const val MIN_POOL = 6
 
         const val COLUMNS =
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +
-                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source, f.fiber_100g"
+                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source"
+
+        const val NUTRIENTS =
+            "SELECT f.id, n.key, fn.amount FROM food_nutrients fn JOIN foods f ON f.rowid = fn.food " +
+                "JOIN nutrients n ON n.code = fn.nutrient WHERE f.id IN "
 
         /**
          * FTS5 finds the rows and [FoodRanking] orders them, so the pool is wide: bm25 alone would

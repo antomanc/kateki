@@ -272,6 +272,8 @@ internal data class ItemBackup(
     val per100g: NutrientsBackup,
     val source: NutritionSource,
     val isAddedFat: Boolean = false,
+    /** Version 4: nutrient key to amount per 100 g. Null in older backups; the backfill fills it. */
+    val nutrients: Map<String, Double>? = null,
 )
 
 @Serializable
@@ -302,4 +304,6 @@ internal data class MemoryBackup(
     val per100g: NutrientsBackup,
     val correctionCount: Int,
     val updatedMs: Long,
+    /** Version 4: nutrient key to amount per 100 g. Null in older backups; the backfill fills it. */
+    val nutrients: Map<String, Double>? = null,
 )

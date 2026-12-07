@@ -73,6 +73,8 @@ class BackupService(
     private val appVersion: String,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Runs once a restore is in: older backups carry no nutrients, which the backfill fills. */
+    private val afterRestore: suspend () -> Unit = {},
 ) {
     private val dao = database.backup()
 
@@ -148,6 +150,7 @@ class BackupService(
                 photos.mkdirs()
                 photos.listFiles()?.forEach { it.delete() }
                 restored.forEach { name -> File(staged, name).copyTo(File(photos, name), overwrite = true) }
+                afterRestore()
                 BackupSummary(meals.size, presets.size, restored.size)
             } finally {
                 staged.deleteRecursively()
@@ -207,7 +210,7 @@ class BackupService(
 
     companion object {
         const val FORMAT = "kateki-backup"
-        const val VERSION = 3
+        const val VERSION = 4
         const val ENTRY = "kateki-backup.json"
         private const val PHOTOS = "photos/"
 

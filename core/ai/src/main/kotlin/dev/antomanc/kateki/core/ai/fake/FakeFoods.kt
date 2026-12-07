@@ -3,6 +3,31 @@ package dev.antomanc.kateki.core.ai.fake
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.Micronutrients
+import dev.antomanc.kateki.core.model.Nutrient
+import dev.antomanc.kateki.core.model.Nutrient.ALA
+import dev.antomanc.kateki.core.model.Nutrient.CAFFEINE
+import dev.antomanc.kateki.core.model.Nutrient.CALCIUM
+import dev.antomanc.kateki.core.model.Nutrient.FIBER
+import dev.antomanc.kateki.core.model.Nutrient.FOLATE
+import dev.antomanc.kateki.core.model.Nutrient.IRON
+import dev.antomanc.kateki.core.model.Nutrient.MAGNESIUM
+import dev.antomanc.kateki.core.model.Nutrient.MANGANESE
+import dev.antomanc.kateki.core.model.Nutrient.MONOUNSATURATED_FAT
+import dev.antomanc.kateki.core.model.Nutrient.NIACIN
+import dev.antomanc.kateki.core.model.Nutrient.POLYUNSATURATED_FAT
+import dev.antomanc.kateki.core.model.Nutrient.POTASSIUM
+import dev.antomanc.kateki.core.model.Nutrient.RIBOFLAVIN
+import dev.antomanc.kateki.core.model.Nutrient.SATURATED_FAT
+import dev.antomanc.kateki.core.model.Nutrient.SELENIUM
+import dev.antomanc.kateki.core.model.Nutrient.SODIUM
+import dev.antomanc.kateki.core.model.Nutrient.SUGARS
+import dev.antomanc.kateki.core.model.Nutrient.THIAMIN
+import dev.antomanc.kateki.core.model.Nutrient.VITAMIN_B12
+import dev.antomanc.kateki.core.model.Nutrient.VITAMIN_C
+import dev.antomanc.kateki.core.model.Nutrient.VITAMIN_E
+import dev.antomanc.kateki.core.model.Nutrient.VITAMIN_K
+import dev.antomanc.kateki.core.model.Nutrient.ZINC
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.NutritionSource.AI_ESTIMATE
@@ -22,6 +47,7 @@ data class FakeFood(
     val weightState: WeightState,
     val source: NutritionSource,
     val isAddedFat: Boolean = false,
+    val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
 )
 
 /** Mock food table of the fake engine, plant-based first. The real engine (Milestone 2) grounds on `nutrition_core.db`. */
@@ -37,7 +63,76 @@ object FakeFoods {
         state: WeightState,
         source: NutritionSource,
         addedFat: Boolean = false,
-    ) = FakeFood(key, it, en, Nutrients(kcal, p, c, f), state, source, addedFat)
+    ) = FakeFood(key, it, en, Nutrients(kcal, p, c, f), state, source, addedFat, Micronutrients(micros[key].orEmpty()))
+
+    /** The grounded rows report nutrients, as the tables do; AI estimates know none. */
+    private val micros: Map<String, Map<Nutrient, Double>> =
+        mapOf(
+            "oat" to
+                mapOf(
+                    FIBER to 10.1,
+                    SUGARS to 1.0,
+                    SATURATED_FAT to 1.2,
+                    SODIUM to 6.0,
+                    POTASSIUM to 362.0,
+                    CALCIUM to 52.0,
+                    IRON to 4.3,
+                    MAGNESIUM to 138.0,
+                    ZINC to 3.6,
+                    THIAMIN to 0.46,
+                    FOLATE to 32.0,
+                    MANGANESE to 3.6,
+                ),
+            "blueberries" to mapOf(FIBER to 2.4, SUGARS to 10.0, SODIUM to 1.0, POTASSIUM to 77.0, VITAMIN_C to 9.7, VITAMIN_K to 19.3),
+            "espresso" to mapOf(SODIUM to 14.0, POTASSIUM to 115.0, MAGNESIUM to 80.0, NIACIN to 5.2, CAFFEINE to 212.0),
+            "pasta" to
+                mapOf(
+                    FIBER to 1.8,
+                    SUGARS to 0.6,
+                    SATURATED_FAT to 0.2,
+                    SODIUM to 1.0,
+                    POTASSIUM to 44.0,
+                    CALCIUM to 7.0,
+                    IRON to 0.5,
+                    MAGNESIUM to 18.0,
+                    ZINC to 0.5,
+                    SELENIUM to 26.4,
+                    THIAMIN to 0.02,
+                    FOLATE to 7.0,
+                ),
+            "olive_oil" to
+                mapOf(
+                    SATURATED_FAT to 13.8,
+                    MONOUNSATURATED_FAT to 73.0,
+                    POLYUNSATURATED_FAT to 10.5,
+                    ALA to 0.76,
+                    SODIUM to 2.0,
+                    VITAMIN_E to 14.4,
+                    VITAMIN_K to 60.2,
+                ),
+            "apple" to mapOf(FIBER to 2.4, SUGARS to 10.4, SODIUM to 1.0, POTASSIUM to 107.0, VITAMIN_C to 4.6),
+            "peanut_butter" to
+                mapOf(
+                    FIBER to 6.0,
+                    SUGARS to 9.2,
+                    SATURATED_FAT to 10.1,
+                    SODIUM to 459.0,
+                    POTASSIUM to 558.0,
+                    MAGNESIUM to 168.0,
+                    IRON to 1.7,
+                    ZINC to 2.8,
+                    NIACIN to 13.1,
+                    VITAMIN_E to 9.1,
+                    FOLATE to 87.0,
+                ),
+            "bread" to mapOf(FIBER to 6.0, SUGARS to 4.4, SATURATED_FAT to 0.3, SODIUM to 450.0, IRON to 2.4, MAGNESIUM to 76.0),
+            "cow_milk" to
+                mapOf(SUGARS to 5.0, SATURATED_FAT to 1.0, SODIUM to 44.0, CALCIUM to 120.0, RIBOFLAVIN to 0.18, VITAMIN_B12 to 0.5),
+            "greek_yogurt" to mapOf(SUGARS to 3.6, SATURATED_FAT to 3.2, SODIUM to 35.0, CALCIUM to 110.0, VITAMIN_B12 to 0.75),
+            "hummus" to mapOf(FIBER to 6.0, SODIUM to 379.0, IRON to 2.4, FOLATE to 83.0),
+            "zucchini" to mapOf(FIBER to 1.0, SUGARS to 1.7, POTASSIUM to 264.0, VITAMIN_C to 12.9),
+            "rice" to mapOf(FIBER to 0.4, SODIUM to 1.0, MAGNESIUM to 12.0, MANGANESE to 0.47),
+        )
 
     val all: Map<String, FakeFood> =
         listOf(
@@ -79,6 +174,7 @@ object FakeFoods {
             weightState = food.weightState,
             source = food.source,
             isAddedFat = food.isAddedFat,
+            micronutrientsPer100g = food.micronutrientsPer100g,
         )
     }
 }

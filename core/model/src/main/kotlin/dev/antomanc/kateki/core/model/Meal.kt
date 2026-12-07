@@ -8,7 +8,10 @@ enum class WeightState { RAW, COOKED, AS_SERVED }
 /** Where an item's per-100 g values come from. */
 enum class NutritionSource { PRESET, CREA, USDA, CURATED, OFF, AI_ESTIMATE }
 
-/** One ingredient of a meal. Its contribution is always `grams / 100 * per100g`. */
+/**
+ * One ingredient of a meal. Its contribution is always `grams / 100 * per100g`, and the same for
+ * [micronutrientsPer100g], whose missing nutrients are unknown.
+ */
 data class MealItem(
     val id: Long,
     val foodKey: String,
@@ -18,8 +21,11 @@ data class MealItem(
     val weightState: WeightState,
     val source: NutritionSource,
     val isAddedFat: Boolean = false,
+    val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
 ) {
     val nutrients: Nutrients get() = per100g * (grams / 100.0)
+
+    val micronutrients: Micronutrients get() = micronutrientsPer100g * (grams / 100.0)
 }
 
 /**

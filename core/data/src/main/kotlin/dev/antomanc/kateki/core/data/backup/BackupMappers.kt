@@ -4,17 +4,18 @@ import dev.antomanc.kateki.core.data.db.ClarificationJson
 import dev.antomanc.kateki.core.data.db.DayKindEntity
 import dev.antomanc.kateki.core.data.db.FoodMemoryEntity
 import dev.antomanc.kateki.core.data.db.FoodPresetEntity
+import dev.antomanc.kateki.core.data.db.ItemJson
 import dev.antomanc.kateki.core.data.db.MealEntity
 import dev.antomanc.kateki.core.data.db.MealItemEntity
 import dev.antomanc.kateki.core.data.db.MealWithItems
+import dev.antomanc.kateki.core.data.db.MemoryValuesJson
 import dev.antomanc.kateki.core.data.db.NutrientsJson
 import dev.antomanc.kateki.core.data.db.StorageJson
-import dev.antomanc.kateki.core.data.db.decodeItems
-import dev.antomanc.kateki.core.data.db.encodeItems
-import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
-import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.UserSettings
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import java.time.Instant
 import java.time.ZoneId
 
@@ -81,28 +82,51 @@ internal fun MealBackup.toEntity(photo: (String?) -> String?): Pair<MealEntity, 
                 fatPer100g = item.per100g.fat,
                 isAddedFat = item.isAddedFat,
                 source = item.source,
+                nutrientsPer100gJson = item.nutrients?.let { StorageJson.encodeToString(NutrientMap, it) },
             )
         }
     return entity to rows
 }
 
+// Items and memories are copied as their stored DTOs, so "not looked up yet" (null nutrients)
+// survives a round trip and the backfill still finds them.
+private val ItemList = ListSerializer(ItemJson.serializer())
+private val NutrientMap = MapSerializer(String.serializer(), Double.serializer())
+
 internal fun FoodPresetEntity.toBackup(photo: (String?) -> String?) =
-    PresetBackup(id, alias, decodeItems(itemsJson).map { it.toItemBackup() }, usageCount, lastUsedMs, photo(photoUri))
+    PresetBackup(
+        id,
+        alias,
+        StorageJson.decodeFromString(ItemList, itemsJson).map { it.toItemBackup() },
+        usageCount,
+        lastUsedMs,
+        photo(photoUri),
+    )
 
 internal fun PresetBackup.toEntity(photo: (String?) -> String?) =
-    FoodPresetEntity(id, name, encodeItems(items.map { it.toModel() }), usageCount, lastUsedMs, photo(this.photo))
+    FoodPresetEntity(
+        id,
+        name,
+        StorageJson.encodeToString(ItemList, items.map { it.toItemJson() }),
+        usageCount,
+        lastUsedMs,
+        photo(this.photo),
+    )
 
-internal fun FoodMemoryEntity.toBackup() =
-    MemoryBackup(
+internal fun FoodMemoryEntity.toBackup(): MemoryBackup {
+    val values = StorageJson.decodeFromString(MemoryValuesJson.serializer(), macrosPer100gJson)
+    return MemoryBackup(
         canonicalKey,
         preferredName,
         typicalGrams,
         weightState,
         foodDbId,
-        StorageJson.decodeFromString(NutrientsJson.serializer(), macrosPer100gJson).let { NutrientsBackup(it.kcal, it.p, it.c, it.f) },
+        NutrientsBackup(values.kcal, values.p, values.c, values.f),
         correctionCount,
         updatedMs,
+        values.nutrients,
     )
+}
 
 internal fun MemoryBackup.toEntity() =
     FoodMemoryEntity(
@@ -113,8 +137,8 @@ internal fun MemoryBackup.toEntity() =
         foodDbId = foodDbId,
         macrosPer100gJson =
             StorageJson.encodeToString(
-                NutrientsJson.serializer(),
-                NutrientsJson(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat),
+                MemoryValuesJson.serializer(),
+                MemoryValuesJson(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat, nutrients),
             ),
         correctionCount = correctionCount,
         updatedMs = updatedMs,
@@ -130,28 +154,21 @@ private fun MealItemEntity.toItemBackup() =
         NutrientsBackup(kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g),
         source,
         isAddedFat,
+        nutrientsPer100gJson?.let { StorageJson.decodeFromString(NutrientMap, it) },
     )
 
-private fun MealItem.toItemBackup() =
-    ItemBackup(
-        id,
-        foodKey,
-        name,
-        grams,
-        weightState,
-        NutrientsBackup(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat),
-        source,
-        isAddedFat,
-    )
+private fun ItemJson.toItemBackup() =
+    ItemBackup(id, key, name, grams, state, NutrientsBackup(per100g.kcal, per100g.p, per100g.c, per100g.f), source, addedFat, nutrients)
 
-private fun ItemBackup.toModel() =
-    MealItem(
+private fun ItemBackup.toItemJson() =
+    ItemJson(
         id,
         foodKey ?: name,
         name,
         grams,
-        Nutrients(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat),
+        NutrientsJson(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat),
         weightState,
         source,
         isAddedFat,
+        nutrients,
     )

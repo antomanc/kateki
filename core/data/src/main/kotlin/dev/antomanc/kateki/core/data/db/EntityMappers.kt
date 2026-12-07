@@ -53,6 +53,7 @@ internal fun MealItem.toEntity(
     fatPer100g = per100g.fat,
     isAddedFat = isAddedFat,
     source = source,
+    nutrientsPer100gJson = encodeNutrients(micronutrientsPer100g),
 )
 
 internal fun MealItemEntity.toModel() =
@@ -65,6 +66,7 @@ internal fun MealItemEntity.toModel() =
         weightState = weightState,
         source = source,
         isAddedFat = isAddedFat,
+        micronutrientsPer100g = decodeNutrients(nutrientsPer100gJson),
     )
 
 internal fun MealWithItems.toModel(zone: ZoneId): Meal =
@@ -95,19 +97,25 @@ internal fun FoodMemory.toEntity(id: Long) =
         typicalGrams = typicalGrams,
         weightState = weightState,
         foodDbId = foodDbId,
-        macrosPer100gJson = StorageJson.encodeToString(per100g.toJson()),
+        macrosPer100gJson =
+            StorageJson.encodeToString(
+                MemoryValuesJson(per100g.kcal, per100g.protein, per100g.carbs, per100g.fat, micronutrientsPer100g.toKeyed()),
+            ),
         correctionCount = correctionCount,
         updatedMs = updatedMs,
     )
 
-internal fun FoodMemoryEntity.toModel() =
-    FoodMemory(
+internal fun FoodMemoryEntity.toModel(): FoodMemory {
+    val values = StorageJson.decodeFromString<MemoryValuesJson>(macrosPer100gJson)
+    return FoodMemory(
         canonicalKey = canonicalKey,
         preferredName = preferredName,
         typicalGrams = typicalGrams,
         weightState = weightState,
         foodDbId = foodDbId,
-        per100g = StorageJson.decodeFromString<NutrientsJson>(macrosPer100gJson).toModel(),
+        per100g = Nutrients(values.kcal, values.p, values.c, values.f),
         correctionCount = correctionCount,
         updatedMs = updatedMs,
+        micronutrientsPer100g = values.nutrients.toMicronutrients(),
     )
+}

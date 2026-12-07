@@ -55,6 +55,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.NutrientIntake
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.StarFilled
@@ -84,7 +85,10 @@ fun MealSheetContent(
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val totals = meal.totals
+    val intake = remember(meal.items) { NutrientIntake.of(meal.items) }
+    val knownShare = remember(meal.items) { NutrientIntake.knownShare(meal.items) }
     var editingTime by rememberSaveable(meal.id) { mutableStateOf(false) }
+    var showingNutrients by rememberSaveable(meal.id) { mutableStateOf(false) }
 
     Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
         Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
@@ -133,7 +137,12 @@ fun MealSheetContent(
             )
         }
         Row(
-            Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 14.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(
+                start = Gutter,
+                end = Gutter,
+                top = 14.dp,
+                bottom = if (intake.amounts.isEmpty()) 14.dp else 4.dp,
+            ),
             verticalAlignment = Alignment.Bottom,
         ) {
             OdometerNumber(totals.kcal, type.headline, colors.ink, Modifier.alignByBaseline())
@@ -153,6 +162,13 @@ fun MealSheetContent(
                 modifier = Modifier.alignByBaseline(),
             )
         }
+        MealNutrients(
+            intake = intake,
+            knownShare = knownShare,
+            expanded = showingNutrients,
+            onToggle = { showingNutrients = !showingNutrients },
+            modifier = Modifier.padding(start = Gutter, end = Gutter, bottom = 10.dp),
+        )
         Box(
             Modifier
                 .padding(horizontal = Gutter)

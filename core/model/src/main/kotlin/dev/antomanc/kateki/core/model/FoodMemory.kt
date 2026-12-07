@@ -14,6 +14,7 @@ data class FoodMemory(
     val per100g: Nutrients,
     val correctionCount: Int,
     val updatedMs: Long,
+    val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
 )
 
 /**
@@ -49,5 +50,6 @@ object PortionLearning {
             per100g = item.per100g,
             correctionCount = (memory?.correctionCount ?: 0) + 1,
             updatedMs = nowMs,
+            micronutrientsPer100g = item.micronutrientsPer100g,
         )
 }

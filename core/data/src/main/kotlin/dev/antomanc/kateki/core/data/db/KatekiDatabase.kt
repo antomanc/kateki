@@ -23,7 +23,7 @@ import kotlinx.coroutines.Dispatchers
         DayKindEntity::class,
         OffCacheEntity::class,
     ],
-    version = 3,
+    version = 4,
 )
 abstract class KatekiDatabase : RoomDatabase() {
     abstract fun meals(): MealDao
@@ -39,6 +39,8 @@ abstract class KatekiDatabase : RoomDatabase() {
     abstract fun plan(): PlanDao
 
     abstract fun weightLogs(): WeightLogDao
+
+    abstract fun nutrientBackfill(): NutrientBackfillDao
 
     companion object {
         const val FILE_NAME = "kateki.db"
@@ -131,6 +133,48 @@ abstract class KatekiDatabase : RoomDatabase() {
                 }
             }
 
+        /**
+         * Version 4 adds nutrients beyond the macros. Existing items get none yet (null, filled by
+         * the backfill from the nutrition core), and the barcode cache moves its fibre into the
+         * same JSON shape.
+         */
+        val MIGRATION_3_4: Migration =
+            object : Migration(3, 4) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("ALTER TABLE `meal_items` ADD COLUMN `nutrients_per_100g` TEXT")
+                    connection.execSQL(
+                        """
+                        CREATE TABLE `off_cache_new` (
+                            `barcode` TEXT NOT NULL,
+                            `name_en` TEXT NOT NULL,
+                            `name_it` TEXT,
+                            `category` TEXT NOT NULL,
+                            `kcal_per_100g` REAL NOT NULL,
+                            `protein_per_100g` REAL NOT NULL,
+                            `carbs_per_100g` REAL NOT NULL,
+                            `fat_per_100g` REAL NOT NULL,
+                            `nutrients_per_100g` TEXT NOT NULL,
+                            `serving_grams` REAL,
+                            `diet_class` TEXT NOT NULL,
+                            `cached_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`barcode`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        """
+                        INSERT INTO `off_cache_new` SELECT `barcode`, `name_en`, `name_it`, `category`, `kcal_per_100g`,
+                            `protein_per_100g`, `carbs_per_100g`, `fat_per_100g`,
+                            CASE WHEN `fiber_per_100g` IS NULL THEN '{}' ELSE json_object('fiber', `fiber_per_100g`) END,
+                            `serving_grams`, `diet_class`, `cached_ms`
+                        FROM `off_cache`
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("DROP TABLE `off_cache`")
+                    connection.execSQL("ALTER TABLE `off_cache_new` RENAME TO `off_cache`")
+                }
+            }
+
         /** The app's database, on the bundled SQLite so every device runs the same engine. */
         fun open(
             context: Context,
@@ -138,7 +182,7 @@ abstract class KatekiDatabase : RoomDatabase() {
         ): KatekiDatabase =
             Room
                 .databaseBuilder<KatekiDatabase>(context, context.getDatabasePath(FILE_NAME).absolutePath)
-                .addMigrations(MIGRATION_1_2, migration2To3(legacy))
+                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()

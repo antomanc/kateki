@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.nutrition.off
 
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.DietClass
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
@@ -54,6 +55,30 @@ class OpenFoodFactsTest {
             val request = requests.single()
             assertThat(request.url.encodedPath).isEqualTo("/api/v2/product/5201054015667")
             assertThat(request.headers[HttpHeaders.UserAgent]).isEqualTo("Kateki/test")
+        }
+
+    @Test
+    fun `label nutrients are converted from grams to each nutrient's unit`() =
+        runTest {
+            val lookup =
+                off(
+                    """
+                    {"status":1,"product":{"code":"5411188080213","product_name":"Alpro Soya",
+                    "nutriments":{"energy-kcal_100g":51,"proteins_100g":4,"carbohydrates_100g":2.1,"fat_100g":2.3,
+                    "fiber_100g":1,"sugars_100g":2.1,"saturated-fat_100g":0.4,"salt_100g":0.25,"calcium_100g":0.12,
+                    "vitamin-d_100g":7.5e-07,"vitamin-b12_100g":"3.8e-07"}}}
+                    """.trimIndent(),
+                ).product("5411188080213")
+
+            val micros = (lookup as ProductLookup.Found).product.food.micronutrientsPer100g
+            assertThat(micros[Nutrient.FIBER]).isEqualTo(1.0)
+            assertThat(micros[Nutrient.SATURATED_FAT]).isEqualTo(0.4)
+            // No sodium on the label: it comes from salt (÷ 2.5), in mg.
+            assertThat(micros[Nutrient.SODIUM]!!).isWithin(1e-9).of(100.0)
+            assertThat(micros[Nutrient.CALCIUM]!!).isWithin(1e-9).of(120.0)
+            assertThat(micros[Nutrient.VITAMIN_D]!!).isWithin(1e-9).of(0.75)
+            assertThat(micros[Nutrient.VITAMIN_B12]!!).isWithin(1e-9).of(0.38)
+            assertThat(micros[Nutrient.IRON]).isNull()
         }
 
     @Test

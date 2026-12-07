@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.data.health
 import dev.antomanc.kateki.core.data.DatedMeal
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.data.nutrition.MealRef
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealStatus
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +77,11 @@ class MirroredDiaryRepository(
     }
 
     override suspend fun withStatus(status: MealStatus): List<DatedMeal> = diary.withStatus(status)
+
+    /** Writes [meals] again, as they are now: their values changed without an edit (the nutrient backfill). */
+    fun rewrite(meals: List<MealRef>) {
+        meals.forEach { mirror(it.date, it.mealId) }
+    }
 
     private fun mirror(
         date: LocalDate,

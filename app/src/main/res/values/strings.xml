@@ -368,4 +368,51 @@
     <string name="settings_other_apps">Other apps by the author</string>
     <string name="other_app_ameki">Weather widgets for your home screen</string>
     <string name="other_app_tameki">Expenses and subscriptions, all on your phone</string>
+    <string name="unit_g" translatable="false">g</string>
+    <string name="unit_mg" translatable="false">mg</string>
+    <string name="unit_ug" translatable="false">µg</string>
+    <string name="nutrient_fiber">Fiber</string>
+    <string name="nutrient_sugars">Sugars</string>
+    <string name="nutrient_saturated_fat">Saturated fat</string>
+    <string name="nutrient_monounsaturated_fat">Monounsaturated fat</string>
+    <string name="nutrient_polyunsaturated_fat">Polyunsaturated fat</string>
+    <string name="nutrient_ala">Omega-3 ALA</string>
+    <string name="nutrient_epa">Omega-3 EPA</string>
+    <string name="nutrient_dha">Omega-3 DHA</string>
+    <string name="nutrient_cholesterol">Cholesterol</string>
+    <string name="nutrient_sodium">Sodium</string>
+    <string name="nutrient_potassium">Potassium</string>
+    <string name="nutrient_calcium">Calcium</string>
+    <string name="nutrient_iron">Iron</string>
+    <string name="nutrient_magnesium">Magnesium</string>
+    <string name="nutrient_phosphorus">Phosphorus</string>
+    <string name="nutrient_zinc">Zinc</string>
+    <string name="nutrient_copper">Copper</string>
+    <string name="nutrient_manganese">Manganese</string>
+    <string name="nutrient_selenium">Selenium</string>
+    <string name="nutrient_vitamin_a">Vitamin A</string>
+    <string name="nutrient_vitamin_c">Vitamin C</string>
+    <string name="nutrient_vitamin_d">Vitamin D</string>
+    <string name="nutrient_vitamin_e">Vitamin E</string>
+    <string name="nutrient_vitamin_k">Vitamin K</string>
+    <string name="nutrient_thiamin">Thiamin (B1)</string>
+    <string name="nutrient_riboflavin">Riboflavin (B2)</string>
+    <string name="nutrient_niacin">Niacin (B3)</string>
+    <string name="nutrient_pantothenic_acid">Pantothenic acid (B5)</string>
+    <string name="nutrient_vitamin_b6">Vitamin B6</string>
+    <string name="nutrient_folate">Folate (B9)</string>
+    <string name="nutrient_vitamin_b12">Vitamin B12</string>
+    <string name="nutrient_choline">Choline</string>
+    <string name="nutrient_caffeine">Caffeine</string>
+    <string name="nutrient_alcohol">Alcohol</string>
+    <string name="nutrient_salt">Salt</string>
+    <string name="nutrient_group_carbs">Carbs</string>
+    <string name="nutrient_group_fats">Fats</string>
+    <string name="nutrient_group_minerals">Minerals</string>
+    <string name="nutrient_group_vitamins">Vitamins</string>
+    <string name="nutrient_group_other">Other</string>
+    <string name="meal_nutrients_show">Show all nutrients</string>
+    <string name="meal_nutrients_hide">Hide nutrients</string>
+    <string name="meal_nutrients_coverage">From food tables for %1$d%% of the kcal. AI estimates carry no nutrients.</string>
+    <string name="nutrient_saturated_fat_short">Sat. fat</string>
 </resources>

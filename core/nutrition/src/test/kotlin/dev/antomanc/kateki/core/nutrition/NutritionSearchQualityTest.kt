@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.nutrition
 
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -78,8 +79,36 @@ class NutritionSearchQualityTest {
             val chickpeas = core.search(listOf("ceci lessati"), DietaryProfile.VEGAN).getValue("ceci lessati")
 
             assertThat(lentils).isNotEmpty()
-            assertThat(chickpeas.first().fiberPer100g).isNotNull()
-            assertThat(chickpeas.first().fiberPer100g!!).isGreaterThan(0.0)
+            assertThat(chickpeas.first().micronutrientsPer100g[Nutrient.FIBER]).isNotNull()
+            assertThat(chickpeas.first().micronutrientsPer100g[Nutrient.FIBER]!!).isGreaterThan(0.0)
+        }
+
+    @Test
+    fun `candidates carry their nutrients, and an unreported one stays unknown`() =
+        runTest {
+            val lentils = core.find("cur_lentils_cooked")!!.micronutrientsPer100g
+            val seitan = core.find("cur_seitan")!!.micronutrientsPer100g
+
+            assertThat(lentils[Nutrient.IRON]!!).isWithin(0.5).of(3.3)
+            assertThat(lentils[Nutrient.FOLATE]!!).isGreaterThan(100.0)
+            // A branded label lists a handful of nutrients: the rest is unknown, not zero.
+            assertThat(seitan[Nutrient.SODIUM]).isEqualTo(447.0)
+            assertThat(seitan[Nutrient.ZINC]).isNull()
+        }
+
+    @Test
+    fun `plain plant drinks are unfortified and the fortified rows keep B12, D and calcium`() =
+        runTest {
+            val plain = core.find("cur_soy_drink_unsweetened")!!.micronutrientsPer100g
+            val fortified = core.find("cur_soy_drink_unsweetened_fortified")!!.micronutrientsPer100g
+            val yeast = core.find("cur_nutritional_yeast")!!.micronutrientsPer100g
+
+            assertThat(plain[Nutrient.VITAMIN_B12]).isEqualTo(0.0)
+            assertThat(plain[Nutrient.VITAMIN_D]).isEqualTo(0.0)
+            assertThat(fortified[Nutrient.VITAMIN_B12]!!).isGreaterThan(0.5)
+            assertThat(fortified[Nutrient.CALCIUM]!!).isGreaterThan(100.0)
+            assertThat(yeast[Nutrient.VITAMIN_B12]).isEqualTo(0.0)
+            assertThat(yeast[Nutrient.RIBOFLAVIN]).isNull()
         }
 
     @Test

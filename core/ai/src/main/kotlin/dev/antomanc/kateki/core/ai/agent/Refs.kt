@@ -24,6 +24,7 @@ internal object Refs {
             yieldFactor = candidate.yieldFactor,
             source = candidate.source,
             dietClass = candidate.dietClass,
+            micronutrientsPer100g = candidate.micronutrientsPer100g,
         )
 
     fun known(memory: FoodMemory): KnownFood =
@@ -34,6 +35,7 @@ internal object Refs {
             yieldFactor = null,
             source = NutritionSource.PRESET,
             dietClass = null,
+            micronutrientsPer100g = memory.micronutrientsPer100g,
         )
 
     /** A preset's or the current meal's item keeps its own key, values and source. */
@@ -45,5 +47,6 @@ internal object Refs {
             yieldFactor = null,
             source = item.source,
             dietClass = null,
+            micronutrientsPer100g = item.micronutrientsPer100g,
         )
 }
