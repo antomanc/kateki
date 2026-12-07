@@ -422,6 +422,9 @@
     <string name="trend_nutrients_all_fine">Todo dentro del rango esta semana.</string>
     <string name="trend_nutrients_no_data">Demasiado poco de lo que comiste esta semana viene de las tablas para decirlo.</string>
     <string name="trend_nutrients_open_all">Todos los nutrientes</string>
+    <string name="trend_coach_copy">Copiar para tu coach de IA</string>
+    <string name="trend_coach_copy_body">Los últimos 14 días como texto: comidas, objetivos, peso y nutrientes, para pegar en cualquier asistente</string>
+    <string name="trend_coach_clip_label">Kateki, últimos 14 días</string>
     <string name="nutrients_sheet_title">Todos los nutrientes</string>
     <string name="nutrients_sheet_subtitle">Media diaria de %1$d días completos, suplementos incluidos.</string>
     <string name="nutrient_low">bajo · %1$d%% de la referencia</string>

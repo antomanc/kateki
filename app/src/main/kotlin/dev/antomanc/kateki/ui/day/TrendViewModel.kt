@@ -3,9 +3,13 @@ package dev.antomanc.kateki.ui.day
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.antomanc.kateki.core.model.CoachDay
+import dev.antomanc.kateki.core.model.CoachInput
+import dev.antomanc.kateki.core.model.CoachSummary
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutrientReport
+import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.ui.plan.PlanRepositories
 import dev.antomanc.kateki.ui.plan.metabolicSnapshots
 import dev.antomanc.kateki.ui.plan.withNutrients
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -47,6 +52,9 @@ interface TrendActions {
 
     fun onLogWeight(weightKg: Double)
 
+    /** Copies the last two weeks as Markdown, for pasting into an AI assistant. */
+    fun onCopyForCoach()
+
     fun onToastTimeout(toastId: Long)
 }
 
@@ -60,6 +68,7 @@ class TrendViewModel(
     private val ids: IdSource,
     private val clock: Clock,
     private val syncWeights: suspend () -> Unit = {},
+    private val copyText: (String) -> Unit = {},
 ) : ViewModel(),
     TrendActions {
     private val today = MutableStateFlow(LocalDate.now(clock))
@@ -87,6 +96,31 @@ class TrendViewModel(
         viewModelScope.launch {
             repos.weights.log(LocalDate.now(clock), weightKg)
             show(DayMessage.WeightLogged(weightKg))
+        }
+    }
+
+    override fun onCopyForCoach() {
+        viewModelScope.launch {
+            val day = LocalDate.now(clock)
+            val from = day.minusDays(CoachSummary.DAYS - 1L)
+            val meals = repos.diary.mealsInRange(from, day).first()
+            val budgets = repos.plan.budgets.first()
+            val kinds = repos.plan.dayKinds(from, day).first()
+            val weights =
+                repos.weights.weights
+                    .first()
+                    .associate { it.date to it.weightKg }
+            val settings = repos.settings.settings.first()
+            val days =
+                generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(day) }.map { date ->
+                    val targets = PlanBudget.on(budgets, date).on(date, kinds[date])
+                    CoachDay(date, meals[date].orEmpty(), targets.targets, targets.kind, weights[date])
+                }
+            // Computed for the tapped date, not taken from the screen, which may still show yesterday.
+            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings)
+            val (snapshot, nutrients) = withNutrients(day, snapshots, repos.diary, repos.settings).first()
+            val input = CoachInput(days.toList(), settings.plan, settings.diet, snapshot, nutrients, settings.supplements)
+            copyText(CoachSummary.markdown(input))
         }
     }
 

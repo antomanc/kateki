@@ -426,6 +426,9 @@
     <string name="trend_nutrients_all_fine">Everything in range this week.</string>
     <string name="trend_nutrients_no_data">Too little of this week\'s food comes from the tables to say.</string>
     <string name="trend_nutrients_open_all">All nutrients</string>
+    <string name="trend_coach_copy">Copy for your AI coach</string>
+    <string name="trend_coach_copy_body">The last 14 days as text: meals, targets, weight and nutrients, to paste into any assistant</string>
+    <string name="trend_coach_clip_label">Kateki, last 14 days</string>
     <string name="nutrients_sheet_title">All nutrients</string>
     <string name="nutrients_sheet_subtitle">Daily average over %1$d complete days, supplements included.</string>
     <string name="nutrient_low">low · %1$d%% of the reference</string>
