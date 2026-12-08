@@ -87,7 +87,7 @@ The v3 holdout's NutriBench MAE comes from one read: a seven-food meal returned 
 
 ### v4: a vegan-first estimator (2026-12-08)
 
-The app's main user is vegan, and no set measured the vegan prior until `nutribench-vegan` (40 plant-only NutriBench meals run under the VEGAN profile, `uv run scripts/eval_import.py nutribench-vegan`). One run per configuration: SubQ Savant 1.4 answered the same meal identically on two runs often enough that `--repeat=2` mostly doubled the cost; photo noise was measured by running the new code twice on Nutrition5k instead.
+The app's main user is vegan, and no set measured the vegan prior until `nutribench-vegan` (40 NutriBench meals a keyword filter finds plant-only, read through by hand, run under the VEGAN profile, `uv run scripts/eval_import.py nutribench-vegan`). After these runs its ids were aligned with the `nutribench` split, so the one meal both sets sample sits on the same side of it; the runs below used the earlier ids. One run per configuration: SubQ Savant 1.4 answered the same meal identically on two runs often enough that `--repeat=2` mostly doubled the cost; photo noise was measured by running the new code twice on Nutrition5k instead.
 
 | Dev split, SubQ Savant 1.4 | nutribench-vegan (27) MAE / median APE / grounding | NutriBench (64) MAE / MAPE / grounding | Nutrition5k (41) MAE / median APE / Grams MAPE | Failed | Latency p50 |
 | --- | --- | --- | --- | --- | --- |

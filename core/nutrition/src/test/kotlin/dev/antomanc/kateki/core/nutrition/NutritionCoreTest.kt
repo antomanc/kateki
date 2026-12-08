@@ -50,6 +50,9 @@ class NutritionCoreTest {
             expected.forEach { (query, id) ->
                 assertThat(search(query, DietaryProfile.VEGAN).first().id).isEqualTo(id)
             }
+            // Plain rice cakes are a plant food whatever their category says; the burger is weighed raw.
+            assertThat(checkNotNull(core.find("usda_170250")).dietClass).isEqualTo(DietClass.PLANT)
+            assertThat(checkNotNull(core.find("cur_plant_burger_pea")).weightState).isEqualTo(WeightState.RAW)
         }
 
     @Test

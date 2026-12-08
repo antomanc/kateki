@@ -43,6 +43,7 @@ import sys
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -144,6 +145,25 @@ PLANT_VERSION = re.compile(
 )
 
 
+def holdout(meal_id: str) -> bool:
+    """The eval's split (Golden.splitOf): a fixed 30 % of ids, by CRC-32."""
+    return zlib.crc32(meal_id.encode()) % 10 < 3
+
+
+def vegan_id(row: dict) -> str:
+    """
+    An id of its own that lands on the same side of the split as the meal's id in the nutribench
+    set, so a meal both sets sample is never tuned on in one and held out in the other.
+    """
+    country, key = row["country"].lower(), stable_id(row["meal_description"])
+    side = holdout(f"nb-{country}-{key}")
+    candidate, n = f"nbv-{country}-{key}", 0
+    while holdout(candidate) != side:
+        n += 1
+        candidate = f"nbv-{country}-{key}-{n}"
+    return candidate
+
+
 def nutribench_vegan(args: argparse.Namespace) -> None:
     import pyarrow.parquet as pq
 
@@ -160,7 +180,7 @@ def nutribench_vegan(args: argparse.Namespace) -> None:
     )
     meals = [
         {
-            "id": f"nbv-{r['country'].lower()}-{stable_id(r['meal_description'])}",
+            "id": vegan_id(r),
             "text": r["meal_description"],
             "profile": "VEGAN",
             "language": "EN",
