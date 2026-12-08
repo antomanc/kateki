@@ -219,8 +219,8 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 ### Hierarchy
 - **Display** (300, 80px, 0.9; 64px in the 720dp pane): remaining kcal only. Optical size 72, tabular figures.
 - **Headline** (300, 40px, 1): the meal total inside the sheet.
-- **Title Italic** (italic 400, 26px, 1): page names "Oggi" and "Diario". Section Italic (20px) names "Abituali".
-- **Title** (400, 21px, 1.25): the sheet's meal name.
+- **Title Italic** (italic 400, 26px, 1): page names "Oggi" and "Diario", and the title of every sheet that is a tool (the camera, the macro closer, the plan, onboarding, the nutrients). Section Italic (20px) names "Abituali".
+- **Title** (400, 21px, 1.25): the sheet's meal name. Upright means content the user wrote; italic means the app's own pages and tools.
 - **Row Title** (400, 17px, 1.3, text-wrap pretty): meal names in the list. Their kcal is Newsreader at 19px, right-aligned.
 - **Body** (400, 14.5px, 1.3): ingredient names and the correction field. The dock input is 16px (Input).
 - **Small** (400, 13px, 1.35): units beside numerals, toasts, suggestion chips.
@@ -255,7 +255,7 @@ Content is flat. Depth exists only for things that float over the page: the dock
 
 ## Shapes
 
-Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. Badges have 4px corners and photos 6px, with a 1px inner edge. The switch is 9px with 7px segments, gram chips and icon-button hovers are 8px, and row highlights are 12px. The sheet's top corners are 22px. The dock, send button and correction field are full pills. Photos are 36px squares, top-aligned with the title, and are full-bleed crops: never a round sticker inside a square.
+Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. Badges have 4px corners and photos 6px, with a 1px inner edge. The switch is 9px with 7px segments, gram chips and icon-button hovers are 8px, and row highlights are 12px. The sheet's top corners are 22px. The dock, the send button, buttons and every text field (correction, keys, notes, numbers) are full pills. Photos are 36px squares, top-aligned with the title, and are full-bleed crops: never a round sticker inside a square.
 
 ## Components
 
@@ -292,6 +292,19 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Character:** part of the page, not a toolbar over it. Material 3's bar and rail for their behaviour, none of their chrome.
 - **Style:** Paper ground, a 1px hairline toward the content instead of elevation or tonal colour. The selected tab's icon sits on a Warm Stone Fill pill and it and its label are in Ink; the others are Muted Ink. Labels are mono Label type.
 - **Keyboard:** the bar steps aside while the keyboard is up, so the dock rides the keyboard.
+
+### Buttons
+- **Primary:** an Ink pill with Paper text (Small, medium weight), 48dp tall. One per surface: the decision the surface exists for ("Applica", "Dividi e salva", "Scegli il modello AI").
+- **Secondary:** the same pill outlined by the 1px rule, Ink text. Beside a primary, for the other answer ("Tieni così", "Annulla").
+- **Text:** a bare Ink label with a 48dp touch height, for low-stakes actions in a row.
+- **Icon commit:** the round Ink disc with a Paper arrow or check (send, rename, exact grams) is the primary button's compact form.
+- None of them uses the accent. `InkButton` draws the first three.
+
+### Choices
+- **Few short options, one at a time:** the Clarification Switch, or equal-width pills when the options should fill the row for the thumb (rate, protein per kg). The chosen pill takes the Warm Stone Fill and Ink text inside the same 1px rule; the others are bare with Muted Ink text. Never a solid Ink pill.
+- **Several on at once** (training days, supplement days): the same pills, each toggling its own fill.
+- **On and off** (Health Connect): a two-segment Spento / Attivo switch rather than Material's Switch, on purpose, so every choice in Settings reads in the same light segmented language. TalkBack reads its two segments as radio buttons.
+- **One of a list:** rows separated by hairlines, the chosen one marked by an accent check.
 
 ### Source Badge
 - **Style:** uppercase Badge type in Muted Ink, inside a 1px rule ring with 4px corners. It never uses colour.

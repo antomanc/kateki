@@ -46,6 +46,8 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
+import dev.antomanc.kateki.ui.components.InkButton
+import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.Formats
@@ -55,6 +57,7 @@ import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanSummaryRow
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.shared.ToastHost
+import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.abs
@@ -249,17 +252,12 @@ private fun WeightHeaderAndRuler(
         )
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .then(if (todayKg != null) Modifier.border(1.dp, colors.rule, CircleShape) else Modifier.background(colors.ink))
-                    .pressScale(onClickLabel = saveLabel, onClick = onSave)
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
-                    .testTag("trend_save_weight_button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(saveLabel, style = type.small, color = if (todayKg != null) colors.ink else colors.canvas)
-            }
+            InkButton(
+                label = saveLabel,
+                onClick = onSave,
+                modifier = Modifier.testTag("trend_save_weight_button"),
+                kind = if (todayKg != null) InkButtonKind.SECONDARY else InkButtonKind.PRIMARY,
+            )
             todayKg?.let {
                 Text(
                     stringResource(R.string.trend_today_logged, formats.decimal(it)),
@@ -353,7 +351,7 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
             Text("${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}", style = type.macro, color = colors.ink)
             Spacer(Modifier.width(10.dp))
             Text(
-                "P ${summary.avgProtein} · C ${summary.avgCarbs} · F ${summary.avgFat}",
+                pigmentMacroLetters(stringResource(R.string.plan_macros, summary.avgProtein, summary.avgCarbs, summary.avgFat)),
                 style = type.label,
                 color = colors.inkSecondary,
             )

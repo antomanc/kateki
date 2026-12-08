@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -52,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Supplement
+import dev.antomanc.kateki.ui.components.InkButton
+import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -254,8 +255,8 @@ private fun SupplementEditor(
         DayPicker(draft.days.toImmutableSet()) { change(draft.copy(days = it)) }
         val ready = draft.name.isNotBlank() && draft.doses.values.any { it > 0.0 }
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Pill(stringResource(R.string.supplement_save), filled = true, enabled = ready) { onSave(draft) }
-            Pill(stringResource(R.string.supplement_cancel), filled = false, enabled = true, onClick = onCancel)
+            InkButton(stringResource(R.string.supplement_save), { onSave(draft) }, enabled = ready)
+            InkButton(stringResource(R.string.supplement_cancel), onCancel, kind = InkButtonKind.SECONDARY)
         }
     }
 }
@@ -333,11 +334,11 @@ private fun AmountField(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .height(44.dp)
+                    .clip(CircleShape)
                     .background(colors.field)
-                    .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp),
+                    .border(1.dp, colors.rule, CircleShape)
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) { field() }
         },
@@ -398,7 +399,8 @@ private fun DayPicker(
                 Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .then(if (on) Modifier.background(colors.ink) else Modifier.border(1.dp, colors.rule, CircleShape))
+                    .then(if (on) Modifier.background(colors.fill) else Modifier)
+                    .border(1.dp, colors.rule, CircleShape)
                     .semantics {
                         selected = on
                         contentDescription = name
@@ -413,37 +415,10 @@ private fun DayPicker(
                 Text(
                     day.getDisplayName(TextStyle.NARROW, locale),
                     style = KatekiTheme.type.label,
-                    color = if (on) colors.canvas else colors.inkSecondary,
+                    color = if (on) colors.ink else colors.inkSecondary,
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Pill(
-    label: String,
-    filled: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .then(
-                if (filled) {
-                    Modifier.background(
-                        if (enabled) colors.ink else colors.hairline,
-                    )
-                } else {
-                    Modifier.border(1.dp, colors.rule, CircleShape)
-                },
-            ).then(if (enabled) Modifier.pressScale(onClickLabel = label, onClick = onClick) else Modifier)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = KatekiTheme.type.small, color = if (filled && enabled) colors.canvas else colors.ink)
     }
 }
 

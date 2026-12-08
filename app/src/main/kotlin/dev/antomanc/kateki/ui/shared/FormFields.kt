@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -149,11 +148,11 @@ private fun DigitsInput(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .height(44.dp)
+                    .clip(CircleShape)
                     .background(colors.field)
-                    .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp),
+                    .border(1.dp, colors.rule, CircleShape)
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) { field() }
         },

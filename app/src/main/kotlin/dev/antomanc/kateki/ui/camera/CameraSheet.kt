@@ -204,7 +204,7 @@ internal fun CameraSheetLayout(
     ) {
         Text(
             stringResource(if (label) R.string.camera_label_title else R.string.camera_title),
-            style = type.title,
+            style = type.titleItalic,
             color = colors.ink,
             modifier = Modifier.fillMaxWidth(),
         )

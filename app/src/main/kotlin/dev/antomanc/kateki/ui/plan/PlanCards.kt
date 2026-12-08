@@ -25,9 +25,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.CheckInStatus
+import dev.antomanc.kateki.ui.components.InkButton
+import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlin.math.abs
 
@@ -75,7 +78,7 @@ fun CheckInCard(
                         )
                     }
                 }
-            Text(headline, style = type.small, color = colors.ink, modifier = Modifier.padding(top = 4.dp))
+            Text(pigmentMacroLetters(headline), style = type.small, color = colors.ink, modifier = Modifier.padding(top = 4.dp))
             state.weightKg?.let { weight ->
                 Text(
                     stringResource(R.string.checkin_basis, kg1(weight, formats), formats.integer(proposal.estimatedTdee)),
@@ -112,20 +115,12 @@ private fun CardButton(
     primary: Boolean,
     tag: String,
     onClick: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .then(if (primary) Modifier.background(colors.ink) else Modifier.border(1.dp, colors.rule, CircleShape))
-            .pressScale(onClickLabel = label, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .testTag(tag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = KatekiTheme.type.small, color = if (primary) colors.canvas else colors.ink)
-    }
-}
+) = InkButton(
+    label = label,
+    onClick = onClick,
+    modifier = Modifier.testTag(tag),
+    kind = if (primary) InkButtonKind.PRIMARY else InkButtonKind.SECONDARY,
+)
 
 /**
  * The plan in three lines at the top of Trend: today's kcal and kind of day, the goal, and when

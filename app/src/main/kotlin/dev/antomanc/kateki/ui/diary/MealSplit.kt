@@ -34,6 +34,7 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.Portions
+import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.Segment
@@ -119,15 +120,10 @@ fun MealSplit(
                 color = if (kcal == null) colors.error else colors.inkSecondary,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                stringResource(R.string.split_confirm),
-                style = type.body,
-                color = if (share == null) colors.inkSecondary else colors.ink,
-                modifier =
-                    Modifier
-                        .clip(CircleShape)
-                        .pressScale(enabled = share != null) { share?.let(onSplit) }
-                        .padding(horizontal = 8.dp, vertical = 12.dp),
+            InkButton(
+                label = stringResource(R.string.split_confirm),
+                onClick = { share?.let(onSplit) },
+                enabled = share != null,
             )
         }
     }

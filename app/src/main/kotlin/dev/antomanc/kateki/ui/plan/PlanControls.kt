@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -153,8 +152,8 @@ private fun Pill(
         modifier
             .height(height.dp)
             .clip(CircleShape)
-            .background(if (active) colors.ink else colors.field)
-            .border(1.dp, if (active) colors.ink else colors.rule, CircleShape)
+            .background(if (active) colors.fill else colors.fill.copy(alpha = 0f))
+            .border(1.dp, colors.rule, CircleShape)
             .semantics { this.selected = active }
             .pressScale(role = role, onClickLabel = text, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -162,7 +161,7 @@ private fun Pill(
         Text(
             text,
             style = KatekiTheme.type.label,
-            color = if (active) colors.canvas else colors.inkSecondary,
+            color = if (active) colors.ink else colors.inkSecondary,
             maxLines = 1,
             textAlign = TextAlign.Center,
         )
@@ -234,11 +233,11 @@ internal fun <T : Any> CommitNumberField(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .height(44.dp)
+                    .clip(CircleShape)
                     .background(colors.field)
-                    .border(1.dp, if (invalid) colors.error else colors.rule, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp),
+                    .border(1.dp, if (invalid) colors.error else colors.rule, CircleShape)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
