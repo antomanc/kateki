@@ -130,6 +130,8 @@
     <string name="camera_shutter">Take photo</string>
     <string name="camera_looking_up">Looking up the product…</string>
     <string name="camera_unavailable">The camera is not available right now</string>
+    <string name="camera_denied">Camera not allowed. The gallery still works.</string>
+    <string name="camera_open_settings">Allow in settings</string>
     <string name="camera_label_title">Nutrition label</string>
     <string name="camera_label_body">Photograph the nutrition facts table, flat and in focus</string>
     <string name="camera_not_found">Not on Open Food Facts</string>
@@ -214,8 +216,8 @@
     <string name="toast_preset_renamed">Renamed to %1$s</string>
     <string name="settings_usuals">Usuals</string>
     <string name="settings_usuals_body">Rename or remove saved meals. Tap a usual on the day screen to log it in one tap.</string>
-    <string name="error_short_not_configured">no model · pick one in Settings, then tap</string>
-    <string name="error_short_auth">key rejected · fix it in Settings, then tap</string>
+    <string name="error_short_not_configured">no model · pick one in Settings</string>
+    <string name="error_short_auth">key rejected · fix it in Settings</string>
     <string name="error_short_rate_limit">rate limited · tap to retry</string>
     <string name="error_short_provider">provider error · tap to retry</string>
     <string name="error_short_timeout">too slow · tap to retry</string>

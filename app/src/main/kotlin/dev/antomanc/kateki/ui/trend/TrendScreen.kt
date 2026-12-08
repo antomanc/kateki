@@ -303,7 +303,8 @@ private fun TdeeBlock(
                     .pressScale(onClickLabel = explainLabel) { explained = !explained }
                     .semantics { contentDescription = explainLabel }
                     .testTag("trend_tdee_explain"),
-                contentAlignment = Alignment.Center,
+                // The disc ends on the gutter, like "Calibrato" below it; the touch box extends inward.
+                contentAlignment = Alignment.CenterEnd,
             ) {
                 Box(
                     Modifier.size(20.dp).clip(CircleShape).border(1.dp, colors.rule, CircleShape),
@@ -355,17 +356,29 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
             Text(stringResource(R.string.trend_weekly_empty), style = type.small, color = colors.inkSecondary)
             return@Column
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text("${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}", style = type.macro, color = colors.ink)
-            Spacer(Modifier.width(10.dp))
+        // The average and how close it came to the plan share a line; the macros take the next one,
+        // so the verdict never wraps into them on the cover screen.
+        Row(Modifier.fillMaxWidth()) {
             Text(
-                pigmentMacroLetters(stringResource(R.string.plan_macros, summary.avgProtein, summary.avgCarbs, summary.avgFat)),
-                style = type.label,
-                color = colors.inkSecondary,
+                "${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}",
+                style = type.macro,
+                color = colors.ink,
+                modifier = Modifier.alignByBaseline(),
             )
             Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.trend_adherence, summary.adherencePct), style = type.label, color = colors.inkSecondary)
+            Text(
+                stringResource(R.string.trend_adherence, summary.adherencePct),
+                style = type.label,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(start = 12.dp).alignByBaseline(),
+            )
         }
+        Text(
+            pigmentMacroLetters(stringResource(R.string.plan_macros, summary.avgProtein, summary.avgCarbs, summary.avgFat)),
+            style = type.label,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
         Spacer(Modifier.height(12.dp))
         val maxKcal = maxOf(summary.dailyBars.maxOfOrNull { maxOf(it.nutrients.kcal, it.targetKcal) } ?: 0, 1)
         val barsLabel = stringResource(R.string.trend_bars_cd)
@@ -385,9 +398,10 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
                     Box(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(
                             Modifier
-                                .width(14.dp)
+                                // An ink stroke, not a slab: lighter than the weight curve above it.
+                                .width(6.dp)
                                 .height(barHeight)
-                                .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
+                                .clip(RoundedCornerShape(topStart = 1.dp, topEnd = 1.dp))
                                 .background(if (day.nutrients.kcal > 0) colors.ink else colors.hairline),
                         )
                         if (day.targetKcal > 0) {

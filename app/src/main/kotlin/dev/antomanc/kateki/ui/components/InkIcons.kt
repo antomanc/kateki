@@ -67,6 +67,7 @@ object InkIcons {
     val Repeat = icon("repeat", "M17 2.5l3 3-3 3", "M4 11.5v-2a4 4 0 0 1 4-4h12", "M7 21.5l-3-3 3-3", "M20 12.5v2a4 4 0 0 1-4 4H4")
     val Portions = icon("portions", "M21 15.5A9.5 9.5 0 1 1 8.5 3.1", "M21.5 12A9.5 9.5 0 0 0 12 2.5V12z")
     val Minus = icon("minus", "M5 12h14")
+    val Retry = icon("retry", "M20.5 12a8.5 8.5 0 1 1-8.5-8.5c2.4 0 4.6 1 6.2 2.6L20.5 8.5", "M20.5 3.5v5h-5")
     val Star = icon("star", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
     val Search = icon("search", "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M20 20l-4.2-4.2")
     val Copy =

@@ -95,13 +95,15 @@ fun Hero(
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            // The target opens the plan; the row keeps a 48dp touch height around the small text.
+            // The target opens the plan; the row keeps a 48dp touch height around the small text,
+            // which sits at its foot so it reads as the bar's legend rather than floating above it.
             Row(
                 Modifier
                     .heightIn(min = 48.dp)
                     .pressScale(onClickLabel = stringResource(R.string.hero_open_plan), onClick = onTargetClick)
+                    .padding(bottom = 6.dp)
                     .testTag("hero_target"),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Bottom,
             ) {
                 OdometerNumber(summary.consumed.kcal, type.labelMedium, colors.ink)
                 Text(" ", style = type.label)

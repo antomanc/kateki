@@ -31,7 +31,15 @@ class CameraScreenshotTest : ScreenshotHarness() {
         dark,
         state { copy(overlay = DayOverlay.Camera(scan)) },
         camera = {
-            CameraSheetLayout(scan, cameraState, onShutter = {}, onGallery = {}, onScanLabel = {}, onKeepScanning = {}) {}
+            CameraSheetLayout(
+                scan,
+                cameraState,
+                onShutter = {},
+                onGallery = {},
+                onScanLabel = {},
+                onKeepScanning = {},
+                onOpenSettings = {},
+            ) {}
         },
     )
 
@@ -89,17 +97,17 @@ class CameraScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun deniedWashi() = captureCamera("camera_denied_360", dark = false, BarcodeScanState.Scanning, CameraState.Unavailable)
+    fun deniedWashi() = captureCamera("camera_denied_360", dark = false, BarcodeScanState.Scanning, CameraState.Denied)
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun deniedSumi() = captureCamera("camera_denied_360", dark = true, BarcodeScanState.Scanning, CameraState.Unavailable)
+    fun deniedSumi() = captureCamera("camera_denied_360", dark = true, BarcodeScanState.Scanning, CameraState.Denied)
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun denied720Washi() = captureCamera("camera_denied_720", dark = false, BarcodeScanState.Scanning, CameraState.Unavailable)
+    fun denied720Washi() = captureCamera("camera_denied_720", dark = false, BarcodeScanState.Scanning, CameraState.Denied)
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun denied720Sumi() = captureCamera("camera_denied_720", dark = true, BarcodeScanState.Scanning, CameraState.Unavailable)
+    fun denied720Sumi() = captureCamera("camera_denied_720", dark = true, BarcodeScanState.Scanning, CameraState.Denied)
 }

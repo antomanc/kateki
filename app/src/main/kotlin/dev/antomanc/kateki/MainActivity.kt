@@ -1,11 +1,9 @@
 package dev.antomanc.kateki
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.PersistableBundle
@@ -214,7 +212,6 @@ class MainActivity : ComponentActivity() {
     private fun DayCamera(state: DayUiState) {
         CameraSheetContent(
             scanState = (state.overlay as? DayOverlay.Camera)?.scanState ?: BarcodeScanState.Scanning,
-            cameraAllowed = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
             photos = (application as KatekiApplication).graph.photoStore,
             onBarcode = viewModel::onBarcode,
             onPhoto = viewModel::onPhotoTaken,

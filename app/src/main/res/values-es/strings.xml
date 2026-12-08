@@ -129,6 +129,8 @@
     <string name="camera_shutter">Hacer foto</string>
     <string name="camera_looking_up">Buscando el producto…</string>
     <string name="camera_unavailable">La cámara no está disponible ahora</string>
+    <string name="camera_denied">Cámara no permitida. La galería sigue funcionando.</string>
+    <string name="camera_open_settings">Permitir en ajustes</string>
     <string name="camera_label_title">Etiqueta nutricional</string>
     <string name="camera_label_body">Fotografía la tabla nutricional, recta y enfocada</string>
     <string name="camera_not_found">No está en Open Food Facts</string>
@@ -213,8 +215,8 @@
     <string name="toast_preset_renamed">Renombrado a %1$s</string>
     <string name="settings_usuals">Habituales</string>
     <string name="settings_usuals_body">Renombra o quita comidas guardadas. Toca un habitual en la pantalla del día para registrarlo con un toque.</string>
-    <string name="error_short_not_configured">sin modelo · elige uno en Ajustes y toca</string>
-    <string name="error_short_auth">clave rechazada · corrígela en Ajustes y toca</string>
+    <string name="error_short_not_configured">sin modelo · elige uno en Ajustes</string>
+    <string name="error_short_auth">clave rechazada · corrígela en Ajustes</string>
     <string name="error_short_rate_limit">límite de peticiones · toca para reintentar</string>
     <string name="error_short_provider">error del proveedor · toca para reintentar</string>
     <string name="error_short_timeout">demasiado lenta · toca para reintentar</string>

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -33,6 +35,7 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.RoundedNutrients
+import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.Segment
@@ -98,13 +101,18 @@ private fun MealRowContent(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
+    // A queued or failed meal with its input kept is estimated again on tap; the row says so to TalkBack.
+    val retryable = (meal.state is MealState.Queued || meal.state is MealState.Failed) && meal.input != null
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(background)
-            .pressScale(enabled = !pending, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .pressScale(
+                enabled = !pending,
+                onClickLabel = if (retryable) stringResource(R.string.ai_check_retry) else null,
+                onClick = onClick,
+            ).padding(horizontal = 10.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -123,11 +131,28 @@ private fun MealRowContent(
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.width(46.dp), contentAlignment = Alignment.TopEnd) {
-                // A meal still waiting or that failed has no kcal yet: no number rather than a 0.
+                // A meal still waiting or that failed has no kcal yet: no number rather than a 0. A
+                // queued one waits on its own; a failed one needs the user, and the retry mark says
+                // the row is the button.
                 when (meal.state) {
-                    is MealState.Pending -> ShimmerBlock(Modifier.padding(top = 5.dp).size(width = 30.dp, height = 12.dp))
-                    is MealState.Ready -> OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
-                    is MealState.Queued, is MealState.Failed -> Unit
+                    is MealState.Pending -> {
+                        ShimmerBlock(Modifier.padding(top = 5.dp).size(width = 30.dp, height = 12.dp))
+                    }
+
+                    is MealState.Ready -> {
+                        OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
+                    }
+
+                    is MealState.Queued, is MealState.Failed -> {
+                        if (meal.state is MealState.Failed && retryable) {
+                            Icon(
+                                InkIcons.Retry,
+                                contentDescription = null,
+                                tint = colors.ink,
+                                modifier = Modifier.padding(top = 3.dp).size(20.dp).testTag("meal_retry_mark"),
+                            )
+                        }
+                    }
                 }
             }
         }

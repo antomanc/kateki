@@ -129,6 +129,8 @@
     <string name="camera_shutter">Scatta</string>
     <string name="camera_looking_up">Cerco il prodotto…</string>
     <string name="camera_unavailable">La fotocamera non è disponibile ora</string>
+    <string name="camera_denied">Fotocamera non consentita. La galleria funziona lo stesso.</string>
+    <string name="camera_open_settings">Consenti nelle impostazioni</string>
     <string name="camera_label_title">Etichetta nutrizionale</string>
     <string name="camera_label_body">Fotografa la tabella nutrizionale, dritta e a fuoco</string>
     <string name="camera_not_found">Non è su Open Food Facts</string>
@@ -213,8 +215,8 @@
     <string name="toast_preset_renamed">Rinominato in %1$s</string>
     <string name="settings_usuals">Abituali</string>
     <string name="settings_usuals_body">Rinomina o elimina i pasti salvati. Tocca un abituale nel giorno per aggiungerlo in un tocco.</string>
-    <string name="error_short_not_configured">nessun modello · sceglilo in Impostazioni, poi tocca</string>
-    <string name="error_short_auth">chiave rifiutata · correggila in Impostazioni, poi tocca</string>
+    <string name="error_short_not_configured">nessun modello · sceglilo in Impostazioni</string>
+    <string name="error_short_auth">chiave rifiutata · correggila in Impostazioni</string>
     <string name="error_short_rate_limit">troppe richieste · tocca per riprovare</string>
     <string name="error_short_provider">errore provider · tocca per riprovare</string>
     <string name="error_short_timeout">troppo lenta · tocca per riprovare</string>
