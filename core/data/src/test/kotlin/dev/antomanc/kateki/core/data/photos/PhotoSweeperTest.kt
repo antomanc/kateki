@@ -6,7 +6,7 @@ import dev.antomanc.kateki.core.data.RoomDiaryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Preset
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -48,7 +48,7 @@ class PhotoSweeperTest {
             val uri = { file: File -> Uri.fromFile(file).toString() }
             RoomDiaryRepository(database, clock).upsert(
                 LocalDate.of(2026, 12, 4),
-                Meal(1, LocalTime.NOON, "Pasta", emptyList(), MealStatus.READY, uri(ofMeal)),
+                Meal(1, LocalTime.NOON, "Pasta", MealState.Ready(emptyList()), uri(ofMeal)),
             )
             RoomPresetRepository(database, clock).add(Preset(2, "Colazione", emptyList(), uri(ofUsual)))
 

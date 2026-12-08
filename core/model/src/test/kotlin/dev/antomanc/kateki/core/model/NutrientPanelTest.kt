@@ -18,18 +18,20 @@ class NutrientPanelTest {
         id = 1,
         time = LocalTime.NOON,
         title = "meal",
-        status = status,
-        items =
-            listOf(
-                MealItem(
-                    id = 1,
-                    foodKey = "f",
-                    name = "food",
-                    grams = 100.0,
-                    per100g = Nutrients(kcal, 0.0, 0.0, 0.0),
-                    weightState = WeightState.AS_SERVED,
-                    source = NutritionSource.USDA,
-                    micronutrientsPer100g = Micronutrients(micros),
+        state =
+            stateOf(
+                status,
+                listOf(
+                    MealItem(
+                        id = 1,
+                        foodKey = "f",
+                        name = "food",
+                        grams = 100.0,
+                        per100g = Nutrients(kcal, 0.0, 0.0, 0.0),
+                        weightState = WeightState.AS_SERVED,
+                        source = NutritionSource.USDA,
+                        micronutrientsPer100g = Micronutrients(micros),
+                    ),
                 ),
             ),
     )

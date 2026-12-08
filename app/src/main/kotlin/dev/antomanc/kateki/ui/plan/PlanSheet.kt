@@ -201,7 +201,7 @@ private fun Expenditure(
 @Composable
 private fun TrainingFields(
     state: PlanUiState,
-    onChange: (TrainingSplit) -> Unit,
+    onChange: (TrainingChange) -> Unit,
     modifier: Modifier = Modifier,
 ) = Column(modifier) {
     val split = state.budget.training
@@ -210,7 +210,7 @@ private fun TrainingFields(
     SegmentedSwitch(
         segments = persistentListOf(Segment(stringResource(R.string.health_off)), Segment(stringResource(R.string.health_on))),
         selectedIndex = if (split.enabled) 1 else 0,
-        onSelect = { onChange(split.copy(enabled = it == 1)) },
+        onSelect = { onChange(TrainingChange.Enabled(it == 1)) },
         showCheck = false,
         modifier = Modifier.padding(top = 10.dp).testTag("plan_training_switch"),
     )
@@ -218,7 +218,7 @@ private fun TrainingFields(
     FieldLabel(stringResource(R.string.day_kind_training))
     WeekdayPicker(
         selected = split.days.toImmutableSet(),
-        onToggle = { day -> onChange(split.copy(days = if (day in split.days) split.days - day else split.days + day)) },
+        onToggle = { day -> onChange(TrainingChange.ToggleDay(day)) },
         tagPrefix = "plan_training_day",
     )
     FieldLabel(stringResource(R.string.plan_training_bonus))
@@ -226,7 +226,7 @@ private fun TrainingFields(
         options = TrainingSplit.BONUS_PRESETS_PCT.toImmutableList(),
         selected = split.bonusPct,
         label = { stringResource(R.string.plan_bonus_value, it) },
-        onSelect = { onChange(split.copy(bonusPct = it)) },
+        onSelect = { onChange(TrainingChange.Bonus(it)) },
         tagPrefix = "plan_bonus",
     )
     Hint(

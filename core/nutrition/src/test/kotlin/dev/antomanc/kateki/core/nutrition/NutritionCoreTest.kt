@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.nutrition
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.test.runTest
@@ -88,5 +89,40 @@ class NutritionCoreTest {
         runTest {
             assertThat(core.find("cur_seitan")?.nameIt).isEqualTo("Seitan")
             assertThat(core.find("missing")).isNull()
+        }
+
+    @Test
+    fun `vegan protein staples are plant foods dense in protein`() =
+        runTest {
+            val staples = core.staples(DietaryProfile.VEGAN, MacroFocus.PROTEIN)
+
+            assertThat(staples.size).isAtMost(40)
+            assertThat(staples.all { it.dietClass == DietClass.PLANT }).isTrue()
+            assertThat(staples.map { it.id })
+                .containsAtLeast("cur_seitan", "cur_tofu_plain", "cur_tempeh", "cur_pea_protein", "cur_lentils_cooked")
+            assertThat(staples.first { it.id == "cur_tofu_plain" }.micronutrientsPer100g.isEmpty()).isFalse()
+        }
+
+    @Test
+    fun `omnivore protein staples are eaten as they are`() =
+        runTest {
+            val ids = core.staples(DietaryProfile.OMNIVORE, MacroFocus.PROTEIN).map { it.id }
+
+            // Chicken breast, canned tuna, hard-boiled egg, Greek yogurt.
+            assertThat(ids).containsAtLeast("usda_171477", "usda_334194", "usda_173424", "usda_330137")
+            // Raw minced turkey and raw cod are weighed before cooking, not eaten as they are.
+            assertThat(ids).containsNoneOf("usda_171505", "usda_171955")
+        }
+
+    @Test
+    fun `carb and fat staples leave out sugar, oils and condiments`() =
+        runTest {
+            val carbs = core.staples(DietaryProfile.VEGETARIAN, MacroFocus.CARBS)
+            val fat = core.staples(DietaryProfile.VEGETARIAN, MacroFocus.FAT)
+
+            assertThat(carbs.map { it.category }).containsNoneOf("Sweets", "Beverages")
+            assertThat(carbs.map { it.id }).doesNotContain("usda_167746")
+            assertThat(fat.map { it.category }).doesNotContain("Fats and Oils")
+            assertThat(fat.map { it.id }).contains("usda_170567")
         }
 }

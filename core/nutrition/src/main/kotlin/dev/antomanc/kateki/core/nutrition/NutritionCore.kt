@@ -8,11 +8,14 @@ import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.FoodSearch
+import dev.antomanc.kateki.core.model.MacroCatalog
+import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Micronutrients
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.core.model.allows
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -28,6 +31,7 @@ class NutritionCore(
     private val databasePath: suspend () -> String,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : FoodSearch,
+    MacroCatalog,
     AutoCloseable {
     private val mutex = Mutex()
     private var connection: SQLiteConnection? = null
@@ -62,6 +66,51 @@ class NutritionCore(
                     statement.bindText(1, id)
                     if (statement.step()) statement.toMatch().candidate else null
                 }?.let { it.withMicronutrients(db.micronutrients(listOf(it.id))) }
+        }
+
+    /**
+     * The staples (curated rows and the USDA foods with an Italian name) [diet] allows, densest
+     * in [focus] per kcal first. Drinks, sweets, fats, sauces and condiments are left out, and so
+     * are foods weighed raw before cooking: what is offered is eaten as it is.
+     */
+    override suspend fun staples(
+        diet: DietaryProfile,
+        focus: MacroFocus,
+    ): List<FoodCandidate> =
+        withConnection { db ->
+            val classes = DietClass.entries.filter(diet::allows)
+            val density =
+                when (focus) {
+                    MacroFocus.PROTEIN -> "f.protein_100g"
+                    MacroFocus.CARBS -> "f.carbs_100g"
+                    MacroFocus.FAT -> "f.fat_100g"
+                }
+            val sql = STAPLES.replace("{diet}", classes.joinToString(",") { "?" }).replace("{density}", density)
+            val rows =
+                db.prepare(sql).use { statement ->
+                    classes.forEachIndexed { index, dietClass -> statement.bindText(index + 1, dietClass.name) }
+                    buildList { while (statement.step()) add(statement.toMatch().candidate) }
+                }
+            val micros = db.micronutrients(rows.map { it.id })
+            rows.map { it.withMicronutrients(micros) }
+        }
+
+    /** The diet class of each of [keys] that is a row here; others (barcodes, AI foods) stay unknown. */
+    override suspend fun dietClasses(keys: Set<String>): Map<String, DietClass> =
+        if (keys.isEmpty()) {
+            emptyMap()
+        } else {
+            withConnection { db ->
+                val sql = "SELECT id, diet_class FROM foods WHERE id IN (${keys.joinToString(",") { "?" }})"
+                db.prepare(sql).use { statement ->
+                    keys.forEachIndexed { index, key -> statement.bindText(index + 1, key) }
+                    buildMap {
+                        while (statement.step()) {
+                            DietClass.entries.firstOrNull { it.name == statement.getText(1) }?.let { put(statement.getText(0), it) }
+                        }
+                    }
+                }
+            }
         }
 
     private fun FoodCandidate.withMicronutrients(byId: Map<String, Micronutrients>) =
@@ -165,6 +214,18 @@ class NutritionCore(
         const val NUTRIENTS =
             "SELECT f.id, n.key, fn.amount FROM food_nutrients fn JOIN foods f ON f.rowid = fn.food " +
                 "JOIN nutrients n ON n.code = fn.nutrient WHERE f.id IN "
+
+        /** Staples come eaten as they are: raw only where raw is how they are eaten. */
+        const val STAPLES =
+            "SELECT $COLUMNS, 0.0 FROM foods f " +
+                "WHERE (f.source = 'CURATED' OR f.name_it IS NOT NULL) AND f.diet_class IN ({diet}) " +
+                "AND f.kcal_100g >= 20 " +
+                "AND f.category NOT IN ('Beverages', 'Sweets', 'Spices and Herbs', 'Fats and Oils', 'Sauces') " +
+                "AND (f.weight_state != 'RAW' OR f.category IN " +
+                "('Fruits and Fruit Juices', 'Vegetables and Vegetable Products', 'Nut and Seed Products')) " +
+                // Garlic, lemon and nutritional yeast season a dish; nobody eats a portion of them.
+                "AND f.id NOT IN ('usda_169230', 'usda_167746', 'cur_nutritional_yeast', 'cur_nutritional_yeast_fortified') " +
+                "ORDER BY {density} / f.kcal_100g DESC, f.id LIMIT 40"
 
         /**
          * FTS5 finds the rows and [FoodRanking] orders them, so the pool is wide: bm25 alone would

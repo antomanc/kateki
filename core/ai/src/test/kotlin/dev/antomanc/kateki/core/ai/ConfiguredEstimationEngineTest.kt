@@ -5,9 +5,18 @@ import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.PersonalFoods
+import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertThrows
@@ -41,9 +50,43 @@ class ConfiguredEstimationEngineTest {
         for (missing in listOf(null, claude.copy(apiKey = null), claude.copy(apiKey = " "))) {
             setup = missing
             val error = assertThrows(EstimationException::class.java) { runBlocking { engine.estimate(MealInput("pasta"), diet) } }
-            assertThat(error.reason).isEqualTo(EstimationException.Reason.NOT_CONFIGURED)
+            assertThat(error.reason).isEqualTo(EstimationErrorReason.NOT_CONFIGURED)
         }
         assertThat(built).isEmpty()
+    }
+
+    @Test
+    fun `a saved meal named exactly logs without a provider, anything else still needs one`() {
+        val bread = MealItem(1, "bread", "Pane", 60.0, Nutrients(250.0, 9.0, 48.0, 2.0), WeightState.AS_SERVED, NutritionSource.CURATED)
+        val personal =
+            object : PersonalFoods {
+                override suspend fun memories(limit: Int) = emptyList<FoodMemory>()
+
+                override suspend fun presets() = listOf(Preset(9, "Pane e hummus", listOf(bread)))
+            }
+        val offline =
+            ConfiguredEstimationEngine({ null }, PresetShortcut(personal, SequentialIds(100))) { error("no engine without a setup") }
+
+        val estimate = runBlocking { offline.estimate(MealInput(" pane e hummus"), diet) }
+        val error = assertThrows(EstimationException::class.java) { runBlocking { offline.estimate(MealInput("pasta"), diet) } }
+
+        assertThat(estimate.title).isEqualTo("Pane e hummus")
+        assertThat(estimate.items.single().copy(id = bread.id)).isEqualTo(bread)
+        assertThat(error.reason).isEqualTo(EstimationErrorReason.NOT_CONFIGURED)
+    }
+
+    @Test
+    fun `a saved meal with impossible values fails instead of logging`() {
+        val corrupt = MealItem(1, "bread", "Pane", 60.0, Nutrients(250.0, 90.0, 48.0, 2.0), WeightState.AS_SERVED, NutritionSource.CURATED)
+        val personal =
+            object : PersonalFoods {
+                override suspend fun presets() = listOf(Preset(9, "Pane", listOf(corrupt)))
+
+                override suspend fun memories(limit: Int) = emptyList<FoodMemory>()
+            }
+        val shortcut = PresetShortcut(personal, SequentialIds(100))
+
+        assertThrows(EstimationException::class.java) { runBlocking { shortcut.match(MealInput("pane")) } }
     }
 
     @Test

@@ -46,6 +46,9 @@ interface DiaryRepository {
 
     /** Every meal in [status], on any day, oldest first. */
     suspend fun withStatus(status: MealStatus): List<DatedMeal>
+
+    /** The meal with [mealId] and the day it is saved on, whatever day it is; null once it is gone. */
+    suspend fun find(mealId: Long): DatedMeal?
 }
 
 /** The usuals, most used first. */
@@ -79,6 +82,27 @@ interface FoodMemoryRepository {
 
     /** The most corrected foods, for the engine's prompt. */
     suspend fun top(limit: Int): List<FoodMemory>
+
+    /** Every learned food, most corrected first, then most recent: what Settings shows. */
+    val memories: Flow<List<FoodMemory>>
+
+    /**
+     * The user set the portion by hand: it counts as at least one correction, so it reaches the
+     * prompt. False when no memory has [canonicalKey] (forgotten meanwhile): nothing changed.
+     */
+    suspend fun updateGrams(
+        canonicalKey: String,
+        grams: Double,
+    ): Boolean
+
+    /** Forgets [canonicalKey] and returns the memory as it was when removed, for the undo; null if there was none. */
+    suspend fun remove(canonicalKey: String): FoodMemory?
+
+    /**
+     * Puts [memory] back exactly as it was, counts and time included: the undo of [remove]. When
+     * the diary has learned the food again meanwhile, the newer learning stays and this does nothing.
+     */
+    suspend fun restore(memory: FoodMemory)
 }
 
 /** User preferences. */

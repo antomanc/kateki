@@ -5,7 +5,8 @@ import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -21,6 +22,7 @@ class MirroredDiaryRepositoryTest {
     private val settings = InMemorySettingsRepository(DataStoreSettingsRepository.DEFAULTS.copy(healthConnect = true))
     private val written = mutableListOf<String>()
     private var revoked = false
+    private var unavailable = false
     private val sink =
         object : NutritionSink {
             override suspend fun write(
@@ -28,6 +30,7 @@ class MirroredDiaryRepositoryTest {
                 meal: Meal,
             ) {
                 if (revoked) throw SinkRevokedException(SecurityException("revoked"))
+                if (unavailable) throw HealthUnavailableException(IllegalStateException("service gone"))
                 written += "write ${meal.id} ${meal.title}"
             }
 
@@ -39,17 +42,17 @@ class MirroredDiaryRepositoryTest {
     private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope)
 
     private fun meal(
-        status: MealStatus,
+        state: MealState,
         title: String = "Pasta",
-    ) = Meal(1, LocalTime.NOON, title, emptyList(), status)
+    ) = Meal(1, LocalTime.NOON, title, state)
 
     @Test
     fun `ready meals are written, edits replace them and deletion removes them`() =
         runTest {
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.PENDING))
+            diary.upsert(day, meal(MealState.Pending(MealInput("pasta"))))
             runCurrent()
-            diary.updateMeal(day, 1) { it.copy(status = MealStatus.READY) }
+            diary.updateMeal(day, 1) { it.markReady(emptyList()) }
             runCurrent()
             diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
             runCurrent()
@@ -63,7 +66,7 @@ class MirroredDiaryRepositoryTest {
     fun `changes that land together end in the latest state`() =
         runTest {
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.READY))
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
             diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
             runCurrent()
 
@@ -75,7 +78,7 @@ class MirroredDiaryRepositoryTest {
         runTest {
             settings.update { it.copy(healthConnect = false) }
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.READY))
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
             runCurrent()
 
             assertThat(written).isEmpty()
@@ -86,9 +89,37 @@ class MirroredDiaryRepositoryTest {
         runTest {
             revoked = true
             val diary = diary()
-            diary.upsert(day, meal(MealStatus.READY))
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
             runCurrent()
 
             assertThat(settings.settings.first().healthConnect).isFalse()
+        }
+
+    @Test
+    fun `an unavailable Health Connect skips the change and leaves the toggle on`() =
+        runTest {
+            unavailable = true
+            val diary = diary()
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
+            runCurrent()
+            unavailable = false
+            diary.updateMeal(day, 1) { it.copy(title = "Pasta al pesto") }
+            runCurrent()
+
+            assertThat(settings.settings.first().healthConnect).isTrue()
+            assertThat(written).containsExactly("write 1 Pasta al pesto")
+        }
+
+    @Test
+    fun `an edit passed a stale day mirrors the meal on its own day instead of deleting it`() =
+        runTest {
+            val diary = diary()
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
+            runCurrent()
+            diary.updateMeal(day.plusDays(1), 1) { it.copy(title = "Pasta al pesto") }
+            runCurrent()
+
+            assertThat(written).containsExactly("write 1 Pasta", "write 1 Pasta al pesto").inOrder()
+            assertThat(diary.find(1)?.date).isEqualTo(day)
         }
 }

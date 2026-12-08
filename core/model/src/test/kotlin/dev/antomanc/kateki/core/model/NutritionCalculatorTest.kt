@@ -26,7 +26,7 @@ class NutritionCalculatorTest {
     private fun meal(
         vararg items: MealItem,
         status: MealStatus = MealStatus.READY,
-    ) = Meal(id = nextId++, time = LocalTime.NOON, title = "m", items = items.toList(), status = status)
+    ) = Meal(id = nextId++, time = LocalTime.NOON, title = "m", state = stateOf(status, items.toList()))
 
     @Test
     fun `item contribution is grams over 100 times per-100g`() {

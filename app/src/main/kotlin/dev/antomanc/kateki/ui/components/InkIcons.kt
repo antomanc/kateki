@@ -52,6 +52,13 @@ object InkIcons {
             "M14.5 4.5h-5L7 7.5H4a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-3z",
             "M12 10.3a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4z",
         )
+    val Photo =
+        icon(
+            "photo",
+            "M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4z",
+            "M3.5 16.5l5-5 4 4 2.5-2.5 5.5 5.5",
+            "M15.5 7.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z",
+        )
     val ArrowUp = icon("arrow_up", "M12 19V5", "M5.5 11.5L12 5l6.5 6.5", strokeWidth = 1.8f)
     val Check = icon("check", "M20 6L9 17l-5-5", strokeWidth = 2f)
     val Close = icon("close", "M18 6L6 18", "M6 6l12 12")

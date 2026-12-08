@@ -13,7 +13,7 @@ import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.TrainingSplit
-import dev.antomanc.kateki.ui.day.Toast
+import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 import java.time.DayOfWeek
@@ -94,7 +94,8 @@ interface PlanActions {
     /** Manual plan: typed fat grams are kept until the style is picked again. */
     fun onManualFatChange(grams: Int)
 
-    fun onTrainingChange(split: TrainingSplit)
+    /** One change to the training split, applied to the split as saved, so rapid taps each build on the last. */
+    fun onTrainingChange(change: TrainingChange)
 
     fun onCheckInDayChange(day: DayOfWeek)
 
@@ -106,4 +107,28 @@ interface PlanActions {
     fun onFinishOnboarding()
 
     fun onToastTimeout(toastId: Long)
+}
+
+/** One edit to the training split, as the user made it, not the whole split the screen showed. */
+sealed interface TrainingChange {
+    fun applyTo(split: TrainingSplit): TrainingSplit
+
+    data class Enabled(
+        val enabled: Boolean,
+    ) : TrainingChange {
+        override fun applyTo(split: TrainingSplit) = split.copy(enabled = enabled)
+    }
+
+    /** Adds [day] to the training days, or takes it out. */
+    data class ToggleDay(
+        val day: DayOfWeek,
+    ) : TrainingChange {
+        override fun applyTo(split: TrainingSplit) = split.copy(days = if (day in split.days) split.days - day else split.days + day)
+    }
+
+    data class Bonus(
+        val pct: Int,
+    ) : TrainingChange {
+        override fun applyTo(split: TrainingSplit) = split.copy(bonusPct = pct)
+    }
 }

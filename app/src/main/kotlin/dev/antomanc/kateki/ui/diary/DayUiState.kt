@@ -1,0 +1,342 @@
+package dev.antomanc.kateki.ui.diary
+
+import androidx.compose.runtime.Immutable
+import dev.antomanc.kateki.core.model.CloserSuggestion
+import dev.antomanc.kateki.core.model.DayKind
+import dev.antomanc.kateki.core.model.DaySummary
+import dev.antomanc.kateki.core.model.MacroFocus
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.RoundedNutrients
+import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.shared.Toast
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import java.time.LocalDate
+import java.time.LocalTime
+
+/**
+ * What is open over the day, one thing at a time: nothing (a meal may stay selected in the hero),
+ * the camera, one meal's sheet, or the macro closer.
+ */
+@Immutable
+sealed interface DayOverlay {
+    data class None(
+        val selectedMealId: Long? = null,
+    ) : DayOverlay
+
+    data class Camera(
+        val scanState: BarcodeScanState = BarcodeScanState.Scanning,
+    ) : DayOverlay
+
+    data class MealDetail(
+        val mealId: Long,
+        val expandedItem: ExpandedItem? = null,
+        /** A correction is with the AI: the meal takes no edits until it lands. */
+        val isRefining: Boolean = false,
+        val activePanel: MealPanel = MealPanel.None,
+    ) : DayOverlay
+
+    /** Ways to close the day's [focus] macro gap from the user's own foods and the core's staples. */
+    data class MacroCloser(
+        val focus: MacroFocus,
+        val suggestions: CloserSuggestions = CloserSuggestions.Loading,
+    ) : DayOverlay
+}
+
+/** The closer's list: being ranked, or ranked (possibly empty: nothing fits what is left). */
+@Immutable
+sealed interface CloserSuggestions {
+    data object Loading : CloserSuggestions
+
+    data class Ready(
+        val items: ImmutableList<CloserSuggestion>,
+    ) : CloserSuggestions
+}
+
+/** The ingredient whose ruler is open, and the grams it shows while it moves (saved when it settles). */
+@Immutable
+data class ExpandedItem(
+    val itemId: Long,
+    val draftGrams: Int? = null,
+)
+
+/** The one panel open under the meal's header: the time editor, the nutrients or the batch split. */
+enum class MealPanel { None, EditingTime, Nutrients, Splitting }
+
+/**
+ * The camera's barcode reading. It reads codes until one is looked up; a code Open Food Facts
+ * does not know offers to read the pack's nutrition label instead ([NotFound], then
+ * [ScanningLabel] while the user aims at the table and [ExtractingLabel] while the AI reads it).
+ *
+ * Every lookup has its own [Session.session] id, kept through the label states, so a result that
+ * lands after its scan was left behind never matches a later scan of the same code.
+ */
+@Immutable
+sealed interface BarcodeScanState {
+    /** A scan of one code, from its lookup to its label. */
+    sealed interface Session : BarcodeScanState {
+        val code: String
+        val session: Long
+    }
+
+    data object Scanning : BarcodeScanState
+
+    data class LookingUp(
+        override val code: String,
+        override val session: Long,
+    ) : Session
+
+    /** Open Food Facts does not know [code]; the camera ignores it until the user picks what to do. */
+    data class NotFound(
+        override val code: String,
+        override val session: Long,
+    ) : Session
+
+    /** The shutter photographs [code]'s nutrition label; barcodes are not read meanwhile. */
+    data class ScanningLabel(
+        override val code: String,
+        override val session: Long,
+    ) : Session
+
+    /** The label photo is with the AI; the shutter waits. */
+    data class ExtractingLabel(
+        override val code: String,
+        override val session: Long,
+    ) : Session
+
+    /** [failedCode] found nothing; the camera ignores it until [untilMs] instead of asking again every frame. */
+    data class Cooldown(
+        val failedCode: String,
+        val untilMs: Long,
+    ) : BarcodeScanState
+}
+
+/** The dock's field: typed, or filled by dictation on top of what was typed ([baseText]). */
+@Immutable
+sealed interface ComposerState {
+    data object Idle : ComposerState
+
+    data class Dictating(
+        val baseText: String,
+    ) : ComposerState
+}
+
+/** Where a launcher shortcut or the widget drops the user: typing, dictating or the camera. */
+enum class QuickLog { WRITE, DICTATE, CAMERA }
+
+@Immutable
+data class DayUiState(
+    val date: LocalDate,
+    val today: LocalDate,
+    val meals: ImmutableList<Meal>,
+    val summary: DaySummary,
+    val dayKind: DayKind? = null,
+    val presets: ImmutableList<Preset>,
+    val settings: UserSettings,
+    val hasPreviousDayMeals: Boolean = false,
+    val draft: String = "",
+    /** A photo attached to the draft, sent with it. */
+    val draftPhoto: String? = null,
+    val composer: ComposerState = ComposerState.Idle,
+    val overlay: DayOverlay = DayOverlay.None(),
+    val toast: Toast? = null,
+    /** A shortcut asked to start logging; the dock acts on it once and reports back. */
+    val quickLog: QuickLog? = null,
+    /** False only for the placeholder state shown before the repositories first emit. */
+    val isLoaded: Boolean = true,
+) {
+    val isToday: Boolean get() = date == today
+
+    val isDictating: Boolean get() = composer is ComposerState.Dictating
+
+    /** A scanned barcode is being looked up; the camera shows it and ignores further codes. */
+    val isLookingUpProduct: Boolean
+        get() = (overlay as? DayOverlay.Camera)?.scanState is BarcodeScanState.LookingUp
+
+    /** The meal highlighted in the hero and the list: the open one, or the one last closed. */
+    val selectedMealId: Long?
+        get() =
+            when (overlay) {
+                is DayOverlay.None -> overlay.selectedMealId
+                is DayOverlay.MealDetail -> overlay.mealId
+                is DayOverlay.Camera, is DayOverlay.MacroCloser -> null
+            }
+
+    val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
+
+    val openMeal: Meal?
+        get() = mealDetail?.let { open -> meals.firstOrNull { it.id == open.mealId } }
+
+    /** A meal counts as saved when a preset carries its name. */
+    val isOpenMealSaved: Boolean
+        get() = openMeal?.let { meal -> presets.any { it.name.equals(meal.title, ignoreCase = true) } } == true
+
+    /** First-launch setup, only on a fresh install with no meals or provider yet. */
+    val showOnboarding: Boolean
+        get() = isLoaded && !settings.onboardingDone && overlay is DayOverlay.None && meals.isEmpty() && settings.ai == null
+
+    companion object {
+        fun empty(
+            date: LocalDate,
+            settings: UserSettings,
+        ) = DayUiState(
+            date = date,
+            today = date,
+            meals = persistentListOf(),
+            summary = DaySummary(RoundedNutrients.ZERO, Targets.DEFAULT, Targets.DEFAULT.kcal),
+            presets = persistentListOf(),
+            settings = settings,
+            isLoaded = false,
+        )
+    }
+}
+
+/** What the meal sheet does with the open meal as a whole. */
+interface MealActions {
+    /** Logs the open meal again, today at the current time (yesterday's lunch, a second coffee). */
+    fun onRepeatMeal()
+
+    /**
+     * Batch cooking: the open meal was a whole pot or tray. It becomes one portion ([share] of
+     * it), and that portion is saved as a usual for the next servings.
+     */
+    fun onSplitMeal(share: Double)
+
+    fun onSaveAsPreset()
+
+    fun onRefine(instruction: String)
+
+    fun onUpdateMealTime(time: LocalTime)
+
+    /** Opens [panel] under the meal's header, or closes it if it is the one open. */
+    fun onTogglePanel(panel: MealPanel)
+}
+
+/** Ingredient-level gestures and editing inside an open meal. */
+interface IngredientActions {
+    fun onItemClick(itemId: Long)
+
+    /** The ruler of [itemId] in [mealId]'s sheet moved; only the open ruler is listened to, not one still closing. */
+    fun onGramsChange(
+        mealId: Long,
+        itemId: Long,
+        grams: Int,
+    )
+
+    fun onGramsSettle(
+        mealId: Long,
+        itemId: Long,
+    )
+
+    fun onRemoveItem(itemId: Long)
+}
+
+/** Saved usuals on the day: quick-log and delete (the settings tab renames them). */
+interface PresetActions {
+    fun onQuickAdd(presetId: Long)
+
+    fun onDeletePreset(presetId: Long)
+}
+
+/** The macro closer: open it, pick the macro to close, log a suggestion in one tap. */
+interface CloserActions {
+    /** Opens the closer on the viewed day, focused on the macro furthest from its target. */
+    fun onOpenMacroCloser()
+
+    fun onMacroCloserFocusChange(focus: MacroFocus)
+
+    /** Logs the suggestion at [index] as a meal now, undoable from the toast. */
+    fun onLogCloserSuggestion(index: Int)
+}
+
+/** Navigating between days and copying a previous day onto an empty day. */
+interface DayNavigationActions {
+    fun onPreviousDay()
+
+    fun onNextDay()
+
+    fun onJumpToToday()
+
+    fun onCopyPreviousDay()
+
+    /** Flips the viewed day between training and rest targets when cycling is enabled. */
+    fun onToggleDayKind()
+}
+
+/** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
+interface DayActions :
+    MealActions,
+    IngredientActions,
+    PresetActions,
+    CloserActions,
+    DayNavigationActions {
+    fun onDraftChange(text: String)
+
+    fun onSubmit()
+
+    /** Starts dictation, or stops it while listening. The UI has the microphone permission by then. */
+    fun onDictate()
+
+    /** The user declined the microphone permission. */
+    fun onDictationDenied()
+
+    fun onOpenCamera()
+
+    fun onPhotoTaken(uri: String)
+
+    fun onPhotoFailed()
+
+    fun onRemovePhoto()
+
+    /** The user declined the camera permission: the sheet opens for the gallery, without the camera. */
+    fun onCameraDenied()
+
+    /** The camera read a barcode: look the product up and log it at its declared serving. */
+    fun onBarcode(code: String)
+
+    /** A barcode Open Food Facts does not know: the next photo is its nutrition label. */
+    fun onScanLabel()
+
+    /** Leaves the unknown barcode or its label behind and reads barcodes again. */
+    fun onKeepScanning()
+
+    /**
+     * The label photo taken or picked while the camera was in [label]: read it, keep the product
+     * for that code, and log it. A photo from a scan the camera has left since is deleted unread.
+     */
+    fun onLabelPhotoTaken(
+        uri: String,
+        label: BarcodeScanState.ScanningLabel,
+    )
+
+    fun onMealClick(mealId: Long)
+
+    fun onDismissSheet()
+
+    fun onClarificationAnswer(
+        mealId: Long,
+        optionIndex: Int,
+    )
+
+    /** Deletes a whole meal, undoable from the toast. */
+    fun onDeleteMeal(mealId: Long)
+
+    /**
+     * The button of toast [toastId]: undo, or (with the screen opening the settings tab) dismiss.
+     * Nothing if another toast has replaced it.
+     */
+    fun onToastAction(toastId: Long)
+
+    fun onToastTimeout(toastId: Long)
+
+    /** The app came to the foreground: the date may have changed overnight. */
+    fun onShown()
+
+    /** A launcher shortcut or the widget: back to today with nothing open, then the dock takes over. */
+    fun onQuickLog(request: QuickLog)
+
+    /** The dock focused the field, started dictation or opened the camera for [DayUiState.quickLog]. */
+    fun onQuickLogHandled()
+}

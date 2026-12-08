@@ -4,14 +4,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -21,39 +20,33 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
-import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.components.InkSheet
-import dev.antomanc.kateki.ui.components.InkToast
-import dev.antomanc.kateki.ui.components.InkToastContent
-import dev.antomanc.kateki.ui.day.DayActions
-import dev.antomanc.kateki.ui.day.DayLinks
-import dev.antomanc.kateki.ui.day.DayScreen
-import dev.antomanc.kateki.ui.day.DayToast
-import dev.antomanc.kateki.ui.day.DayUiState
-import dev.antomanc.kateki.ui.day.NutrientSheetContent
-import dev.antomanc.kateki.ui.day.SettingsActions
-import dev.antomanc.kateki.ui.day.SettingsScreen
-import dev.antomanc.kateki.ui.day.SettingsSlots
-import dev.antomanc.kateki.ui.day.TrendActions
-import dev.antomanc.kateki.ui.day.TrendPlan
-import dev.antomanc.kateki.ui.day.TrendScreen
-import dev.antomanc.kateki.ui.day.TrendUiState
-import dev.antomanc.kateki.ui.day.text
+import dev.antomanc.kateki.ui.diary.DayActions
+import dev.antomanc.kateki.ui.diary.DayLinks
+import dev.antomanc.kateki.ui.diary.DayScreen
+import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.plan.CheckInCard
 import dev.antomanc.kateki.ui.plan.OnboardingContent
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanSheetContent
 import dev.antomanc.kateki.ui.plan.PlanUiState
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
+import dev.antomanc.kateki.ui.settings.SettingsActions
+import dev.antomanc.kateki.ui.settings.SettingsScreen
+import dev.antomanc.kateki.ui.settings.SettingsSlots
+import dev.antomanc.kateki.ui.settings.SettingsUiState
+import dev.antomanc.kateki.ui.shared.ToastHost
+import dev.antomanc.kateki.ui.trend.NutrientSheetContent
+import dev.antomanc.kateki.ui.trend.TrendActions
+import dev.antomanc.kateki.ui.trend.TrendPlan
+import dev.antomanc.kateki.ui.trend.TrendScreen
+import dev.antomanc.kateki.ui.trend.TrendUiState
 
 private const val SHEET_PANE_FRACTION = 0.55f
-private val PlanToastDuration = 2400.milliseconds
 
 /** The settings tab's state and what it does, plus the sections that own their own state. */
 @Immutable
 class SettingsTab(
-    val settings: UserSettings,
+    val state: SettingsUiState,
     val actions: SettingsActions,
     val slots: SettingsSlots,
 )
@@ -64,6 +57,23 @@ class PlanTab(
     val state: PlanUiState,
     val actions: PlanActions,
 )
+
+/** What the app shows above every tab: nothing, the plan sheet, or the week's nutrients (trend tab only). */
+@Immutable
+sealed interface AppOverlay {
+    data object None : AppOverlay
+
+    data object Plan : AppOverlay
+
+    data object Nutrients : AppOverlay
+
+    companion object {
+        private val all = listOf(None, Plan, Nutrients)
+
+        /** Kept across rotation and process death as its index. */
+        val Saver: Saver<AppOverlay, Int> = Saver(save = { all.indexOf(it) }, restore = { all.getOrElse(it) { None } })
+    }
+}
 
 /**
  * The whole app: the three tabs behind one navigation bar (or rail on the inner display), and
@@ -84,16 +94,31 @@ fun KatekiApp(
 ) {
     val wide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    var planOpen by rememberSaveable { mutableStateOf(false) }
-    var nutrientsOpen by rememberSaveable { mutableStateOf(false) }
+    var overlay by rememberSaveable(stateSaver = AppOverlay.Saver) { mutableStateOf<AppOverlay>(AppOverlay.None) }
+    // The tab the overlay was opened on: moving to another tab, by hand or from a shortcut, closes it.
+    var overlayTab by rememberSaveable { mutableStateOf(tab) }
+    LaunchedEffect(tab) {
+        if (tab != overlayTab) {
+            overlay = AppOverlay.None
+            overlayTab = tab
+        }
+    }
+    // A shortcut or the widget starts logging on the diary: nothing may stay open over it.
+    LaunchedEffect(day.quickLog) {
+        if (day.quickLog != null) overlay = AppOverlay.None
+    }
     LifecycleResumeEffect(Unit) {
+        dayActions.onShown()
         plan.actions.onShown()
         onPauseOrDispose {}
     }
+    // First-launch setup outranks the other sheets.
+    val onboarding = day.showOnboarding && plan.state.isLoaded
+    val shown = if (onboarding) AppOverlay.None else overlay
     val links =
         DayLinks(
             openSettings = { onTabSelect(KatekiTab.SETTINGS) },
-            openPlan = { planOpen = true },
+            openPlan = { overlay = AppOverlay.Plan },
             checkIn = { cardModifier -> CheckInCard(plan.state, plan.actions, cardModifier) },
         )
     Box(modifier.fillMaxSize()) {
@@ -107,23 +132,17 @@ fun KatekiApp(
                     TrendScreen(
                         trend,
                         trendActions,
-                        TrendPlan(plan.state, plan.actions, onOpen = { planOpen = true }, onOpenNutrients = { nutrientsOpen = true }),
+                        TrendPlan(
+                            plan.state,
+                            plan.actions,
+                            onOpen = { overlay = AppOverlay.Plan },
+                            onOpenNutrients = { overlay = AppOverlay.Nutrients },
+                        ),
                     )
                 }
 
                 KatekiTab.SETTINGS -> {
-                    Box(Modifier.fillMaxSize()) {
-                        SettingsScreen(
-                            settings = settings.settings,
-                            actions = settings.actions,
-                            slots = settings.slots,
-                            presets = day.presets,
-                            onRenamePreset = dayActions::onRenamePreset,
-                            onDeletePreset = dayActions::onDeletePreset,
-                        )
-                        // Renaming or deleting a usual confirms (and undoes) here too.
-                        DayToast(day, dayActions, links, Modifier.align(Alignment.BottomCenter), bottomPadding = 16.dp)
-                    }
+                    SettingsScreen(settings.state, settings.actions, settings.slots)
                 }
             }
         }
@@ -137,17 +156,17 @@ fun KatekiApp(
             PlanSheets(
                 plan,
                 settings,
-                planOpen,
-                onPlanDismiss = { planOpen = false },
-                showOnboarding = day.showOnboarding,
+                planOpen = shown == AppOverlay.Plan,
+                onPlanDismiss = { overlay = AppOverlay.None },
+                showOnboarding = onboarding,
             ) { openSettings ->
                 plan.actions.onFinishOnboarding()
                 if (openSettings) onTabSelect(KatekiTab.SETTINGS)
             }
             trend.nutrients?.let { report ->
                 InkSheet(
-                    visible = nutrientsOpen && tab == KatekiTab.TREND,
-                    onDismiss = { nutrientsOpen = false },
+                    visible = shown == AppOverlay.Nutrients && tab == KatekiTab.TREND,
+                    onDismiss = { overlay = AppOverlay.None },
                     dismissLabel = stringResource(R.string.sheet_close),
                     topInset = 72.dp,
                 ) {
@@ -173,7 +192,7 @@ private fun PlanSheets(
         PlanSheetContent(plan.state, plan.actions)
     }
     InkSheet(
-        visible = showOnboarding && plan.state.isLoaded,
+        visible = showOnboarding,
         onDismiss = { onFinishOnboarding(false) },
         dismissLabel = dismiss,
         topInset = 72.dp,
@@ -181,7 +200,7 @@ private fun PlanSheets(
         OnboardingContent(
             state = plan.state,
             actions = plan.actions,
-            diet = settings.settings.diet.profile,
+            diet = settings.state.settings.diet.profile,
             onDietChange = settings.actions::onDietProfileChange,
             onFinish = onFinishOnboarding,
         )
@@ -193,16 +212,5 @@ private fun PlanToast(
     plan: PlanTab,
     modifier: Modifier = Modifier,
 ) {
-    val toast = plan.state.toast
-    toast?.let {
-        LaunchedEffect(it.id) {
-            delay(PlanToastDuration)
-            plan.actions.onToastTimeout(it.id)
-        }
-    }
-    InkToast(
-        content = toast?.let { InkToastContent(key = it.id, message = it.message.text(), actionLabel = null) },
-        onAction = {},
-        modifier = modifier.navigationBarsPadding().padding(bottom = 84.dp),
-    )
+    ToastHost(toast = plan.state.toast, onTimeout = plan.actions::onToastTimeout, modifier = modifier)
 }

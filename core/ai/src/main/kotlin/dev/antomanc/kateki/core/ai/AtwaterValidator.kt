@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.core.ai
 
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import kotlin.math.abs
 import kotlin.math.max
@@ -28,21 +29,24 @@ object AtwaterValidator {
     ): Double = PROTEIN_KCAL * protein + CARBS_KCAL * carbs + FAT_KCAL * fat
 
     fun validate(items: List<MealItem>): AtwaterResult {
-        val (kept, rejected) = items.partition { it.isPlausible() }
-        return AtwaterResult(items = kept.map { it.normalized() }, rejected = rejected)
+        val checked = items.map { it to checked(it.per100g, it.source) }
+        return AtwaterResult(
+            items = checked.mapNotNull { (item, values) -> values?.let { item.copy(per100g = it) } },
+            rejected = checked.filter { it.second == null }.map { it.first },
+        )
     }
 
-    private fun MealItem.isPlausible(): Boolean {
-        val n = per100g
-        val nonNegative = n.kcal >= 0 && n.protein >= 0 && n.carbs >= 0 && n.fat >= 0
-        return nonNegative && n.protein + n.carbs + n.fat <= MAX_MACRO_GRAMS
-    }
-
-    private fun MealItem.normalized(): MealItem {
-        if (source !in normalized) return this
+    /** [per100g] as it may be saved for [source] (kcal normalized where needed), or null when it is corrupt. */
+    fun checked(
+        per100g: Nutrients,
+        source: NutritionSource,
+    ): Nutrients? {
+        val nonNegative = per100g.kcal >= 0 && per100g.protein >= 0 && per100g.carbs >= 0 && per100g.fat >= 0
+        if (!nonNegative || per100g.protein + per100g.carbs + per100g.fat > MAX_MACRO_GRAMS) return null
+        if (source !in normalized) return per100g
         val expected = expectedKcal(per100g.protein, per100g.carbs, per100g.fat)
         val deviation = abs(per100g.kcal - expected) / max(per100g.kcal, 1.0)
-        return if (deviation > MAX_KCAL_DEVIATION) copy(per100g = per100g.copy(kcal = expected)) else this
+        return if (deviation > MAX_KCAL_DEVIATION) per100g.copy(kcal = expected) else per100g
     }
 
     private const val PROTEIN_KCAL = 4.0

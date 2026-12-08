@@ -66,4 +66,21 @@ class EncryptedFileKeyStoreTest {
             cipher.broken = true
             assertThat(store.read(AiProvider.OPENROUTER)).isNull()
         }
+
+    @Test
+    fun `a key that no longer decrypts is deleted, so settings ask for it again`() =
+        runTest {
+            val cipher = XorCipher()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val store = EncryptedFileKeyStore(folder.root, cipher, dispatcher)
+            store.write(AiProvider.ANTHROPIC, "sk-ant")
+            store.write(AiProvider.GEMINI, "g-key")
+
+            cipher.broken = true
+            assertThat(store.read(AiProvider.ANTHROPIC)).isNull()
+
+            assertThat(store.providersWithKey.value).containsExactly(AiProvider.GEMINI)
+            assertThat(folder.root.resolve("anthropic.key").exists()).isFalse()
+            assertThat(EncryptedFileKeyStore(folder.root, cipher, dispatcher).providersWithKey.value).containsExactly(AiProvider.GEMINI)
+        }
 }

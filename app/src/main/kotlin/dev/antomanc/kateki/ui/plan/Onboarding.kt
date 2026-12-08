@@ -17,10 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,8 +38,8 @@ import dev.antomanc.kateki.core.model.MacroPlanner
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
-import dev.antomanc.kateki.ui.day.ChoiceRow
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.shared.ChoiceRow
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
 private val OnboardingGutter = 22.dp
@@ -47,6 +48,40 @@ private val OnboardingGutter = 22.dp
 enum class OnboardingStep { PROFILE, GOAL, DIET, RESULT }
 
 private const val STEP_COUNT = 3
+
+/**
+ * Where the setup is, and the weight on its ruler. [weightDirty] is a weight moved but not saved
+ * yet: Next on the body step saves it once, and coming Back does not save it again.
+ */
+@Immutable
+data class OnboardingState(
+    val step: OnboardingStep = OnboardingStep.PROFILE,
+    val weightKg: Double,
+    val weightDirty: Boolean = false,
+) {
+    fun withWeight(kg: Double) = copy(weightKg = kg, weightDirty = true)
+
+    /** The next step, and the weight Next must save on the way (null: nothing to save). */
+    fun next(): Pair<OnboardingState, Double?> {
+        val save = weightKg.takeIf { step == OnboardingStep.PROFILE && weightDirty }
+        return copy(step = step.following(), weightDirty = weightDirty && save == null) to save
+    }
+
+    /** Skipping a step saves nothing it holds. */
+    fun skip() = copy(step = step.following())
+
+    fun back() = copy(step = OnboardingStep.entries[(step.ordinal - 1).coerceAtLeast(0)])
+
+    companion object {
+        private fun OnboardingStep.following() = OnboardingStep.entries[(ordinal + 1).coerceAtMost(OnboardingStep.RESULT.ordinal)]
+
+        val Saver: Saver<OnboardingState, Any> =
+            listSaver(
+                save = { listOf(it.step.ordinal, it.weightKg, it.weightDirty) },
+                restore = { OnboardingState(OnboardingStep.entries[it[0] as Int], it[1] as Double, it[2] as Boolean) },
+            )
+    }
+}
 
 /**
  * First-launch setup in three skippable steps (body, goal, diet), then the plan they make. Without
@@ -62,13 +97,15 @@ fun OnboardingContent(
     modifier: Modifier = Modifier,
     initialStep: OnboardingStep = OnboardingStep.PROFILE,
 ) {
-    var stepIndex by rememberSaveable { mutableIntStateOf(initialStep.ordinal) }
-    var weightKg by rememberSaveable { mutableDoubleStateOf(state.weightKg ?: MacroPlanner.FALLBACK_WEIGHT_KG) }
-    var weightTouched by rememberSaveable { mutableStateOf(false) }
-    val step = OnboardingStep.entries[stepIndex]
+    var setup by rememberSaveable(stateSaver = OnboardingState.Saver) {
+        mutableStateOf(OnboardingState(initialStep, state.weightKg ?: MacroPlanner.FALLBACK_WEIGHT_KG))
+    }
+    val step = setup.step
+    val weightKg = setup.weightKg
     val next = {
-        if (step == OnboardingStep.PROFILE && weightTouched) actions.onWeightChange(weightKg)
-        stepIndex = (stepIndex + 1).coerceAtMost(OnboardingStep.RESULT.ordinal)
+        val (after, save) = setup.next()
+        save?.let(actions::onWeightChange)
+        setup = after
     }
     Column(
         modifier
@@ -78,7 +115,7 @@ fun OnboardingContent(
             .padding(top = 6.dp, bottom = 20.dp)
             .testTag("onboarding_${step.name.lowercase()}"),
     ) {
-        if (step != OnboardingStep.RESULT) StepHeader(step.ordinal + 1, onSkip = { stepIndex += 1 })
+        if (step != OnboardingStep.RESULT) StepHeader(step.ordinal + 1, onSkip = { setup = setup.skip() })
         when (step) {
             OnboardingStep.PROFILE -> {
                 StepTitle(stringResource(R.string.onboarding_profile_title))
@@ -87,10 +124,7 @@ fun OnboardingContent(
                 Text(kg1(weightKg, rememberFormats()) + " kg", style = KatekiTheme.type.macro, color = KatekiTheme.colors.accent)
                 WeightRuler(
                     weightKg = weightKg,
-                    onWeightChange = {
-                        weightKg = it
-                        weightTouched = true
-                    },
+                    onWeightChange = { setup = setup.withWeight(it) },
                     accessibilityLabel = stringResource(R.string.onboarding_weight_cd),
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -130,9 +164,9 @@ fun OnboardingContent(
             WideButton(stringResource(R.string.onboarding_start), primary = false, tag = "onboarding_start") { onFinish(false) }
         } else {
             WideButton(stringResource(R.string.onboarding_next), primary = true, tag = "onboarding_next", onClick = next)
-            if (stepIndex > 0) {
+            if (step != OnboardingStep.PROFILE) {
                 Spacer(Modifier.height(10.dp))
-                WideButton(stringResource(R.string.onboarding_back), primary = false, tag = "onboarding_back") { stepIndex -= 1 }
+                WideButton(stringResource(R.string.onboarding_back), primary = false, tag = "onboarding_back") { setup = setup.back() }
             }
         }
     }

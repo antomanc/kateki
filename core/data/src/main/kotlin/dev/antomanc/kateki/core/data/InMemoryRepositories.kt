@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
@@ -47,9 +49,10 @@ class InMemoryDiaryRepository(
         mealId: Long,
         transform: (Meal) -> Meal,
     ) {
+        // Like Room, the meal stays on the day it is saved on, whatever day the caller had in view.
         days.update { all ->
-            val meals = all[date] ?: return@update all
-            all + (date to meals.map { if (it.id == mealId) transform(it) else it }.sortedBy { it.time })
+            val day = all.entries.firstOrNull { (_, meals) -> meals.any { it.id == mealId } }?.key ?: return@update all
+            all + (day to all.getValue(day).map { if (it.id == mealId) transform(it) else it }.sortedBy { it.time })
         }
     }
 
@@ -64,6 +67,9 @@ class InMemoryDiaryRepository(
         days.value
             .toSortedMap()
             .flatMap { (date, meals) -> meals.filter { it.status == status }.map { DatedMeal(date, it) } }
+
+    override suspend fun find(mealId: Long): DatedMeal? =
+        days.value.firstNotNullOfOrNull { (date, meals) -> meals.firstOrNull { it.id == mealId }?.let { DatedMeal(date, it) } }
 }
 
 class InMemoryPresetRepository(
@@ -98,10 +104,18 @@ class InMemoryPresetRepository(
     }
 }
 
-class InMemoryFoodMemoryRepository : FoodMemoryRepository {
-    private val state = MutableStateFlow(emptyMap<String, FoodMemory>())
+class InMemoryFoodMemoryRepository(
+    initial: List<FoodMemory> = emptyList(),
+) : FoodMemoryRepository {
+    private val state = MutableStateFlow(initial.associateBy { it.canonicalKey })
 
-    val memories: StateFlow<Map<String, FoodMemory>> = state.asStateFlow()
+    /** Every memory by its canonical key, for tests. */
+    val byKey: StateFlow<Map<String, FoodMemory>> = state.asStateFlow()
+
+    override val memories: Flow<List<FoodMemory>> =
+        state
+            .map { all -> all.values.sortedWith(compareByDescending<FoodMemory> { it.correctionCount }.thenByDescending { it.updatedMs }) }
+            .distinctUntilChanged()
 
     override suspend fun recordPortion(
         item: MealItem,
@@ -110,10 +124,26 @@ class InMemoryFoodMemoryRepository : FoodMemoryRepository {
         state.update { all -> all + (item.foodKey to PortionLearning.learn(all[item.foodKey], item, grams, nowMs = 0)) }
     }
 
-    override suspend fun top(limit: Int): List<FoodMemory> =
-        state.value.values
-            .sortedByDescending { it.correctionCount }
-            .take(limit)
+    override suspend fun top(limit: Int): List<FoodMemory> = memories.first().take(limit)
+
+    override suspend fun updateGrams(
+        canonicalKey: String,
+        grams: Double,
+    ): Boolean {
+        var changed = false
+        state.update { all ->
+            changed = false
+            val memory = all[canonicalKey] ?: return@update all
+            changed = true
+            all + (canonicalKey to memory.copy(typicalGrams = grams, correctionCount = maxOf(memory.correctionCount, 1)))
+        }
+        return changed
+    }
+
+    override suspend fun remove(canonicalKey: String): FoodMemory? = state.getAndUpdate { it - canonicalKey }[canonicalKey]
+
+    override suspend fun restore(memory: FoodMemory) =
+        state.update { if (memory.canonicalKey in it) it else it + (memory.canonicalKey to memory) }
 }
 
 class InMemorySettingsRepository(

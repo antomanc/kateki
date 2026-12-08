@@ -6,7 +6,7 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Preset
 import java.time.LocalTime
 
@@ -63,9 +63,7 @@ object DemoDay {
         id = ids.next(),
         time = time,
         title = estimate.title,
-        items = estimate.items,
-        status = MealStatus.READY,
+        state = MealState.Ready(estimate.items, estimate.clarification),
         photo = estimate.photo,
-        clarification = estimate.clarification,
     )
 }

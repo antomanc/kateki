@@ -2,7 +2,7 @@ package dev.antomanc.kateki.platform
 
 import android.content.ContentResolver
 import android.net.Uri
-import dev.antomanc.kateki.ui.day.Documents
+import dev.antomanc.kateki.ui.settings.Documents
 import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream

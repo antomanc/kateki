@@ -11,6 +11,7 @@ import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
+import dev.antomanc.kateki.core.nutrition.off.ProductCache
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -84,5 +85,41 @@ class CachedBarcodeLookupTest {
             val offlineFallback = cached.product("8001234567890")
             assertThat(offlineFallback).isEqualTo(ProductLookup.Found(sample))
             assertThat(remoteCalls).isEqualTo(2)
+        }
+
+    @Test
+    fun `a product read from its label resolves locally and outlives the cache's freshness`() =
+        runTest {
+            var remoteCalls = 0
+            val remote =
+                BarcodeLookup {
+                    remoteCalls++
+                    ProductLookup.NotFound
+                }
+            val cached = CachedBarcodeLookup(remote, database, clock, ttl = Duration.ofDays(7))
+            val label = sample.copy(food = sample.food.copy(category = ProductCache.LABEL_CATEGORY))
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.NotFound)
+
+            cached.cacheProduct("8001234567890", label)
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.Found(label))
+            assertThat(remoteCalls).isEqualTo(1)
+
+            // Open Food Facts still does not know it once the entry is stale: the label's values stay.
+            now = start.plus(Duration.ofDays(40))
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.Found(label))
+            assertThat(remoteCalls).isEqualTo(2)
+        }
+
+    @Test
+    fun `an Open Food Facts product it no longer knows is dropped once stale`() =
+        runTest {
+            var remoteResult: ProductLookup = ProductLookup.Found(sample)
+            val cached = CachedBarcodeLookup({ remoteResult }, database, clock, ttl = Duration.ofDays(7))
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.Found(sample))
+
+            now = start.plus(Duration.ofDays(10))
+            remoteResult = ProductLookup.NotFound
+
+            assertThat(cached.product("8001234567890")).isEqualTo(ProductLookup.NotFound)
         }
 }

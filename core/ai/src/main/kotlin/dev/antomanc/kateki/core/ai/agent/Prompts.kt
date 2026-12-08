@@ -25,7 +25,7 @@ internal object Prompts {
             if (personalFoods.isEmpty()) "" else load("personal") + personalFoods.joinToString("\n")
         return fill(
             load("read"),
-            "fallback_language" to if (language == Language.IT) "Italian" else "English",
+            "fallback_language" to language.promptName,
             "diet" to dietText,
             "personal" to personal,
         )
@@ -33,6 +33,12 @@ internal object Prompts {
 
     /** The second call: choosing each item's database row. */
     fun match(): String = load("match").trimEnd()
+
+    /** The one call of a label scan; [nutrients] lists the keys and units it may report. */
+    fun label(
+        language: Language,
+        nutrients: String,
+    ): String = fill(load("label"), "language" to language.promptName, "nutrients" to nutrients)
 
     fun refine(
         itemsJson: String,

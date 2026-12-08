@@ -12,7 +12,7 @@ import dev.antomanc.kateki.core.model.DayTargets
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PlanBudget
@@ -58,7 +58,7 @@ class RoomRepositoriesTest {
         hour: Int,
         items: List<MealItem> = emptyList(),
         clarification: Clarification? = null,
-    ) = Meal(id, LocalTime.of(hour, 30), "m$id", items, MealStatus.READY, clarification = clarification, input = MealInput("text $id"))
+    ) = Meal(id, LocalTime.of(hour, 30), "m$id", MealState.Ready(items, clarification, MealInput("text $id")))
 
     @Test
     fun `a meal round-trips with its items in order, its clarification and its input`() =
@@ -97,7 +97,7 @@ class RoomRepositoriesTest {
             diary.meals(today).test {
                 assertThat(awaitItem().single().items).hasSize(2)
 
-                diary.updateMeal(today, 1) { meal -> meal.copy(items = meal.items.drop(1)) }
+                diary.updateMeal(today, 1) { meal -> meal.withItems(meal.items.drop(1)) }
                 assertThat(awaitItem().single().items.map { it.id }).containsExactly(3L)
 
                 diary.delete(today, 1)
@@ -114,6 +114,31 @@ class RoomRepositoriesTest {
                     .single()
                     .id,
             ).isEqualTo(3L)
+        }
+
+    @Test
+    fun `updating a meal with a stale day keeps it on its own day`() =
+        runTest {
+            val yesterday = today.minusDays(1)
+            diary.upsert(yesterday, meal(1, 13))
+
+            diary.updateMeal(today, 1) { it.copy(title = "edited") }
+
+            assertThat(diary.meals(today).first()).isEmpty()
+            assertThat(
+                diary
+                    .meals(yesterday)
+                    .first()
+                    .single()
+                    .title,
+            ).isEqualTo("edited")
+            assertThat(
+                diary
+                    .meals(yesterday)
+                    .first()
+                    .single()
+                    .time,
+            ).isEqualTo(LocalTime.of(13, 30))
         }
 
     @Test
@@ -160,6 +185,51 @@ class RoomRepositoriesTest {
             assertThat(top.first().typicalGrams).isWithin(1e-9).of(8.0 - 8.0 / 3)
             assertThat(top.first().correctionCount).isEqualTo(3)
             assertThat(top.first().per100g.kcal).isEqualTo(884.0)
+        }
+
+    @Test
+    fun `learned portions are listed, edited by hand, removed and restored exactly`() =
+        runTest {
+            val oil = item(1, "usda_171413", 10.0, kcal = 884.0).copy(name = "Olio EVO")
+            val pasta = item(2, "usda_169737", 180.0)
+            memory.recordPortion(oil, 6.0)
+            memory.recordPortion(oil, 10.0)
+            memory.recordPortion(pasta)
+
+            memory.memories.test {
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_171413", "usda_169737").inOrder()
+
+                assertThat(memory.updateGrams("usda_169737", 120.0)).isTrue()
+                val edited = awaitItem().single { it.canonicalKey == "usda_169737" }
+                assertThat(edited.typicalGrams).isEqualTo(120.0)
+                assertThat(edited.correctionCount).isEqualTo(1)
+                assertThat(edited.updatedMs).isEqualTo(clock.millis())
+
+                val top = memory.top(5).first()
+                val removed = memory.remove(top.canonicalKey)
+                assertThat(removed).isEqualTo(top)
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_169737")
+                assertThat(memory.remove(top.canonicalKey)).isNull()
+                assertThat(memory.updateGrams(top.canonicalKey, 12.0)).isFalse()
+
+                memory.restore(checkNotNull(removed))
+                assertThat(awaitItem().first()).isEqualTo(removed)
+            }
+        }
+
+    @Test
+    fun `undoing a forget keeps what the diary learned meanwhile`() =
+        runTest {
+            val oil = item(1, "usda_171413", 10.0, kcal = 884.0)
+            memory.recordPortion(oil, 6.0)
+            val forgotten = memory.top(5).single()
+            memory.remove(forgotten.canonicalKey)
+            memory.recordPortion(oil, 14.0)
+            val relearned = memory.top(5).single()
+
+            memory.restore(forgotten)
+
+            assertThat(memory.top(5)).containsExactly(relearned)
         }
 
     @Test

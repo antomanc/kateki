@@ -128,6 +128,14 @@
     <string name="toast_product_lookup_failed">Open Food Facts non risponde: riprova</string>
     <string name="camera_shutter">Scatta</string>
     <string name="camera_looking_up">Cerco il prodotto…</string>
+    <string name="camera_unavailable">La fotocamera non è disponibile ora</string>
+    <string name="camera_label_title">Etichetta nutrizionale</string>
+    <string name="camera_label_body">Fotografa la tabella nutrizionale, dritta e a fuoco</string>
+    <string name="camera_not_found">Non è su Open Food Facts</string>
+    <string name="camera_scan_label">Scansiona l\'etichetta</string>
+    <string name="camera_keep_scanning">Continua</string>
+    <string name="camera_back_to_scanning">Torna ai codici</string>
+    <string name="camera_reading_label">Leggo l\'etichetta…</string>
     <string name="toast_photo_failed">Foto non riuscita: riprova</string>
     <string name="toast_camera_denied">Consenti la fotocamera nelle impostazioni di sistema per fotografare i pasti</string>
     <string name="dock_photo_remove">Togli la foto</string>
@@ -446,4 +454,23 @@
     <string name="supplement_days">Giorni in cui lo prendi</string>
     <string name="supplement_save">Salva</string>
     <string name="supplement_cancel">Annulla</string>
+
+    <!-- Macro closer -->
+    <string name="closer_title">Chiudi i macro</string>
+    <string name="hero_open_closer">Macro, suggerisci come chiuderli</string>
+    <string name="closer_remaining">%1$s kcal rimaste</string>
+    <string name="closer_serving_whole">1 porzione</string>
+    <string name="closer_serving_half">½ porzione</string>
+    <string name="closer_add">Registra %1$s</string>
+    <string name="closer_empty_kcal">Meno di %1$s kcal rimaste: la giornata è chiusa.</string>
+    <string name="closer_empty_met">%1$s: obiettivo già raggiunto.</string>
+    <string name="closer_empty_none">Niente ci sta in quello che resta. Prova un altro macro.</string>
+    <string name="camera_gallery">Scegli dalla galleria</string>
+    <string name="settings_memory">Porzioni apprese</string>
+    <string name="settings_memory_body">Le porzioni che Kateki ricorda dalle tue correzioni e usa nelle stime.</string>
+    <string name="memory_edit">Cambia la porzione di %1$s</string>
+    <string name="memory_remove">Dimentica %1$s</string>
+    <string name="memory_save">Salva porzione</string>
+    <string name="memory_grams_field">Porzione di %1$s, in grammi (da 1 a 3000)</string>
+    <string name="toast_memory_deleted">Porzione dimenticata: %1$s</string>
 </resources>

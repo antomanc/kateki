@@ -19,6 +19,7 @@ import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Micronutrients
 import dev.antomanc.kateki.core.model.Nutrient
@@ -144,9 +145,9 @@ class BackupServiceTest {
             val uri = Uri.fromFile(photo).toString()
             diary.upsert(
                 today,
-                Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta, oil), MealStatus.READY, uri, input = MealInput("pasta e olio", uri)),
+                Meal(1, LocalTime.of(13, 10), "Pasta", MealState.Ready(listOf(pasta, oil), input = MealInput("pasta e olio", uri)), uri),
             )
-            diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", emptyList(), MealStatus.PENDING, input = MealInput("zuppa")))
+            diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", MealState.Pending(MealInput("zuppa"))))
             presets.add(Preset(3, "Colazione", listOf(pasta)))
             memory.recordPortion(pasta, 250.0)
             budgets.forEach { plan.put(it) }
@@ -241,7 +242,7 @@ class BackupServiceTest {
     fun `a version 1 backup, from before targets by day and the weight log, still restores`() =
         runTest {
             val photos = temp.newFolder("meal_photos")
-            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta, oil), MealStatus.READY))
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", MealState.Ready(listOf(pasta, oil))))
             settings.update { it.copy(healthWeight = true) }
 
             service(photos).restore(legacyBackup(photos, version = 1, mapOf("targets" to target(2100, 130, 240, 70))))
@@ -266,7 +267,7 @@ class BackupServiceTest {
     fun `a version 3 backup, from before nutrients and supplements, leaves its rows for the backfill`() =
         runTest {
             val photos = temp.newFolder("meal_photos")
-            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta, oil), MealStatus.READY))
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", MealState.Ready(listOf(pasta, oil))))
             presets.add(Preset(3, "Colazione", listOf(pasta)))
             memory.recordPortion(pasta, 250.0)
             val backup = legacyBackup(photos, version = 3, oldSettings = emptyMap(), keepPlan = true)
@@ -394,7 +395,7 @@ class BackupServiceTest {
     fun `a backup with a supplement this version cannot read is refused, and nothing changes`() =
         runTest {
             val photos = temp.newFolder("meal_photos")
-            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", listOf(pasta), MealStatus.READY))
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", MealState.Ready(listOf(pasta))))
             val out = ByteArrayOutputStream()
             service(photos).export(out)
             val tampered = ByteArrayOutputStream()
@@ -417,7 +418,7 @@ class BackupServiceTest {
                     }
                 }
             }
-            diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", emptyList(), MealStatus.READY))
+            diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", MealState.Ready(emptyList())))
 
             val error = runCatching { service(photos).restore(ByteArrayInputStream(tampered.toByteArray())) }.exceptionOrNull()
 

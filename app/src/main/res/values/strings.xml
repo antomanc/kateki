@@ -129,6 +129,14 @@
     <string name="toast_product_lookup_failed">Open Food Facts didn\'t answer: try again</string>
     <string name="camera_shutter">Take photo</string>
     <string name="camera_looking_up">Looking up the product…</string>
+    <string name="camera_unavailable">The camera is not available right now</string>
+    <string name="camera_label_title">Nutrition label</string>
+    <string name="camera_label_body">Photograph the nutrition facts table, flat and in focus</string>
+    <string name="camera_not_found">Not on Open Food Facts</string>
+    <string name="camera_scan_label">Scan the label</string>
+    <string name="camera_keep_scanning">Keep scanning</string>
+    <string name="camera_back_to_scanning">Back to scanning</string>
+    <string name="camera_reading_label">Reading the label…</string>
     <string name="toast_photo_failed">The photo didn\'t work: try again</string>
     <string name="toast_camera_denied">Allow the camera in system settings to photograph meals</string>
     <string name="dock_photo_remove">Remove photo</string>
@@ -450,4 +458,23 @@
     <string name="supplement_days">Days you take it</string>
     <string name="supplement_save">Save</string>
     <string name="supplement_cancel">Cancel</string>
+
+    <!-- Macro closer -->
+    <string name="closer_title">Close your macros</string>
+    <string name="hero_open_closer">Macros, suggest how to close them</string>
+    <string name="closer_remaining">%1$s kcal left</string>
+    <string name="closer_serving_whole">1 serving</string>
+    <string name="closer_serving_half">½ serving</string>
+    <string name="closer_add">Log %1$s</string>
+    <string name="closer_empty_kcal">Under %1$s kcal left: today is closed.</string>
+    <string name="closer_empty_met">%1$s: target already reached.</string>
+    <string name="closer_empty_none">Nothing fits what is left. Try another macro.</string>
+    <string name="camera_gallery">Choose from gallery</string>
+    <string name="settings_memory">Learned portions</string>
+    <string name="settings_memory_body">Portions Kateki remembers from your edits and uses in estimates.</string>
+    <string name="memory_edit">Change the portion of %1$s</string>
+    <string name="memory_remove">Forget %1$s</string>
+    <string name="memory_save">Save portion</string>
+    <string name="memory_grams_field">Portion of %1$s, in grams (1 to 3000)</string>
+    <string name="toast_memory_deleted">Forgot the portion of %1$s</string>
 </resources>

@@ -7,7 +7,7 @@ import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Targets
@@ -117,6 +117,6 @@ class FakeMealEstimationEngineTest {
 
     private suspend fun readyMeal(text: String): Meal {
         val estimate = engine.estimate(MealInput(text), vegan)
-        return Meal(ids.next(), LocalTime.NOON, estimate.title, estimate.items, MealStatus.READY)
+        return Meal(ids.next(), LocalTime.NOON, estimate.title, MealState.Ready(estimate.items))
     }
 }

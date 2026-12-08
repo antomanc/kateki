@@ -7,18 +7,21 @@ import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
-import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -47,7 +50,7 @@ class MealEstimatorTest {
                 diet: DietPreferences,
             ): MealEstimate {
                 asked += input.text
-                return answers[input.text] ?: throw EstimationException("offline", EstimationException.Reason.OFFLINE)
+                return answers[input.text] ?: throw EstimationException("offline", EstimationErrorReason.OFFLINE)
             }
 
             override suspend fun refine(
@@ -62,7 +65,17 @@ class MealEstimatorTest {
         id: Long,
         text: String,
         status: MealStatus = MealStatus.PENDING,
-    ) = Meal(id, LocalTime.of(12, id.toInt()), text, emptyList(), status, input = MealInput(text))
+    ) = Meal(
+        id,
+        LocalTime.of(12, id.toInt()),
+        text,
+        when (status) {
+            MealStatus.PENDING -> MealState.Pending(MealInput(text))
+            MealStatus.QUEUED -> MealState.Queued(MealInput(text))
+            MealStatus.READY -> MealState.Ready(emptyList(), input = MealInput(text))
+            MealStatus.ERROR -> MealState.Failed(MealInput(text), EstimationErrorReason.PROVIDER)
+        },
+    )
 
     private fun answer(text: String) {
         val item = MealItem(1, text, text, 100.0, Nutrients(100.0, 1.0, 20.0, 1.0), WeightState.COOKED, NutritionSource.USDA)
@@ -122,7 +135,7 @@ class MealEstimatorTest {
     fun `other failures are errors, not queued`() =
         runTest {
             val outcome =
-                MealEstimator(diary, settings, FailingEngine(EstimationException.Reason.AUTH)) { schedules++ }
+                MealEstimator(diary, settings, FailingEngine(EstimationErrorReason.AUTH)) { schedules++ }
                     .submit(monday, meal(1, "riso"))
 
             assertThat(outcome).isInstanceOf(EstimateOutcome.Failed::class.java)
@@ -134,7 +147,7 @@ class MealEstimatorTest {
     fun `a provider that took too long is an error, not queued for the network`() =
         runTest {
             val outcome =
-                MealEstimator(diary, settings, FailingEngine(EstimationException.Reason.TIMEOUT)) { schedules++ }
+                MealEstimator(diary, settings, FailingEngine(EstimationErrorReason.TIMEOUT)) { schedules++ }
                     .submit(monday, meal(1, "riso"))
 
             assertThat(outcome).isInstanceOf(EstimateOutcome.Failed::class.java)
@@ -151,7 +164,7 @@ class MealEstimatorTest {
 
             val meal = diary.meals(monday).first().single()
             assertThat(meal.status).isEqualTo(MealStatus.ERROR)
-            assertThat(meal.errorMessage).isEqualTo(EstimationException.Reason.TIMEOUT.name)
+            assertThat(meal.errorReason).isEqualTo(EstimationErrorReason.TIMEOUT)
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -166,6 +179,71 @@ class MealEstimatorTest {
             drain.cancelAndJoin()
 
             assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.QUEUED)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a retry while the meal is being estimated does nothing`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val estimator = MealEstimator(diary, settings, GatedEngine(gate, asked)) { schedules++ }
+            val meal = meal(1, "riso", MealStatus.ERROR)
+            diary.upsert(monday, meal)
+            val first = async { estimator.retry(monday, meal) }
+            runCurrent()
+
+            assertThat(estimator.retry(monday, meal)).isEqualTo(EstimateOutcome.AlreadyInFlight)
+            gate.complete(Unit)
+
+            assertThat(first.await()).isEqualTo(EstimateOutcome.Ready)
+            assertThat(asked).containsExactly("riso")
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.READY)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a cancelled estimate releases the meal for the next retry`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val estimator = MealEstimator(diary, settings, GatedEngine(gate, asked)) { schedules++ }
+            val meal = meal(1, "riso", MealStatus.ERROR)
+            diary.upsert(monday, meal)
+            val stuck = launch { estimator.retry(monday, meal) }
+            runCurrent()
+            stuck.cancelAndJoin()
+
+            gate.complete(Unit)
+
+            assertThat(estimator.retry(monday, meal)).isEqualTo(EstimateOutcome.Ready)
+            assertThat(asked).containsExactly("riso", "riso")
+        }
+
+    @Test
+    fun `a stale retry tap on a meal the worker has just estimated changes nothing`() =
+        runTest {
+            val queued = meal(1, "riso", MealStatus.QUEUED)
+            diary.upsert(monday, queued)
+            answer("riso")
+            assertThat(estimator.drainQueue()).isTrue()
+            answers.remove("riso")
+
+            assertThat(estimator.retry(monday, queued)).isEqualTo(EstimateOutcome.Settled)
+
+            val saved = diary.meals(monday).first().single()
+            assertThat(saved.status).isEqualTo(MealStatus.READY)
+            assertThat(saved.title).isEqualTo("RISO")
+            assertThat(asked).containsExactly("riso")
+        }
+
+    @Test
+    fun `a retry of a deleted meal does nothing`() =
+        runTest {
+            val failed = meal(1, "riso", MealStatus.ERROR)
+            diary.upsert(monday, failed)
+            diary.delete(monday, failed.id)
+
+            assertThat(estimator.retry(monday, failed)).isEqualTo(EstimateOutcome.Settled)
+            assertThat(asked).isEmpty()
         }
 
     @Test
@@ -189,8 +267,29 @@ class MealEstimatorTest {
         ): MealEstimate = awaitCancellation()
     }
 
+    /** Answers every meal once [gate] opens, recording what it was asked. */
+    private class GatedEngine(
+        private val gate: CompletableDeferred<Unit>,
+        private val asked: MutableList<String>,
+    ) : MealEstimationEngine {
+        override suspend fun estimate(
+            input: MealInput,
+            diet: DietPreferences,
+        ): MealEstimate {
+            asked += input.text
+            gate.await()
+            return MealEstimate(input.text.uppercase(), emptyList())
+        }
+
+        override suspend fun refine(
+            meal: Meal,
+            instruction: String,
+            diet: DietPreferences,
+        ): MealEstimate = awaitCancellation()
+    }
+
     private class FailingEngine(
-        private val reason: EstimationException.Reason,
+        private val reason: EstimationErrorReason,
     ) : MealEstimationEngine {
         override suspend fun estimate(
             input: MealInput,

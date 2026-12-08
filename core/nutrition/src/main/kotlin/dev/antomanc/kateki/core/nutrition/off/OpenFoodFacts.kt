@@ -39,6 +39,22 @@ fun interface BarcodeLookup {
     suspend fun product(barcode: String): ProductLookup
 }
 
+/** Keeps a product under its barcode, so the next scan of it needs no network. */
+fun interface ProductCache {
+    suspend fun cacheProduct(
+        barcode: String,
+        product: BrandedProduct,
+    )
+
+    companion object {
+        /**
+         * The category of a product read from its own label, not from Open Food Facts: the cache
+         * keeps such a row when Open Food Facts does not know the code, and drops any other expired one.
+         */
+        const val LABEL_CATEGORY = "Label"
+    }
+}
+
 sealed interface ProductLookup {
     data class Found(
         val product: BrandedProduct,

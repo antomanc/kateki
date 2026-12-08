@@ -1,10 +1,31 @@
 #!/usr/bin/env bash
-# The four deterministic gates for every change (see AGENTS.md → Checks).
+# The deterministic gates for every change (see AGENTS.md → Checks).
+#   scripts/verify.sh          strings, then the four gates: lint, every unit test, screenshots, build
+#   scripts/verify.sh --quick  strings, lint and the pure JVM modules' tests: a fast loop while working
 # Runs sequentially on purpose: one Gradle invocation at a time keeps memory in check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 step() { printf '\n== %s ==\n' "$1"; }
+
+case "${1:-}" in
+  "") quick=false ;;
+  --quick) quick=true ;;
+  *)
+    echo "usage: scripts/verify.sh [--quick]" >&2
+    exit 2
+    ;;
+esac
+
+step "strings: the six strings.xml agree"
+python3 scripts/check_strings.py
+
+if $quick; then
+  step "quick: ktlint + detekt, pure JVM module tests"
+  ./gradlew ktlintCheck detekt :core:model:test :core:ai:test :core:nutrition:test :eval:test
+  printf '\nQuick gates passed. Run scripts/verify.sh without --quick before calling work done.\n'
+  exit 0
+fi
 
 step "1/4 lint: ktlint + detekt"
 ./gradlew ktlintCheck detekt

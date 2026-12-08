@@ -1,96 +1,50 @@
 package dev.antomanc.kateki.ui.screenshots
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeRight
-import com.github.takahirom.roborazzi.captureRoboImage
-import dev.antomanc.kateki.core.ai.EstimationException
-import dev.antomanc.kateki.core.ai.Language
-import dev.antomanc.kateki.core.ai.fake.DemoDay
 import dev.antomanc.kateki.core.data.backup.BackupSummary
-import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.BodyProfile
-import dev.antomanc.kateki.core.model.BudgetOrigin
 import dev.antomanc.kateki.core.model.CheckInStatus
-import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DayKind
-import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.GoalDirection
-import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealInput
-import dev.antomanc.kateki.core.model.MealStatus
-import dev.antomanc.kateki.core.model.MetabolicSnapshot
-import dev.antomanc.kateki.core.model.Nutrient
-import dev.antomanc.kateki.core.model.NutrientPanel
-import dev.antomanc.kateki.core.model.NutrientReport
+import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.NutritionCalculator
-import dev.antomanc.kateki.core.model.NutritionSource
-import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
-import dev.antomanc.kateki.core.model.RoundedNutrients
-import dev.antomanc.kateki.core.model.SequentialIds
-import dev.antomanc.kateki.core.model.Sex
-import dev.antomanc.kateki.core.model.Supplement
 import dev.antomanc.kateki.core.model.TargetProposal
 import dev.antomanc.kateki.core.model.Targets
-import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingSplit
-import dev.antomanc.kateki.core.model.UserSettings
-import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
-import dev.antomanc.kateki.core.model.WeightState
-import dev.antomanc.kateki.core.model.WeightTrendPoint
-import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
-import dev.antomanc.kateki.ui.app.PlanTab
-import dev.antomanc.kateki.ui.app.SettingsTab
-import dev.antomanc.kateki.ui.day.AiSection
-import dev.antomanc.kateki.ui.day.AiSettingsActions
-import dev.antomanc.kateki.ui.day.AiSettingsState
-import dev.antomanc.kateki.ui.day.BackupActions
-import dev.antomanc.kateki.ui.day.BackupSection
-import dev.antomanc.kateki.ui.day.BackupState
-import dev.antomanc.kateki.ui.day.DayActions
-import dev.antomanc.kateki.ui.day.DayMessage
-import dev.antomanc.kateki.ui.day.DayScreen
-import dev.antomanc.kateki.ui.day.DaySheet
-import dev.antomanc.kateki.ui.day.DayUiState
-import dev.antomanc.kateki.ui.day.KeyCheck
-import dev.antomanc.kateki.ui.day.QuickLog
-import dev.antomanc.kateki.ui.day.SettingsActions
-import dev.antomanc.kateki.ui.day.SettingsSlots
-import dev.antomanc.kateki.ui.day.SupplementDraft
-import dev.antomanc.kateki.ui.day.Toast
-import dev.antomanc.kateki.ui.day.ToastAction
-import dev.antomanc.kateki.ui.day.TrendActions
-import dev.antomanc.kateki.ui.day.TrendUiState
+import dev.antomanc.kateki.ui.diary.BarcodeScanState
+import dev.antomanc.kateki.ui.diary.ComposerState
+import dev.antomanc.kateki.ui.diary.DayActions
+import dev.antomanc.kateki.ui.diary.DayOverlay
+import dev.antomanc.kateki.ui.diary.ExpandedItem
+import dev.antomanc.kateki.ui.diary.MealPanel
+import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanUiState
-import dev.antomanc.kateki.ui.plan.buildState
-import dev.antomanc.kateki.ui.theme.KatekiTheme
-import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.plan.TrainingChange
+import dev.antomanc.kateki.ui.settings.AiSettingsActions
+import dev.antomanc.kateki.ui.settings.AiSettingsState
+import dev.antomanc.kateki.ui.settings.BackupActions
+import dev.antomanc.kateki.ui.settings.BackupState
+import dev.antomanc.kateki.ui.settings.KeyCheck
+import dev.antomanc.kateki.ui.settings.SettingsActions
+import dev.antomanc.kateki.ui.settings.SupplementDraft
+import dev.antomanc.kateki.ui.shared.AppMessage
+import dev.antomanc.kateki.ui.shared.Toast
+import dev.antomanc.kateki.ui.shared.ToastAction
+import dev.antomanc.kateki.ui.trend.TrendActions
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.LocalTime
 
 private const val COMPACT = "it-w360dp-h800dp-xxhdpi"
@@ -128,23 +82,26 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = UNFOLDED)
     fun mealSheet720Washi() = capture("meal_sheet_ruler_720", dark = false, sheetState())
 
-    private fun nutrientsState() = state { copy(selectedMealId = pasta.id, sheet = DaySheet.MealDetail(pasta.id)) }
+    private fun splitState() =
+        state { copy(overlay = DayOverlay.MealDetail(pasta.id, ExpandedItem(pasta.items.first().id), activePanel = MealPanel.Splitting)) }
+
+    private fun nutrientsState() = state { copy(overlay = DayOverlay.MealDetail(pasta.id, activePanel = MealPanel.Nutrients)) }
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealNutrientsWashi() = capture("meal_nutrients_360", dark = false, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrientsWashi() = capture("meal_nutrients_360", dark = false, nutrientsState())
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealNutrientsSumi() = capture("meal_nutrients_360", dark = true, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrientsSumi() = capture("meal_nutrients_360", dark = true, nutrientsState())
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun mealNutrients720Washi() = capture("meal_nutrients_720", dark = false, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrients720Washi() = capture("meal_nutrients_720", dark = false, nutrientsState())
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun mealNutrients720Sumi() = capture("meal_nutrients_720", dark = true, nutrientsState(), clickTag = "meal_nutrients")
+    fun mealNutrients720Sumi() = capture("meal_nutrients_720", dark = true, nutrientsState())
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -156,7 +113,7 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     private fun toastState(undo: Boolean) =
         state {
-            val message = if (undo) DayMessage.ItemRemoved("Olio EVO") else DayMessage.ClarificationAnswered("Avena")
+            val message = if (undo) AppMessage.ItemRemoved("Olio EVO") else AppMessage.ClarificationAnswered("Avena")
             copy(toast = Toast(id = 1, message = message, action = if (undo) ToastAction.UNDO else null))
         }
 
@@ -170,7 +127,7 @@ class DayScreenshotTest : ScreenshotHarness() {
         capture(
             "toast_grams_sheet_360",
             dark = false,
-            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name))),
+            sheetState().copy(toast = Toast(id = 1, message = AppMessage.GramsRemembered(200, pasta.items.first().name))),
         )
 
     @Test
@@ -179,7 +136,7 @@ class DayScreenshotTest : ScreenshotHarness() {
         capture(
             "toast_grams_sheet_720",
             dark = false,
-            sheetState().copy(toast = Toast(id = 1, message = DayMessage.GramsRemembered(200, pasta.items.first().name))),
+            sheetState().copy(toast = Toast(id = 1, message = AppMessage.GramsRemembered(200, pasta.items.first().name))),
         )
 
     @Test
@@ -220,7 +177,7 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = COMPACT)
     fun photoDraftSumi() = capture("photo_draft_360", dark = true, photoDraft)
 
-    private val listening = state { copy(isDictating = true, draft = "tofu affumicato con zucchine") }
+    private val listening = state { copy(composer = ComposerState.Dictating(baseText = ""), draft = "tofu affumicato con zucchine") }
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -237,11 +194,11 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealSplitWashi() = capture("meal_split_360", dark = false, sheetState(), click = "Porzioni", scrollTo = "Dividi e salva")
+    fun mealSplitWashi() = capture("meal_split_360", dark = false, splitState(), scrollTo = "Dividi e salva")
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun mealSplitSumi() = capture("meal_split_360", dark = true, sheetState(), click = "Porzioni", scrollTo = "Dividi e salva")
+    fun mealSplitSumi() = capture("meal_split_360", dark = true, splitState(), scrollTo = "Dividi e salva")
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -283,6 +240,7 @@ class DayScreenshotTest : ScreenshotHarness() {
             baseUrl = AiProvider.ANTHROPIC.defaultBaseUrl.orEmpty(),
             hasKey = true,
             check = KeyCheck.Valid(persistentListOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5")),
+            isLoaded = true,
         )
 
     @Test
@@ -312,7 +270,8 @@ class DayScreenshotTest : ScreenshotHarness() {
                     provider = AiProvider.CUSTOM,
                     model = "qwen3-vl",
                     baseUrl = "http://192.168.1.20:8080/v1",
-                    check = KeyCheck.Failed(EstimationException.Reason.OFFLINE),
+                    check = KeyCheck.Failed(EstimationErrorReason.OFFLINE),
+                    isLoaded = true,
                 ),
         )
 
@@ -497,6 +456,10 @@ internal object NoBackupActions : BackupActions {
 
     override fun onExport(uri: String) = Unit
 
+    override fun onRequestRestore() = Unit
+
+    override fun onCancelRestore() = Unit
+
     override fun onRestore(uri: String) = Unit
 }
 
@@ -535,6 +498,15 @@ internal object NoActions : DayActions {
 
     override fun onBarcode(code: String) = Unit
 
+    override fun onScanLabel() = Unit
+
+    override fun onKeepScanning() = Unit
+
+    override fun onLabelPhotoTaken(
+        uri: String,
+        label: BarcodeScanState.ScanningLabel,
+    ) = Unit
+
     override fun onPhotoTaken(uri: String) = Unit
 
     override fun onPhotoFailed() = Unit
@@ -555,17 +527,21 @@ internal object NoActions : DayActions {
     override fun onItemClick(itemId: Long) = Unit
 
     override fun onGramsChange(
+        mealId: Long,
         itemId: Long,
         grams: Int,
     ) = Unit
 
-    override fun onGramsSettle(itemId: Long) = Unit
+    override fun onGramsSettle(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
 
     override fun onRemoveItem(itemId: Long) = Unit
 
     override fun onDeleteMeal(mealId: Long) = Unit
 
-    override fun onToastAction() = Unit
+    override fun onToastAction(toastId: Long) = Unit
 
     override fun onSaveAsPreset() = Unit
 
@@ -575,10 +551,11 @@ internal object NoActions : DayActions {
 
     override fun onDeletePreset(presetId: Long) = Unit
 
-    override fun onRenamePreset(
-        presetId: Long,
-        name: String,
-    ) = Unit
+    override fun onOpenMacroCloser() = Unit
+
+    override fun onMacroCloserFocusChange(focus: MacroFocus) = Unit
+
+    override fun onLogCloserSuggestion(index: Int) = Unit
 
     override fun onPreviousDay() = Unit
 
@@ -595,6 +572,10 @@ internal object NoActions : DayActions {
     override fun onQuickLog(request: QuickLog) = Unit
 
     override fun onQuickLogHandled() = Unit
+
+    override fun onShown() = Unit
+
+    override fun onTogglePanel(panel: MealPanel) = Unit
 }
 
 internal object NoSettingsActions : SettingsActions {
@@ -611,6 +592,24 @@ internal object NoSettingsActions : SettingsActions {
     override fun onSaveSupplement(draft: SupplementDraft) = Unit
 
     override fun onDeleteSupplement(id: Long) = Unit
+
+    override fun onRenamePreset(
+        presetId: Long,
+        name: String,
+    ) = Unit
+
+    override fun onDeletePreset(presetId: Long) = Unit
+
+    override fun onUpdateMemoryGrams(
+        canonicalKey: String,
+        grams: Int,
+    ) = Unit
+
+    override fun onDeleteMemory(canonicalKey: String) = Unit
+
+    override fun onToastAction(toastId: Long) = Unit
+
+    override fun onToastTimeout(toastId: Long) = Unit
 }
 
 internal object NoTrendActions : TrendActions {
@@ -644,7 +643,7 @@ internal object NoPlanActions : PlanActions {
 
     override fun onManualFatChange(grams: Int) = Unit
 
-    override fun onTrainingChange(split: TrainingSplit) = Unit
+    override fun onTrainingChange(change: TrainingChange) = Unit
 
     override fun onCheckInDayChange(day: DayOfWeek) = Unit
 

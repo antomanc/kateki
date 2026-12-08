@@ -14,7 +14,7 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PlanBudget
@@ -25,9 +25,10 @@ import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
-import dev.antomanc.kateki.ui.day.DayMessage
+import dev.antomanc.kateki.ui.shared.AppMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -43,6 +44,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -83,7 +85,7 @@ class PlanViewModelTest {
             val date = today.minusDays(d.toLong())
             val item =
                 MealItem(ids.next(), "base", "Meal", 100.0, Nutrients(2200.0, 140.0, 260.0, 65.0), WeightState.COOKED, NutritionSource.CREA)
-            diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", listOf(item), MealStatus.READY))
+            diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", MealState.Ready(listOf(item))))
             weights.log(date, 75.0)
         }
     }
@@ -112,7 +114,7 @@ class PlanViewModelTest {
             // The days already logged keep the plan they had.
             assertThat(PlanBudget.on(budgets, today.minusDays(1)).average).isEqualTo(Targets.DEFAULT)
             assertThat(state.checkIn).isInstanceOf(CheckInStatus.Upcoming::class.java)
-            assertThat(state.toast?.message).isEqualTo(DayMessage.AdaptiveTargetsApplied(1790))
+            assertThat(state.toast?.message).isEqualTo(AppMessage.AdaptiveTargetsApplied(1790))
         }
 
     @Test
@@ -195,5 +197,48 @@ class PlanViewModelTest {
                     .first()
                     .plan.mode,
             ).isEqualTo(PlanMode.MANUAL)
+        }
+
+    @Test
+    fun `rapid manual changes each build on the one before`() =
+        runTest(dispatcher) {
+            subscribe()
+            advanceUntilIdle()
+
+            viewModel.onManualKcalChange(1800)
+            viewModel.onManualProteinChange(150)
+            // From the default Monday, Wednesday and Friday; two taps before either lands.
+            viewModel.onTrainingChange(TrainingChange.Enabled(true))
+            viewModel.onTrainingChange(TrainingChange.ToggleDay(DayOfWeek.WEDNESDAY))
+            viewModel.onTrainingChange(TrainingChange.ToggleDay(DayOfWeek.FRIDAY))
+            advanceUntilIdle()
+
+            val saved = PlanBudget.on(plan.budgets.first(), today)
+            assertThat(saved.average.kcal).isEqualTo(1800)
+            assertThat(saved.average.protein).isEqualTo(150)
+            assertThat(saved.training.days).containsExactly(DayOfWeek.MONDAY)
+        }
+
+    @Test
+    fun `finishing the setup right after the last choices uses them`() =
+        runTest(dispatcher) {
+            settings.update { it.copy(onboardingDone = false) }
+            subscribe()
+            advanceUntilIdle()
+
+            viewModel.onWeightChange(80.0)
+            viewModel.onProfileChange(BodyProfile(Sex.MALE, 1990, 180, ActivityLevel.LIGHT))
+            viewModel.onGoalChange(PlanGoal(GoalDirection.LOSE, weeklyRatePct = 0.5))
+            viewModel.onFinishOnboarding()
+            advanceUntilIdle()
+
+            val saved = plan.budgets.first().single()
+            assertThat(saved.average).isEqualTo(state.guidedTargets)
+            assertThat(saved.average).isNotEqualTo(Targets.DEFAULT)
+            assertThat(
+                settings.settings
+                    .first()
+                    .plan.mode,
+            ).isEqualTo(PlanMode.COLLABORATIVE)
         }
 }

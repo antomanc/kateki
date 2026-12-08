@@ -35,18 +35,20 @@ import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
 import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
-import dev.antomanc.kateki.ui.day.AiSection
-import dev.antomanc.kateki.ui.day.AiSettingsState
-import dev.antomanc.kateki.ui.day.BackupSection
-import dev.antomanc.kateki.ui.day.BackupState
-import dev.antomanc.kateki.ui.day.DayScreen
-import dev.antomanc.kateki.ui.day.DaySheet
-import dev.antomanc.kateki.ui.day.DayUiState
-import dev.antomanc.kateki.ui.day.SettingsSlots
-import dev.antomanc.kateki.ui.day.TrendUiState
+import dev.antomanc.kateki.ui.diary.DayOverlay
+import dev.antomanc.kateki.ui.diary.DayUiState
+import dev.antomanc.kateki.ui.diary.ExpandedItem
+import dev.antomanc.kateki.ui.diary.MealPanel
 import dev.antomanc.kateki.ui.plan.PlanUiState
+import dev.antomanc.kateki.ui.settings.AiSection
+import dev.antomanc.kateki.ui.settings.AiSettingsState
+import dev.antomanc.kateki.ui.settings.BackupSection
+import dev.antomanc.kateki.ui.settings.BackupState
+import dev.antomanc.kateki.ui.settings.SettingsSlots
+import dev.antomanc.kateki.ui.settings.SettingsUiState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.trend.TrendUiState
 import dev.antomanc.kateki.widget.TodayWidgetContent
 import dev.antomanc.kateki.widget.TodayWidgetState
 import kotlinx.collections.immutable.toImmutableList
@@ -125,10 +127,10 @@ class ReadmeScreenshotTest {
                             ),
                         settings =
                             SettingsTab(
-                                state.settings,
+                                SettingsUiState(state.settings, state.presets),
                                 NoSettingsActions,
                                 SettingsSlots(
-                                    ai = { AiSection(AiSettingsState(), NoAiActions) },
+                                    ai = { AiSection(AiSettingsState(isLoaded = true), NoAiActions) },
                                     backup = { BackupSection(BackupState.Idle, NoBackupActions) },
                                 ),
                             ),
@@ -149,8 +151,10 @@ class ReadmeScreenshotTest {
         dark: Boolean,
     ) = "../docs/screenshots/${name}_${if (dark) "sumi" else "washi"}.png"
 
-    private fun mealSheet(dark: Boolean) =
-        state(dark) { copy(selectedMealId = pasta.id, sheet = DaySheet.MealDetail(pasta.id), expandedItemId = pasta.items.first().id) }
+    private fun mealSheet(
+        dark: Boolean,
+        panel: MealPanel = MealPanel.None,
+    ) = state(dark) { copy(overlay = DayOverlay.MealDetail(pasta.id, ExpandedItem(pasta.items.first().id), activePanel = panel)) }
 
     private fun typing(dark: Boolean) = state(dark) { copy(draft = "chickpea curry with rice, one bowl") }
 
@@ -180,11 +184,11 @@ class ReadmeScreenshotTest {
 
     @Test
     @Config(qualifiers = PHONE)
-    fun portionsWashi() = shoot("portions", dark = false, mealSheet(dark = false), click = "Split", scrollTo = "Split and save")
+    fun portionsWashi() = shoot("portions", dark = false, mealSheet(dark = false, MealPanel.Splitting), scrollTo = "Split and save")
 
     @Test
     @Config(qualifiers = PHONE)
-    fun portionsSumi() = shoot("portions", dark = true, mealSheet(dark = true), click = "Split", scrollTo = "Split and save")
+    fun portionsSumi() = shoot("portions", dark = true, mealSheet(dark = true, MealPanel.Splitting), scrollTo = "Split and save")
 
     @Test
     @Config(qualifiers = UNFOLDED)

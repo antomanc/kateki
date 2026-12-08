@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.ai.llm
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.reasonFor
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
@@ -25,7 +26,7 @@ class HttpTest {
         val error = failingWith(SocketTimeoutException("read timed out"))
 
         assertThat(error.kind).isEqualTo(LlmException.Kind.TIMEOUT)
-        assertThat(reasonFor(error.kind)).isEqualTo(EstimationException.Reason.TIMEOUT)
+        assertThat(reasonFor(error.kind)).isEqualTo(EstimationErrorReason.TIMEOUT)
     }
 
     @Test
@@ -34,7 +35,7 @@ class HttpTest {
             val error = failingWith(cause)
 
             assertThat(error.kind).isEqualTo(LlmException.Kind.NETWORK)
-            assertThat(reasonFor(error.kind)).isEqualTo(EstimationException.Reason.OFFLINE)
+            assertThat(reasonFor(error.kind)).isEqualTo(EstimationErrorReason.OFFLINE)
         }
     }
 }

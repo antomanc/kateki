@@ -11,20 +11,24 @@ import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
+import dev.antomanc.kateki.core.nutrition.off.ProductCache
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import java.time.Clock
 import java.time.Duration
 
 /**
  * Local Room cache around [BarcodeLookup]: fresh hits resolve in <5 ms with zero network;
- * expired hits fall back to the cached product when offline, and new lookups populate the cache.
+ * expired hits fall back to the cached product when offline, and, when Open Food Facts does not
+ * know the code, only if the product was read from its label (it is only here); an Open Food
+ * Facts product it dropped stays dropped. New lookups populate the cache.
  */
 class CachedBarcodeLookup(
     private val remote: BarcodeLookup,
     database: KatekiDatabase,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val ttl: Duration = DEFAULT_TTL,
-) : BarcodeLookup {
+) : BarcodeLookup,
+    ProductCache {
     private val dao: OffCacheDao = database.offCache()
 
     override suspend fun product(barcode: String): ProductLookup {
@@ -46,13 +50,13 @@ class CachedBarcodeLookup(
             }
 
             ProductLookup.NotFound -> {
-                ProductLookup.NotFound
+                if (cached?.category == ProductCache.LABEL_CATEGORY) ProductLookup.Found(cached.toProduct()) else ProductLookup.NotFound
             }
         }
     }
 
     /** Stores a scanned or label-extracted product locally so subsequent barcode scans are instant. */
-    suspend fun cacheProduct(
+    override suspend fun cacheProduct(
         barcode: String,
         product: BrandedProduct,
     ) {

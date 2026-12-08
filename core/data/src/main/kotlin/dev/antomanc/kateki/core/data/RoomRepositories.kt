@@ -55,8 +55,9 @@ class RoomDiaryRepository(
         mealId: Long,
         transform: (Meal) -> Meal,
     ) = write {
-        val current = dao.find(mealId)?.toModel(clock.zone) ?: return@write
-        save(date, transform(current))
+        val current = dao.find(mealId) ?: return@write
+        // The meal stays on the day it is saved on, whatever day the caller had in view.
+        save(LocalDate.parse(current.meal.dateKey), transform(current.toModel(clock.zone)))
     }
 
     override suspend fun delete(
@@ -66,6 +67,9 @@ class RoomDiaryRepository(
 
     override suspend fun withStatus(status: MealStatus): List<DatedMeal> =
         dao.withStatus(status).map { DatedMeal(LocalDate.parse(it.meal.dateKey), it.toModel(clock.zone)) }
+
+    override suspend fun find(mealId: Long): DatedMeal? =
+        dao.find(mealId)?.let { DatedMeal(LocalDate.parse(it.meal.dateKey), it.toModel(clock.zone)) }
 
     private suspend fun write(block: suspend () -> Unit) =
         database.useWriterConnection { connection -> connection.immediateTransaction { block() } }
@@ -134,6 +138,35 @@ class RoomFoodMemoryRepository(
     }
 
     override suspend fun top(limit: Int): List<FoodMemory> = dao.top(limit).map { it.toModel() }
+
+    override val memories: Flow<List<FoodMemory>> =
+        dao
+            .observeAll()
+            .map { rows -> rows.map { it.toModel() } }
+            .distinctUntilChanged()
+
+    override suspend fun updateGrams(
+        canonicalKey: String,
+        grams: Double,
+    ): Boolean = dao.updateGrams(canonicalKey, grams, clock.millis()) > 0
+
+    /** Reads and deletes in one transaction, so the undo puts back exactly what was removed. */
+    override suspend fun remove(canonicalKey: String): FoodMemory? =
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                val existing = dao.find(canonicalKey) ?: return@immediateTransaction null
+                dao.delete(canonicalKey)
+                existing.toModel()
+            }
+        }
+
+    /** Puts a forgotten memory back unless the diary learned the food again meanwhile: the newer learning wins. */
+    override suspend fun restore(memory: FoodMemory) =
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                if (dao.find(memory.canonicalKey) == null) dao.upsert(memory.toEntity(id = 0))
+            }
+        }
 }
 
 class RoomWeightRepository(

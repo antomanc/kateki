@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.ai
 
 import dev.antomanc.kateki.core.ai.llm.LlmException
 import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
@@ -24,41 +25,34 @@ interface MealEstimationEngine {
     ): MealEstimate
 }
 
-/** Language of user-facing names the engine produces. */
-enum class Language { IT, EN }
+/**
+ * Language of user-facing names the engine produces; [promptName] is what the prompt asks for
+ * when the user's words do not settle it. Database names come in Italian or English only.
+ */
+enum class Language(
+    val promptName: String,
+) {
+    EN("English"),
+    IT("Italian"),
+    ES("Spanish"),
+    FR("French"),
+    DE("German"),
+    PT_BR("Brazilian Portuguese"),
+}
 
 /** What a provider failure means for the user. */
-fun reasonFor(kind: LlmException.Kind): EstimationException.Reason =
+fun reasonFor(kind: LlmException.Kind): EstimationErrorReason =
     when (kind) {
-        LlmException.Kind.AUTH -> EstimationException.Reason.AUTH
-        LlmException.Kind.RATE_LIMIT -> EstimationException.Reason.RATE_LIMIT
-        LlmException.Kind.NETWORK -> EstimationException.Reason.OFFLINE
-        LlmException.Kind.TIMEOUT -> EstimationException.Reason.TIMEOUT
-        LlmException.Kind.BAD_REQUEST, LlmException.Kind.SERVER, LlmException.Kind.MALFORMED -> EstimationException.Reason.PROVIDER
+        LlmException.Kind.AUTH -> EstimationErrorReason.AUTH
+        LlmException.Kind.RATE_LIMIT -> EstimationErrorReason.RATE_LIMIT
+        LlmException.Kind.NETWORK -> EstimationErrorReason.OFFLINE
+        LlmException.Kind.TIMEOUT -> EstimationErrorReason.TIMEOUT
+        LlmException.Kind.BAD_REQUEST, LlmException.Kind.SERVER, LlmException.Kind.MALFORMED -> EstimationErrorReason.PROVIDER
     }
 
 /** An estimate could not be produced. The meal moves to `ERROR` and [reason] tells the user why. */
 class EstimationException(
     message: String,
-    val reason: Reason = Reason.UNREADABLE,
+    val reason: EstimationErrorReason = EstimationErrorReason.UNREADABLE,
     cause: Throwable? = null,
-) : Exception(message, cause) {
-    enum class Reason {
-        /** No provider chosen, or no key for it. */
-        NOT_CONFIGURED,
-
-        /** The provider rejected the key. */
-        AUTH,
-        RATE_LIMIT,
-        OFFLINE,
-
-        /** The provider was reached but took too long: retrying from the offline queue would not help. */
-        TIMEOUT,
-
-        /** The provider failed, declined, or cut the answer short. */
-        PROVIDER,
-
-        /** The answer was not a meal. */
-        UNREADABLE,
-    }
-}
+) : Exception(message, cause)
