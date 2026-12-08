@@ -1,0 +1,5 @@
+- Scan the nutrition label of a barcode Open Food Facts does not know; it stays on the phone for next time
+- Macro closer: tap the macros to see foods that close today's gap, no AI needed
+- Pick a meal photo from the gallery, or share a photo or text to Kateki from any app
+- Learned portions in settings: check, change or forget them
+- Many fixes: meals never move to another day, steadier camera, undo and Health Connect
