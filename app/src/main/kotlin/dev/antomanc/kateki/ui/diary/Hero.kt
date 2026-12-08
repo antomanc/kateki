@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
@@ -65,16 +66,17 @@ fun Hero(
                 value = abs(summary.remainingKcal),
                 style = if (wide) type.displayWide else type.display,
                 color = colors.ink,
-                modifier = Modifier.alignByBaseline(),
+                modifier = Modifier.alignBy(LastBaseline),
             )
             Spacer(Modifier.width(10.dp))
-            // Wraps rather than clips beside the narrower wide numeral.
+            // Wraps rather than clips beside the narrower wide numeral; its last line then sits on
+            // the numeral's baseline, so the unit still ends where the figure does.
             Text(
                 stringResource(if (summary.remainingKcal < 0) R.string.kcal_over else R.string.kcal_left),
                 style = type.small,
                 color = colors.inkSecondary,
                 maxLines = 2,
-                modifier = Modifier.alignByBaseline().weight(1f, fill = false),
+                modifier = Modifier.alignBy(LastBaseline).weight(1f, fill = false),
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

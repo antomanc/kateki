@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -132,15 +133,8 @@ private fun MealRowContent(
         meal.clarification?.let { clarification ->
             val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
             val proteinLetter = stringResource(R.string.macro_protein_letter)
-            Row(Modifier.fillMaxWidth().padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    clarification.question,
-                    style = type.small,
-                    color = colors.inkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                )
+            QuestionAndSwitch(Modifier.fillMaxWidth().padding(top = 9.dp)) {
+                Text(clarification.question, style = type.small, color = colors.inkSecondary)
                 SegmentedSwitch(
                     segments =
                         clarification.options
@@ -199,3 +193,45 @@ fun AnnotatedString.Builder.appendMacros(
         withStyle(SpanStyle(color = letter.second, fontWeight = FontWeight.Medium)) { append(letter.first) }
     }
 }
+
+/**
+ * The clarification question beside its switch when both fit on one line; otherwise the question
+ * takes the full width above and the switch sits under it on the right, so the question is never
+ * cut short.
+ */
+@Composable
+private fun QuestionAndSwitch(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier) { measurables, constraints ->
+        val (question, switch) = measurables
+        val gap = QuestionGap.roundToPx()
+        val switchPlaceable = switch.measure(constraints.copy(minWidth = 0))
+        val oneLine = question.maxIntrinsicWidth(constraints.maxHeight) + gap + switchPlaceable.width <= constraints.maxWidth
+        if (oneLine) {
+            val questionPlaceable =
+                question.measure(
+                    constraints.copy(
+                        minWidth = 0,
+                        maxWidth =
+                            constraints.maxWidth - gap - switchPlaceable.width,
+                    ),
+                )
+            val height = maxOf(questionPlaceable.height, switchPlaceable.height)
+            layout(constraints.maxWidth, height) {
+                questionPlaceable.place(0, (height - questionPlaceable.height) / 2)
+                switchPlaceable.place(constraints.maxWidth - switchPlaceable.width, (height - switchPlaceable.height) / 2)
+            }
+        } else {
+            val questionPlaceable = question.measure(constraints.copy(minWidth = 0))
+            val top = questionPlaceable.height + gap
+            layout(constraints.maxWidth, top + switchPlaceable.height) {
+                questionPlaceable.place(0, 0)
+                switchPlaceable.place(constraints.maxWidth - switchPlaceable.width, top)
+            }
+        }
+    }
+}
+
+private val QuestionGap = 8.dp
