@@ -70,7 +70,8 @@ class AnthropicClientTest {
             assertThat(body["tool_choice"]!!.jsonObject["type"]).isEqualTo(JsonPrimitive("none"))
             val outputConfig = body["output_config"]!!.jsonObject
             assertThat(outputConfig["format"]!!.jsonObject["schema"]).isEqualTo(mealSchema)
-            assertThat(outputConfig["effort"]).isEqualTo(JsonPrimitive("low"))
+            // The default effort stays the model's own: only a request asking for low effort sets it.
+            assertThat(outputConfig).doesNotContainKey("effort")
             assertThat(body["fallbacks"]).isEqualTo(JsonPrimitive("default"))
             assertThat(provider.requests[1].headers["anthropic-beta"]).isEqualTo(AnthropicClient.SERVER_FALLBACK_BETA)
             assertThat(provider.requests[1].headers["x-api-key"]).isEqualTo("key")
@@ -92,6 +93,18 @@ class AnthropicClientTest {
                     .jsonObject["content"]!!
                     .jsonArray
             assertThat(content.map { (it as JsonObject)["type"]!!.jsonPrimitive.content }).containsExactly("image", "text").inOrder()
+        }
+
+    @Test
+    fun `low effort reaches the models that accept it`() =
+        runTest {
+            val provider = MockProvider(finalTurn, finalTurn)
+            val request = LlmRequest("s", listOf(LlmMessage.User("x")), effort = Effort.LOW)
+            AnthropicClient(provider.http, "key", "claude-opus-5-5").complete(request)
+            AnthropicClient(provider.http, "key", "claude-haiku-4-5").complete(request)
+
+            assertThat(provider.body(0)["output_config"]!!.jsonObject["effort"]).isEqualTo(JsonPrimitive("low"))
+            assertThat(provider.body(1)["output_config"]!!.jsonObject).doesNotContainKey("effort")
         }
 
     @Test

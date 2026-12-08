@@ -17,7 +17,8 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * Gemini through the Interactions API (`POST /v1beta/interactions`), stateless (`store: false`):
  * nothing is kept on Google's side, so the model's steps (thoughts and their signatures,
- * function calls) are sent back exactly as received on the second request.
+ * function calls) are sent back exactly as received on the second request. [Effort.LOW] becomes
+ * `thinking_level: "low"` on the models that accept it; otherwise thinking stays on the model's default.
  */
 class GeminiClient(
     private val http: HttpClient,
@@ -70,6 +71,7 @@ class GeminiClient(
             }
             putJsonObject("generation_config") {
                 put("max_output_tokens", request.maxOutputTokens)
+                if (request.effort == Effort.LOW && acceptsThinkingLevel(model)) put("thinking_level", "low")
                 if (request.tools.isNotEmpty()) put("tool_choice", if (request.toolsEnabled) "auto" else "none")
             }
         }
@@ -166,5 +168,10 @@ class GeminiClient(
         /** Pins the request and response shapes this adapter was written against. */
         const val API_REVISION = "2026-05-20"
         private const val MODELS_PAGE = 200
+
+        /** `thinking_level` exists from Gemini 3 on; older models take a token budget instead, and are left alone. */
+        internal fun acceptsThinkingLevel(model: String): Boolean = THINKING_LEVEL_MODELS.containsMatchIn(model)
+
+        private val THINKING_LEVEL_MODELS = Regex("^gemini-([3-9]|[1-9][0-9])")
     }
 }
