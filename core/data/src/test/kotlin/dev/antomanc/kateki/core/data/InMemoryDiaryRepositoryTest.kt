@@ -69,11 +69,13 @@ class InMemoryDiaryRepositoryTest {
             repo.memories.test {
                 assertThat(awaitItem().map { it.canonicalKey }).containsExactly("rice", "oats", "milk").inOrder()
 
-                repo.updateGrams("milk", 250.0)
+                assertThat(repo.updateGrams("milk", 250.0)).isTrue()
                 assertThat(awaitItem().single { it.canonicalKey == "milk" }).isEqualTo(milk.copy(typicalGrams = 250.0, correctionCount = 1))
 
-                repo.remove("rice")
+                assertThat(repo.remove("rice")).isEqualTo(rice)
                 assertThat(awaitItem().map { it.canonicalKey }).containsExactly("oats", "milk").inOrder()
+                assertThat(repo.remove("rice")).isNull()
+                assertThat(repo.updateGrams("rice", 90.0)).isFalse()
 
                 repo.restore(rice)
                 assertThat(awaitItem().first()).isEqualTo(rice)

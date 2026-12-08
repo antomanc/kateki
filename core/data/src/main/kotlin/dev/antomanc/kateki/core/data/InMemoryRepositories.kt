@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
@@ -128,14 +129,18 @@ class InMemoryFoodMemoryRepository(
     override suspend fun updateGrams(
         canonicalKey: String,
         grams: Double,
-    ) {
+    ): Boolean {
+        var changed = false
         state.update { all ->
+            changed = false
             val memory = all[canonicalKey] ?: return@update all
+            changed = true
             all + (canonicalKey to memory.copy(typicalGrams = grams, correctionCount = maxOf(memory.correctionCount, 1)))
         }
+        return changed
     }
 
-    override suspend fun remove(canonicalKey: String) = state.update { it - canonicalKey }
+    override suspend fun remove(canonicalKey: String): FoodMemory? = state.getAndUpdate { it - canonicalKey }[canonicalKey]
 
     override suspend fun restore(memory: FoodMemory) =
         state.update { if (memory.canonicalKey in it) it else it + (memory.canonicalKey to memory) }

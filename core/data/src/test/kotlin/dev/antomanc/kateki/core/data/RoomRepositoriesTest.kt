@@ -199,17 +199,20 @@ class RoomRepositoriesTest {
             memory.memories.test {
                 assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_171413", "usda_169737").inOrder()
 
-                memory.updateGrams("usda_169737", 120.0)
+                assertThat(memory.updateGrams("usda_169737", 120.0)).isTrue()
                 val edited = awaitItem().single { it.canonicalKey == "usda_169737" }
                 assertThat(edited.typicalGrams).isEqualTo(120.0)
                 assertThat(edited.correctionCount).isEqualTo(1)
                 assertThat(edited.updatedMs).isEqualTo(clock.millis())
 
-                val removed = memory.top(5).first()
-                memory.remove(removed.canonicalKey)
+                val top = memory.top(5).first()
+                val removed = memory.remove(top.canonicalKey)
+                assertThat(removed).isEqualTo(top)
                 assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_169737")
+                assertThat(memory.remove(top.canonicalKey)).isNull()
+                assertThat(memory.updateGrams(top.canonicalKey, 12.0)).isFalse()
 
-                memory.restore(removed)
+                memory.restore(checkNotNull(removed))
                 assertThat(awaitItem().first()).isEqualTo(removed)
             }
         }

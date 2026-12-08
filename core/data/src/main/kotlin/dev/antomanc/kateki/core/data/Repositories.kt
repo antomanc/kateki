@@ -86,13 +86,17 @@ interface FoodMemoryRepository {
     /** Every learned food, most corrected first, then most recent: what Settings shows. */
     val memories: Flow<List<FoodMemory>>
 
-    /** The user set the portion by hand: it counts as at least one correction, so it reaches the prompt. */
+    /**
+     * The user set the portion by hand: it counts as at least one correction, so it reaches the
+     * prompt. False when no memory has [canonicalKey] (forgotten meanwhile): nothing changed.
+     */
     suspend fun updateGrams(
         canonicalKey: String,
         grams: Double,
-    )
+    ): Boolean
 
-    suspend fun remove(canonicalKey: String)
+    /** Forgets [canonicalKey] and returns the memory as it was when removed, for the undo; null if there was none. */
+    suspend fun remove(canonicalKey: String): FoodMemory?
 
     /**
      * Puts [memory] back exactly as it was, counts and time included: the undo of [remove]. When

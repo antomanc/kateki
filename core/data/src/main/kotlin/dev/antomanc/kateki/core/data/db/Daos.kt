@@ -92,10 +92,10 @@ interface FoodMemoryDao {
         key: String,
         grams: Double,
         updatedMs: Long,
-    )
+    ): Int
 
     @Query("DELETE FROM user_food_memory WHERE canonical_key = :key")
-    suspend fun delete(key: String)
+    suspend fun delete(key: String): Int
 
     @Upsert
     suspend fun upsert(memory: FoodMemoryEntity)

@@ -148,9 +148,17 @@ class RoomFoodMemoryRepository(
     override suspend fun updateGrams(
         canonicalKey: String,
         grams: Double,
-    ) = dao.updateGrams(canonicalKey, grams, clock.millis())
+    ): Boolean = dao.updateGrams(canonicalKey, grams, clock.millis()) > 0
 
-    override suspend fun remove(canonicalKey: String) = dao.delete(canonicalKey)
+    /** Reads and deletes in one transaction, so the undo puts back exactly what was removed. */
+    override suspend fun remove(canonicalKey: String): FoodMemory? =
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                val existing = dao.find(canonicalKey) ?: return@immediateTransaction null
+                dao.delete(canonicalKey)
+                existing.toModel()
+            }
+        }
 
     /** Puts a forgotten memory back unless the diary learned the food again meanwhile: the newer learning wins. */
     override suspend fun restore(memory: FoodMemory) =
