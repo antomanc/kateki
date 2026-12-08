@@ -65,7 +65,8 @@ All tuning was performed strictly on `--split=dev` (105 meals: 64 NutriBench tex
 | 2-call Read→Match v1 | 98/105 | 51.3 | 105.3 | 50.1 / 117.9 | 87.0 / 52.2 % | 92.8 | 47.6 s / 108.9 s | 4 208 | $0.0023 |
 | 2-call v2 | 103/105 | 34.1 | 91.7 | 22.7 / 97.5 | 82.0 / 46.0 % | 96.1 | 31.8 s / 62.2 s | 3 129 | $0.0019 |
 | v2 with nutrients, 2 runs (2026-12-07 baseline) | 194/210 | 31.5 | 75.3 | 22.3 / 69.9 | 83.6 / 41.6 % | 95.9 | 68.9 s / 176.5 s | 2 876 | $0.0017 |
-| **v3: 240 s timeout, energy-close candidates (current)** | **104/105** | 34.3 | 90.9 | **21.5** / 99.0 | **78.1 / 41.0 %** | 95.6 | 69.1 s / 203.1 s | 3 362 | $0.0021 |
+| v3: 240 s timeout, energy-close candidates | **104/105** | 34.3 | 90.9 | **21.5** / 99.0 | **78.1 / 41.0 %** | 95.6 | 69.1 s / 203.1 s | 3 362 | $0.0021 |
+| **v4: plant-based prompt examples, no assumed plate, vegan staples (current)** | **105/105** | 37.9 | 90.4 | **22.4** / 95.9 | 81.9 / 46.4 % | 97.3 | 61.1 s / 201.1 s | 3 422 | — |
 
 *\*Before the socket timeout fix, 30/105 meals failed with network timeouts. Atwater violations stayed `0` across all runs.*
 
@@ -83,6 +84,22 @@ The 2026-12-07 rows ran with `--parallel=8` on a day the provider was about twic
 On the 35-meal holdout, v2 improves completion (35/35), grounding (95.7%, with 97.3% on NutriBench), photo gram accuracy (29.4% Grams MAPE, 28.1% median APE), NutriBench MAE (42.4 kcal), and cost ($0.0016/meal, −27%). Mean holdout kcal error is noisier on the 19-photo subset due to 1–2 single-photo outliers; we keep the single holdout run as reported rather than tuning against it.
 
 The v3 holdout's NutriBench MAE comes from one read: a seven-food meal returned its first food alone (136 kcal against 950), which did not happen again in three reruns; without that meal the other 15 average 57 kcal. That read is what the incomplete-read retry, added after this run, now catches (see below).
+
+### v4: a vegan-first estimator (2026-12-08)
+
+The app's main user is vegan, and no set measured the vegan prior until `nutribench-vegan` (40 plant-only NutriBench meals run under the VEGAN profile, `uv run scripts/eval_import.py nutribench-vegan`). One run per configuration: SubQ Savant 1.4 answered the same meal identically on two runs often enough that `--repeat=2` mostly doubled the cost; photo noise was measured by running the new code twice on Nutrition5k instead.
+
+| Dev split, SubQ Savant 1.4 | nutribench-vegan (27) MAE / median APE / grounding | NutriBench (64) MAE / MAPE / grounding | Nutrition5k (41) MAE / median APE / Grams MAPE | Failed | Latency p50 |
+| --- | --- | --- | --- | --- | --- |
+| Baseline (v3) | 37.4 / 10.4 % / 87.8 % | 97.0 / 25.5 % / 96.6 % | 76.6 / 30.6 % / 38.1 % | 5 of 132 | 69.8 s |
+| v4 | **31.5 / 9.8 % / 90.4 %** | **95.9 / 22.4 % / 97.8 %** | 81.9 / 30.7 % / 46.4 % | 0 of 132 | 58.1 s |
+| v4, second Nutrition5k run | | | 83.6 / 33.6 % / 40.4 % | 1 of 41 | 49.3 s |
+
+On the 24 vegan meals both runs completed, MAE moved from 37.4 to 31.9 kcal and median APE from 10.4 to 7.1 %. What changed: the read and match prompts teach the USDA query style with plant foods instead of animal ones (examples steer the model), the vegan prior covers milk on its own and cheese, and the database gained legume pasta, a plant cheese, a pea-protein burger and Italian names for lupini, chickpea flour, polenta and other plant staples. Clarification questions rose from 5 to 11 of 132 meals ("Are the beans cooked or dry?", "Regular or zero-sugar cola?").
+
+The photo prompt no longer assumes a 26–28 cm dinner plate: the model judges the plate, bowl or container from what else is in the frame, because a fixed size misreads every smaller plate. On Nutrition5k, where every photo shows the same cafeteria plates, the two v4 runs average 85.7 kcal MAE on the 38 meals all three runs completed, against 78.5 for the single baseline run: about 9 % worse, at the edge of the photo noise (the historical baseline ranged 78–84). This is the cost of not assuming a plate on a set where the assumption always holds; the user's own plates are the set that can tell whether it pays off.
+
+`subq-snap-latest` cannot be the fast model: SubQ answers chat completions for it with HTTP 400.
 
 ## What We Tried and Dropped
 
