@@ -10,6 +10,8 @@ data class EvalArgs(
     val database: String = DEFAULT_DATABASE,
     val out: String = DEFAULT_OUT,
     val prices: Prices? = null,
+    /** Bills the fast model ([AiConfig.fastModel]); without it a run that used one has no cost. */
+    val fastPrices: Prices? = null,
     val only: Set<String> = emptySet(),
     val split: Split = Split.ALL,
     val sample: Int? = null,
@@ -29,6 +31,7 @@ data class EvalArgs(
             Usage: ./gradlew :eval:run --args="--provider=<p> --model=<id> [options]"
               --provider=   anthropic | gemini | openai | openrouter | custom
               --model=      model id (default: the provider's suggested one, if any)
+              --fast-model= a second model for the text-only calls, as the app's fast model (default none)
               --base-url=   endpoint (default: the provider's; required for custom)
               --golden=     comma-separated golden sets (default $DEFAULT_GOLDEN)
               --split=      dev | holdout | all (default all): holdout is a fixed 30 % of each set
@@ -39,6 +42,7 @@ data class EvalArgs(
               --out=        JSON report (default $DEFAULT_OUT)
               --only=       comma-separated meal ids
               --price-in= --price-out= [--price-cached=]   USD per million tokens
+              --fast-price-in= --fast-price-out= [--fast-price-cached=]   the same for --fast-model
             The key is read from KATEKI_API_KEY, or ${AiProvider.entries.mapNotNull { keyVariable(it) }.joinToString(" / ")}.
             """.trimIndent()
 
@@ -54,14 +58,17 @@ data class EvalArgs(
                 flags["provider"]?.let { name -> AiProvider.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
                     ?: throw IllegalArgumentException("--provider is missing or unknown")
             val model = flags["model"] ?: provider.suggestedModel ?: throw IllegalArgumentException("--model is required for $provider")
-            val config = AiConfig(provider, model, flags["base-url"] ?: provider.defaultBaseUrl.orEmpty())
+            val fastModel = flags["fast-model"]?.trim()?.takeIf { it.isNotEmpty() }
+            require(fastModel != model) { "--fast-model is the same as --model" }
+            val config = AiConfig(provider, model, flags["base-url"] ?: provider.defaultBaseUrl.orEmpty(), fastModel = fastModel)
             require(config.isComplete) { "--base-url is required for $provider" }
             return EvalArgs(
                 config = config,
                 goldens = flags["golden"]?.let(::list) ?: listOf(DEFAULT_GOLDEN),
                 database = flags["db"] ?: DEFAULT_DATABASE,
                 out = flags["out"] ?: DEFAULT_OUT,
-                prices = prices(flags),
+                prices = prices(flags, ""),
+                fastPrices = prices(flags, "fast-")?.also { require(fastModel != null) { "--fast-price-* needs --fast-model" } },
                 only = flags["only"]?.let(::list)?.toSet().orEmpty(),
                 split = flags["split"]?.let(::split) ?: Split.ALL,
                 sample = flags["sample"]?.toCount("sample", Int.MAX_VALUE),
@@ -103,6 +110,10 @@ data class EvalArgs(
                 "price-in",
                 "price-out",
                 "price-cached",
+                "fast-model",
+                "fast-price-in",
+                "fast-price-out",
+                "fast-price-cached",
             )
 
         private fun list(value: String): List<String> = value.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -116,13 +127,17 @@ data class EvalArgs(
             max: Int,
         ): Int = toIntOrNull()?.takeIf { it in 1..max } ?: throw IllegalArgumentException("--$flag must be 1-$max: $this")
 
-        private fun prices(flags: Map<String, String>): Prices? {
-            val input = flags["price-in"]?.toPrice("price-in")
-            val output = flags["price-out"]?.toPrice("price-out")
+        /** The `--<prefix>price-*` flags, or null when none is given. */
+        private fun prices(
+            flags: Map<String, String>,
+            prefix: String,
+        ): Prices? {
+            val input = flags["${prefix}price-in"]?.toPrice("${prefix}price-in")
+            val output = flags["${prefix}price-out"]?.toPrice("${prefix}price-out")
             if (input == null && output == null) return null
-            requireNotNull(input) { "--price-out needs --price-in" }
-            requireNotNull(output) { "--price-in needs --price-out" }
-            return Prices(input, output, flags["price-cached"]?.toPrice("price-cached") ?: input)
+            requireNotNull(input) { "--${prefix}price-out needs --${prefix}price-in" }
+            requireNotNull(output) { "--${prefix}price-in needs --${prefix}price-out" }
+            return Prices(input, output, flags["${prefix}price-cached"]?.toPrice("${prefix}price-cached") ?: input)
         }
 
         private fun String.toPrice(flag: String): Double =

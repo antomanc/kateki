@@ -75,10 +75,12 @@ private suspend fun evaluate(
     val offHttp = OpenFoodFacts.httpClient(OkHttp.create(), userAgent = "Kateki-eval/1.0 (JVM)")
     val database = File(args.database).absolutePath
     return NutritionCore({ database }).use { foods ->
-        val runner = EvalRunner(LlmClients.create(args.config, key, http), foods, OpenFoodFacts(offHttp))
+        val fast = LlmClients.createFast(args.config, key, http)
+        val runner = EvalRunner(LlmClients.create(args.config, key, http), foods, OpenFoodFacts(offHttp), fast)
         val runs = if (args.repeat > 1) " × ${args.repeat} runs" else ""
         val count = "${meals.size} ${if (meals.size == 1) "meal" else "meals"}$runs"
-        println("${args.config.provider} ${args.config.model} · $count · ${args.split}\n")
+        val models = args.config.model + (args.config.fastModel?.let { " + fast $it" } ?: "")
+        println("${args.config.provider} $models · $count · ${args.split}\n")
         val gate = Semaphore(args.parallel)
         val cases =
             coroutineScope {
@@ -94,14 +96,15 @@ private suspend fun evaluate(
             }
         http.close()
         offHttp.close()
-        val overall = EvalMetrics.report(cases, args.prices)
-        val profiles = EvalMetrics.byProfile(cases, args.prices)
-        val sets = EvalMetrics.bySet(cases, args.prices)
+        val overall = EvalMetrics.report(cases, args.prices, args.fastPrices)
+        val profiles = EvalMetrics.byProfile(cases, args.prices, args.fastPrices)
+        val sets = EvalMetrics.bySet(cases, args.prices, args.fastPrices)
         println()
         println(table(overall, if (sets.size > 1) sets else emptyMap(), profiles))
         EvalOutput(
             provider = args.config.provider.name,
             model = args.config.model,
+            fastModel = args.config.fastModel,
             overall = overall,
             split = args.split.name,
             repeat = args.repeat,
@@ -143,6 +146,7 @@ private fun table(
             "Latency_p50_ms" to { it.latencyP50Ms?.toString() ?: "–" },
             "Latency_p95_ms" to { it.latencyP95Ms?.toString() ?: "–" },
             "Tokens_in/out" to { "${it.inputTokensPerMeal.f0()}/${it.outputTokensPerMeal.f0()}" },
+            "Fast_tokens_in/out" to { "${it.fastInputTokensPerMeal.f0()}/${it.fastOutputTokensPerMeal.f0()}" },
             "USD/meal" to { it.usdPerMeal?.let { usd -> String.format(Locale.ROOT, "%.4f", usd) } ?: "–" },
         )
     val label = rows.maxOf { it.first.length } + 2
@@ -167,6 +171,7 @@ private val ReportJson = Json { prettyPrint = true }
 private data class EvalOutput(
     val provider: String,
     val model: String,
+    val fastModel: String?,
     val split: String,
     val repeat: Int,
     val overall: EvalReport,
@@ -185,6 +190,8 @@ private data class CaseOutput(
     val latencyMs: Long,
     val inputTokens: Long?,
     val outputTokens: Long?,
+    val fastInputTokens: Long?,
+    val fastOutputTokens: Long?,
     val error: String?,
     val items: List<ItemOutput>,
 ) {
@@ -199,6 +206,8 @@ private data class CaseOutput(
                 latencyMs = case.latencyMs,
                 inputTokens = case.usage?.let { it.input + it.cachedInput },
                 outputTokens = case.usage?.output,
+                fastInputTokens = case.fastUsage?.let { it.input + it.cachedInput },
+                fastOutputTokens = case.fastUsage?.output,
                 error = case.error,
                 items =
                     case.items.orEmpty().map {
