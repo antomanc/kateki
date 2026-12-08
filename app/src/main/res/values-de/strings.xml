@@ -213,8 +213,8 @@
     <string name="toast_preset_renamed">Umbenannt in %1$s</string>
     <string name="settings_usuals">Häufige</string>
     <string name="settings_usuals_body">Benenne gespeicherte Mahlzeiten um oder entferne sie. Tippe auf dem Tagesbildschirm auf eine häufige Mahlzeit, um sie mit einem Tipp einzutragen.</string>
-    <string name="error_short_not_configured">kein Modell · in Einstellungen wählen, dann tippen</string>
-    <string name="error_short_auth">Schlüssel abgelehnt · in Einstellungen prüfen, dann tippen</string>
+    <string name="error_short_not_configured">kein Modell · in Einstellungen wählen</string>
+    <string name="error_short_auth">Schlüssel abgelehnt · in Einstellungen prüfen</string>
     <string name="error_short_rate_limit">Limit erreicht · zum Wiederholen tippen</string>
     <string name="error_short_provider">Anbieterfehler · zum Wiederholen tippen</string>
     <string name="error_short_timeout">zu langsam · zum Wiederholen tippen</string>

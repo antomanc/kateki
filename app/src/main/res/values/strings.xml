@@ -214,8 +214,8 @@
     <string name="toast_preset_renamed">Renamed to %1$s</string>
     <string name="settings_usuals">Usuals</string>
     <string name="settings_usuals_body">Rename or remove saved meals. Tap a usual on the day screen to log it in one tap.</string>
-    <string name="error_short_not_configured">no model · pick one in Settings, then tap</string>
-    <string name="error_short_auth">key rejected · fix it in Settings, then tap</string>
+    <string name="error_short_not_configured">no model · pick one in Settings</string>
+    <string name="error_short_auth">key rejected · fix it in Settings</string>
     <string name="error_short_rate_limit">rate limited · tap to retry</string>
     <string name="error_short_provider">provider error · tap to retry</string>
     <string name="error_short_timeout">too slow · tap to retry</string>
