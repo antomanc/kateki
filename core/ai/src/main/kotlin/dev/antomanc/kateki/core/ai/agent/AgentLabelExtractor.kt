@@ -32,7 +32,7 @@ class AgentLabelExtractor(
                 effort = Effort.DEFAULT,
             )
         val label = LabelParser.parse(complete(llm, request).text)
-        val per100g = label?.let { AtwaterValidator.checked(it.per100g, NutritionSource.OFF) }
+        val per100g = label?.let { AtwaterValidator.checked(it.per100g, NutritionSource.OFF, it.micronutrientsPer100g) }
         // An unreadable table and impossible values are the same to the user: the label could not be read.
         if (label == null || per100g == null) throw EstimationException("No usable nutrition label")
         return label.copy(per100g = per100g)

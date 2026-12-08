@@ -1,6 +1,8 @@
 package dev.antomanc.kateki.core.ai
 
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.Micronutrients
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import kotlin.math.abs
@@ -11,16 +13,20 @@ import kotlin.math.max
  *
  * - An item whose macros add up to more than 102 g per 100 g is corrupt and rejected,
  *   whatever its source.
- * - An [NutritionSource.AI_ESTIMATE] or [NutritionSource.OFF] item whose kcal strays more than
- *   15 % from `4 P + 4 C + 9 F` gets its kcal normalized to that value. Verified tables
- *   (CREA, USDA, curated) keep their own figures: alcohol, polyols and fibre make them
- *   legitimately differ from the general factors.
+ * - An [NutritionSource.AI_ESTIMATE] item whose kcal strays more than 15 % from
+ *   `4 P + 4 C + 9 F` gets its kcal normalized to that value: the model's numbers are a guess.
+ * - An [NutritionSource.OFF] item is a printed label, and a label's energy legitimately differs
+ *   from the general factors: fibre counts 2 kcal/g, alcohol 7, polyols and sweeteners such as
+ *   erythritol less than sugar. Its kcal is kept when it fits between the energy protein and fat
+ *   alone carry and the general factors plus fibre and alcohol, 15 % either way. A label outside
+ *   that range is a data-entry slip: kilojoules typed as kilocalories are converted back,
+ *   anything else becomes the general factors' energy (as for a drink whose alcohol the label
+ *   does not state).
+ * - Verified tables (CREA, USDA, curated) keep their own figures.
  */
 object AtwaterValidator {
     const val MAX_MACRO_GRAMS = 102.0
     const val MAX_KCAL_DEVIATION = 0.15
-
-    private val normalized = setOf(NutritionSource.AI_ESTIMATE, NutritionSource.OFF)
 
     fun expectedKcal(
         protein: Double,
@@ -29,29 +35,69 @@ object AtwaterValidator {
     ): Double = PROTEIN_KCAL * protein + CARBS_KCAL * carbs + FAT_KCAL * fat
 
     fun validate(items: List<MealItem>): AtwaterResult {
-        val checked = items.map { it to checked(it.per100g, it.source) }
+        val checked = items.map { it to checked(it.per100g, it.source, it.micronutrientsPer100g) }
         return AtwaterResult(
             items = checked.mapNotNull { (item, values) -> values?.let { item.copy(per100g = it) } },
             rejected = checked.filter { it.second == null }.map { it.first },
         )
     }
 
-    /** [per100g] as it may be saved for [source] (kcal normalized where needed), or null when it is corrupt. */
+    /**
+     * [per100g] as it may be saved for [source] (kcal normalized where needed), or null when it
+     * is corrupt. [micronutrients] tells a label's fibre and alcohol, when it prints them.
+     */
     fun checked(
         per100g: Nutrients,
         source: NutritionSource,
+        micronutrients: Micronutrients = Micronutrients.UNKNOWN,
     ): Nutrients? {
         val nonNegative = per100g.kcal >= 0 && per100g.protein >= 0 && per100g.carbs >= 0 && per100g.fat >= 0
         if (!nonNegative || per100g.protein + per100g.carbs + per100g.fat > MAX_MACRO_GRAMS) return null
-        if (source !in normalized) return per100g
         val expected = expectedKcal(per100g.protein, per100g.carbs, per100g.fat)
-        val deviation = abs(per100g.kcal - expected) / max(per100g.kcal, 1.0)
-        return if (deviation > MAX_KCAL_DEVIATION) per100g.copy(kcal = expected) else per100g
+        return when (source) {
+            NutritionSource.AI_ESTIMATE -> {
+                val deviation = abs(per100g.kcal - expected) / max(per100g.kcal, 1.0)
+                if (deviation > MAX_KCAL_DEVIATION) per100g.copy(kcal = expected) else per100g
+            }
+
+            NutritionSource.OFF -> {
+                per100g.copy(kcal = labelKcal(per100g, expected, micronutrients))
+            }
+
+            else -> {
+                per100g
+            }
+        }
+    }
+
+    /** A label's energy, kept when its macros, fibre and alcohol can explain it. */
+    private fun labelKcal(
+        per100g: Nutrients,
+        expected: Double,
+        micronutrients: Micronutrients,
+    ): Double {
+        val fibre = micronutrients[Nutrient.FIBER] ?: 0.0
+        val alcohol = micronutrients[Nutrient.ALCOHOL] ?: 0.0
+        // Carbs may be polyols or sweeteners worth almost nothing: protein and fat set the floor.
+        val low = (PROTEIN_KCAL * per100g.protein + FAT_KCAL * per100g.fat) * (1 - MAX_KCAL_DEVIATION)
+        val high = (expected + FIBRE_KCAL * fibre + ALCOHOL_KCAL * alcohol) * (1 + MAX_KCAL_DEVIATION)
+        val kcal = per100g.kcal
+        val fromKilojoules = kcal / KJ_PER_KCAL
+        // Kilojoules typed as kilocalories land 4.184 times too high; only a close fit counts as that slip.
+        val kilojouleSlip = kcal > high && abs(fromKilojoules - expected) <= MAX_KCAL_DEVIATION * max(fromKilojoules, 1.0)
+        return when {
+            kcal in low..max(high, low) -> kcal
+            kilojouleSlip -> fromKilojoules
+            else -> expected
+        }
     }
 
     private const val PROTEIN_KCAL = 4.0
     private const val CARBS_KCAL = 4.0
     private const val FAT_KCAL = 9.0
+    private const val FIBRE_KCAL = 2.0
+    private const val ALCOHOL_KCAL = 7.0
+    private const val KJ_PER_KCAL = 4.184
 }
 
 /** Items that passed, kcal normalized where needed, and items rejected as corrupt. */
