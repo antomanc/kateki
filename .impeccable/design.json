@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T11:55:18+01:00",
+  "generatedAt": "2026-12-08T21:57:07+01:00",
   "title": "Design System: Kateki",
   "extensions": {
     "colorMeta": {
@@ -499,6 +499,38 @@
       "description": "Ingredient grams; fills warm stone while its ruler is open.",
       "html": "<button class=\"ds-g\">195 g</button> <button class=\"ds-g on\">219 g</button>",
       "css": ".ds-g{border:0;font:400 13px/1 'Inter',system-ui,sans-serif;color:#6E695F;background:none;padding:5px 9px;border-radius:8px;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1)}.ds-g:hover,.ds-g.on{background:#E8E2D5;color:#1C1B18}.ds-g:focus-visible{outline:1.5px solid #1C1B18;outline-offset:2px}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "",
+      "description": "Ink pill, 48dp: the one decision a surface exists for. Never the accent.",
+      "html": "<button class=\"ds-btn\">Applica</button>",
+      "css": ".ds-btn{height:48px;padding:0 22px;border:0;border-radius:999px;background:#1C1B18;color:#F6F3EC;font:500 13px/1 'Inter',system-ui,sans-serif;cursor:pointer;transition:opacity .25s cubic-bezier(.22,1,.36,1),transform .25s cubic-bezier(.22,1,.36,1)}.ds-btn:hover{opacity:.88}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:1.5px solid #1C1B18;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "",
+      "description": "The same pill outlined by the 1px rule, for the other answer beside a primary.",
+      "html": "<button class=\"ds-btn-2\">Tieni così</button>",
+      "css": ".ds-btn-2{height:48px;padding:0 22px;border:1px solid rgba(28,27,24,.15);border-radius:999px;background:none;color:#1C1B18;font:500 13px/1 'Inter',system-ui,sans-serif;cursor:pointer;transition:background-color .25s cubic-bezier(.22,1,.36,1),transform .25s cubic-bezier(.22,1,.36,1)}.ds-btn-2:hover{background:#E8E2D5}.ds-btn-2:active{transform:scale(.97)}.ds-btn-2:focus-visible{outline:1.5px solid #1C1B18;outline-offset:2px}"
+    },
+    {
+      "name": "Choice Pills",
+      "kind": "chip",
+      "refersTo": "",
+      "description": "Equal-width pills for few short options; the chosen one takes Warm Stone Fill and Ink, never a solid ink pill.",
+      "html": "<div class=\"ds-pills\"><button>0,25 kg</button><button class=\"on\">0,5 kg</button><button>0,75 kg</button></div>",
+      "css": ".ds-pills{display:flex;gap:8px;max-width:330px}.ds-pills button{flex:1;height:40px;border:1px solid rgba(28,27,24,.15);border-radius:999px;background:none;color:#6E695F;font:400 13px/1 'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1)}.ds-pills button.on{background:#E8E2D5;color:#1C1B18}.ds-pills button:hover:not(.on){color:#1C1B18}.ds-pills button:focus-visible{outline:1.5px solid #1C1B18;outline-offset:1px}"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Paper ground with a hairline toward the content; the selected tab is ink on a stone pill, labels in mono.",
+      "html": "<nav class=\"ds-nav\"><a class=\"on\"><span><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><path d=\"M6 4h12v16H6zM9 8h6M9 12h6M9 16h3\"/></svg></span>Diario</a><a><span><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><path d=\"M4 17l5-5 4 3 7-8\"/></svg></span>Andamento</a><a><span><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><path d=\"M4 7h16M4 17h16M9 4v6M15 14v6\"/></svg></span>Impostazioni</a></nav>",
+      "css": ".ds-nav{display:flex;width:360px;background:#F6F3EC;border-top:1px solid rgba(28,27,24,.09);padding:10px 0 12px}.ds-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font:500 10px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:#6E695F;cursor:pointer;transition:color .25s cubic-bezier(.22,1,.36,1)}.ds-nav span{display:grid;place-items:center;width:56px;height:30px;border-radius:999px;transition:background-color .25s cubic-bezier(.22,1,.36,1)}.ds-nav a.on{color:#1C1B18}.ds-nav a.on span{background:#E8E2D5}.ds-nav a:hover{color:#1C1B18}"
     }
   ],
   "narrative": {
@@ -552,6 +584,7 @@
     ],
     "donts": [
       "**Don't** put meals, the hero or the macros in cards, rings or boxed tiles.",
+      "**Don't** give the navigation bar a surface colour, elevation or a vermilion indicator; selection there is ink on stone.",
       "**Don't** use bounce or overshoot easing anywhere.",
       "**Don't** use pure black (#000) or cool blue-grey neutrals in Sumi.",
       "**Don't** use a solid ink pill for an answer chip; the clarification is a light segmented switch.",
