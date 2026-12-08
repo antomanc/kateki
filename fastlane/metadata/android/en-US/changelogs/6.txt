@@ -1,0 +1,5 @@
+- More accurate for plant-based eating: better values for tofu, tempeh, seitan, legumes, legume pastas and plant cheeses
+- A product you scan is remembered, so typing or photographing it later uses its label
+- Labels with fibre, sweeteners or kilojoules keep their printed energy
+- No plate size is assumed in photos
+- Faster text estimates, and no failed meals on the test sets
