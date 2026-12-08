@@ -190,7 +190,8 @@ class RoomRepositoriesTest {
     @Test
     fun `a logged product is remembered once, and its first correction replaces the pack portion`() =
         runTest {
-            val tofu = item(1, "off_8003170012345", 125.0, kcal = 150.0).copy(name = "Tofu al naturale · Conad", source = NutritionSource.OFF)
+            val pack = item(1, "off_8003170012345", 125.0, kcal = 150.0)
+            val tofu = pack.copy(name = "Tofu al naturale · Conad", source = NutritionSource.OFF)
 
             memory.rememberProduct(tofu)
             memory.rememberProduct(tofu.copy(grams = 250.0))
