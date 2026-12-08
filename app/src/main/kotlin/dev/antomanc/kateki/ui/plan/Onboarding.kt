@@ -121,7 +121,7 @@ fun OnboardingContent(
                 StepTitle(stringResource(R.string.onboarding_profile_title))
                 Hint(stringResource(R.string.onboarding_profile_body), Modifier.padding(top = 6.dp))
                 FieldLabel(stringResource(R.string.plan_weight))
-                Text(kg1(weightKg, rememberFormats()) + " kg", style = KatekiTheme.type.macro, color = KatekiTheme.colors.accent)
+                Text(kg1(weightKg, rememberFormats()) + " kg", style = KatekiTheme.type.macro, color = KatekiTheme.colors.ink)
                 WeightRuler(
                     weightKg = weightKg,
                     onWeightChange = { setup = setup.withWeight(it) },

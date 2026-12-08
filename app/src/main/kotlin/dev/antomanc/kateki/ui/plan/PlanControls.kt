@@ -76,7 +76,7 @@ internal fun Hint(
     Text(
         text,
         style = KatekiTheme.type.small,
-        color = if (warning) KatekiTheme.colors.accent else KatekiTheme.colors.inkSecondary,
+        color = if (warning) KatekiTheme.colors.ink else KatekiTheme.colors.inkSecondary,
         modifier = modifier,
     )
 }

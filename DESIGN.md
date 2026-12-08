@@ -187,7 +187,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Washi Ink / Sumi Off-white** (washi-ink, sumi-ink): all primary text, the numeral, the filled bar segments, the send button. In Washi it is a warm near-black; in Sumi it is a warm off-white.
 
 ### Secondary
-- **Seal Vermilion** (washi-accent, sumi-accent): selection only. It marks the highlighted bar segment for the open or tapped meal, the GramRuler marker, and the filled "Aggiungi agli abituali" star.
+- **Seal Vermilion** (washi-accent, sumi-accent): selection only. It marks the highlighted bar segment for the open or tapped meal, the ruler markers (GramRuler, WeightRuler), the gram chip or meal time being edited, the check beside the chosen row of a single-choice list, and the filled "Aggiungi agli abituali" star. Outside the page it marks the undo in a toast, the listening mic, the text cursor and selection handles. Values, buttons, chart points, targets and warnings are ink or stone.
 
 ### Tertiary
 - **Indigo, Ochre, Rust** (protein, carbs, fat in each theme): only on the macro letters and on the 2px macro underlines. They never fill surfaces.

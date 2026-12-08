@@ -77,7 +77,7 @@ private class PlotX(
 
 /**
  * Editorial Japanese graph-paper weight chart: hairline grid, quiet raw scale dots in
- * `inkSecondary`, the continuous EWMA curve in `ink`, and the seal dot in `accent`. A readout
+ * `inkSecondary`, the continuous EWMA curve in `ink`, and the readout's day as an `ink` dot. A readout
  * above it gives one day's scale and trend weight: the latest by default, or the day picked by
  * tapping or sliding sideways (a tick per day crossed). The pick stays after lifting the finger,
  * and vertical drags still scroll the page.
@@ -224,10 +224,10 @@ private fun DrawScope.drawChart(
         style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
     )
 
-    // One Seal Rule: the accent marks the day the readout shows, the latest by default.
+    // The day the readout shows, the latest by default, in ink: the weight ruler above holds the tab's one seal.
     val sealed = points[selected ?: points.lastIndex]
     drawCircle(
-        color = colors.accent,
+        color = colors.ink,
         radius = 4.dp.toPx(),
         center = Offset(plot.of(sealed), yFor(sealed.ewmaKg)),
     )

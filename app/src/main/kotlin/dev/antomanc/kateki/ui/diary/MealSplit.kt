@@ -122,7 +122,7 @@ fun MealSplit(
             Text(
                 stringResource(R.string.split_confirm),
                 style = type.body,
-                color = if (share == null) colors.inkSecondary else colors.accent,
+                color = if (share == null) colors.inkSecondary else colors.ink,
                 modifier =
                     Modifier
                         .clip(CircleShape)

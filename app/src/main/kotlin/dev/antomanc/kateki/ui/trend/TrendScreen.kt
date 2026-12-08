@@ -238,7 +238,7 @@ private fun WeightHeaderAndRuler(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(stringResource(R.string.trend_today_scale), style = type.label, color = colors.inkSecondary)
-                Text("${formats.decimal(draftKg)} kg", style = type.macro, color = colors.accent)
+                Text("${formats.decimal(draftKg)} kg", style = type.macro, color = colors.ink)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -385,7 +385,7 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
                                 .background(if (day.nutrients.kcal > 0) colors.ink else colors.hairline),
                         )
                         if (day.targetKcal > 0) {
-                            val rule = colors.accent
+                            val rule = colors.inkSecondary
                             Canvas(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp)) {
                                 val y = size.height * (1f - targetRatio)
                                 drawLine(

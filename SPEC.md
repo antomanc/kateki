@@ -39,7 +39,7 @@ The visual reference is `DESIGN.md` (tokens, rules, components) and the interact
 | `rule` | `rgba(28,27,24,0.15)` | `rgba(239,236,230,0.17)` | outlines of switch, badges, dock, + buttons |
 | `track` | `rgba(28,27,24,0.10)` | `rgba(239,236,230,0.12)` | empty part of the ink bar and macro underlines |
 | `fill` | `#E8E2D5` | `#2C2925` | active switch segment, selected gram chip |
-| `accent` | `#A4452C` | `#D9876C` | selection only: highlighted bar segment, ruler marker, saved star |
+| `accent` | `#A4452C` | `#D9876C` | selection only: highlighted bar segment, ruler marker, the value being edited, single-choice check, saved star; also toast undo and the listening mic |
 | `protein` | `#3F5C7E` (indigo) | `#93A9C4` | macro letter + 2 dp underline |
 | `carbs` | `#8C6A1F` (ochre) | `#C9AC6A` | macro letter + 2 dp underline |
 | `fat` | `#9C4A34` (rust) | `#CF8A72` | macro letter + 2 dp underline |

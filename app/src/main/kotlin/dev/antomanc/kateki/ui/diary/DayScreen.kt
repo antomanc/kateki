@@ -377,14 +377,14 @@ private fun DayKindChip(
         Box(
             Modifier
                 .clip(CircleShape)
-                .border(1.dp, if (training) colors.accent else colors.rule, CircleShape)
+                .border(1.dp, if (training) colors.ink else colors.rule, CircleShape)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 label,
                 style = KatekiTheme.type.label,
-                color = if (training) colors.accent else colors.inkSecondary,
+                color = if (training) colors.ink else colors.inkSecondary,
                 maxLines = 1,
             )
         }

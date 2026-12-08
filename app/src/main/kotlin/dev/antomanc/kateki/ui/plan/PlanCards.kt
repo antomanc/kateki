@@ -49,9 +49,9 @@ fun CheckInCard(
     val targets = proposal.targets
     val unchanged = proposal.deltaKcal == 0 && !due.goalReached
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("check_in_card")) {
-        Box(Modifier.width(2.dp).fillMaxHeight().background(colors.accent))
+        Box(Modifier.width(2.dp).fillMaxHeight().background(colors.rule))
         Column(Modifier.padding(start = 12.dp)) {
-            Text(stringResource(R.string.checkin_title), style = type.label, color = colors.accent)
+            Text(stringResource(R.string.checkin_title), style = type.label, color = colors.inkSecondary)
             val headline =
                 when {
                     due.goalReached -> {
@@ -117,7 +117,7 @@ private fun CardButton(
     Box(
         Modifier
             .clip(CircleShape)
-            .then(if (primary) Modifier.background(colors.accent) else Modifier.border(1.dp, colors.rule, CircleShape))
+            .then(if (primary) Modifier.background(colors.ink) else Modifier.border(1.dp, colors.rule, CircleShape))
             .pressScale(onClickLabel = label, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag(tag),

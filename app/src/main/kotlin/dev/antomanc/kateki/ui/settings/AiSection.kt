@@ -144,7 +144,7 @@ private fun AiSummary(
             Text(provider, style = KatekiTheme.type.body, color = colors.ink)
             Text(model, style = KatekiTheme.type.label, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(label, style = KatekiTheme.type.small, color = colors.accent)
+        Text(label, style = KatekiTheme.type.small, color = colors.ink)
     }
 }
 
@@ -339,7 +339,7 @@ private fun checkProblem(reason: EstimationErrorReason): Int =
 private fun TextAction(
     label: String,
     onClick: () -> Unit,
-    color: Color = KatekiTheme.colors.accent,
+    color: Color = KatekiTheme.colors.ink,
 ) {
     Box(
         Modifier

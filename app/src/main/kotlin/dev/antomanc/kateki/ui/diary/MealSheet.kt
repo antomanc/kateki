@@ -210,7 +210,6 @@ fun MealSheetContent(
         val splitting = detail.activePanel == MealPanel.Splitting
         MealActionsRow(
             isSaved = isSaved,
-            splitting = splitting,
             enabled = !isRefining,
             onSave = actions::onSaveAsPreset,
             onRepeat = actions::onRepeatMeal,
@@ -258,7 +257,7 @@ private fun MealTimeEditor(
         Text(
             doneLabel,
             style = type.small,
-            color = colors.accent,
+            color = colors.ink,
             modifier =
                 Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -297,7 +296,6 @@ private fun TimeStepButton(
 @Composable
 private fun MealActionsRow(
     isSaved: Boolean,
-    splitting: Boolean,
     enabled: Boolean,
     onSave: () -> Unit,
     onRepeat: () -> Unit,
@@ -327,7 +325,7 @@ private fun MealActionsRow(
             icon = InkIcons.Portions,
             label = stringResource(R.string.sheet_action_split),
             description = stringResource(R.string.split_title),
-            tint = if (splitting) colors.accent else colors.ink,
+            tint = colors.ink,
             enabled = enabled,
             onClick = onSplit,
         )
