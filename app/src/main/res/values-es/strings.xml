@@ -468,7 +468,7 @@
     <string name="closer_empty_none">Nada cabe en lo que queda. Prueba otro macro.</string>
     <string name="camera_gallery">Elegir de la galería</string>
     <string name="settings_memory">Porciones aprendidas</string>
-    <string name="settings_memory_body">Las porciones que Kateki recuerda de tus correcciones y usa en las estimaciones.</string>
+    <string name="settings_memory_body">Las porciones que Kateki recuerda de tus correcciones y de los productos que escaneas, y usa en las estimaciones.</string>
     <string name="memory_edit">Cambiar la porción de %1$s</string>
     <string name="memory_remove">Olvidar %1$s</string>
     <string name="memory_save">Guardar porción</string>

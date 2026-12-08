@@ -305,12 +305,14 @@ def build(crea_path: Path | None) -> list[Food]:
             continue
         seen_names.add(key)
         kcal, protein, carbs, fat = values
-        overlay = italian.get(fdc_id)
-        food = Food(f"usda_{fdc_id}", row["name"], overlay["name_it"] if overlay else None, row["category"],
-                    weight_state(row["name"]), kcal, protein, carbs, fat, nutrients(row["n"]), None,
-                    diet_class(row["name"], row["category"]), "USDA")
+        overlay = italian.get(fdc_id) or {}
+        # An overlay may correct what the name and category get wrong for one row (its reason beside it).
+        food = Food(f"usda_{fdc_id}", row["name"], overlay.get("name_it"), row["category"],
+                    overlay.get("weight_state") or weight_state(row["name"]), kcal, protein, carbs, fat,
+                    nutrients(row["n"]), None, overlay.get("diet_class") or diet_class(row["name"], row["category"]),
+                    "USDA")
         foods[food.id] = food
-        if overlay and "pair" in overlay:
+        if "pair" in overlay:
             pairs.setdefault(overlay["pair"], {})[food.weight_state] = food
 
     missing = set(italian) - {f.id.removeprefix("usda_") for f in foods.values() if f.source == "USDA"}

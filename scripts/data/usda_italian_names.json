@@ -1,5 +1,5 @@
 {
-  "about": "Italian names for common USDA FoodData Central rows, so Italian queries ground without CREA. Values stay USDA's; only name_it is added. A pair links the raw and cooked forms of one food for the yield factor, as in plant_based_staples.json.",
+  "about": "Italian names for common USDA FoodData Central rows, so Italian queries ground without CREA. Values stay USDA's; only name_it is added. A pair links the raw and cooked forms of one food for the yield factor, as in plant_based_staples.json. diet_class or weight_state, with a reason, correct what the build script would infer from the USDA name and category for that one row.",
   "names": [
     { "fdc_id": 169736, "name_it": "Pasta di semola, cruda", "pair": "pasta" },
     { "fdc_id": 169737, "name_it": "Pasta di semola, cotta", "pair": "pasta" },
@@ -116,6 +116,16 @@
     { "fdc_id": 171891, "name_it": "Caffè espresso" },
     { "fdc_id": 173227, "name_it": "Tè nero" },
     { "fdc_id": 173190, "name_it": "Vino rosso" },
-    { "fdc_id": 168746, "name_it": "Birra" }
+    { "fdc_id": 168746, "name_it": "Birra" },
+    { "fdc_id": 172424, "name_it": "Lupini lessati" },
+    { "fdc_id": 174288, "name_it": "Farina di ceci" },
+    { "fdc_id": 169697, "name_it": "Farina di mais integrale (polenta)" },
+    { "fdc_id": 170250, "name_it": "Gallette di riso integrale", "diet_class": "PLANT", "reason": "plain unsalted brown rice cakes: rice only; the Snacks category defaults to VEGETARIAN" },
+    { "fdc_id": 170189, "name_it": "Tahina (crema di sesamo)", "weight_state": "AS_SERVED", "reason": "eaten as it comes; \"roasted\" in the name describes the seeds, not a cooked portion" },
+    { "fdc_id": 173800, "name_it": "Ceci in scatola, sgocciolati" },
+    { "fdc_id": 174285, "name_it": "Fagioli rossi in scatola, sgocciolati" },
+    { "fdc_id": 172749, "name_it": "Cracker integrali" },
+    { "fdc_id": 170016, "name_it": "Piselli surgelati" },
+    { "fdc_id": 170017, "name_it": "Piselli surgelati, lessati" }
   ]
 }

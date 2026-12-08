@@ -61,7 +61,8 @@ class AnthropicClient(
                 if (!request.toolsEnabled) putJsonObject("tool_choice") { put("type", "none") }
             }
             putJsonObject("output_config") {
-                if (supportsEffort(model)) put("effort", EFFORT)
+                // Low only where asked (text reads, matching): photo reads keep the model's own default.
+                if (request.effort == Effort.LOW && supportsEffort(model)) put("effort", LOW_EFFORT)
                 request.outputSchema?.let { schema ->
                     putJsonObject("format") {
                         put("type", "json_schema")
@@ -182,10 +183,10 @@ class AnthropicClient(
         const val SERVER_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
         /**
-         * Meal decomposition is a short, latency-bound task: low effort keeps logging fast. The
-         * eval harness is where this gets re-tuned.
+         * What [Effort.LOW] becomes. The eval measured low effort as faster and no less accurate
+         * on text reads and matching, and worse on photo portions, which keep the default.
          */
-        private const val EFFORT = "low"
+        private const val LOW_EFFORT = "low"
         private const val MODELS_PAGE = 100
 
         /** Effort is accepted from the 4.5 Opus generation on, and on every 5.x model. */

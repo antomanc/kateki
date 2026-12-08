@@ -10,6 +10,7 @@ A set is a JSON file in the format of [`golden_meals.example.json`](golden_meals
 | --- | --- | --- | --- |
 | `mine` | your meals, see below | what you typed or photographed | weighed, corrected in the app |
 | `nutribench` | `uv run scripts/eval_import.py nutribench` | text, quantities in grams or words | national food tables (CC BY-NC-SA 4.0) |
+| `nutribench-vegan` | `uv run scripts/eval_import.py nutribench-vegan` | plant-only NutriBench text, run under the VEGAN profile | national food tables (CC BY-NC-SA 4.0) |
 | `nutrition5k` | `uv run scripts/eval_import.py nutrition5k` | overhead photo only | weighed per ingredient, USDA values (CC BY 4.0) |
 
 The public sets take their values from food tables, as Kateki's database does, so they mostly measure how a meal is split into items and portions. Only your own meals measure the whole thing, Italian dishes and your habits included.

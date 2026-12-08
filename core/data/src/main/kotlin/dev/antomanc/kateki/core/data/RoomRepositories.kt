@@ -137,6 +137,13 @@ class RoomFoodMemoryRepository(
         }
     }
 
+    override suspend fun rememberProduct(item: MealItem) =
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                if (dao.find(item.foodKey) == null) dao.upsert(PortionLearning.product(item, clock.millis()).toEntity(id = 0))
+            }
+        }
+
     override suspend fun top(limit: Int): List<FoodMemory> = dao.top(limit).map { it.toModel() }
 
     override val memories: Flow<List<FoodMemory>> =

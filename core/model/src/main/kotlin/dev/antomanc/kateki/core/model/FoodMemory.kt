@@ -37,6 +37,15 @@ object PortionLearning {
         return typicalGrams + (observedGrams - typicalGrams) * weight
     }
 
+    /**
+     * A product logged from its barcode or label, before any correction: its pack portion, with no
+     * correction counted, so the first real one replaces it.
+     */
+    fun product(
+        item: MealItem,
+        nowMs: Long,
+    ): FoodMemory = learn(memory = null, item = item, observedGrams = item.grams, nowMs = nowMs).copy(correctionCount = 0)
+
     /** The memory after one more observation of [item], or a new memory if there was none. */
     fun learn(
         memory: FoodMemory?,

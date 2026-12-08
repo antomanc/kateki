@@ -35,6 +35,27 @@ class NutritionCoreTest {
         }
 
     @Test
+    fun `vegan staples ground by their Italian and English names`() =
+        runTest {
+            val expected =
+                mapOf(
+                    "pasta di lenticchie rosse" to "cur_red_lentil_pasta_dry",
+                    "red lentil pasta" to "cur_red_lentil_pasta_dry",
+                    "pasta di ceci" to "cur_chickpea_pasta_dry",
+                    "formaggio vegetale" to "cur_plant_cheese_mozzarella_style",
+                    "burger vegetale" to "cur_plant_burger_pea",
+                    "lupini" to "usda_172424",
+                    "farina di ceci" to "usda_174288",
+                )
+            expected.forEach { (query, id) ->
+                assertThat(search(query, DietaryProfile.VEGAN).first().id).isEqualTo(id)
+            }
+            // Plain rice cakes are a plant food whatever their category says; the burger is weighed raw.
+            assertThat(checkNotNull(core.find("usda_170250")).dietClass).isEqualTo(DietClass.PLANT)
+            assertThat(checkNotNull(core.find("cur_plant_burger_pea")).weightState).isEqualTo(WeightState.RAW)
+        }
+
+    @Test
     fun `diacritics and case do not matter`() =
         runTest {
             assertThat(search("CAFFÈ espresso").first().id).isEqualTo(search("caffe espresso").first().id)

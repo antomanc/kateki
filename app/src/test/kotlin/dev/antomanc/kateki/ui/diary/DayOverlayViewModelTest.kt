@@ -70,16 +70,16 @@ class DayOverlayViewModelTest {
     private val lookups = mutableListOf<String>()
     private var answer = CompletableDeferred<ProductLookup>().apply { complete(ProductLookup.NotFound) }
 
-    private val fage =
+    private val soyYogurt =
         FoodCandidate(
-            id = "off_5201054015667",
-            nameEn = "Fage Total",
-            nameIt = "Yogurt greco Fage Total",
+            id = "off_8000000000017",
+            nameEn = "Soy protein yogurt",
+            nameIt = "Yogurt di soia proteico",
             category = "Packaged",
             weightState = WeightState.AS_SERVED,
             per100g = Nutrients(54.0, 10.3, 3.0, 0.0),
             yieldFactor = null,
-            dietClass = DietClass.VEGETARIAN,
+            dietClass = DietClass.PLANT,
             source = NutritionSource.OFF,
         )
 
@@ -168,12 +168,12 @@ class DayOverlayViewModelTest {
             subscribe()
             answer = CompletableDeferred()
             viewModel.onOpenCamera()
-            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
             assertThat(state.isLookingUpProduct).isTrue()
 
             viewModel.onDismissSheet()
-            answer.complete(ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)))
+            answer.complete(ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)))
             advanceUntilIdle()
 
             assertThat(state.meals).isEmpty()
@@ -187,25 +187,25 @@ class DayOverlayViewModelTest {
             val first = CompletableDeferred<ProductLookup>()
             answer = first
             viewModel.onOpenCamera()
-            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
             viewModel.onDismissSheet()
             viewModel.onPreviousDay()
             val second = CompletableDeferred<ProductLookup>()
             answer = second
             viewModel.onOpenCamera()
-            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
             assertThat(lookups).hasSize(2)
 
-            first.complete(ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)))
+            first.complete(ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)))
             advanceUntilIdle()
 
             assertThat(diary.meals(today).first()).isEmpty()
             assertThat(state.meals).isEmpty()
             assertThat(state.isLookingUpProduct).isTrue()
 
-            second.complete(ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)))
+            second.complete(ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)))
             advanceUntilIdle()
             assertThat(state.meals).hasSize(1)
             assertThat(diary.meals(today).first()).isEmpty()

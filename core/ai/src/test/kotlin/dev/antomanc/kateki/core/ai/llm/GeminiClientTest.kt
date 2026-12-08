@@ -67,4 +67,18 @@ class GeminiClientTest {
             val provider = MockProvider("""{"models":[{"name":"models/gemini-3.8-flash"}]}""")
             assertThat(GeminiClient(provider.http, "key", "m").models()).containsExactly("gemini-3.8-flash")
         }
+
+    @Test
+    fun `low effort becomes a low thinking level from Gemini 3 on`() =
+        runTest {
+            val provider = MockProvider(finalTurn, finalTurn, finalTurn)
+            val low = LlmRequest("s", listOf(LlmMessage.User("x")), effort = Effort.LOW)
+            GeminiClient(provider.http, "key", "gemini-3.8-flash").complete(low)
+            GeminiClient(provider.http, "key", "gemini-3.8-flash").complete(low.copy(effort = Effort.DEFAULT))
+            GeminiClient(provider.http, "key", "gemini-2.5-flash").complete(low)
+
+            assertThat(provider.body(0)["generation_config"]!!.jsonObject["thinking_level"]).isEqualTo(JsonPrimitive("low"))
+            assertThat(provider.body(1)["generation_config"]!!.jsonObject).doesNotContainKey("thinking_level")
+            assertThat(provider.body(2)["generation_config"]!!.jsonObject).doesNotContainKey("thinking_level")
+        }
 }

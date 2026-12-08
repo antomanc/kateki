@@ -12,6 +12,9 @@ your own meals. Run several sets at once with
 Commands
   nutribench   text meals from NutriBench v2 (CC BY-NC-SA 4.0, 24 countries; quantities in grams
                or in words). Values come from national food tables, not from a scale.
+  nutribench-vegan
+               plant-only NutriBench meals (a keyword filter), run under the VEGAN profile: a
+               check that the vegan prior keeps plant meals right. Same license and truth.
   nutrition5k  photo-only meals from Nutrition5k (CC BY 4.0): Google cafeteria plates, weighed
                ingredient by ingredient, shot from above. Values come from USDA tables.
   kateki       your own meals, from a backup exported by the app (Settings > Backup). Pick the
@@ -23,6 +26,7 @@ measure how well a meal is split into items and portions more than how exact the
 
 Examples
   uv run scripts/eval_import.py nutribench --countries ITA,USA --per-country 40
+  uv run scripts/eval_import.py nutribench-vegan
   uv run scripts/eval_import.py nutrition5k --count 60
   uv run scripts/eval_import.py kateki ~/Downloads/kateki-backup-2026-12-24.zip --from 2026-12-10 --to 2026-12-24
 """
@@ -39,6 +43,7 @@ import sys
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -113,6 +118,79 @@ def nutribench(args: argparse.Namespace) -> None:
     about = (
         "NutriBench v2 (Hua et al., ICLR 2025), CC BY-NC-SA 4.0, revision "
         f"{NUTRIBENCH_REVISION[:8]}: {', '.join(countries)}, serving {args.serving}, seed {args.seed}. "
+        "Truth from national food composition tables, not weighed. Not for redistribution."
+    )
+    write_set(args.name, about, meals)
+
+
+# Words that put a NutriBench meal outside a vegan diet, or make it ambiguous (a dish that usually
+# holds dairy or eggs). Plant drinks, yogurts, creams, cheeses and nut butters are allowed first.
+NOT_VEGAN = re.compile(
+    r"\b(kit kat|dairy|half-and-half|creamer|poultry|candy bar|bar of candy|kind|\w*fish\w*|\w*bream|stingray|"
+    r"trotters?|pig|pigs|blood|dinuguan|snickers|tripe|offal|chicken|beef|pork|eggs?|cheese|yog(h)?urt|cream|meat|"
+    r"ham|bacon|sausages?|turkey|tuna|salmon|shrimps?|prawns?|honey|lard|mayo(nnaise)?|gelatin|whey|anchov\w*|cod|"
+    r"sardines?|crab|lamb|goat|mutton|liver|ghee|curd|paneer|broth|stock|veal|duck|squid|octopus|mussels?|clams?|"
+    r"oysters?|lobster|tilapia|catfish|trout|mackerel|herring|steak|ribs?|wings?|nuggets?|pepperoni|salami|"
+    r"prosciutto|mortadella|chorizo|kebab|gyro|pancakes?|waffles?|cakes?|cookies?|muffins?|pizza|lasagna|omelet\w*|"
+    r"quiche|custard|pudding|ranch|caesar|alfredo|carbonara|burgers?|sandwich\w*|tacos?|burritos?|enchiladas?|"
+    r"quesadillas?|nachos|casserole|chowder|gravy|dressing|milkshake|latte|cappuccino|mocha|brioche|croissant|"
+    r"biscuits?|scones?|donuts?|doughnuts?|pie|tart|frosting|icing|chocolate|fried rice|nugget|hot dog|frankfurter|"
+    r"meatballs?|dumplings?|ravioli|tortellini|gnocchi|risotto|bechamel|pesto|tzatziki|kefir|feta|ricotta|mozzarella|"
+    r"parmesan|cheddar|butter(?!nut)|milk)\b",
+    re.IGNORECASE,
+)
+PLANT_VERSION = re.compile(
+    r"(soy|soya|almond|oat|coconut|rice|peanut|cashew|cocoa|apple|nut|plant)[\s-]+(milk|butter|yog(h)?urt|cream|cheese)",
+    re.IGNORECASE,
+)
+
+
+def holdout(meal_id: str) -> bool:
+    """The eval's split (Golden.splitOf): a fixed 30 % of ids, by CRC-32."""
+    return zlib.crc32(meal_id.encode()) % 10 < 3
+
+
+def vegan_id(row: dict) -> str:
+    """
+    An id of its own that lands on the same side of the split as the meal's id in the nutribench
+    set, so a meal both sets sample is never tuned on in one and held out in the other.
+    """
+    country, key = row["country"].lower(), stable_id(row["meal_description"])
+    side = holdout(f"nb-{country}-{key}")
+    candidate, n = f"nbv-{country}-{key}", 0
+    while holdout(candidate) != side:
+        n += 1
+        candidate = f"nbv-{country}-{key}-{n}"
+    return candidate
+
+
+def nutribench_vegan(args: argparse.Namespace) -> None:
+    import pyarrow.parquet as pq
+
+    rows = pq.read_table(fetch(NUTRIBENCH_URL, f"nutribench-{NUTRIBENCH_REVISION[:8]}.parquet")).to_pylist()
+    pool = [r for r in rows if r["energy"] > 0 and not NOT_VEGAN.search(PLANT_VERSION.sub(" ", r["meal_description"]))]
+    rng = random.Random(args.seed)
+    italian = [r for r in pool if r["country"] == "ITA"]
+    american = [r for r in pool if r["country"] == "USA"]
+    others = [r for r in pool if r["country"] not in ("ITA", "USA")]
+    picked = (
+        rng.sample(italian, min(args.italian, len(italian)))
+        + rng.sample(american, min(args.american, len(american)))
+        + rng.sample(others, min(args.others, len(others)))
+    )
+    meals = [
+        {
+            "id": vegan_id(r),
+            "text": r["meal_description"],
+            "profile": "VEGAN",
+            "language": "EN",
+            "truth": {"kcal": r["energy"], "protein": r["protein"], "carbs": r["carb"], "fat": r["fat"]},
+        }
+        for r in picked
+    ]
+    about = (
+        "Plant-only NutriBench v2 meals (keyword filter), CC BY-NC-SA 4.0, revision "
+        f"{NUTRIBENCH_REVISION[:8]}, seed {args.seed}, run under the VEGAN profile. "
         "Truth from national food composition tables, not weighed. Not for redistribution."
     )
     write_set(args.name, about, meals)
@@ -262,6 +340,14 @@ def main() -> None:
     nb.add_argument("--seed", type=int, default=1)
     nb.add_argument("--name", default="nutribench")
     nb.set_defaults(run=nutribench)
+
+    nbv = commands.add_parser("nutribench-vegan", help="plant-only NutriBench meals under the VEGAN profile")
+    nbv.add_argument("--italian", type=int, default=14)
+    nbv.add_argument("--american", type=int, default=14)
+    nbv.add_argument("--others", type=int, default=12)
+    nbv.add_argument("--seed", type=int, default=1)
+    nbv.add_argument("--name", default="nutribench-vegan")
+    nbv.set_defaults(run=nutribench_vegan)
 
     n5k = commands.add_parser("nutrition5k", help="photo meals from Nutrition5k")
     n5k.add_argument("--count", type=int, default=60)
