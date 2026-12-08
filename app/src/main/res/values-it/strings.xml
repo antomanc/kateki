@@ -129,6 +129,8 @@
     <string name="camera_shutter">Scatta</string>
     <string name="camera_looking_up">Cerco il prodotto…</string>
     <string name="camera_unavailable">La fotocamera non è disponibile ora</string>
+    <string name="camera_denied">Fotocamera non consentita. La galleria funziona lo stesso.</string>
+    <string name="camera_open_settings">Consenti nelle impostazioni</string>
     <string name="camera_label_title">Etichetta nutrizionale</string>
     <string name="camera_label_body">Fotografa la tabella nutrizionale, dritta e a fuoco</string>
     <string name="camera_not_found">Non è su Open Food Facts</string>

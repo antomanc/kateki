@@ -1,5 +1,11 @@
 package dev.antomanc.kateki.ui.camera
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -57,9 +63,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -92,6 +100,9 @@ sealed interface CameraState {
 
     /** Binding failed (no back camera, or the camera is taken): the sheet says so instead of crashing. */
     data object Unavailable : CameraState
+
+    /** The user has not allowed the camera: the sheet says so and offers the system settings. */
+    data object Denied : CameraState
 }
 
 /**
@@ -103,13 +114,13 @@ sealed interface CameraState {
  * copied into [photos] and goes where the shutter's photo would. A label photo carries the scan it
  * was taken for, so one that lands after the user moved on is not read as another code's label.
  *
- * Without [cameraAllowed] the camera is not opened: the sheet shows it unavailable and the gallery
- * still works.
+ * Without the camera permission the camera is not opened: the sheet says it is not allowed, offers
+ * the app's system settings, and the gallery still works. The permission is checked again each
+ * time the app resumes, so the camera binds as soon as the user comes back having allowed it.
  */
 @Composable
 fun CameraSheetContent(
     scanState: BarcodeScanState,
-    cameraAllowed: Boolean,
     photos: MealPhotoStore,
     onBarcode: (String) -> Unit,
     onPhoto: (String) -> Unit,
@@ -120,9 +131,15 @@ fun CameraSheetContent(
     modifier: Modifier = Modifier,
 ) {
     val readsBarcodes = scanState !is BarcodeScanState.ScanningLabel && scanState !is BarcodeScanState.ExtractingLabel
+    val context = LocalContext.current
+    var cameraAllowed by remember { mutableStateOf(context.cameraAllowed()) }
+    LifecycleResumeEffect(Unit) {
+        cameraAllowed = context.cameraAllowed()
+        onPauseOrDispose {}
+    }
     val camera = rememberMealCamera(onBarcode, readsBarcodes, cameraAllowed)
     val scope = rememberCoroutineScope()
-    val resolver = LocalContext.current.contentResolver
+    val resolver = context.contentResolver
     // The label scan the picker was opened for; it outlives a rotation while the picker is up.
     var galleryLabel by rememberSaveable(stateSaver = LabelTargetSaver) { mutableStateOf<BarcodeScanState.ScanningLabel?>(null) }
     val deliver = { uri: String, label: BarcodeScanState.ScanningLabel? -> if (label != null) onLabelPhoto(uri, label) else onPhoto(uri) }
@@ -173,6 +190,11 @@ fun CameraSheetContent(
         },
         onScanLabel = onScanLabel,
         onKeepScanning = onKeepScanning,
+        onOpenSettings = {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+            )
+        },
         modifier = modifier,
     ) {
         camera.surfaceRequest?.let { CameraXViewfinder(surfaceRequest = it, modifier = Modifier.matchParentSize()) }
@@ -192,6 +214,7 @@ internal fun CameraSheetLayout(
     onGallery: () -> Unit,
     onScanLabel: () -> Unit,
     onKeepScanning: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewfinder: @Composable BoxScope.() -> Unit,
 ) {
@@ -223,17 +246,24 @@ internal fun CameraSheetLayout(
             contentAlignment = Alignment.BottomCenter,
         ) {
             viewfinder()
-            if (cameraState == CameraState.Unavailable) {
+            val unavailable =
+                when (cameraState) {
+                    CameraState.Denied -> R.string.camera_denied
+                    CameraState.Unavailable -> R.string.camera_unavailable
+                    else -> null
+                }
+            if (unavailable != null) {
                 Text(
-                    stringResource(R.string.camera_unavailable),
+                    stringResource(unavailable),
                     style = type.small,
                     color = colors.onViewfinder,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
                 )
             }
             StatusPill(scanState)
         }
-        LabelActions(scanState, onScanLabel, onKeepScanning, Modifier.padding(top = 10.dp))
+        LabelActions(scanState, cameraState, onScanLabel, onKeepScanning, onOpenSettings, Modifier.padding(top = 10.dp))
         val busy = scanState is BarcodeScanState.LookingUp || scanState is BarcodeScanState.ExtractingLabel
         Row(
             Modifier.padding(top = 8.dp),
@@ -279,14 +309,16 @@ private fun StatusPill(scanState: BarcodeScanState) {
 
 /**
  * Under the viewfinder, a line that is empty while barcodes are read: for an unknown code, "scan
- * the label" and "keep scanning"; while aiming at the label, the way back. Its height never
- * changes, so the viewfinder stays put.
+ * the label" and "keep scanning"; while aiming at the label, the way back; without the camera
+ * permission, the way to allow it. Its height never changes, so the viewfinder stays put.
  */
 @Composable
 private fun LabelActions(
     scanState: BarcodeScanState,
+    cameraState: CameraState,
     onScanLabel: () -> Unit,
     onKeepScanning: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -295,7 +327,9 @@ private fun LabelActions(
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (scanState is BarcodeScanState.NotFound) {
+        if (cameraState == CameraState.Denied) {
+            TextAction(stringResource(R.string.camera_open_settings), colors.ink, filled = true, onClick = onOpenSettings)
+        } else if (scanState is BarcodeScanState.NotFound) {
             TextAction(
                 stringResource(R.string.camera_scan_label),
                 colors.ink,
@@ -456,9 +490,10 @@ private fun rememberMealCamera(
     LaunchedEffect(lifecycleOwner, allowed) {
         if (!allowed) {
             // No permission: nothing is bound, and the shutter stays off.
-            camera.state = CameraState.Unavailable
+            camera.state = CameraState.Denied
             return@LaunchedEffect
         }
+        camera.state = CameraState.Initializing
         val executor = ContextCompat.getMainExecutor(context)
         camera.analysis.setAnalyzer(
             executor,
@@ -491,3 +526,6 @@ private fun rememberMealCamera(
     }
     return camera
 }
+
+private fun Context.cameraAllowed(): Boolean =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED

@@ -129,6 +129,8 @@
     <string name="camera_shutter">Foto aufnehmen</string>
     <string name="camera_looking_up">Produkt wird gesucht…</string>
     <string name="camera_unavailable">Die Kamera ist gerade nicht verfügbar</string>
+    <string name="camera_denied">Kamera nicht erlaubt. Die Galerie funktioniert trotzdem.</string>
+    <string name="camera_open_settings">In Einstellungen erlauben</string>
     <string name="camera_label_title">Nährwerttabelle</string>
     <string name="camera_label_body">Fotografiere die Nährwerttabelle, gerade und scharf</string>
     <string name="camera_not_found">Nicht bei Open Food Facts</string>

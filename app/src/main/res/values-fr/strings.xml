@@ -132,6 +132,8 @@
     <string name="camera_shutter">Prendre une photo</string>
     <string name="camera_looking_up">Recherche du produit…</string>
     <string name="camera_unavailable">L\'appareil photo n\'est pas disponible pour le moment</string>
+    <string name="camera_denied">Appareil photo non autorisé. La galerie fonctionne quand même.</string>
+    <string name="camera_open_settings">Autoriser dans les réglages</string>
     <string name="camera_label_title">Étiquette nutritionnelle</string>
     <string name="camera_label_body">Photographiez le tableau nutritionnel, à plat et net</string>
     <string name="camera_not_found">Absent d\'Open Food Facts</string>
