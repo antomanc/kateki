@@ -344,7 +344,6 @@
     <string name="plan_warning_floor">The plan stops at your resting energy, %1$s kcal, so the pace will be slower.</string>
     <string name="plan_warning_profile">Fill in your body below for a starting estimate.</string>
     <string name="checkin_title">Weekly check-in</string>
-    <string name="checkin_change">New target: %1$s kcal (%2$s) · P %3$d · C %4$d · F %5$d g</string>
     <string name="checkin_on_track">On track: %1$s kcal stays.</string>
     <string name="checkin_goal_reached">You reached %1$s kg. Maintenance from now on: %2$s kcal.</string>
     <string name="checkin_basis">Trend weight %1$s kg · expenditure %2$s kcal</string>

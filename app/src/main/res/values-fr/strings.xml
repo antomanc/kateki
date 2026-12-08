@@ -348,7 +348,6 @@
     <string name="plan_warning_floor">Le plan s\'arrête à ton énergie au repos, %1$s kcal, donc le rythme sera plus lent.</string>
     <string name="plan_warning_profile">Renseigne ton corps ci-dessous pour obtenir une estimation de départ.</string>
     <string name="checkin_title">Bilan hebdomadaire</string>
-    <string name="checkin_change">Nouvel objectif : %1$s kcal (%2$s) · P %3$d · G %4$d · L %5$d g</string>
     <string name="checkin_on_track">Tout va bien : %1$s kcal restent.</string>
     <string name="checkin_goal_reached">Tu as atteint %1$s kg. Maintien à partir de maintenant : %2$s kcal.</string>
     <string name="checkin_basis">Poids de tendance %1$s kg · dépense %2$s kcal</string>

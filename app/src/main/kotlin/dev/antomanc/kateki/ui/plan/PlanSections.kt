@@ -80,7 +80,7 @@ internal fun PlanHeadline(
         val projection =
             state.projectedDate?.let { date ->
                 val target = state.settings.goal.targetWeightKg ?: return@let null
-                stringResource(R.string.plan_projection, kg1(target, formats), formats.dayMonth(date))
+                stringResource(R.string.plan_projection, kg1(target, formats), unbroken(formats.dayMonth(date)))
             }
         Text(
             listOfNotNull(goal, projection).joinToString(" · "),

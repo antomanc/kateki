@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.CheckInStatus
@@ -35,8 +37,9 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlin.math.abs
 
 /**
- * This week's check-in, marked by an accent rule: the proposed day, what it rests on, and the
- * two answers. When nothing changes it only asks for an OK.
+ * This week's check-in, flat on the page under a hairline like any other entry: the proposed day
+ * (kcal, change, macros), what it rests on, and the two answers. When nothing changes it only asks
+ * for an OK.
  */
 @Composable
 fun CheckInCard(
@@ -51,62 +54,81 @@ fun CheckInCard(
     val proposal = due.proposal
     val targets = proposal.targets
     val unchanged = proposal.deltaKcal == 0 && !due.goalReached
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("check_in_card")) {
-        Box(Modifier.width(2.dp).fillMaxHeight().background(colors.rule))
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(stringResource(R.string.checkin_title), style = type.label, color = colors.inkSecondary)
-            val headline =
-                when {
-                    due.goalReached -> {
-                        val target = state.settings.goal.targetWeightKg ?: state.weightKg ?: 0.0
-                        stringResource(R.string.checkin_goal_reached, kg1(target, formats), formats.integer(targets.kcal))
-                    }
+    Column(modifier.fillMaxWidth().testTag("check_in_card")) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        Text(
+            stringResource(R.string.checkin_title),
+            style = type.sectionItalic,
+            color = colors.ink,
+            modifier = Modifier.padding(top = 14.dp).semantics { heading() },
+        )
+        when {
+            due.goalReached -> {
+                val target = state.settings.goal.targetWeightKg ?: state.weightKg ?: 0.0
+                CheckInSentence(stringResource(R.string.checkin_goal_reached, kg1(target, formats), formats.integer(targets.kcal)))
+            }
 
-                    unchanged -> {
-                        stringResource(R.string.checkin_on_track, formats.integer(targets.kcal))
-                    }
+            unchanged -> {
+                CheckInSentence(stringResource(R.string.checkin_on_track, formats.integer(targets.kcal)))
+            }
 
-                    else -> {
-                        val sign = if (proposal.deltaKcal > 0) "+" else "−"
-                        stringResource(
-                            R.string.checkin_change,
-                            formats.integer(targets.kcal),
-                            sign + formats.integer(abs(proposal.deltaKcal)),
-                            targets.protein,
-                            targets.carbs,
-                            targets.fat,
-                        )
-                    }
+            else -> {
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(formats.integer(targets.kcal), style = type.title, color = colors.ink, modifier = Modifier.alignByBaseline())
+                    Text(
+                        " " + stringResource(R.string.kcal_unit),
+                        style = type.small,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.alignByBaseline(),
+                    )
+                    val sign = if (proposal.deltaKcal > 0) "+" else "−"
+                    Text(
+                        sign + formats.integer(abs(proposal.deltaKcal)),
+                        style = type.label,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(start = 10.dp).alignByBaseline(),
+                    )
                 }
-            Text(pigmentMacroLetters(headline), style = type.small, color = colors.ink, modifier = Modifier.padding(top = 4.dp))
-            state.weightKg?.let { weight ->
                 Text(
-                    stringResource(R.string.checkin_basis, kg1(weight, formats), formats.integer(proposal.estimatedTdee)),
-                    style = type.label,
+                    pigmentMacroLetters(stringResource(R.string.plan_macros, targets.protein, targets.carbs, targets.fat)),
+                    style = type.macro,
                     color = colors.inkSecondary,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (unchanged) {
-                    CardButton(stringResource(R.string.checkin_ok), primary = true, tag = "check_in_ok", onClick = actions::onKeepCheckIn)
-                } else {
-                    CardButton(
-                        stringResource(R.string.checkin_apply),
-                        primary = true,
-                        tag = "check_in_apply",
-                        onClick = actions::onApplyCheckIn,
-                    )
-                    CardButton(
-                        stringResource(R.string.checkin_keep),
-                        primary = false,
-                        tag = "check_in_keep",
-                        onClick = actions::onKeepCheckIn,
-                    )
-                }
+        }
+        state.weightKg?.let { weight ->
+            Text(
+                stringResource(R.string.checkin_basis, kg1(weight, formats), formats.integer(proposal.estimatedTdee)),
+                style = type.label,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        Row(Modifier.padding(top = 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (unchanged) {
+                CardButton(stringResource(R.string.checkin_ok), primary = true, tag = "check_in_ok", onClick = actions::onKeepCheckIn)
+            } else {
+                CardButton(
+                    stringResource(R.string.checkin_apply),
+                    primary = true,
+                    tag = "check_in_apply",
+                    onClick = actions::onApplyCheckIn,
+                )
+                CardButton(
+                    stringResource(R.string.checkin_keep),
+                    primary = false,
+                    tag = "check_in_keep",
+                    onClick = actions::onKeepCheckIn,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun CheckInSentence(text: String) {
+    Text(text, style = KatekiTheme.type.small, color = KatekiTheme.colors.ink, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable
@@ -159,7 +181,7 @@ fun PlanSummaryRow(
                         stringResource(
                             R.string.plan_projection,
                             kg1(it, formats),
-                            formats.dayMonth(date),
+                            unbroken(formats.dayMonth(date)),
                         )
                     }
                 }

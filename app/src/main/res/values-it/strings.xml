@@ -343,7 +343,6 @@
     <string name="plan_warning_floor">Il piano si ferma al tuo metabolismo basale, %1$s kcal, quindi il ritmo sarà più lento.</string>
     <string name="plan_warning_profile">Completa il tuo corpo qui sotto per una stima iniziale.</string>
     <string name="checkin_title">Check-in settimanale</string>
-    <string name="checkin_change">Nuovo obiettivo: %1$s kcal (%2$s) · P %3$d · C %4$d · F %5$d g</string>
     <string name="checkin_on_track">In linea: restano %1$s kcal.</string>
     <string name="checkin_goal_reached">Hai raggiunto %1$s kg. Da ora mantenimento: %2$s kcal.</string>
     <string name="checkin_basis">Peso di tendenza %1$s kg · consumo %2$s kcal</string>

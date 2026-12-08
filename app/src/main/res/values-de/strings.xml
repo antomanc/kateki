@@ -343,7 +343,6 @@
     <string name="plan_warning_floor">Der Plan hält bei deinem Ruheumsatz an, %1$s kcal, das Tempo wird also langsamer.</string>
     <string name="plan_warning_profile">Fülle unten deine Körperdaten aus, um eine erste Schätzung zu erhalten.</string>
     <string name="checkin_title">Wöchentlicher Check-in</string>
-    <string name="checkin_change">Neues Ziel: %1$s kcal (%2$s) · E %3$d · K %4$d · F %5$d g</string>
     <string name="checkin_on_track">Alles im Plan: %1$s kcal bleiben.</string>
     <string name="checkin_goal_reached">Du hast %1$s kg erreicht. Ab jetzt Erhaltung: %2$s kcal.</string>
     <string name="checkin_basis">Trendgewicht %1$s kg · Verbrauch %2$s kcal</string>

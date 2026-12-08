@@ -343,7 +343,6 @@
     <string name="plan_warning_floor">O plano para na sua energia de repouso, %1$s kcal, então o ritmo será mais lento.</string>
     <string name="plan_warning_profile">Preencha seu corpo abaixo para obter uma estimativa inicial.</string>
     <string name="checkin_title">Revisão semanal</string>
-    <string name="checkin_change">Nova meta: %1$s kcal (%2$s) · P %3$d · C %4$d · G %5$d g</string>
     <string name="checkin_on_track">Tudo certo: %1$s kcal continuam.</string>
     <string name="checkin_goal_reached">Você chegou a %1$s kg. Manutenção a partir de agora: %2$s kcal.</string>
     <string name="checkin_basis">Peso de tendência %1$s kg · gasto %2$s kcal</string>

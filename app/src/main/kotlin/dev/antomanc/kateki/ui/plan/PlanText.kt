@@ -113,3 +113,6 @@ internal fun kg1(
     value: Double,
     formats: Formats,
 ): String = formats.decimal(value)
+
+/** A date such as "29 gen" with a no-break space, so a wrapped line never leaves the month alone. */
+internal fun unbroken(text: String): String = text.replace(' ', '\u00A0')
