@@ -30,6 +30,7 @@ import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
+import dev.antomanc.kateki.core.data.health.RoomPendingHealthChanges
 import dev.antomanc.kateki.core.data.health.SyncedWeightRepository
 import dev.antomanc.kateki.core.data.nutrition.CachedBarcodeLookup
 import dev.antomanc.kateki.core.data.nutrition.NutrientBackfill
@@ -89,12 +90,16 @@ class AppGraph(
 
     /** Work that outlives a screen, such as mirroring meals to Health Connect. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Health Connect changes that failed while it was unavailable, retried when the app comes back. */
+    private val pendingHealth = RoomPendingHealthChanges(database)
     private val mirroredDiary =
         MirroredDiaryRepository(
             diary = RoomDiaryRepository(database, clock),
             sink = HealthConnectSink({ HealthConnectClient.getOrCreate(context) }, clock),
             settings = settings,
             scope = appScope,
+            pending = pendingHealth,
         )
     val diary: DiaryRepository = mirroredDiary
     val plan: PlanRepository = RoomPlanRepository(database)
@@ -105,7 +110,18 @@ class AppGraph(
             settings = settings,
             scope = appScope,
             clock = clock,
+            pending = pendingHealth,
         )
+
+    /**
+     * Brings Health Connect in line with what changed while it was unavailable, then reads new
+     * weigh-ins back; the activity calls it each time it comes to the foreground.
+     */
+    suspend fun syncHealthConnect() {
+        mirroredDiary.retryPending()
+        weights.sync()
+    }
+
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
     private val http = llmHttpClient(OkHttp.create())
 

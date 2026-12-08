@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
     /** Health Connect refuses reads from the background, so weigh-ins are read on every resume. */
     private fun syncWeightsOnResume() {
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) { (application as KatekiApplication).graph.weights.sync() }
+            repeatOnLifecycle(Lifecycle.State.RESUMED) { (application as KatekiApplication).graph.syncHealthConnect() }
         }
     }
 

@@ -5,6 +5,8 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.data.health.HealthRecordKind
+import dev.antomanc.kateki.core.data.health.RoomPendingHealthChanges
 import dev.antomanc.kateki.core.data.plan.LegacyTargets
 import dev.antomanc.kateki.core.data.plan.RoomPlanRepository
 import dev.antomanc.kateki.core.model.DayKind
@@ -82,8 +84,14 @@ class KatekiMigrationTest {
     ): KatekiDatabase =
         Room
             .databaseBuilder<KatekiDatabase>(RuntimeEnvironment.getApplication(), file.path)
-            .addMigrations(KatekiDatabase.MIGRATION_1_2, KatekiDatabase.migration2To3 { legacy }, KatekiDatabase.MIGRATION_3_4)
-            .setDriver(BundledSQLiteDriver())
+            .addMigrations(
+                KatekiDatabase.MIGRATION_1_2,
+                KatekiDatabase.migration2To3 {
+                    legacy
+                },
+                KatekiDatabase.MIGRATION_3_4,
+                KatekiDatabase.MIGRATION_4_5,
+            ).setDriver(BundledSQLiteDriver())
             .build()
 
     @Test
@@ -146,6 +154,37 @@ class KatekiMigrationTest {
                 assertThat(item.kcalPer100g).isEqualTo(371.0)
                 assertThat(database.offCache().find("80177173")!!.nutrientsPer100gJson).isEqualTo("""{"fiber":3.4}""")
                 assertThat(database.offCache().find("1")!!.nutrientsPer100gJson).isEqualTo("{}")
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `version 5 adds the Health Connect changes to retry, starting empty`() =
+        runTest {
+            val file = temp.newFile("kateki.db").apply { delete() }
+            createAt(file, version = 4) { connection ->
+                connection.execSQL("INSERT INTO meals VALUES (1, 0, '$monday', 'Pasta', NULL, NULL, 'READY', NULL, NULL, 0)")
+            }
+
+            val database = open(file)
+            try {
+                val pending = RoomPendingHealthChanges(database)
+                assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+                pending.add(HealthRecordKind.MEAL, "1")
+                pending.add(HealthRecordKind.MEAL, "1")
+                pending.add(HealthRecordKind.WEIGHT, "$monday")
+                assertThat(pending.keys(HealthRecordKind.MEAL)).containsExactly("1")
+                pending.clear(HealthRecordKind.MEAL)
+                assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+                assertThat(pending.keys(HealthRecordKind.WEIGHT)).containsExactly("$monday")
+                assertThat(
+                    database
+                        .backup()
+                        .meals()
+                        .single()
+                        .meal.title,
+                ).isEqualTo("Pasta")
             } finally {
                 database.close()
             }

@@ -22,8 +22,9 @@ import kotlinx.coroutines.Dispatchers
         PlanBudgetEntity::class,
         DayKindEntity::class,
         OffCacheEntity::class,
+        HealthPendingEntity::class,
     ],
-    version = 4,
+    version = 5,
 )
 abstract class KatekiDatabase : RoomDatabase() {
     abstract fun meals(): MealDao
@@ -41,6 +42,8 @@ abstract class KatekiDatabase : RoomDatabase() {
     abstract fun weightLogs(): WeightLogDao
 
     abstract fun nutrientBackfill(): NutrientBackfillDao
+
+    abstract fun healthPending(): HealthPendingDao
 
     companion object {
         const val FILE_NAME = "kateki.db"
@@ -175,6 +178,17 @@ abstract class KatekiDatabase : RoomDatabase() {
                 }
             }
 
+        /** Version 5 keeps the Health Connect changes that failed while the service was down, to retry them. */
+        val MIGRATION_4_5: Migration =
+            object : Migration(4, 5) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `health_pending` " +
+                            "(`kind` TEXT NOT NULL, `key` TEXT NOT NULL, PRIMARY KEY(`kind`, `key`))",
+                    )
+                }
+            }
+
         /** The app's database, on the bundled SQLite so every device runs the same engine. */
         fun open(
             context: Context,
@@ -182,7 +196,7 @@ abstract class KatekiDatabase : RoomDatabase() {
         ): KatekiDatabase =
             Room
                 .databaseBuilder<KatekiDatabase>(context, context.getDatabasePath(FILE_NAME).absolutePath)
-                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4, MIGRATION_4_5)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()

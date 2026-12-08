@@ -7,6 +7,7 @@ import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import androidx.room3.Relation
+import dev.antomanc.kateki.core.data.health.HealthRecordKind
 import dev.antomanc.kateki.core.model.BudgetOrigin
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietClass
@@ -139,4 +140,11 @@ data class OffCacheEntity(
     @ColumnInfo(name = "serving_grams") val servingGrams: Double?,
     @ColumnInfo(name = "diet_class") val dietClass: DietClass,
     @ColumnInfo(name = "cached_ms") val cachedMs: Long,
+)
+
+/** A Health Connect record to bring in line once the service answers again (see `PendingHealthChanges`). */
+@Entity(tableName = "health_pending", primaryKeys = ["kind", "key"])
+data class HealthPendingEntity(
+    val kind: HealthRecordKind,
+    val key: String,
 )
