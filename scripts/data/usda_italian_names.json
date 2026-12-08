@@ -116,6 +116,16 @@
     { "fdc_id": 171891, "name_it": "Caffè espresso" },
     { "fdc_id": 173227, "name_it": "Tè nero" },
     { "fdc_id": 173190, "name_it": "Vino rosso" },
-    { "fdc_id": 168746, "name_it": "Birra" }
+    { "fdc_id": 168746, "name_it": "Birra" },
+    { "fdc_id": 172424, "name_it": "Lupini lessati" },
+    { "fdc_id": 174288, "name_it": "Farina di ceci" },
+    { "fdc_id": 169697, "name_it": "Farina di mais integrale (polenta)" },
+    { "fdc_id": 170250, "name_it": "Gallette di riso integrale" },
+    { "fdc_id": 170189, "name_it": "Tahina (crema di sesamo)" },
+    { "fdc_id": 173800, "name_it": "Ceci in scatola, sgocciolati" },
+    { "fdc_id": 174285, "name_it": "Fagioli rossi in scatola, sgocciolati" },
+    { "fdc_id": 172749, "name_it": "Cracker integrali" },
+    { "fdc_id": 170016, "name_it": "Piselli surgelati" },
+    { "fdc_id": 170017, "name_it": "Piselli surgelati, lessati" }
   ]
 }
