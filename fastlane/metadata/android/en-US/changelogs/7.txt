@@ -1,0 +1,4 @@
+- Camera: if you refused the permission, the camera sheet says so and opens the system settings; the gallery still works
+- A failed meal shows a retry mark, and its error says where to fix it
+- Trend: the weekly summary no longer overflows on narrow screens, and the bars are lighter
+- Small alignment fixes on the day screen and in the meal sheet
