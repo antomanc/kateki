@@ -150,7 +150,7 @@ class DayLabelScanViewModelTest {
             assertThat(label.code).isEqualTo(CODE)
 
             // Aiming at the label, the camera reads no barcode.
-            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
             assertThat(state.meals).isEmpty()
 

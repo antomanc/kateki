@@ -85,21 +85,25 @@ class DayViewModelTest {
     private lateinit var viewModel: DayViewModel
     private val deletedPhotos = mutableListOf<String>()
     private val photos = MealPhotos { deletedPhotos += it }
-    private val fage =
+    private val soyYogurt =
         FoodCandidate(
-            id = "off_5201054015667",
-            nameEn = "Fage Total",
-            nameIt = "Yogurt greco Fage Total",
+            id = "off_8000000000017",
+            nameEn = "Soy protein yogurt",
+            nameIt = "Yogurt di soia proteico",
             category = "Packaged",
             weightState = WeightState.AS_SERVED,
             per100g = Nutrients(54.0, 10.3, 3.0, 0.0),
             yieldFactor = null,
-            dietClass = DietClass.VEGETARIAN,
+            dietClass = DietClass.PLANT,
             source = NutritionSource.OFF,
         )
+
+    /** A product the VEGAN profile rules out, as a shared fridge holds. */
+    private val ruledOut = soyYogurt.copy(id = "off_8000000000024", nameIt = "Formaggio fresco", dietClass = DietClass.VEGETARIAN)
     private val products =
         mapOf(
-            "5201054015667" to ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)),
+            "8000000000017" to ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)),
+            "8000000000024" to ProductLookup.Found(BrandedProduct(ruledOut, servingGrams = 100.0)),
             "80177173" to ProductLookup.Unavailable,
         )
 
@@ -693,17 +697,17 @@ class DayViewModelTest {
     fun `a scanned product is logged at its serving and opens on the ruler`() =
         runTest(dispatcher) {
             subscribe()
-            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
             assertThat(state.meals).isEmpty()
 
             viewModel.onOpenCamera()
-            viewModel.onBarcode("5201054015667")
-            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("8000000000017")
+            viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
 
             val meal = state.meals.single()
-            assertThat(meal.title).isEqualTo("Yogurt greco Fage Total")
+            assertThat(meal.title).isEqualTo("Yogurt di soia proteico")
             assertThat(meal.status).isEqualTo(MealStatus.READY)
             val item = meal.items.single()
             assertThat(item.grams).isEqualTo(170.0)
@@ -714,6 +718,18 @@ class DayViewModelTest {
             val kept = checkNotNull(memory.byKey.value[item.foodKey])
             assertThat(kept.typicalGrams).isEqualTo(170.0)
             assertThat(kept.correctionCount).isEqualTo(0)
+        }
+
+    @Test
+    fun `a product the diet rules out is logged but not kept among the person's foods`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("8000000000024")
+            advanceUntilIdle()
+
+            assertThat(state.meals.single().title).isEqualTo("Formaggio fresco")
+            assertThat(memory.byKey.value).doesNotContainKey("off_8000000000024")
         }
 
     @Test

@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.Portions
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.allows
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -116,10 +117,16 @@ internal class DayEdits(
                 micronutrientsPer100g = food.micronutrientsPer100g,
             )
         val checked = AtwaterValidator.validate(listOf(item)).items.singleOrNull() ?: return null
+        // The pack in the cupboard: typed or photographed later, it grounds to this label, offline. Kept
+        // before the meal, so a scan cancelled in between leaves at most a remembered product. A product
+        // the diet rules out is logged but not kept: typed later, the diet's own version should win.
+        val diet =
+            repos.settings.settings
+                .first()
+                .diet.profile
+        if (diet.allows(food.dietClass)) repos.foodMemory.rememberProduct(checked)
         val meal = Meal(ids.next(), time, name, MealState.Ready(listOf(checked)))
         repos.diary.upsert(day, meal)
-        // The pack in the cupboard: typed or photographed later, it grounds to this label, offline.
-        repos.foodMemory.rememberProduct(checked)
         return meal
     }
 

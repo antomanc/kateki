@@ -95,16 +95,16 @@ class DayEditingViewModelTest {
             ) = failure?.let { throw it } ?: fake.refine(meal, instruction, diet)
         }
 
-    private val fage =
+    private val soyYogurt =
         FoodCandidate(
-            id = "off_5201054015667",
-            nameEn = "Fage Total",
-            nameIt = "Yogurt greco Fage Total",
+            id = "off_8000000000017",
+            nameEn = "Soy protein yogurt",
+            nameIt = "Yogurt di soia proteico",
             category = "Packaged",
             weightState = WeightState.AS_SERVED,
             per100g = Nutrients(54.0, 10.3, 3.0, 0.0),
             yieldFactor = null,
-            dietClass = DietClass.VEGETARIAN,
+            dietClass = DietClass.PLANT,
             source = NutritionSource.OFF,
         )
     private val idleDictation =
@@ -127,7 +127,7 @@ class DayEditingViewModelTest {
                         estimator = MealEstimator(diary, settingsRepository, engine) {},
                         dictation = idleDictation,
                         barcodes = { code ->
-                            if (code == "5201054015667") ProductLookup.Found(BrandedProduct(fage, 170.0)) else ProductLookup.NotFound
+                            if (code == "8000000000017") ProductLookup.Found(BrandedProduct(soyYogurt, 170.0)) else ProductLookup.NotFound
                         },
                         labels = { error("No label scans here") },
                         productCache = { _, _ -> },
@@ -172,7 +172,7 @@ class DayEditingViewModelTest {
             assertThat(state.meals).hasSize(1)
 
             viewModel.onOpenCamera()
-            viewModel.onBarcode("5201054015667")
+            viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
             assertThat(state.date).isEqualTo(yesterday)
             assertThat(state.meals).hasSize(2)
