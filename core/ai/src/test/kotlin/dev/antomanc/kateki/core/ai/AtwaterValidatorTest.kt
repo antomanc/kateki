@@ -105,6 +105,30 @@ class AtwaterValidatorTest {
     }
 
     @Test
+    fun `a fibre figure beyond what 100 g can hold explains no energy`() {
+        // 400 g of fibre per 100 g is a slip: at most 75 g fit beside 25 g of carbs.
+        val corrupt = label(Nutrients(1000.0, 0.0, 25.0, 0.0), Nutrient.FIBER to 400.0)
+
+        assertThat(kcalOf(corrupt)).isWithin(1e-9).of(100.0)
+    }
+
+    @Test
+    fun `checking a label twice changes nothing`() {
+        val labels =
+            listOf(
+                label(Nutrients(485.344, 0.0, 25.0, 0.0)),
+                label(Nutrients(165.0 * 4.184, 10.0, 20.0, 5.0)),
+                label(Nutrients(43.0, 0.5, 3.5, 0.0), Nutrient.ALCOHOL to 3.9),
+                label(Nutrients(900.0, 10.0, 20.0, 5.0)),
+            )
+
+        labels.forEach { label ->
+            val once = AtwaterValidator.validate(listOf(label)).items.single()
+            assertThat(AtwaterValidator.validate(listOf(once)).items.single()).isEqualTo(once)
+        }
+    }
+
+    @Test
     fun `keeps the published kcal of verified tables`() {
         // Red wine: alcohol makes kcal far exceed 4P + 4C + 9F, and that is correct.
         val wine = item(Nutrients(85.0, 0.07, 2.61, 0.0), NutritionSource.USDA)

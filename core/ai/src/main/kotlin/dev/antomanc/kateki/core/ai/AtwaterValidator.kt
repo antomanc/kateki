@@ -76,17 +76,23 @@ object AtwaterValidator {
         expected: Double,
         micronutrients: Micronutrients,
     ): Double {
-        val fibre = micronutrients[Nutrient.FIBER] ?: 0.0
-        val alcohol = micronutrients[Nutrient.ALCOHOL] ?: 0.0
+        // 100 g hold at most 100 g: a fibre or alcohol figure beyond what the macros leave is a slip, not energy.
+        val room = max(HUNDRED_GRAMS - per100g.protein - per100g.carbs - per100g.fat, 0.0)
+        val fibre = (micronutrients[Nutrient.FIBER] ?: 0.0).coerceIn(0.0, room)
+        val alcohol = (micronutrients[Nutrient.ALCOHOL] ?: 0.0).coerceIn(0.0, room - fibre)
         // Carbs may be polyols or sweeteners worth almost nothing: protein and fat set the floor.
         val low = (PROTEIN_KCAL * per100g.protein + FAT_KCAL * per100g.fat) * (1 - MAX_KCAL_DEVIATION)
-        val high = (expected + FIBRE_KCAL * fibre + ALCOHOL_KCAL * alcohol) * (1 + MAX_KCAL_DEVIATION)
+        val high = max((expected + FIBRE_KCAL * fibre + ALCOHOL_KCAL * alcohol) * (1 + MAX_KCAL_DEVIATION), low)
         val kcal = per100g.kcal
         val fromKilojoules = kcal / KJ_PER_KCAL
-        // Kilojoules typed as kilocalories land 4.184 times too high; only a close fit counts as that slip.
-        val kilojouleSlip = kcal > high && abs(fromKilojoules - expected) <= MAX_KCAL_DEVIATION * max(fromKilojoules, 1.0)
+        // Kilojoules typed as kilocalories land 4.184 times too high. Only a close fit counts as that slip, and
+        // the converted value must itself be one this check keeps, so checking a label twice changes nothing.
+        val kilojouleSlip =
+            kcal > high &&
+                fromKilojoules in low..high &&
+                abs(fromKilojoules - expected) <= MAX_KCAL_DEVIATION * max(fromKilojoules, 1.0)
         return when {
-            kcal in low..max(high, low) -> kcal
+            kcal in low..high -> kcal
             kilojouleSlip -> fromKilojoules
             else -> expected
         }
@@ -98,6 +104,7 @@ object AtwaterValidator {
     private const val FIBRE_KCAL = 2.0
     private const val ALCOHOL_KCAL = 7.0
     private const val KJ_PER_KCAL = 4.184
+    private const val HUNDRED_GRAMS = 100.0
 }
 
 /** Items that passed, kcal normalized where needed, and items rejected as corrupt. */
