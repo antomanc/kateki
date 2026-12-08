@@ -95,6 +95,24 @@ class NutritionCore(
             rows.map { it.withMicronutrients(micros) }
         }
 
+    /** The diet class of each of [keys] that is a row here; others (barcodes, AI foods) stay unknown. */
+    override suspend fun dietClasses(keys: Set<String>): Map<String, DietClass> =
+        if (keys.isEmpty()) {
+            emptyMap()
+        } else {
+            withConnection { db ->
+                val sql = "SELECT id, diet_class FROM foods WHERE id IN (${keys.joinToString(",") { "?" }})"
+                db.prepare(sql).use { statement ->
+                    keys.forEachIndexed { index, key -> statement.bindText(index + 1, key) }
+                    buildMap {
+                        while (statement.step()) {
+                            DietClass.entries.firstOrNull { it.name == statement.getText(1) }?.let { put(statement.getText(0), it) }
+                        }
+                    }
+                }
+            }
+        }
+
     private fun FoodCandidate.withMicronutrients(byId: Map<String, Micronutrients>) =
         copy(micronutrientsPer100g = byId[id] ?: Micronutrients.UNKNOWN)
 

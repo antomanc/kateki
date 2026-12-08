@@ -86,8 +86,13 @@ class MacroCloserTest {
         presets: List<Preset> = emptyList(),
         memories: List<FoodMemory> = emptyList(),
         foods: List<FoodCandidate> = catalog,
+        diets: Map<String, DietClass> = knownDiets,
         limit: Int = MacroCloser.DEFAULT_LIMIT,
-    ) = MacroCloser.suggest(summary, focus, diet, presets, memories, foods, italian = false, limit = limit)
+    ) = MacroCloser.suggest(summary, focus, diet, presets, memories, foods, diets, italian = false, limit = limit)
+
+    /** What the nutrition core would say of the keys the user's own foods use here. */
+    private val knownDiets =
+        catalog.associate { it.id to it.dietClass } + mapOf("cur_tempeh" to DietClass.PLANT, "usda_tuna" to DietClass.PESCATARIAN)
 
     private fun grams(suggestion: CloserSuggestion) = (suggestion.portion as CloserPortion.Grams).grams
 
@@ -153,14 +158,42 @@ class MacroCloserTest {
     }
 
     @Test
-    fun `the diet filters the catalog strictly but never the user's own foods`() {
+    fun `the diet filters the catalog and the user's own foods strictly, unknown ones left out`() {
         val tuna =
             FoodMemory("usda_tuna", "Tuna", 80.0, WeightState.AS_SERVED, "usda_tuna", Nutrients(90.0, 19.0, 0.0, 0.9), 2, 0)
-        val vegetarian = suggest(day(kcalLeft = 800, protein = 60), diet = DietaryProfile.VEGETARIAN, memories = listOf(tuna), limit = 10)
+        val mystery =
+            FoodMemory("ai_bar", "Protein bar", 60.0, WeightState.AS_SERVED, null, Nutrients(350.0, 30.0, 35.0, 9.0), 2, 0)
+        val tunaBowl =
+            Preset(
+                id = 5,
+                name = "Poke bowl",
+                items =
+                    listOf(
+                        MealItem(1, "cur_lentils_cooked", "Lentils", 150.0, lentils.per100g, WeightState.COOKED, NutritionSource.CURATED),
+                        MealItem(2, "usda_tuna", "Tuna", 80.0, tuna.per100g, WeightState.AS_SERVED, NutritionSource.CURATED),
+                    ),
+            )
+        val vegetarian =
+            suggest(
+                day(kcalLeft = 800, protein = 60),
+                diet = DietaryProfile.VEGETARIAN,
+                presets = listOf(tunaBowl),
+                memories = listOf(tuna, mystery),
+                limit = 10,
+            )
 
         assertThat(vegetarian.map { it.title }).contains("Yogurt, Greek, nonfat")
-        assertThat(vegetarian.map { it.title }).doesNotContain("Chicken breast, roasted")
-        assertThat(vegetarian.map { it.title }).contains("Tuna")
+        assertThat(vegetarian.map { it.title }).containsNoneOf("Chicken breast, roasted", "Tuna", "Poke bowl", "Protein bar")
+
+        val pescatarian =
+            suggest(
+                day(kcalLeft = 800, protein = 60),
+                diet = DietaryProfile.PESCATARIAN,
+                presets = listOf(tunaBowl),
+                memories = listOf(tuna),
+                limit = 10,
+            )
+        assertThat(pescatarian.map { it.title }).containsAtLeast("Tuna", "Poke bowl")
 
         val omnivore = suggest(day(kcalLeft = 800, protein = 60), diet = DietaryProfile.OMNIVORE, limit = 10)
         assertThat(omnivore.map { it.title }).contains("Chicken breast, roasted")

@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.model.MacroCloser
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.ui.diary.CloserSuggestions
 import dev.antomanc.kateki.ui.diary.DayOverlay
@@ -46,11 +47,23 @@ class MacroCloserScreenshotTest : ScreenshotHarness() {
             staple("usda_172429", "Piselli spezzati lessati", Nutrients(118.0, 8.3, 21.1, 0.4), NutritionSource.USDA),
         )
 
+    /** The demo usuals are plant foods, as the nutrition core would say. */
+    private fun plantDiets(presets: List<Preset>) = presets.flatMap { preset -> preset.items.map { it.foodKey to DietClass.PLANT } }.toMap()
+
     private fun closerState(focus: MacroFocus? = null) =
         state {
             val chosen = focus ?: MacroCloser.defaultFocus(summary)
             val suggestions =
-                MacroCloser.suggest(summary, chosen, DietaryProfile.VEGAN, presets, emptyList(), staples, italian = true)
+                MacroCloser.suggest(
+                    summary,
+                    chosen,
+                    DietaryProfile.VEGAN,
+                    presets,
+                    emptyList(),
+                    staples,
+                    plantDiets(presets),
+                    italian = true,
+                )
             copy(overlay = DayOverlay.MacroCloser(chosen, CloserSuggestions.Ready(suggestions.toImmutableList())))
         }
 

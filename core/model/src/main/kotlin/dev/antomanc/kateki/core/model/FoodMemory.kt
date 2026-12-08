@@ -15,7 +15,10 @@ data class FoodMemory(
     val correctionCount: Int,
     val updatedMs: Long,
     val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
-)
+) {
+    /** The food key its diet class is known by: the table row when it has one. */
+    val dietKey: String get() = foodDbId ?: canonicalKey
+}
 
 /**
  * How a portion estimate moves with each correction: the first one replaces it, the next

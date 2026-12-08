@@ -106,6 +106,9 @@ fun interface MacroCatalog {
         diet: DietaryProfile,
         focus: MacroFocus,
     ): List<FoodCandidate>
+
+    /** The diet class of each food key it knows; a key it does not know is left out. */
+    suspend fun dietClasses(keys: Set<String>): Map<String, DietClass> = emptyMap()
 }
 
 /**
@@ -156,9 +159,10 @@ object MacroCloser {
     }
 
     /**
-     * Up to [limit] ways to close [focus] within the kcal left, best first. The catalog keeps only
-     * what [diet] allows; the user's usuals and foods are theirs and always count. Empty when the
-     * day has under [MIN_KCAL] left or [focus] is already met.
+     * Up to [limit] ways to close [focus] within the kcal left, best first. Everything offered
+     * must be something [diet] allows: catalog foods by their class, the user's usuals and foods
+     * by [diets] (the class of each food key), and one whose class is unknown is left out. Empty
+     * when the day has under [MIN_KCAL] left or [focus] is already met.
      */
     @Suppress("LongParameterList") // Each list is its own source; a holder type would only rename them.
     fun suggest(
@@ -168,14 +172,17 @@ object MacroCloser {
         presets: List<Preset>,
         memories: List<FoodMemory>,
         catalog: List<FoodCandidate>,
+        diets: Map<String, DietClass>,
         italian: Boolean,
         limit: Int = DEFAULT_LIMIT,
     ): List<CloserSuggestion> {
         val gap = MacroGap.of(summary)
         if (gap.kcal < MIN_KCAL || gap.of(focus) <= 0) return emptyList()
+
+        fun allowed(key: String) = diets[key]?.let(diet::allows) == true
         val scored =
-            presets.mapNotNull { preset(it, gap, focus) } +
-                memories.mapNotNull { memory(it, gap, focus) } +
+            presets.filter { preset -> preset.items.all { allowed(it.foodKey) } }.mapNotNull { preset(it, gap, focus) } +
+                memories.filter { allowed(it.dietKey) }.mapNotNull { memory(it, gap, focus) } +
                 catalog.filter { diet.allows(it.dietClass) }.mapNotNull { food(it, gap, focus, italian) }
         val seen = HashSet<String>()
         return scored

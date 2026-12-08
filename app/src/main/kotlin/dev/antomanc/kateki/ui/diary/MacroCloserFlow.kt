@@ -69,14 +69,18 @@ internal class MacroCloserFlow(
                     repos.settings.settings
                         .first()
                         .diet.profile
+                val presets = repos.presets.presets.first()
+                val memories = repos.foodMemory.top(MEMORY_LIMIT)
+                val keys = presets.flatMap { preset -> preset.items.map { it.foodKey } } + memories.map { it.dietKey }
                 val suggestions =
                     MacroCloser.suggest(
                         summary = summary,
                         focus = focus,
                         diet = diet,
-                        presets = repos.presets.presets.first(),
-                        memories = repos.foodMemory.top(MEMORY_LIMIT),
+                        presets = presets,
+                        memories = memories,
                         catalog = repos.catalog.staples(diet, focus),
+                        diets = repos.catalog.dietClasses(keys.toSet()),
                         italian = italian,
                     )
                 val ready = loading.copy(suggestions = CloserSuggestions.Ready(suggestions.toImmutableList()))
