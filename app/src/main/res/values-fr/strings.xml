@@ -464,6 +464,8 @@
     <!-- Macro closer -->
     <string name="closer_title">Boucle tes macros</string>
     <string name="hero_open_closer">Macros, suggérer comment les boucler</string>
+    <string name="closer_hint">Touche tes macros pour savoir quoi manger pour les boucler.</string>
+    <string name="closer_hint_dismiss">Masquer cette astuce</string>
     <string name="closer_remaining">%1$s kcal restantes</string>
     <string name="closer_serving_whole">1 portion</string>
     <string name="closer_serving_half">½ portion</string>

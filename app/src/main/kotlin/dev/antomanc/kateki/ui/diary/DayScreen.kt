@@ -135,6 +135,8 @@ private fun CompactDay(
                         onSegmentClick = actions::onMealClick,
                         onTargetClick = links.openPlan,
                         onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
+                        closerHint = state.showCloserHint,
+                        onDismissCloserHint = actions::onDismissCloserHint,
                     )
                 }
                 if (state.isToday) item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
@@ -172,6 +174,8 @@ private fun WideDay(
                     onSegmentClick = actions::onMealClick,
                     onTargetClick = links.openPlan,
                     onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
+                    closerHint = state.showCloserHint,
+                    onDismissCloserHint = actions::onDismissCloserHint,
                 )
                 if (state.isToday) links.checkIn(Modifier.padding(horizontal = WideGutter, vertical = 8.dp))
                 if (state.presets.isNotEmpty()) {

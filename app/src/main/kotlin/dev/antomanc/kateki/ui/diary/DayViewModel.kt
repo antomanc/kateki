@@ -72,7 +72,10 @@ class DayViewModel(
                 repos.diary.meals(day),
                 repos.diary.meals(day.minusDays(1)).map { prev -> prev.any { it.status == MealStatus.READY } },
                 repos.plan.targetsOn(day),
-            ) { meals, hasPrev, targets -> DaySnapshot(day, meals, hasPrev, targets) }
+                repos.diary.mealsInRange(day.minusDays(RECENT_DAYS), day.minusDays(1)).map { days ->
+                    days.values.count { meals -> meals.any { it.status == MealStatus.READY } }
+                },
+            ) { meals, hasPrev, targets, recent -> DaySnapshot(day, meals, hasPrev, targets, recent) }
         }
 
     val state: StateFlow<DayUiState> =
@@ -99,6 +102,10 @@ class DayViewModel(
                 overlay = ui.overlay,
                 toast = ui.toast?.toast,
                 quickLog = ui.quickLog,
+                showCloserHint =
+                    snapshot.day == currentDay &&
+                        !settings.knowsMacroCloser &&
+                        snapshot.recentLoggedDays >= CLOSER_HINT_AFTER_DAYS,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today.value, initialSettings))
 
@@ -353,6 +360,18 @@ class DayViewModel(
         if (date.value != today.value) return
         leaveOverlay(DayOverlay.None())
         closer.open(state.value.summary)
+        onDismissCloserHint()
+    }
+
+    override fun onDismissCloserHint() {
+        viewModelScope.launch {
+            if (!repos.settings.settings
+                    .first()
+                    .knowsMacroCloser
+            ) {
+                repos.settings.update { it.copy(knowsMacroCloser = true) }
+            }
+        }
     }
 
     override fun onMacroCloserFocusChange(focus: MacroFocus) = closer.focus(focus, state.value.summary)
@@ -461,6 +480,10 @@ class DayViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+
+        /** The week looked back on for the closer's tip, and the logged days in it that earn the tip. */
+        const val RECENT_DAYS = 7L
+        const val CLOSER_HINT_AFTER_DAYS = 3
         val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED)
     }
 }

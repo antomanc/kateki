@@ -457,6 +457,8 @@
     <!-- Macro closer -->
     <string name="closer_title">Feche seus macros</string>
     <string name="hero_open_closer">Macros, sugerir como fechá-los</string>
+    <string name="closer_hint">Toque nos macros para saber o que comer para fechá-los.</string>
+    <string name="closer_hint_dismiss">Ocultar esta dica</string>
     <string name="closer_remaining">%1$s kcal restantes</string>
     <string name="closer_serving_whole">1 porção</string>
     <string name="closer_serving_half">½ porção</string>

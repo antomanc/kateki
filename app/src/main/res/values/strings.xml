@@ -461,6 +461,8 @@
     <!-- Macro closer -->
     <string name="closer_title">Close your macros</string>
     <string name="hero_open_closer">Macros, suggest how to close them</string>
+    <string name="closer_hint">Tap the macros to see what would close them.</string>
+    <string name="closer_hint_dismiss">Hide this tip</string>
     <string name="closer_remaining">%1$s kcal left</string>
     <string name="closer_serving_whole">1 serving</string>
     <string name="closer_serving_half">½ serving</string>

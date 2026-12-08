@@ -457,6 +457,8 @@
     <!-- Macro closer -->
     <string name="closer_title">Makros schließen</string>
     <string name="hero_open_closer">Makros, Vorschläge zum Schließen</string>
+    <string name="closer_hint">Tippe auf die Makros, um zu sehen, was sie schließt.</string>
+    <string name="closer_hint_dismiss">Tipp ausblenden</string>
     <string name="closer_remaining">%1$s kcal übrig</string>
     <string name="closer_serving_whole">1 Portion</string>
     <string name="closer_serving_half">½ Portion</string>

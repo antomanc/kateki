@@ -10,6 +10,8 @@ data class UserSettings(
     val ai: AiConfig? = null,
     /** The user has adjusted or removed an ingredient once, so the sheet stops explaining how. */
     val knowsItemGestures: Boolean = false,
+    /** The user has opened the macro closer or dismissed its tip, so the hero stops pointing at it. */
+    val knowsMacroCloser: Boolean = false,
     /** Logged meals are written to Health Connect as nutrition records (write-only). */
     val healthConnect: Boolean = false,
     /** Weight is read from Health Connect, and weigh-ins logged in Kateki are written there. */

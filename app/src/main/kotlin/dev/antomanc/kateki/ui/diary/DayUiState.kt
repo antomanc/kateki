@@ -144,6 +144,8 @@ data class DayUiState(
     val toast: Toast? = null,
     /** A shortcut asked to start logging; the dock acts on it once and reports back. */
     val quickLog: QuickLog? = null,
+    /** Today's hero points at the macro closer: used on a few recent days, closer never opened. */
+    val showCloserHint: Boolean = false,
     /** False only for the placeholder state shown before the repositories first emit. */
     val isLoaded: Boolean = true,
 ) {
@@ -249,6 +251,9 @@ interface CloserActions {
 
     /** Logs the suggestion at [index] as a meal now, undoable from the toast. */
     fun onLogCloserSuggestion(index: Int)
+
+    /** Hides the hero's tip about the closer for good. */
+    fun onDismissCloserHint()
 }
 
 /** Navigating between days and copying a previous day onto an empty day. */

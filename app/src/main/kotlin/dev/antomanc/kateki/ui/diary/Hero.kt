@@ -1,6 +1,11 @@
 package dev.antomanc.kateki.ui.diary
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,7 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -24,12 +34,14 @@ import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.ui.components.BarSegment
+import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkProgressBar
 import dev.antomanc.kateki.ui.components.MacroRow
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.abs
@@ -50,6 +62,9 @@ fun Hero(
     onTargetClick: () -> Unit = {},
     /** Opens the macro closer; null (another day than today) leaves the macros untappable. */
     onMacrosClick: (() -> Unit)? = null,
+    /** A one-time line under the macros saying they open the closer. */
+    closerHint: Boolean = false,
+    onDismissCloserHint: () -> Unit = {},
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -105,7 +120,7 @@ fun Hero(
             description = stringResource(R.string.bar_description, formats.integer(summary.consumed.kcal), formats.integer(target)),
             onSegmentClick = onSegmentClick,
         )
-        // The macros open the closer; nothing marks them at rest.
+        // The macros open the closer; at rest only the one-time tip below says so.
         val openCloser = stringResource(R.string.hero_open_closer)
         MacroRow(
             consumed = summary.consumed,
@@ -117,5 +132,48 @@ fun Hero(
                     .then(if (onMacrosClick != null) Modifier.pressScale(onClickLabel = openCloser, onClick = onMacrosClick) else Modifier)
                     .testTag("hero_macros"),
         )
+        if (onMacrosClick != null) {
+            AnimatedVisibility(
+                closerHint,
+                enter = fadeIn(Motion.settle()),
+                exit =
+                    fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+            ) {
+                CloserHint(onOpen = onMacrosClick, onDismiss = onDismissCloserHint)
+            }
+        }
+    }
+}
+
+/** "Tap the macros…": opens the closer itself, or goes away for good with its ×. */
+@Composable
+private fun CloserHint(
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val dismiss = stringResource(R.string.closer_hint_dismiss)
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp).testTag("closer_hint"), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.closer_hint),
+            style = KatekiTheme.type.small,
+            color = colors.inkSecondary,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .pressScale(onClickLabel = stringResource(R.string.hero_open_closer), onClick = onOpen)
+                    .wrapContentHeight(Alignment.CenterVertically),
+        )
+        Box(
+            Modifier
+                .size(44.dp)
+                .pressScale(onClickLabel = dismiss, onClick = onDismiss)
+                .semantics { contentDescription = dismiss }
+                .testTag("closer_hint_dismiss"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(14.dp))
+        }
     }
 }
