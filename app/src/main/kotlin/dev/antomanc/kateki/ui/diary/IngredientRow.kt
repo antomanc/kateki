@@ -168,8 +168,9 @@ internal fun IngredientRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 val n = item.nutrients
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Row {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    // Hangs from the gutter like the name and badges above, not centred under the ruler.
+                    Row(Modifier.padding(start = RowGutter)) {
                         MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
                         Spacer(Modifier.width(18.dp))
                         MacroFigure(stringResource(R.string.macro_carbs_letter), formats.decimal(n.carbs), colors.carbs)
