@@ -22,8 +22,8 @@ class FoodMemoryScreenshotTest : ScreenshotHarness() {
         persistentListOf(
             memory("usda_169756", "Riso basmati", 80.0, WeightState.RAW, corrections = 6),
             memory("usda_171413", "Olio extravergine d'oliva", 8.0, WeightState.AS_SERVED, corrections = 5),
-            memory("usda_171477", "Petto di pollo", 150.0, WeightState.COOKED, corrections = 3),
-            memory("off_8000000000001", "Yogurt greco 0%", 170.0, WeightState.AS_SERVED, corrections = 1),
+            memory("cur_tofu_plain", "Tofu al naturale", 150.0, WeightState.AS_SERVED, corrections = 3),
+            memory("off_8000000000001", "Yogurt di soia bianco", 125.0, WeightState.AS_SERVED, corrections = 0),
         )
 
     private fun memory(
@@ -44,7 +44,7 @@ class FoodMemoryScreenshotTest : ScreenshotHarness() {
         state(),
         tab = KatekiTab.SETTINGS,
         memories = memories,
-        clickTag = if (editing) "memory_edit_usda_171477" else null,
+        clickTag = if (editing) "memory_edit_cur_tofu_plain" else null,
         scrollToClick = editing,
         scrollTo = "Backup",
     )
