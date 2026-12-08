@@ -31,6 +31,28 @@ class EvalArgsTest {
     }
 
     @Test
+    fun `a fast model comes with its own prices`() {
+        val args =
+            EvalArgs.parse(
+                arrayOf(
+                    "--provider=anthropic",
+                    "--model=claude-opus-5-5",
+                    "--fast-model=claude-haiku-5-5",
+                    "--fast-price-in=1",
+                    "--fast-price-out=5",
+                ),
+            )
+
+        assertThat(args.config.fastModel).isEqualTo("claude-haiku-5-5")
+        assertThat(args.fastPrices).isEqualTo(Prices(1.0, 5.0, 1.0))
+        assertThat(EvalArgs.parse(arrayOf("--provider=anthropic")).config.fastModel).isNull()
+        assertThrows(IllegalArgumentException::class.java) {
+            EvalArgs.parse(arrayOf("--provider=gemini", "--fast-price-in=1", "--fast-price-out=1"))
+        }
+        assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=openai", "--model=m", "--fast-model=m")) }
+    }
+
+    @Test
     fun `the Kateki variable wins over the provider's`() {
         val env = mapOf("OPENROUTER_API_KEY" to "provider", "KATEKI_API_KEY" to "kateki")
 

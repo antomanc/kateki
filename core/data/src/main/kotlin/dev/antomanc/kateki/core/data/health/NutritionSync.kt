@@ -42,13 +42,15 @@ class HealthUnavailableException(
 /**
  * The diary, mirrored to a [NutritionSink] while `settings.healthConnect` is on (SPEC §3.4).
  * Writes run in [scope] so logging never waits for Health Connect; only meals with values
- * (`READY`) are mirrored, and a meal that stops being one loses its record.
+ * (`READY`) are mirrored, and a meal that stops being one loses its record. A change Health
+ * Connect could not take is kept in [pending] and brought in line by [retryPending].
  */
 class MirroredDiaryRepository(
     private val diary: DiaryRepository,
     private val sink: NutritionSink,
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
+    private val pending: PendingHealthChanges = InMemoryPendingHealthChanges(),
 ) : DiaryRepository {
     /** One mirror at a time, each reading the meal as it is now, so the last write always wins. */
     private val mutex = Mutex()
@@ -98,20 +100,51 @@ class MirroredDiaryRepository(
     private fun mirror(mealId: Long) {
         scope.launch {
             mutex.withLock {
-                if (!settings.settings.first().healthConnect) return@withLock
-                val saved = diary.find(mealId)
-                try {
-                    if (saved != null && saved.meal.status == MealStatus.READY) {
-                        sink.write(saved.date, saved.meal)
-                    } else {
-                        sink.delete(mealId)
-                    }
-                } catch (_: SinkRevokedException) {
-                    settings.update { it.copy(healthConnect = false) }
-                } catch (_: HealthUnavailableException) {
-                    // Refused although granted, or the service failed: this change is not mirrored, the switch stays on.
+                if (settings.settings.first().healthConnect) sync(mealId)
+            }
+        }
+    }
+
+    /**
+     * Brings every record Health Connect missed while it was unavailable in line with the meal as
+     * it is now; stops at the first one it still refuses. With the switch off they are forgotten.
+     */
+    suspend fun retryPending() {
+        mutex.withLock {
+            if (!settings.settings.first().healthConnect) {
+                pending.clear(HealthRecordKind.MEAL)
+                return
+            }
+            for (key in pending.keys(HealthRecordKind.MEAL)) {
+                val mealId = key.toLongOrNull()
+                if (mealId == null) {
+                    pending.remove(HealthRecordKind.MEAL, key)
+                } else if (!sync(mealId)) {
+                    return
                 }
             }
+        }
+    }
+
+    /** Writes or deletes the meal's record to match the saved meal; false when Health Connect is unavailable. */
+    private suspend fun sync(mealId: Long): Boolean {
+        val saved = diary.find(mealId)
+        return try {
+            if (saved != null && saved.meal.status == MealStatus.READY) {
+                sink.write(saved.date, saved.meal)
+            } else {
+                sink.delete(mealId)
+            }
+            pending.remove(HealthRecordKind.MEAL, mealId.toString())
+            true
+        } catch (_: SinkRevokedException) {
+            settings.update { it.copy(healthConnect = false) }
+            pending.clear(HealthRecordKind.MEAL)
+            false
+        } catch (_: HealthUnavailableException) {
+            // Refused although granted, or the service failed: the switch stays on and the change waits.
+            pending.add(HealthRecordKind.MEAL, mealId.toString())
+            false
         }
     }
 }

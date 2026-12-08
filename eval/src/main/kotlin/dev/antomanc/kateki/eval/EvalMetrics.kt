@@ -19,6 +19,8 @@ data class EvalCase(
     val usage: TokenUsage? = null,
     val error: String? = null,
     val set: String = "",
+    /** The fast model's tokens, zero without one; null when one of its turns came back without a count. */
+    val fastUsage: TokenUsage? = TokenUsage(0, 0),
 )
 
 /** USD per million tokens. Cached input is billed at [cachedInput], [input] when not given. */
@@ -59,6 +61,9 @@ data class EvalReport(
     val inputTokensPerMeal: Double?,
     val outputTokensPerMeal: Double?,
     val usdPerMeal: Double?,
+    /** Of the tokens above, what the fast model used; null without one. */
+    val fastInputTokensPerMeal: Double? = null,
+    val fastOutputTokensPerMeal: Double? = null,
 )
 
 object EvalMetrics {
@@ -66,9 +71,14 @@ object EvalMetrics {
     private const val P50 = 0.50
     private const val P95 = 0.95
 
+    /**
+     * [prices] bill the primary model's tokens and [fastPrices] the fast model's; when the fast
+     * model used tokens and has no prices, the cost is unknown.
+     */
     fun report(
         cases: List<EvalCase>,
         prices: Prices? = null,
+        fastPrices: Prices? = null,
     ): EvalReport {
         require(cases.isNotEmpty()) { "The golden set is empty" }
         val estimated = cases.filter { it.items != null }
@@ -78,8 +88,12 @@ object EvalMetrics {
         val stateChecks = checks.filter { it.expected.state != null }
         val gramChecks = checks.filter { it.expected.grams != null && it.expected.grams > 0 && it.found != null }
         val latencies = estimated.map { it.latencyMs }.sorted()
-        val usages = estimated.map { it.usage }
-        val metered = if (usages.isNotEmpty() && usages.all { it != null }) usages.filterNotNull() else null
+        val pairs = estimated.map { it.usage to it.fastUsage }
+        val metered =
+            pairs
+                .takeIf { all -> all.isNotEmpty() && all.all { (main, fast) -> main != null && fast != null } }
+                ?.map { (main, fast) -> main!! to fast!! }
+        val fastUsed = metered?.any { (_, fast) -> fast != TokenUsage(0, 0) } == true
         return EvalReport(
             cases = cases.size,
             failed = cases.size - estimated.size,
@@ -105,9 +119,16 @@ object EvalMetrics {
             kcalSpreadPercent = spread(totals.map { (case, total) -> case.meal.id to total.kcal }),
             latencyP50Ms = latencies.percentile(P50),
             latencyP95Ms = latencies.percentile(P95),
-            inputTokensPerMeal = metered?.meanOrNull { (it.input + it.cachedInput).toDouble() },
-            outputTokensPerMeal = metered?.meanOrNull { it.output.toDouble() },
-            usdPerMeal = if (prices == null) null else metered?.meanOrNull { prices.usd(it) },
+            inputTokensPerMeal = metered?.meanOrNull { (main, fast) -> (main + fast).let { it.input + it.cachedInput }.toDouble() },
+            outputTokensPerMeal = metered?.meanOrNull { (main, fast) -> (main.output + fast.output).toDouble() },
+            usdPerMeal =
+                if (prices == null || (fastUsed && fastPrices == null)) {
+                    null
+                } else {
+                    metered?.meanOrNull { (main, fast) -> prices.usd(main) + (fastPrices?.usd(fast) ?: 0.0) }
+                },
+            fastInputTokensPerMeal = metered?.takeIf { fastUsed }?.meanOrNull { (_, fast) -> (fast.input + fast.cachedInput).toDouble() },
+            fastOutputTokensPerMeal = metered?.takeIf { fastUsed }?.meanOrNull { (_, fast) -> fast.output.toDouble() },
         )
     }
 
@@ -115,21 +136,23 @@ object EvalMetrics {
     fun byProfile(
         cases: List<EvalCase>,
         prices: Prices? = null,
+        fastPrices: Prices? = null,
     ): Map<DietaryProfile, EvalReport> =
         cases
             .groupBy { it.meal.profile }
             .toSortedMap()
-            .mapValues { (_, group) -> report(group, prices) }
+            .mapValues { (_, group) -> report(group, prices, fastPrices) }
 
     /** One report per golden set (file) present in [cases]. */
     fun bySet(
         cases: List<EvalCase>,
         prices: Prices? = null,
+        fastPrices: Prices? = null,
     ): Map<String, EvalReport> =
         cases
             .groupBy { it.set }
             .toSortedMap()
-            .mapValues { (_, group) -> report(group, prices) }
+            .mapValues { (_, group) -> report(group, prices, fastPrices) }
 
     private fun spread(kcalById: List<Pair<String, Double>>): Double? =
         kcalById

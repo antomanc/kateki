@@ -43,11 +43,13 @@ class SyncedWeightRepositoryTest {
             }
 
             override suspend fun delete(date: LocalDate) {
+                if (unavailable) throw HealthUnavailableException(IllegalStateException("service gone"))
                 calls += "delete $date"
             }
         }
+    private val pending = InMemoryPendingHealthChanges()
 
-    private fun TestScope.repo() = SyncedWeightRepository(local, health, settings, backgroundScope, clock)
+    private fun TestScope.repo() = SyncedWeightRepository(local, health, settings, backgroundScope, clock, pending)
 
     @Test
     fun `weigh-ins logged here are written out, and deletions follow`() =
@@ -136,5 +138,39 @@ class SyncedWeightRepositoryTest {
                     .weightKg,
             ).isEqualTo(74.6)
             assertThat(settings.settings.first().healthWeight).isTrue()
+        }
+
+    @Test
+    fun `weigh-ins and deletions Health Connect missed are brought in line at the next sync`() =
+        runTest {
+            val repo = repo()
+            local.put(WeightEntry(today.minusDays(1), 75.0, timestampMs = 1_000))
+            unavailable = true
+            repo.log(today, 74.6)
+            repo.delete(today.minusDays(1))
+            runCurrent()
+            assertThat(pending.keys(HealthRecordKind.WEIGHT)).hasSize(2)
+
+            unavailable = false
+            repo.sync()
+
+            assertThat(calls).containsExactly("delete ${today.minusDays(1)}", "write $today 74.6")
+            assertThat(pending.keys(HealthRecordKind.WEIGHT)).isEmpty()
+        }
+
+    @Test
+    fun `turning the switch off forgets what was waiting`() =
+        runTest {
+            val repo = repo()
+            unavailable = true
+            repo.log(today, 74.6)
+            runCurrent()
+            settings.update { it.copy(healthWeight = false) }
+            unavailable = false
+
+            repo.sync()
+
+            assertThat(calls).isEmpty()
+            assertThat(pending.keys(HealthRecordKind.WEIGHT)).isEmpty()
         }
 }

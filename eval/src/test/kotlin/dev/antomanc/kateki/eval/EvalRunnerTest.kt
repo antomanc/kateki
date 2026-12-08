@@ -53,6 +53,19 @@ class EvalRunnerTest {
         }
 
     @Test
+    fun `a text meal goes to the fast model, whose tokens are counted apart`() =
+        runTest {
+            val primary = FakeLlm { error("a text meal never reaches the primary model") }
+            val fast = FakeLlm { LlmTurn(answer, emptyList(), StopReason.DONE, JsonObject(emptyMap()), TokenUsage(300, 50)) }
+
+            val case = EvalRunner(primary, noFoods, branded = null, fast = fast, nanoTime = clock).run(meal, File("."))
+
+            assertThat(case.error).isNull()
+            assertThat(case.usage).isEqualTo(TokenUsage(0, 0))
+            assertThat(case.fastUsage).isEqualTo(TokenUsage(300, 50))
+        }
+
+    @Test
     fun `a provider failure is recorded, not thrown`() =
         runTest {
             val llm = FakeLlm { throw LlmException(LlmException.Kind.AUTH, "rejected") }

@@ -23,7 +23,7 @@ The public sets take their values from food tables, as Kateki's database does, s
 
 ## Metrics
 
-`MAE_kcal` and `MAPE_%` (kcal per meal), macro MAE in grams, `Grounding_Rate_%` (items with values from a table or Open Food Facts rather than the model), `RawCooked_Accuracy_%` and `Grams_MAPE_%` (on the items the truth lists), `Atwater_Violations` (should stay 0), `Kcal_Spread_%` (run-to-run noise, with `--repeat`), latency p50/p95, tokens and USD per meal (`--price-in`/`--price-out`, USD per million tokens). Reported overall, per set and per dietary profile; every case's items are in `eval/build/eval-report.json`.
+`MAE_kcal` and `MAPE_%` (kcal per meal), macro MAE in grams, `Grounding_Rate_%` (items with values from a table or Open Food Facts rather than the model), `RawCooked_Accuracy_%` and `Grams_MAPE_%` (on the items the truth lists), `Atwater_Violations` (should stay 0), `Kcal_Spread_%` (run-to-run noise, with `--repeat`), latency p50/p95, tokens and USD per meal (`--price-in`/`--price-out`, USD per million tokens). With `--fast-model` the text-only calls go to that model as in the app; its tokens are also shown apart (`Fast_tokens_in/out`) and billed with `--fast-price-in`/`--fast-price-out`. Reported overall, per set and per dietary profile; every case's items are in `eval/build/eval-report.json`.
 
 ## Optimizing against the eval
 

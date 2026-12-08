@@ -35,11 +35,13 @@ class MirroredDiaryRepositoryTest {
             }
 
             override suspend fun delete(mealId: Long) {
+                if (unavailable) throw HealthUnavailableException(IllegalStateException("service gone"))
                 written += "delete $mealId"
             }
         }
+    private val pending = InMemoryPendingHealthChanges()
 
-    private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope)
+    private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope, pending)
 
     private fun meal(
         state: MealState,
@@ -121,5 +123,52 @@ class MirroredDiaryRepositoryTest {
 
             assertThat(written).containsExactly("write 1 Pasta", "write 1 Pasta al pesto").inOrder()
             assertThat(diary.find(1)?.date).isEqualTo(day)
+        }
+
+    @Test
+    fun `a deletion Health Connect missed is retried, so no record outlives its meal`() =
+        runTest {
+            val diary = diary()
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
+            runCurrent()
+            unavailable = true
+            diary.delete(day, 1)
+            runCurrent()
+            diary.retryPending()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).containsExactly("1")
+
+            unavailable = false
+            diary.retryPending()
+
+            assertThat(written).containsExactly("write 1 Pasta", "delete 1").inOrder()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+        }
+
+    @Test
+    fun `a write Health Connect missed is retried with the meal as it is now`() =
+        runTest {
+            val diary = diary()
+            unavailable = true
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
+            runCurrent()
+            unavailable = false
+            diary.retryPending()
+
+            assertThat(written).containsExactly("write 1 Pasta")
+        }
+
+    @Test
+    fun `with the switch off the waiting changes are forgotten`() =
+        runTest {
+            val diary = diary()
+            unavailable = true
+            diary.upsert(day, meal(MealState.Ready(emptyList())))
+            runCurrent()
+            settings.update { it.copy(healthConnect = false) }
+            unavailable = false
+            diary.retryPending()
+
+            assertThat(written).isEmpty()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
         }
 }

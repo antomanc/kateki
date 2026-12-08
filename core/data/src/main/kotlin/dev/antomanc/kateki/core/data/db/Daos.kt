@@ -5,6 +5,7 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import dev.antomanc.kateki.core.data.health.HealthRecordKind
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.Flow
@@ -264,4 +265,25 @@ interface NutrientBackfillDao {
         read: String,
         json: String,
     )
+}
+
+@Dao
+interface HealthPendingDao {
+    @Query("INSERT OR IGNORE INTO health_pending (kind, `key`) VALUES (:kind, :key)")
+    suspend fun insert(
+        kind: HealthRecordKind,
+        key: String,
+    )
+
+    @Query("DELETE FROM health_pending WHERE kind = :kind AND `key` = :key")
+    suspend fun delete(
+        kind: HealthRecordKind,
+        key: String,
+    )
+
+    @Query("SELECT `key` FROM health_pending WHERE kind = :kind ORDER BY `key`")
+    suspend fun keys(kind: HealthRecordKind): List<String>
+
+    @Query("DELETE FROM health_pending WHERE kind = :kind")
+    suspend fun clear(kind: HealthRecordKind)
 }
