@@ -176,17 +176,19 @@ internal fun IngredientRow(
                         Spacer(Modifier.width(18.dp))
                         MacroFigure(stringResource(R.string.macro_fat_letter), formats.decimal(n.fat), colors.fat)
                     }
+                    // A word, not a second trash can: the sheet's only trash icon deletes the whole meal.
                     Box(
                         Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = RowGutter - 12.dp)
-                            .size(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(CircleShape)
                             .pressScale(onClickLabel = removeLabel, onClick = onRemove)
-                            .semantics { contentDescription = removeLabel },
+                            .semantics { contentDescription = removeLabel }
+                            .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(InkIcons.Trash, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
+                        Text(removeLabel, style = type.small, color = colors.inkSecondary)
                     }
                 }
             }

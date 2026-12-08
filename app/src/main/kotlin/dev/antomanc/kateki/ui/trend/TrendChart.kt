@@ -151,8 +151,8 @@ private fun ChartReadout(point: WeightTrendPoint) {
         Text(
             stringResource(
                 R.string.trend_chart_readout,
-                String.format(formats.locale, "%.1f", point.rawKg),
-                String.format(formats.locale, "%.1f", point.ewmaKg),
+                formats.kilograms(point.rawKg),
+                formats.kilograms(point.ewmaKg),
             ),
             style = type.label,
             color = colors.ink,

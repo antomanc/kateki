@@ -277,7 +277,7 @@
     <string name="trend_tdee_explain">L\'énergie que tu brûles par jour, calculée d\'après l\'évolution de ton poids de tendance par rapport à ce que tu enregistres.</string>
     <string name="trend_tdee_explain_cd">De quoi s\'agit-il ?</string>
     <string name="trend_adherence">%1$d%% du plan</string>
-    <string name="trend_today_logged">Aujourd\'hui : %1$s kg</string>
+    <string name="trend_today_saved_cd">Enregistré pour aujourd\'hui</string>
     <string name="trend_update_weight">Mettre à jour le poids</string>
     <string name="trend_bars_cd">7 derniers jours par rapport à l\'objectif de chaque jour</string>
     <string name="plan_title">Plan</string>

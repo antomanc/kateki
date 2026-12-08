@@ -272,7 +272,7 @@
     <string name="trend_tdee_explain">Wie viel Energie du pro Tag verbrennst, berechnet daraus, wie sich dein Trendgewicht im Vergleich zu dem entwickelt, was du einträgst.</string>
     <string name="trend_tdee_explain_cd">Was ist das?</string>
     <string name="trend_adherence">%1$d%% des Plans</string>
-    <string name="trend_today_logged">Heute: %1$s kg</string>
+    <string name="trend_today_saved_cd">Für heute gespeichert</string>
     <string name="trend_update_weight">Gewicht aktualisieren</string>
     <string name="trend_bars_cd">Letzte 7 Tage im Vergleich zum Ziel des jeweiligen Tages</string>
     <string name="plan_title">Plan</string>

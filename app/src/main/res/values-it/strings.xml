@@ -272,7 +272,7 @@
     <string name="trend_tdee_explain">Quanta energia consumi al giorno, ricavata da come si muove il peso di tendenza rispetto a ciò che registri.</string>
     <string name="trend_tdee_explain_cd">Che cos’è?</string>
     <string name="trend_adherence">%1$d%% del piano</string>
-    <string name="trend_today_logged">Oggi: %1$s kg</string>
+    <string name="trend_today_saved_cd">Salvato per oggi</string>
     <string name="trend_update_weight">Aggiorna peso</string>
     <string name="trend_bars_cd">Ultimi 7 giorni rispetto all’obiettivo di ciascun giorno</string>
     <string name="plan_title">Piano</string>

@@ -273,7 +273,7 @@
     <string name="trend_tdee_explain">How much energy you burn a day, worked out from how your trend weight moves against what you log.</string>
     <string name="trend_tdee_explain_cd">What is this?</string>
     <string name="trend_adherence">%1$d%% of plan</string>
-    <string name="trend_today_logged">Today: %1$s kg</string>
+    <string name="trend_today_saved_cd">Saved for today</string>
     <string name="trend_update_weight">Update weight</string>
     <string name="trend_bars_cd">Last 7 days against each day’s target</string>
     <string name="plan_title">Plan</string>

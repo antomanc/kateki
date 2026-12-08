@@ -272,7 +272,7 @@
     <string name="trend_tdee_explain">Quanta energia você queima por dia, calculada a partir de como seu peso de tendência varia em relação ao que você registra.</string>
     <string name="trend_tdee_explain_cd">O que é isto?</string>
     <string name="trend_adherence">%1$d%% do plano</string>
-    <string name="trend_today_logged">Hoje: %1$s kg</string>
+    <string name="trend_today_saved_cd">Salvo para hoje</string>
     <string name="trend_update_weight">Atualizar peso</string>
     <string name="trend_bars_cd">Últimos 7 dias em relação à meta de cada dia</string>
     <string name="plan_title">Plano</string>
