@@ -154,6 +154,58 @@ class MacroCloserViewModelTest {
 
     private val ready get() = (closer.suggestions as CloserSuggestions.Ready).items
 
+    private suspend fun logOn(vararg daysAgo: Long) =
+        daysAgo.forEach { ago ->
+            val apple = MealItem(1, "apple", "Mela", 150.0, Nutrients(52.0, 0.3, 14.0, 0.2), WeightState.AS_SERVED, NutritionSource.USDA)
+            diary.upsert(today.minusDays(ago), Meal(100 + ago, LocalTime.NOON, "Mela", MealState.Ready(listOf(apple))))
+        }
+
+    @Test
+    fun `the closer's tip waits for three logged days in the last week`() =
+        runTest(dispatcher) {
+            subscribe()
+            logOn(1, 2)
+            advanceUntilIdle()
+            assertThat(state.showCloserHint).isFalse()
+
+            logOn(5)
+            advanceUntilIdle()
+            assertThat(state.showCloserHint).isTrue()
+
+            viewModel.onPreviousDay()
+            advanceUntilIdle()
+            assertThat(state.showCloserHint).isFalse()
+        }
+
+    @Test
+    fun `opening the closer retires its tip for good`() =
+        runTest(dispatcher) {
+            subscribe()
+            logOn(1, 2, 3)
+            advanceUntilIdle()
+            assertThat(state.showCloserHint).isTrue()
+
+            viewModel.onOpenMacroCloser()
+            advanceUntilIdle()
+
+            assertThat(state.showCloserHint).isFalse()
+            assertThat(state.settings.knowsMacroCloser).isTrue()
+        }
+
+    @Test
+    fun `dismissing the tip hides it without opening the closer`() =
+        runTest(dispatcher) {
+            subscribe()
+            logOn(1, 2, 3)
+            advanceUntilIdle()
+
+            viewModel.onDismissCloserHint()
+            advanceUntilIdle()
+
+            assertThat(state.showCloserHint).isFalse()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
+        }
+
     @Test
     fun `opening ranks the macro furthest from its target, within the diet`() =
         runTest(dispatcher) {

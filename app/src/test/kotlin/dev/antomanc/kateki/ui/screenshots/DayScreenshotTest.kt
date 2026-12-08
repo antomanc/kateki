@@ -111,6 +111,14 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = COMPACT)
     fun pendingSumi() = capture("pending_360", dark = true, pendingState())
 
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun queuedAndFailedWashi() = capture("queued_failed_360", dark = false, troubleState())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun queuedAndFailedSumi() = capture("queued_failed_360", dark = true, troubleState())
+
     private fun toastState(undo: Boolean) =
         state {
             val message = if (undo) AppMessage.ItemRemoved("Olio EVO") else AppMessage.ClarificationAnswered("Avena")
@@ -353,6 +361,14 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun closerHint360Washi() = capture("day_closer_hint_360", dark = false, state { copy(showCloserHint = true) })
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun closerHint360Sumi() = capture("day_closer_hint_360", dark = true, state { copy(showCloserHint = true) })
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun plan360Washi() = capture("plan_360", dark = false, state(), clickTag = "hero_target")
 
     @Test
@@ -556,6 +572,8 @@ internal object NoActions : DayActions {
     override fun onMacroCloserFocusChange(focus: MacroFocus) = Unit
 
     override fun onLogCloserSuggestion(index: Int) = Unit
+
+    override fun onDismissCloserHint() = Unit
 
     override fun onPreviousDay() = Unit
 

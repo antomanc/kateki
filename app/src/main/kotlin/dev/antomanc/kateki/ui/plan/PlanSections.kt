@@ -38,6 +38,7 @@ import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -69,12 +70,17 @@ internal fun PlanHeadline(
                     ?: stringResource(R.string.plan_unit_day)
             Text(unit, style = type.small, color = colors.inkSecondary, modifier = Modifier.alignByBaseline())
         }
-        Text(macrosLine(targets), style = type.macro, color = colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            pigmentMacroLetters(macrosLine(targets)),
+            style = type.macro,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 4.dp),
+        )
         val goal = goalLine(state.settings.goal, state.weeklyRateKg, formats)
         val projection =
             state.projectedDate?.let { date ->
                 val target = state.settings.goal.targetWeightKg ?: return@let null
-                stringResource(R.string.plan_projection, kg1(target, formats), formats.dayMonth(date))
+                stringResource(R.string.plan_projection, kg1(target, formats), unbroken(formats.dayMonth(date)))
             }
         Text(
             listOfNotNull(goal, projection).joinToString(" · "),

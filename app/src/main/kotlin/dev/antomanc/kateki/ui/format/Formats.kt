@@ -35,6 +35,9 @@ class Formats(
     /** At most one decimal, and none when it is zero: "24", "12,7". */
     fun decimal(value: Double): String = oneDecimal.format(value)
 
+    /** A body weight, always with one decimal so readings line up: "75,0", "74,8". */
+    fun kilograms(value: Double): String = String.format(locale, "%.1f", value)
+
     /** At most two decimals: "0,25", "0,4". */
     fun decimal2(value: Double): String = twoDecimals.format(value)
 

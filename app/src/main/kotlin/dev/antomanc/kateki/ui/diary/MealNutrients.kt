@@ -101,8 +101,10 @@ internal fun MealNutrients(
                 .testTag("meal_nutrients"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Open, the list below says it all: the line just offers to close it. Closed, the
+            // separator clings to the item before it, so a wrapped line never starts with "·".
             Text(
-                summary.ifEmpty { listOf(stringResource(R.string.meal_nutrients_show)) }.joinToString(" · "),
+                if (expanded) toggleLabel else summary.ifEmpty { listOf(toggleLabel) }.joinToString("$NBSP· "),
                 style = type.label,
                 color = colors.inkSecondary,
                 modifier = Modifier.weight(1f),

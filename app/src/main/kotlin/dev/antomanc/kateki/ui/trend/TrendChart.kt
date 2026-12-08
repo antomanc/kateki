@@ -45,12 +45,8 @@ import kotlinx.collections.immutable.ImmutableList
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
 
-private const val MIN_CHART_SPAN_KG = 1.0
-private const val Y_PADDING_FRACTION = 0.15
 private const val RAW_DOT_ALPHA = 0.45f
-private const val GRID_STEPS = 3
 private val LabelColumnWidth = 38.dp
 private val PlotLeft = 6.dp
 
@@ -77,7 +73,7 @@ private class PlotX(
 
 /**
  * Editorial Japanese graph-paper weight chart: hairline grid, quiet raw scale dots in
- * `inkSecondary`, the continuous EWMA curve in `ink`, and the seal dot in `accent`. A readout
+ * `inkSecondary`, the continuous EWMA curve in `ink`, and the readout's day as an `ink` dot. A readout
  * above it gives one day's scale and trend weight: the latest by default, or the day picked by
  * tapping or sliding sideways (a tick per day crossed). The pick stays after lifting the finger,
  * and vertical drags still scroll the page.
@@ -151,8 +147,8 @@ private fun ChartReadout(point: WeightTrendPoint) {
         Text(
             stringResource(
                 R.string.trend_chart_readout,
-                String.format(formats.locale, "%.1f", point.rawKg),
-                String.format(formats.locale, "%.1f", point.ewmaKg),
+                formats.kilograms(point.rawKg),
+                formats.kilograms(point.ewmaKg),
             ),
             style = type.label,
             color = colors.ink,
@@ -168,12 +164,12 @@ private fun DrawScope.drawChart(
     measurer: TextMeasurer,
     labelStyle: TextStyle,
 ) {
-    val rawMin = points.minOf { minOf(it.rawKg, it.ewmaKg) }
-    val rawMax = points.maxOf { maxOf(it.rawKg, it.ewmaKg) }
-    val span = max(MIN_CHART_SPAN_KG, rawMax - rawMin)
-    val minY = rawMin - span * Y_PADDING_FRACTION
-    val maxY = rawMax + span * Y_PADDING_FRACTION
-    val rangeY = (maxY - minY).coerceAtLeast(MIN_CHART_SPAN_KG)
+    val axis =
+        WeightAxis.of(
+            lowestKg = points.minOf { minOf(it.rawKg, it.ewmaKg) },
+            highestKg = points.maxOf { maxOf(it.rawKg, it.ewmaKg) },
+        )
+    val rangeY = axis.max - axis.min
 
     val topPad = 12.dp.toPx()
     val bottomPad = 14.dp.toPx()
@@ -181,17 +177,15 @@ private fun DrawScope.drawChart(
     val plotHeight = (size.height - topPad - bottomPad).coerceAtLeast(1f)
 
     fun yFor(kg: Double): Float {
-        val norm = ((kg - minY) / rangeY).toFloat().coerceIn(0f, 1f)
+        val norm = ((kg - axis.min) / rangeY).toFloat().coerceIn(0f, 1f)
         return topPad + (1f - norm) * plotHeight
     }
 
-    // Hairline horizontal guide lines + right-aligned tabular labels.
-    for (i in 0 until GRID_STEPS) {
-        val fraction = i.toFloat() / (GRID_STEPS - 1).toFloat()
-        val y = topPad + fraction * plotHeight
-        val kg = maxY - fraction * rangeY
+    // Hairline guide lines at round weights, each labelled on the right in tabular figures.
+    for (kg in axis.ticks) {
+        val y = yFor(kg)
         drawLine(colors.hairline, Offset(plot.left, y), Offset(plot.right, y), strokeWidth = 1.dp.toPx())
-        val layout = measurer.measure(String.format(Locale.getDefault(), "%.1f", kg), labelStyle)
+        val layout = measurer.measure(String.format(Locale.getDefault(), "%.${axis.decimals}f", kg), labelStyle)
         drawText(layout, topLeft = Offset(plot.right + 6.dp.toPx(), y - layout.size.height / 2f))
     }
 
@@ -224,10 +218,10 @@ private fun DrawScope.drawChart(
         style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
     )
 
-    // One Seal Rule: the accent marks the day the readout shows, the latest by default.
+    // The day the readout shows, the latest by default, in ink: the weight ruler above holds the tab's one seal.
     val sealed = points[selected ?: points.lastIndex]
     drawCircle(
-        color = colors.accent,
+        color = colors.ink,
         radius = 4.dp.toPx(),
         center = Offset(plot.of(sealed), yFor(sealed.ewmaKg)),
     )

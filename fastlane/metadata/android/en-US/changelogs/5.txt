@@ -1,0 +1,6 @@
+- Calmer design: one button style, the red accent only marks what is selected, and macro letters in their colours
+- A one-time tip shows the macro closer once you log for a few days
+- The meal sheet keeps the correction field in reach while you scroll
+- Errors say where to fix them; queued and failed meals no longer show 0 kcal
+- Weight chart lines on round weights
+- Health Connect: changes made while it was unavailable sync later

@@ -52,4 +52,6 @@ internal data class DaySnapshot(
     val meals: List<Meal>,
     val hasPreviousDayMeals: Boolean,
     val targets: DayTargets,
+    /** Of the seven days before this one, how many have a logged meal. */
+    val recentLoggedDays: Int,
 )

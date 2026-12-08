@@ -45,6 +45,7 @@ class DataStoreSettingsRepository(
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
+            prefs[KNOWS_MACRO_CLOSER] = next.knowsMacroCloser
             prefs[HEALTH_CONNECT] = next.healthConnect
             prefs[HEALTH_WEIGHT] = next.healthWeight
             prefs[ONBOARDING_DONE] = next.onboardingDone
@@ -77,6 +78,7 @@ class DataStoreSettingsRepository(
                 ),
             ai = toAiConfig() ?: defaults.ai,
             knowsItemGestures = this[KNOWS_ITEM_GESTURES] ?: defaults.knowsItemGestures,
+            knowsMacroCloser = this[KNOWS_MACRO_CLOSER] ?: defaults.knowsMacroCloser,
             healthConnect = this[HEALTH_CONNECT] ?: defaults.healthConnect,
             healthWeight = this[HEALTH_WEIGHT] ?: defaults.healthWeight,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
@@ -203,6 +205,7 @@ class DataStoreSettingsRepository(
         private val AI_BASE_URL = stringPreferencesKey("ai_base_url")
         private val AI_FAST_MODEL = stringPreferencesKey("ai_fast_model")
         private val KNOWS_ITEM_GESTURES = booleanPreferencesKey("knows_item_gestures")
+        private val KNOWS_MACRO_CLOSER = booleanPreferencesKey("knows_macro_closer")
         private val HEALTH_CONNECT = booleanPreferencesKey("health_connect")
         private val HEALTH_WEIGHT = booleanPreferencesKey("health_weight")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")

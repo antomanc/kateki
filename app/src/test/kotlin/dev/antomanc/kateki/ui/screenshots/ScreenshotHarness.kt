@@ -21,6 +21,7 @@ import dev.antomanc.kateki.core.model.BudgetOrigin
 import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
@@ -180,6 +181,19 @@ abstract class ScreenshotHarness {
                     LocalTime.of(17, 5),
                     "tofu e zucchine",
                     MealState.Pending(MealInput("tofu e zucchine")),
+                ),
+        )
+
+    /** One meal waiting for the network and one the provider refused for want of a model. */
+    protected fun troubleState() =
+        state(
+            demo.take(2) +
+                Meal(ids.next(), LocalTime.of(17, 5), "tofu e zucchine", MealState.Queued(MealInput("tofu e zucchine"))) +
+                Meal(
+                    ids.next(),
+                    LocalTime.of(18, 10),
+                    "yogurt di soia e noci",
+                    MealState.Failed(MealInput("yogurt di soia e noci"), EstimationErrorReason.NOT_CONFIGURED),
                 ),
         )
 

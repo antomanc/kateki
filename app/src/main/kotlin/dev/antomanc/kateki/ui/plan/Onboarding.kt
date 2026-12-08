@@ -36,6 +36,8 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.MacroPlanner
 import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.ui.components.InkButton
+import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -121,7 +123,7 @@ fun OnboardingContent(
                 StepTitle(stringResource(R.string.onboarding_profile_title))
                 Hint(stringResource(R.string.onboarding_profile_body), Modifier.padding(top = 6.dp))
                 FieldLabel(stringResource(R.string.plan_weight))
-                Text(kg1(weightKg, rememberFormats()) + " kg", style = KatekiTheme.type.macro, color = KatekiTheme.colors.accent)
+                Text(kg1(weightKg, rememberFormats()) + " kg", style = KatekiTheme.type.macro, color = KatekiTheme.colors.ink)
                 WeightRuler(
                     weightKg = weightKg,
                     onWeightChange = { setup = setup.withWeight(it) },
@@ -231,22 +233,9 @@ private fun WideButton(
     primary: Boolean,
     tag: String,
     onClick: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(CircleShape)
-            .then(if (primary) Modifier.background(colors.ink) else Modifier.border(1.dp, colors.rule, CircleShape))
-            .pressScale(onClickLabel = label, onClick = onClick)
-            .testTag(tag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            style = if (primary) KatekiTheme.type.smallMedium else KatekiTheme.type.body,
-            color = if (primary) colors.canvas else colors.ink,
-        )
-    }
-}
+) = InkButton(
+    label = label,
+    onClick = onClick,
+    modifier = Modifier.fillMaxWidth().testTag(tag),
+    kind = if (primary) InkButtonKind.PRIMARY else InkButtonKind.SECONDARY,
+)

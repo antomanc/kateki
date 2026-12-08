@@ -67,7 +67,7 @@ fun BackupSection(
                         stringResource(R.string.backup_restore_choose),
                         enabled = !working,
                         showDivider = false,
-                        tint = colors.accent,
+                        tint = colors.ink,
                     ) {
                         restore.launch(arrayOf(ZIP, "application/octet-stream"))
                     }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +47,9 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
+import dev.antomanc.kateki.ui.components.InkButton
+import dev.antomanc.kateki.ui.components.InkButtonKind
+import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.Formats
@@ -55,6 +59,7 @@ import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanSummaryRow
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.shared.ToastHost
+import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.abs
@@ -62,6 +67,9 @@ import kotlin.math.abs
 private val TrendGutter = 22.dp
 private const val DEFAULT_WEIGHT_KG = 70.0
 private const val BAR_MAX_HEIGHT_DP = 36
+
+/** Two readings closer than the ruler's 0,1 kg step are the same reading. */
+private const val SAME_READING_KG = 0.05
 private val MaxContentWidth = 640.dp
 private const val DASH_PX = 6f
 
@@ -221,7 +229,9 @@ private fun WeightHeaderAndRuler(
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val saveLabel = stringResource(if (todayKg != null) R.string.trend_update_weight else R.string.trend_log_weight)
-    val trendLabel = snapshot.latestEwmaKg?.let { "${formats.decimal(it)} kg" } ?: stringResource(R.string.trend_no_weight)
+    val trendLabel = snapshot.latestEwmaKg?.let { "${formats.kilograms(it)} kg" } ?: stringResource(R.string.trend_no_weight)
+    // Today's reading is already saved and the ruler still shows it: nothing to save, a check says so.
+    val saved = todayKg != null && abs(draftKg - todayKg) < SAME_READING_KG
 
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -238,7 +248,18 @@ private fun WeightHeaderAndRuler(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(stringResource(R.string.trend_today_scale), style = type.label, color = colors.inkSecondary)
-                Text("${formats.decimal(draftKg)} kg", style = type.macro, color = colors.accent)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (saved) {
+                        val savedLabel = stringResource(R.string.trend_today_saved_cd)
+                        Icon(
+                            InkIcons.Check,
+                            contentDescription = savedLabel,
+                            tint = colors.inkSecondary,
+                            modifier = Modifier.padding(end = 4.dp).size(12.dp),
+                        )
+                    }
+                    Text("${formats.kilograms(draftKg)} kg", style = type.macro, color = colors.ink)
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -248,27 +269,12 @@ private fun WeightHeaderAndRuler(
             accessibilityLabel = stringResource(R.string.trend_weight_ruler_cd),
         )
         Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .then(if (todayKg != null) Modifier.border(1.dp, colors.rule, CircleShape) else Modifier.background(colors.ink))
-                    .pressScale(onClickLabel = saveLabel, onClick = onSave)
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
-                    .testTag("trend_save_weight_button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(saveLabel, style = type.small, color = if (todayKg != null) colors.ink else colors.canvas)
-            }
-            todayKg?.let {
-                Text(
-                    stringResource(R.string.trend_today_logged, formats.decimal(it)),
-                    style = type.small,
-                    color = colors.inkSecondary,
-                    modifier = Modifier.padding(start = 14.dp),
-                )
-            }
-        }
+        InkButton(
+            label = saveLabel,
+            onClick = onSave,
+            modifier = Modifier.testTag("trend_save_weight_button"),
+            kind = if (saved) InkButtonKind.SECONDARY else InkButtonKind.PRIMARY,
+        )
     }
 }
 
@@ -353,7 +359,7 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
             Text("${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}", style = type.macro, color = colors.ink)
             Spacer(Modifier.width(10.dp))
             Text(
-                "P ${summary.avgProtein} · C ${summary.avgCarbs} · F ${summary.avgFat}",
+                pigmentMacroLetters(stringResource(R.string.plan_macros, summary.avgProtein, summary.avgCarbs, summary.avgFat)),
                 style = type.label,
                 color = colors.inkSecondary,
             )
@@ -385,7 +391,7 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
                                 .background(if (day.nutrients.kcal > 0) colors.ink else colors.hairline),
                         )
                         if (day.targetKcal > 0) {
-                            val rule = colors.accent
+                            val rule = colors.inkSecondary
                             Canvas(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp)) {
                                 val y = size.height * (1f - targetRatio)
                                 drawLine(

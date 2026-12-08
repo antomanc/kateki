@@ -213,8 +213,8 @@
     <string name="toast_preset_renamed">Renomeado para %1$s</string>
     <string name="settings_usuals">Habituais</string>
     <string name="settings_usuals_body">Renomeie ou remova refeições salvas. Toque em um habitual na tela do dia para registrá-lo com um toque.</string>
-    <string name="error_short_not_configured">sem modelo · toque para tentar de novo</string>
-    <string name="error_short_auth">chave recusada · toque para tentar de novo</string>
+    <string name="error_short_not_configured">sem modelo · escolha um em Configurações e toque</string>
+    <string name="error_short_auth">chave recusada · corrija em Configurações e toque</string>
     <string name="error_short_rate_limit">limite atingido · toque para tentar de novo</string>
     <string name="error_short_provider">erro do provedor · toque para tentar de novo</string>
     <string name="error_short_timeout">lenta demais · toque para tentar de novo</string>
@@ -272,7 +272,7 @@
     <string name="trend_tdee_explain">Quanta energia você queima por dia, calculada a partir de como seu peso de tendência varia em relação ao que você registra.</string>
     <string name="trend_tdee_explain_cd">O que é isto?</string>
     <string name="trend_adherence">%1$d%% do plano</string>
-    <string name="trend_today_logged">Hoje: %1$s kg</string>
+    <string name="trend_today_saved_cd">Salvo para hoje</string>
     <string name="trend_update_weight">Atualizar peso</string>
     <string name="trend_bars_cd">Últimos 7 dias em relação à meta de cada dia</string>
     <string name="plan_title">Plano</string>
@@ -343,7 +343,6 @@
     <string name="plan_warning_floor">O plano para na sua energia de repouso, %1$s kcal, então o ritmo será mais lento.</string>
     <string name="plan_warning_profile">Preencha seu corpo abaixo para obter uma estimativa inicial.</string>
     <string name="checkin_title">Revisão semanal</string>
-    <string name="checkin_change">Nova meta: %1$s kcal (%2$s) · P %3$d · C %4$d · G %5$d g</string>
     <string name="checkin_on_track">Tudo certo: %1$s kcal continuam.</string>
     <string name="checkin_goal_reached">Você chegou a %1$s kg. Manutenção a partir de agora: %2$s kcal.</string>
     <string name="checkin_basis">Peso de tendência %1$s kg · gasto %2$s kcal</string>
@@ -458,6 +457,8 @@
     <!-- Macro closer -->
     <string name="closer_title">Feche seus macros</string>
     <string name="hero_open_closer">Macros, sugerir como fechá-los</string>
+    <string name="closer_hint">Toque nos macros para saber o que comer para fechá-los.</string>
+    <string name="closer_hint_dismiss">Ocultar esta dica</string>
     <string name="closer_remaining">%1$s kcal restantes</string>
     <string name="closer_serving_whole">1 porção</string>
     <string name="closer_serving_half">½ porção</string>

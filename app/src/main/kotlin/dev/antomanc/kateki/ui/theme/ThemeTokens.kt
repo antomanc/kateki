@@ -25,8 +25,9 @@ data class KatekiColors(
     val selectedRow: Color,
     val scrim: Color,
     val shade: Color,
-    val inverse: Color,
-    val onInverse: Color,
+    /** The camera's frame before its first picture: dark in both themes, as a lens is. */
+    val viewfinder: Color,
+    val onViewfinder: Color,
     val photoEdge: Color,
     val isDark: Boolean,
 )
@@ -53,8 +54,8 @@ val WashiColors =
         selectedRow = Color(0x091C1B18),
         scrim = Color(0x421C1B18),
         shade = Color(0x1A46371E),
-        inverse = Color(0xFF2A2824),
-        onInverse = Color(0xFFF6F3EC),
+        viewfinder = Color(0xFF2A2824),
+        onViewfinder = Color(0xFFF6F3EC),
         photoEdge = Color(0x291C1B18),
         isDark = false,
     )
@@ -81,8 +82,8 @@ val SumiColors =
         selectedRow = Color(0x0AEFECE6),
         scrim = Color(0x80000000),
         shade = Color(0x73000000),
-        inverse = Color(0xFFEFECE6),
-        onInverse = Color(0xFF141311),
+        viewfinder = Color(0xFF0E0D0B),
+        onViewfinder = Color(0xFFEFECE6),
         photoEdge = Color(0x1FEFECE6),
         isDark = true,
     )
