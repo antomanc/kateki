@@ -219,7 +219,7 @@ internal fun CameraSheetLayout(
                 .weight(1f, fill = false)
                 .aspectRatio(VIEWFINDER_RATIO, matchHeightConstraintsFirst = true)
                 .clip(RoundedCornerShape(16.dp))
-                .background(colors.inverse),
+                .background(colors.viewfinder),
             contentAlignment = Alignment.BottomCenter,
         ) {
             viewfinder()
@@ -227,7 +227,7 @@ internal fun CameraSheetLayout(
                 Text(
                     stringResource(R.string.camera_unavailable),
                     style = type.small,
-                    color = colors.onInverse,
+                    color = colors.onViewfinder,
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
                 )
             }
@@ -266,13 +266,13 @@ private fun StatusPill(scanState: BarcodeScanState) {
     Text(
         stringResource(shown),
         style = KatekiTheme.type.small,
-        color = colors.onInverse,
+        color = colors.onViewfinder,
         modifier =
             Modifier
                 .padding(bottom = 14.dp)
                 .graphicsLayer { alpha = visible }
                 .clip(CircleShape)
-                .background(colors.inverse)
+                .background(colors.viewfinder)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }

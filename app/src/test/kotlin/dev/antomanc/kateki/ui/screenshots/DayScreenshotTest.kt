@@ -111,6 +111,14 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = COMPACT)
     fun pendingSumi() = capture("pending_360", dark = true, pendingState())
 
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun queuedAndFailedWashi() = capture("queued_failed_360", dark = false, troubleState())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun queuedAndFailedSumi() = capture("queued_failed_360", dark = true, troubleState())
+
     private fun toastState(undo: Boolean) =
         state {
             val message = if (undo) AppMessage.ItemRemoved("Olio EVO") else AppMessage.ClarificationAnswered("Avena")

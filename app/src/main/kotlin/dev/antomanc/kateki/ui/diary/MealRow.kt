@@ -123,10 +123,11 @@ private fun MealRowContent(
             }
             Spacer(Modifier.width(12.dp))
             Box(Modifier.width(46.dp), contentAlignment = Alignment.TopEnd) {
-                if (pending) {
-                    ShimmerBlock(Modifier.padding(top = 5.dp).size(width = 30.dp, height = 12.dp))
-                } else {
-                    OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
+                // A meal still waiting or that failed has no kcal yet: no number rather than a 0.
+                when (meal.state) {
+                    is MealState.Pending -> ShimmerBlock(Modifier.padding(top = 5.dp).size(width = 30.dp, height = 12.dp))
+                    is MealState.Ready -> OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
+                    is MealState.Queued, is MealState.Failed -> Unit
                 }
             }
         }

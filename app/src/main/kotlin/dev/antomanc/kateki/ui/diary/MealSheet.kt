@@ -89,146 +89,156 @@ fun MealSheetContent(
     val expandedItemId = detail.expandedItem?.itemId
     val editingTime = detail.activePanel == MealPanel.EditingTime
 
-    Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
-        Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(meal.title.ifBlank { stringResource(R.string.meal_photo_title) }, style = type.title, color = colors.ink)
-                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val editTimeLabel = stringResource(R.string.meal_time_edit)
-                    Text(
-                        formats.time(meal.time),
-                        style = type.label,
-                        color = if (editingTime) colors.accent else colors.inkSecondary,
-                        modifier =
-                            Modifier
-                                .pressScale(enabled = !isRefining, onClickLabel = editTimeLabel) {
-                                    actions.onTogglePanel(MealPanel.EditingTime)
-                                }.testTag("meal_time_button"),
-                    )
-                    Text(
-                        " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
-                        style = type.label,
-                        color = colors.inkSecondary,
-                    )
+    // The correction field is the sheet's footer: it stays put under the scrolling body instead of
+    // being cut in half by the sheet's edge.
+    Column(modifier.navigationBarsPadding()) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 6.dp)) {
+            Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(meal.title.ifBlank { stringResource(R.string.meal_photo_title) }, style = type.title, color = colors.ink)
+                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val editTimeLabel = stringResource(R.string.meal_time_edit)
+                        Text(
+                            formats.time(meal.time),
+                            style = type.label,
+                            color = if (editingTime) colors.accent else colors.inkSecondary,
+                            modifier =
+                                Modifier
+                                    .pressScale(enabled = !isRefining, onClickLabel = editTimeLabel) {
+                                        actions.onTogglePanel(MealPanel.EditingTime)
+                                    }.testTag("meal_time_button"),
+                        )
+                        Text(
+                            " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
+                            style = type.label,
+                            color = colors.inkSecondary,
+                        )
+                    }
+                }
+                val close = stringResource(R.string.sheet_close)
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .pressScale(onClickLabel = close, onClick = actions::onDismissSheet)
+                        .semantics { contentDescription = close },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
                 }
             }
-            val close = stringResource(R.string.sheet_close)
+            AnimatedVisibility(
+                visible = editingTime,
+                enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+                exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+            ) {
+                MealTimeEditor(
+                    time = meal.time,
+                    onTimeChange = actions::onUpdateMealTime,
+                    onDone = { actions.onTogglePanel(MealPanel.EditingTime) },
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(
+                    start = Gutter,
+                    end = Gutter,
+                    top = 14.dp,
+                    bottom = if (intake.amounts.isEmpty()) 14.dp else 4.dp,
+                ),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                OdometerNumber(totals.kcal, type.headline, colors.ink, Modifier.alignByBaseline())
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.kcal_unit),
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                Spacer(Modifier.weight(1f))
+                val letters =
+                    listOf(
+                        stringResource(R.string.macro_protein_letter) to colors.protein,
+                        stringResource(R.string.macro_carbs_letter) to colors.carbs,
+                        stringResource(R.string.macro_fat_letter) to colors.fat,
+                    )
+                Text(
+                    buildAnnotatedString { appendMacros(totals, letters, leadingSeparator = false) },
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
+            MealNutrients(
+                intake = intake,
+                knownShare = knownShare,
+                expanded = detail.activePanel == MealPanel.Nutrients,
+                onToggle = { actions.onTogglePanel(MealPanel.Nutrients) },
+                modifier = Modifier.padding(start = Gutter, end = Gutter, bottom = 10.dp),
+            )
             Box(
                 Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .pressScale(onClickLabel = close, onClick = actions::onDismissSheet)
-                    .semantics { contentDescription = close },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
-            }
-        }
-        AnimatedVisibility(
-            visible = editingTime,
-            enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
-            exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
-        ) {
-            MealTimeEditor(
-                time = meal.time,
-                onTimeChange = actions::onUpdateMealTime,
-                onDone = { actions.onTogglePanel(MealPanel.EditingTime) },
-                modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp),
+                    .padding(horizontal = Gutter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.hairline),
             )
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(
-                start = Gutter,
-                end = Gutter,
-                top = 14.dp,
-                bottom = if (intake.amounts.isEmpty()) 14.dp else 4.dp,
-            ),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            OdometerNumber(totals.kcal, type.headline, colors.ink, Modifier.alignByBaseline())
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.kcal_unit), style = type.label, color = colors.inkSecondary, modifier = Modifier.alignByBaseline())
-            Spacer(Modifier.weight(1f))
-            val letters =
-                listOf(
-                    stringResource(R.string.macro_protein_letter) to colors.protein,
-                    stringResource(R.string.macro_carbs_letter) to colors.carbs,
-                    stringResource(R.string.macro_fat_letter) to colors.fat,
-                )
-            Text(
-                buildAnnotatedString { appendMacros(totals, letters, leadingSeparator = false) },
-                style = type.label,
-                color = colors.inkSecondary,
-                modifier = Modifier.alignByBaseline(),
-            )
-        }
-        MealNutrients(
-            intake = intake,
-            knownShare = knownShare,
-            expanded = detail.activePanel == MealPanel.Nutrients,
-            onToggle = { actions.onTogglePanel(MealPanel.Nutrients) },
-            modifier = Modifier.padding(start = Gutter, end = Gutter, bottom = 10.dp),
-        )
-        Box(
-            Modifier
-                .padding(horizontal = Gutter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.hairline),
-        )
-        Column(Modifier.alpha(if (isRefining) REFINING_ALPHA else 1f)) {
-            meal.items.forEachIndexed { index, item ->
-                key(item.id) {
-                    IngredientRow(
-                        item = item,
-                        expanded = item.id == expandedItemId,
-                        showDivider = index > 0,
-                        enabled = !isRefining,
-                        onClick = { actions.onItemClick(item.id) },
-                        onRemove = { actions.onRemoveItem(item.id) },
-                        onGramsChange = { actions.onGramsChange(meal.id, item.id, it) },
-                        onGramsSettle = { actions.onGramsSettle(meal.id, item.id) },
-                    )
+            Column(Modifier.alpha(if (isRefining) REFINING_ALPHA else 1f)) {
+                meal.items.forEachIndexed { index, item ->
+                    key(item.id) {
+                        IngredientRow(
+                            item = item,
+                            expanded = item.id == expandedItemId,
+                            showDivider = index > 0,
+                            enabled = !isRefining,
+                            onClick = { actions.onItemClick(item.id) },
+                            onRemove = { actions.onRemoveItem(item.id) },
+                            onGramsChange = { actions.onGramsChange(meal.id, item.id, it) },
+                            onGramsSettle = { actions.onGramsSettle(meal.id, item.id) },
+                        )
+                    }
                 }
             }
-        }
-        // Steps aside while a ruler is open, and for good once the user has used a gesture.
-        AnimatedVisibility(
-            visible = showHint && expandedItemId == null,
-            enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
-            exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Text(
-                stringResource(R.string.sheet_hint),
-                style = type.small,
-                color = colors.inkSecondary,
-                modifier = Modifier.padding(start = Gutter, end = Gutter, top = 14.dp, bottom = 2.dp),
+            // Steps aside while a ruler is open, and for good once the user has used a gesture.
+            AnimatedVisibility(
+                visible = showHint && expandedItemId == null,
+                enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+                exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text(
+                    stringResource(R.string.sheet_hint),
+                    style = type.small,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 14.dp, bottom = 2.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            val splitting = detail.activePanel == MealPanel.Splitting
+            MealActionsRow(
+                isSaved = isSaved,
+                enabled = !isRefining,
+                onSave = actions::onSaveAsPreset,
+                onRepeat = actions::onRepeatMeal,
+                onSplit = { actions.onTogglePanel(MealPanel.Splitting) },
+                onDelete = { actions.onDeleteMeal(meal.id) },
+                modifier = Modifier.padding(horizontal = Gutter - 8.dp),
             )
+            AnimatedVisibility(
+                visible = splitting,
+                enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+                exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+            ) {
+                MealSplit(
+                    items = remember(meal.items) { meal.items.toImmutableList() },
+                    onSplit = actions::onSplitMeal,
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp),
+                )
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        val splitting = detail.activePanel == MealPanel.Splitting
-        MealActionsRow(
-            isSaved = isSaved,
-            enabled = !isRefining,
-            onSave = actions::onSaveAsPreset,
-            onRepeat = actions::onRepeatMeal,
-            onSplit = { actions.onTogglePanel(MealPanel.Splitting) },
-            onDelete = { actions.onDeleteMeal(meal.id) },
-            modifier = Modifier.padding(horizontal = Gutter - 8.dp),
-        )
-        AnimatedVisibility(
-            visible = splitting,
-            enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
-            exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
-        ) {
-            MealSplit(
-                items = remember(meal.items) { meal.items.toImmutableList() },
-                onSplit = actions::onSplitMeal,
-                modifier = Modifier.padding(start = Gutter, end = Gutter, top = 12.dp),
-            )
-        }
-        RefineField(isRefining, actions::onRefine, Modifier.padding(horizontal = Gutter, vertical = 10.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        RefineField(isRefining, actions::onRefine, Modifier.padding(start = Gutter, end = Gutter, top = 10.dp, bottom = 14.dp))
     }
 }
 
