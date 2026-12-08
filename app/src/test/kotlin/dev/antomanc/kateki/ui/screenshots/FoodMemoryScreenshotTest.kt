@@ -72,4 +72,12 @@ class FoodMemoryScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = COMPACT)
     fun editingSumi() = captureMemories("settings_memory_edit_360", dark = true, editing = true)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun editing720Washi() = captureMemories("settings_memory_edit_720", dark = false, editing = true)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun editing720Sumi() = captureMemories("settings_memory_edit_720", dark = true, editing = true)
 }

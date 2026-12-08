@@ -14,18 +14,17 @@ import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.estimation.EstimateOutcome
-import dev.antomanc.kateki.platform.DictationEvent
-import dev.antomanc.kateki.platform.ShareLaunch
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.Toast
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
@@ -62,9 +61,10 @@ class DayViewModel(
     private val edits = DayEdits(repos, ids)
     private val toaster = Toaster(::toast)
     private val sheet = MealSheetEdits(transient, repos, services, edits, viewModelScope, toaster)
+    private val splitter = MealSplitter(transient, repos, edits, viewModelScope, toaster)
     private val scan = BarcodeScan(transient, services, edits, clock, viewModelScope, toaster)
     private val closer = MacroCloserFlow(transient, repos, ids, viewModelScope, toaster, italian = language == Language.IT)
-    private var dictationJob: Job? = null
+    private val dock = DockDraft(transient, services, viewModelScope, toaster)
 
     private val daySnapshot =
         date.flatMapLatest { day ->
@@ -101,6 +101,17 @@ class DayViewModel(
                 quickLog = ui.quickLog,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today.value, initialSettings))
+
+    init {
+        // While the closer is open, it follows the day's numbers: a meal landing or a new budget re-ranks it.
+        viewModelScope.launch {
+            transient
+                .map { it.overlay is DayOverlay.MacroCloser }
+                .distinctUntilChanged()
+                .flatMapLatest { open -> if (open) state.map { it.summary }.distinctUntilChanged() else emptyFlow() }
+                .collect(closer::refresh)
+        }
+    }
 
     private fun now(): LocalTime = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
 
@@ -143,7 +154,7 @@ class DayViewModel(
         val text = transient.value.draft.trim()
         val photo = transient.value.draftPhoto
         if (text.isEmpty() && photo == null) return
-        dictationJob?.cancel()
+        dock.stopDictation()
         transient.update { it.copy(draft = "", draftPhoto = null) }
         val day = date.value
         val input = MealInput(text, photoUri = photo)
@@ -153,7 +164,7 @@ class DayViewModel(
 
     private fun report(outcome: EstimateOutcome) {
         when (outcome) {
-            EstimateOutcome.Ready, EstimateOutcome.AlreadyInFlight -> Unit
+            EstimateOutcome.Ready, EstimateOutcome.AlreadyInFlight, EstimateOutcome.Settled -> Unit
             EstimateOutcome.Queued -> toast(AppMessage.Queued)
             is EstimateOutcome.Failed -> failed(outcome.error.reason)
         }
@@ -164,50 +175,23 @@ class DayViewModel(
         toast(AppMessage.EstimateFailed(reason), if (fixInSettings) ToastAction.OPEN_SETTINGS else null)
     }
 
-    override fun onDictate() {
-        if (transient.value.composer is ComposerState.Dictating) {
-            services.dictation.stop()
-            return
-        }
-        val typed = transient.value.draft.trim()
-        transient.update { it.copy(composer = ComposerState.Dictating(baseText = typed)) }
-        dictationJob =
-            viewModelScope.launch {
-                try {
-                    services.dictation.listen().collect { event ->
-                        when (event) {
-                            is DictationEvent.Partial -> transient.update { it.copy(draft = joinWords(typed, event.text)) }
-                            is DictationEvent.Final -> transient.update { it.copy(draft = joinWords(typed, event.text)) }
-                            is DictationEvent.Failed -> toast(AppMessage.DictationFailed(event.problem))
-                        }
-                    }
-                } finally {
-                    transient.update { it.copy(composer = ComposerState.Idle) }
-                }
-            }
-    }
+    override fun onDictate() = dock.dictate()
 
     override fun onDictationDenied() = toast(AppMessage.MicrophoneDenied)
 
     override fun onOpenCamera() = leaveOverlay(DayOverlay.Camera())
 
-    override fun onPhotoTaken(uri: String) {
-        val replaced = transient.value.draftPhoto
-        transient.update { ui ->
-            ui.copy(draftPhoto = uri, overlay = if (ui.overlay is DayOverlay.Camera) DayOverlay.None() else ui.overlay)
-        }
-        replaced?.let { viewModelScope.launch { services.photos.delete(it) } }
-    }
+    override fun onPhotoTaken(uri: String) = dock.photoTaken(uri)
 
     override fun onPhotoFailed() = toast(AppMessage.PhotoFailed)
 
-    override fun onRemovePhoto() {
-        val photo = transient.value.draftPhoto ?: return
-        transient.update { it.copy(draftPhoto = null) }
-        viewModelScope.launch { services.photos.delete(photo) }
-    }
+    override fun onRemovePhoto() = dock.removePhoto()
 
-    override fun onCameraDenied() = toast(AppMessage.CameraDenied)
+    /** No camera, but the sheet opens anyway: its gallery works without the permission. */
+    override fun onCameraDenied() {
+        leaveOverlay(DayOverlay.Camera())
+        toast(AppMessage.CameraDenied)
+    }
 
     /** The camera read a barcode; [BarcodeScan] decides whether to look it up. */
     override fun onBarcode(code: String) = scan.onCode(code, date.value, now(), italian = language == Language.IT)
@@ -216,7 +200,10 @@ class DayViewModel(
 
     override fun onKeepScanning() = scan.keepScanning()
 
-    override fun onLabelPhotoTaken(uri: String) = scan.onLabelPhoto(uri, date.value, now(), italian = language == Language.IT)
+    override fun onLabelPhotoTaken(
+        uri: String,
+        label: BarcodeScanState.ScanningLabel,
+    ) = scan.onLabelPhoto(uri, label, date.value, now(), italian = language == Language.IT)
 
     /**
      * Opens a ready meal's sheet. A failed or queued meal is estimated again instead; one still
@@ -259,11 +246,15 @@ class DayViewModel(
     override fun onTogglePanel(panel: MealPanel) = sheet.togglePanel(panel)
 
     override fun onGramsChange(
+        mealId: Long,
         itemId: Long,
         grams: Int,
-    ) = sheet.gramsChange(itemId, grams)
+    ) = sheet.gramsChange(mealId, itemId, grams)
 
-    override fun onGramsSettle(itemId: Long) = sheet.gramsSettle(itemId, ::learnItemGestures)
+    override fun onGramsSettle(
+        mealId: Long,
+        itemId: Long,
+    ) = sheet.gramsSettle(mealId, itemId, ::learnItemGestures)
 
     override fun onRemoveItem(itemId: Long) = sheet.removeItem(itemId, date.value, ::learnItemGestures)
 
@@ -281,12 +272,13 @@ class DayViewModel(
         }
     }
 
-    override fun onToastAction() {
-        val action =
-            transient.value.toast
-                ?.toast
-                ?.action ?: return
-        val active = transient.getAndUpdate { it.copy(toast = null) }.toast ?: return
+    override fun onToastAction(toastId: Long) {
+        val active =
+            transient
+                .getAndUpdate { if (it.toast?.toast?.id == toastId) it.copy(toast = null) else it }
+                .toast
+                ?.takeIf { it.toast.id == toastId } ?: return
+        val action = active.toast.action ?: return
         when (action) {
             ToastAction.UNDO -> {
                 active.undoable?.let { viewModelScope.launch { undoController.undo(it) } }
@@ -329,16 +321,7 @@ class DayViewModel(
         }
     }
 
-    override fun onSplitMeal(share: Double) {
-        editableDetail() ?: return
-        val day = date.value
-        viewModelScope.launch {
-            val meal = openMeal() ?: return@launch
-            val (kept, preset) = edits.split(meal, day, share)
-            transient.update { ui -> ui.withMealDetail { it.copy(expandedItem = null, activePanel = MealPanel.None) } }
-            toast(AppMessage.Split(NutritionCalculator.mealTotals(kept.items).kcal), ToastAction.UNDO, Undoable.Split(day, meal, preset.id))
-        }
-    }
+    override fun onSplitMeal(share: Double) = splitter.split(share)
 
     override fun onUpdateMealTime(time: LocalTime) = sheet.updateTime(time, date.value)
 
@@ -365,14 +348,20 @@ class DayViewModel(
         }
     }
 
+    /** The closer plans what is left of today: on another day the hero's macros open nothing. */
     override fun onOpenMacroCloser() {
+        if (date.value != today.value) return
         leaveOverlay(DayOverlay.None())
         closer.open(state.value.summary)
     }
 
     override fun onMacroCloserFocusChange(focus: MacroFocus) = closer.focus(focus, state.value.summary)
 
-    override fun onLogCloserSuggestion(index: Int) = closer.log(index, date.value, now(), ::leaveOverlay)
+    override fun onLogCloserSuggestion(index: Int) {
+        val day = today.value
+        if (date.value != day) return
+        closer.log(index, day, now(), state.value.summary, ::leaveOverlay)
+    }
 
     /** Moves to [next], closing what was open over the day left behind. */
     private fun changeDay(next: LocalDate) {
@@ -414,27 +403,28 @@ class DayViewModel(
     override fun onQuickLogHandled() = transient.update { it.copy(quickLog = null) }
 
     /**
-     * Another app shared words, a photo already copied in ([photoUri]), or both: they wait in the
-     * dock on today, after what was typed, for the user to add a note and send. A shared photo
-     * replaces an unsent one.
+     * Another app shared words, a picture ([imageUri], `content:`), or both: they wait in the dock
+     * on today, for the user to add a note and send. [DockDraft] copies the picture in first.
      */
-    fun onSharedMeal(
+    fun onShared(
         text: String?,
-        photoUri: String?,
+        imageUri: String?,
     ) {
-        dictationJob?.cancel()
-        onShown()
-        changeDay(today.value)
-        leaveOverlay(DayOverlay.None())
-        val replaced = transient.value.draftPhoto?.takeIf { photoUri != null && it != photoUri }
-        transient.update { ui ->
-            ui.copy(
-                draft = text?.let { joinWords(ui.draft.trim(), it).take(ShareLaunch.MAX_TEXT) } ?: ui.draft,
-                draftPhoto = photoUri ?: ui.draftPhoto,
-                quickLog = QuickLog.WRITE,
-            )
+        val arrive = { words: String?, photo: String? ->
+            dock.stopDictation()
+            onShown()
+            changeDay(today.value)
+            leaveOverlay(DayOverlay.None())
+            dock.putShared(words, photo)
         }
-        replaced?.let { viewModelScope.launch { services.photos.delete(it) } }
+        if (imageUri == null) {
+            arrive(text, null)
+        } else {
+            dock.importShared(text, imageUri) { words, photo ->
+                arrive(words, photo)
+                if (photo == null) onPhotoFailed()
+            }
+        }
     }
 
     /** Flips the viewed day between training and rest; back to the schedule clears the override. */
@@ -472,10 +462,5 @@ class DayViewModel(
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED)
-
-        fun joinWords(
-            typed: String,
-            spoken: String,
-        ): String = listOf(typed, spoken.trim()).filter { it.isNotEmpty() }.joinToString(" ")
     }
 }

@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -146,7 +147,7 @@ class DayOverlayViewModelTest {
                 advanceUntilIdle()
             }
             assertThat(lookups).containsExactly("0000000000000")
-            assertThat((state.overlay as DayOverlay.Camera).scanState).isEqualTo(BarcodeScanState.NotFound("0000000000000"))
+            assertThat(((state.overlay as DayOverlay.Camera).scanState as BarcodeScanState.NotFound).code).isEqualTo("0000000000000")
             assertThat(state.toast).isNull()
 
             viewModel.onKeepScanning()
@@ -180,6 +181,49 @@ class DayOverlayViewModelTest {
         }
 
     @Test
+    fun `a lookup left behind by a closed camera neither logs nor closes a new scan of the same code`() =
+        runTest(dispatcher) {
+            subscribe()
+            val first = CompletableDeferred<ProductLookup>()
+            answer = first
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("5201054015667")
+            advanceUntilIdle()
+            viewModel.onDismissSheet()
+            viewModel.onPreviousDay()
+            val second = CompletableDeferred<ProductLookup>()
+            answer = second
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("5201054015667")
+            advanceUntilIdle()
+            assertThat(lookups).hasSize(2)
+
+            first.complete(ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)))
+            advanceUntilIdle()
+
+            assertThat(diary.meals(today).first()).isEmpty()
+            assertThat(state.meals).isEmpty()
+            assertThat(state.isLookingUpProduct).isTrue()
+
+            second.complete(ProductLookup.Found(BrandedProduct(fage, servingGrams = 170.0)))
+            advanceUntilIdle()
+            assertThat(state.meals).hasSize(1)
+            assertThat(diary.meals(today).first()).isEmpty()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.MealDetail::class.java)
+        }
+
+    @Test
+    fun `a denied camera still opens the sheet, for the gallery`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onCameraDenied()
+            advanceUntilIdle()
+
+            assertThat(state.overlay).isEqualTo(DayOverlay.Camera())
+            assertThat(state.toast?.message).isEqualTo(AppMessage.CameraDenied)
+        }
+
+    @Test
     fun `a meal still being estimated does not open, and a failed one with nothing to retry says why`() =
         runTest(dispatcher) {
             subscribe()
@@ -201,9 +245,10 @@ class DayOverlayViewModelTest {
     fun `closing the sheet mid-drag saves the grams the ruler showed`() =
         runTest(dispatcher) {
             subscribe()
-            val tofu = openTofu().items.first()
+            val meal = openTofu()
+            val tofu = meal.items.first()
             viewModel.onItemClick(tofu.id)
-            viewModel.onGramsChange(tofu.id, 230)
+            viewModel.onGramsChange(meal.id, tofu.id, 230)
             viewModel.onDismissSheet()
             advanceUntilIdle()
 
@@ -215,6 +260,56 @@ class DayOverlayViewModelTest {
                     .first()
                     .grams,
             ).isEqualTo(230.0)
+        }
+
+    @Test
+    fun `a ruler still closing is not listened to`() =
+        runTest(dispatcher) {
+            subscribe()
+            val meal = openTofu()
+            val tofu = meal.items.first()
+            viewModel.onItemClick(tofu.id)
+            viewModel.onGramsChange(meal.id, tofu.id, 230)
+            viewModel.onItemClick(tofu.id)
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.expandedItem).isNull()
+
+            // The closing ruler keeps reporting during its exit animation, and so would another meal's.
+            viewModel.onGramsChange(meal.id, tofu.id, 260)
+            viewModel.onGramsChange(meal.id + 1, tofu.id, 270)
+            viewModel.onGramsSettle(meal.id, tofu.id)
+            advanceUntilIdle()
+
+            assertThat(state.mealDetail?.expandedItem).isNull()
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(230.0)
+            assertThat(state.toast?.message).isNotInstanceOf(AppMessage.GramsRemembered::class.java)
+        }
+
+    @Test
+    fun `a double tap on split splits once`() =
+        runTest(dispatcher) {
+            subscribe()
+            val meal = openTofu()
+            viewModel.onTogglePanel(MealPanel.Splitting)
+            advanceUntilIdle()
+
+            viewModel.onSplitMeal(0.5)
+            viewModel.onSplitMeal(0.5)
+            advanceUntilIdle()
+
+            assertThat(state.presets).hasSize(1)
+            assertThat(state.mealDetail).isEqualTo(DayOverlay.MealDetail(meal.id))
+            val portion = state.meals.single()
+            assertThat(portion.totalKcalRounded).isLessThan(meal.totalKcalRounded)
+            assertThat(state.toast?.message).isEqualTo(AppMessage.Split(portion.totalKcalRounded))
         }
 
     @Test

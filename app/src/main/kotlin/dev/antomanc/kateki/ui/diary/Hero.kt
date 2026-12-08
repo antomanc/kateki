@@ -47,7 +47,8 @@ fun Hero(
     onSegmentClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onTargetClick: () -> Unit = {},
-    onMacrosClick: () -> Unit = {},
+    /** Opens the macro closer; null (another day than today) leaves the macros untappable. */
+    onMacrosClick: (() -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -103,6 +104,7 @@ fun Hero(
             onSegmentClick = onSegmentClick,
         )
         // The macros open the closer; nothing marks them at rest.
+        val openCloser = stringResource(R.string.hero_open_closer)
         MacroRow(
             consumed = summary.consumed,
             targets = summary.targets,
@@ -110,7 +112,7 @@ fun Hero(
             modifier =
                 Modifier
                     .padding(top = 6.dp)
-                    .pressScale(onClickLabel = stringResource(R.string.hero_open_closer), onClick = onMacrosClick)
+                    .then(if (onMacrosClick != null) Modifier.pressScale(onClickLabel = openCloser, onClick = onMacrosClick) else Modifier)
                     .testTag("hero_macros"),
         )
     }

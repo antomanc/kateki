@@ -129,12 +129,15 @@ class DayLabelScanViewModelTest {
 
     private val scanState get() = (state.overlay as? DayOverlay.Camera)?.scanState
 
+    /** The label scan the camera is in, as the shutter would carry it. */
+    private val label get() = scanState as BarcodeScanState.ScanningLabel
+
     /** Opens the camera on an unknown code and asks to photograph its label. */
     private fun TestScope.aimAtLabel() {
         viewModel.onOpenCamera()
         viewModel.onBarcode(CODE)
         advanceUntilIdle()
-        assertThat(scanState).isEqualTo(BarcodeScanState.NotFound(CODE))
+        assertThat((scanState as BarcodeScanState.NotFound).code).isEqualTo(CODE)
         viewModel.onScanLabel()
         advanceUntilIdle()
     }
@@ -144,14 +147,14 @@ class DayLabelScanViewModelTest {
         runTest(dispatcher) {
             subscribe()
             aimAtLabel()
-            assertThat(scanState).isEqualTo(BarcodeScanState.ScanningLabel(CODE))
+            assertThat(label.code).isEqualTo(CODE)
 
             // Aiming at the label, the camera reads no barcode.
             viewModel.onBarcode("5201054015667")
             advanceUntilIdle()
             assertThat(state.meals).isEmpty()
 
-            viewModel.onLabelPhotoTaken(PHOTO)
+            viewModel.onLabelPhotoTaken(PHOTO, label)
             advanceUntilIdle()
 
             val meal = state.meals.single()
@@ -177,10 +180,10 @@ class DayLabelScanViewModelTest {
             subscribe()
             labelFailure = EstimationException("No provider", EstimationErrorReason.NOT_CONFIGURED)
             aimAtLabel()
-            viewModel.onLabelPhotoTaken(PHOTO)
+            viewModel.onLabelPhotoTaken(PHOTO, label)
             advanceUntilIdle()
 
-            assertThat(scanState).isEqualTo(BarcodeScanState.NotFound(CODE))
+            assertThat((scanState as BarcodeScanState.NotFound).code).isEqualTo(CODE)
             assertThat(state.toast?.message).isEqualTo(AppMessage.EstimateFailed(EstimationErrorReason.NOT_CONFIGURED))
             assertThat(state.toast?.action).isEqualTo(ToastAction.OPEN_SETTINGS)
             assertThat(state.meals).isEmpty()
@@ -194,10 +197,10 @@ class DayLabelScanViewModelTest {
             subscribe()
             labelAnswer = CompletableDeferred()
             aimAtLabel()
-            viewModel.onLabelPhotoTaken(PHOTO)
+            viewModel.onLabelPhotoTaken(PHOTO, label)
             advanceUntilIdle()
             assertThat(labelPhotos).hasSize(1)
-            assertThat(scanState).isEqualTo(BarcodeScanState.ExtractingLabel(CODE))
+            assertThat((scanState as BarcodeScanState.ExtractingLabel).code).isEqualTo(CODE)
 
             viewModel.onDismissSheet()
             advanceUntilIdle()
@@ -213,15 +216,36 @@ class DayLabelScanViewModelTest {
         runTest(dispatcher) {
             subscribe()
             aimAtLabel()
+            val aimedAt = label
             viewModel.onKeepScanning()
             advanceUntilIdle()
             assertThat(scanState).isInstanceOf(BarcodeScanState.Cooldown::class.java)
 
-            viewModel.onLabelPhotoTaken(PHOTO)
+            viewModel.onLabelPhotoTaken(PHOTO, aimedAt)
             advanceUntilIdle()
 
             assertThat(labelPhotos).isEmpty()
             assertThat(deletedPhotos).containsExactly(PHOTO)
+        }
+
+    @Test
+    fun `a label photo taken for an earlier scan of the same code is not read as the new scan's label`() =
+        runTest(dispatcher) {
+            subscribe()
+            aimAtLabel()
+            val earlier = label
+            viewModel.onDismissSheet()
+            aimAtLabel()
+            assertThat(label.code).isEqualTo(earlier.code)
+            assertThat(label).isNotEqualTo(earlier)
+
+            viewModel.onLabelPhotoTaken(PHOTO, earlier)
+            advanceUntilIdle()
+
+            assertThat(labelPhotos).isEmpty()
+            assertThat(deletedPhotos).containsExactly(PHOTO)
+            assertThat(scanState).isEqualTo(label)
+            assertThat(cached).isEmpty()
         }
 
     private companion object {

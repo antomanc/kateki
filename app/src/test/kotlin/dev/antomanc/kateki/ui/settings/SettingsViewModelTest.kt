@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.settings
 
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
@@ -18,6 +19,7 @@ import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -133,7 +135,10 @@ class SettingsViewModelTest {
                     ?.action,
             ).isEqualTo(ToastAction.UNDO)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(
                 viewModel.state.value.presets
@@ -187,9 +192,70 @@ class SettingsViewModelTest {
                     ?.action,
             ).isEqualTo(ToastAction.UNDO)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(viewModel.state.value.memories).containsExactly(edited)
             assertThat(viewModel.state.value.toast).isNull()
+        }
+
+    @Test
+    fun `a portion forgotten while it was being saved is not confirmed`() =
+        runTest(dispatcher) {
+            // Another screen forgets the food between the read and the write.
+            val racing =
+                object : FoodMemoryRepository by memory {
+                    override suspend fun updateGrams(
+                        canonicalKey: String,
+                        grams: Double,
+                    ): Boolean {
+                        memory.remove(canonicalKey)
+                        return memory.updateGrams(canonicalKey, grams)
+                    }
+                }
+            val racingViewModel =
+                SettingsViewModel(InMemorySettingsRepository(initial), presets, racing, initial, SequentialIds(start = 100), clock)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { racingViewModel.state.collect {} }
+            advanceUntilIdle()
+
+            racingViewModel.onUpdateMemoryGrams(rice.canonicalKey, 120)
+            advanceUntilIdle()
+
+            assertThat(racingViewModel.state.value.memories).isEmpty()
+            assertThat(racingViewModel.state.value.toast).isNull()
+        }
+
+    @Test
+    fun `undoing a forget restores the row as it was removed, not as the screen last read it`() =
+        runTest(dispatcher) {
+            // The diary learns the food again between Settings' read and its delete.
+            val racing =
+                object : FoodMemoryRepository by memory {
+                    override suspend fun remove(canonicalKey: String): FoodMemory? {
+                        memory.updateGrams(canonicalKey, 95.0)
+                        return memory.remove(canonicalKey)
+                    }
+                }
+            val racingViewModel =
+                SettingsViewModel(InMemorySettingsRepository(initial), presets, racing, initial, SequentialIds(start = 100), clock)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { racingViewModel.state.collect {} }
+            advanceUntilIdle()
+
+            racingViewModel.onDeleteMemory(rice.canonicalKey)
+            advanceUntilIdle()
+            racingViewModel.onToastAction(
+                racingViewModel.state.value.toast!!
+                    .id,
+            )
+            advanceUntilIdle()
+
+            assertThat(
+                memory.memories
+                    .first()
+                    .single()
+                    .typicalGrams,
+            ).isEqualTo(95.0)
         }
 }

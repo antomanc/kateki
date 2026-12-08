@@ -57,8 +57,8 @@ interface SettingsActions {
     /** Forgets a learned portion, undoable from the toast. */
     fun onDeleteMemory(canonicalKey: String)
 
-    /** The toast's undo. */
-    fun onToastAction()
+    /** The undo of toast [toastId]; nothing if another toast has replaced it. */
+    fun onToastAction(toastId: Long)
 
     fun onToastTimeout(toastId: Long)
 }
@@ -100,8 +100,16 @@ sealed interface UsualEditState {
 sealed interface FoodMemoryEditState {
     data object Idle : FoodMemoryEditState
 
+    /** [draftText] is the field as typed, empty or out of range included; [grams] is what Save would save. */
     data class Editing(
         val canonicalKey: String,
-        val draftGrams: Int,
-    ) : FoodMemoryEditState
+        val draftText: String,
+    ) : FoodMemoryEditState {
+        val grams: Int? get() = draftText.toIntOrNull()?.takeIf { it in GRAMS }
+    }
+
+    companion object {
+        /** A portion set by hand: at least a gram, at most a big pot. */
+        val GRAMS = 1..3000
+    }
 }

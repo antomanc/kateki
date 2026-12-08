@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.platform
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 
@@ -17,15 +18,22 @@ object ShareLaunch {
     /** Enough for a recipe line or a caption; a whole web page is cut, not pasted. */
     const val MAX_TEXT = 500
 
+    /**
+     * The share in [intent], or null. A picture counts only as an image type behind a `content:`
+     * URI: a `file:` URI from another app could point into Kateki's own files. An intent replayed
+     * from Recents was already handled when it first arrived.
+     */
     fun parse(intent: Intent?): SharedMeal? {
         if (intent?.action != Intent.ACTION_SEND) return null
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         val image =
             intent
                 .getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                ?.takeIf { intent.type?.startsWith("image/") == true }
+                ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && intent.type?.startsWith("image/") == true }
         val text =
             intent
-                .getStringExtra(Intent.EXTRA_TEXT)
+                .getCharSequenceExtra(Intent.EXTRA_TEXT)
+                ?.toString()
                 ?.trim()
                 ?.take(MAX_TEXT)
                 ?.trim()

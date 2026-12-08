@@ -69,29 +69,42 @@ enum class MealPanel { None, EditingTime, Nutrients, Splitting }
  * The camera's barcode reading. It reads codes until one is looked up; a code Open Food Facts
  * does not know offers to read the pack's nutrition label instead ([NotFound], then
  * [ScanningLabel] while the user aims at the table and [ExtractingLabel] while the AI reads it).
+ *
+ * Every lookup has its own [Session.session] id, kept through the label states, so a result that
+ * lands after its scan was left behind never matches a later scan of the same code.
  */
 @Immutable
 sealed interface BarcodeScanState {
+    /** A scan of one code, from its lookup to its label. */
+    sealed interface Session : BarcodeScanState {
+        val code: String
+        val session: Long
+    }
+
     data object Scanning : BarcodeScanState
 
     data class LookingUp(
-        val code: String,
-    ) : BarcodeScanState
+        override val code: String,
+        override val session: Long,
+    ) : Session
 
     /** Open Food Facts does not know [code]; the camera ignores it until the user picks what to do. */
     data class NotFound(
-        val code: String,
-    ) : BarcodeScanState
+        override val code: String,
+        override val session: Long,
+    ) : Session
 
     /** The shutter photographs [code]'s nutrition label; barcodes are not read meanwhile. */
     data class ScanningLabel(
-        val code: String,
-    ) : BarcodeScanState
+        override val code: String,
+        override val session: Long,
+    ) : Session
 
     /** The label photo is with the AI; the shutter waits. */
     data class ExtractingLabel(
-        val code: String,
-    ) : BarcodeScanState
+        override val code: String,
+        override val session: Long,
+    ) : Session
 
     /** [failedCode] found nothing; the camera ignores it until [untilMs] instead of asking again every frame. */
     data class Cooldown(
@@ -205,12 +218,17 @@ interface MealActions {
 interface IngredientActions {
     fun onItemClick(itemId: Long)
 
+    /** The ruler of [itemId] in [mealId]'s sheet moved; only the open ruler is listened to, not one still closing. */
     fun onGramsChange(
+        mealId: Long,
         itemId: Long,
         grams: Int,
     )
 
-    fun onGramsSettle(itemId: Long)
+    fun onGramsSettle(
+        mealId: Long,
+        itemId: Long,
+    )
 
     fun onRemoveItem(itemId: Long)
 }
@@ -272,7 +290,7 @@ interface DayActions :
 
     fun onRemovePhoto()
 
-    /** The user declined the camera permission. */
+    /** The user declined the camera permission: the sheet opens for the gallery, without the camera. */
     fun onCameraDenied()
 
     /** The camera read a barcode: look the product up and log it at its declared serving. */
@@ -284,8 +302,14 @@ interface DayActions :
     /** Leaves the unknown barcode or its label behind and reads barcodes again. */
     fun onKeepScanning()
 
-    /** The label photo for the barcode being scanned: read it, keep the product for next time, and log it. */
-    fun onLabelPhotoTaken(uri: String)
+    /**
+     * The label photo taken or picked while the camera was in [label]: read it, keep the product
+     * for that code, and log it. A photo from a scan the camera has left since is deleted unread.
+     */
+    fun onLabelPhotoTaken(
+        uri: String,
+        label: BarcodeScanState.ScanningLabel,
+    )
 
     fun onMealClick(mealId: Long)
 
@@ -299,8 +323,11 @@ interface DayActions :
     /** Deletes a whole meal, undoable from the toast. */
     fun onDeleteMeal(mealId: Long)
 
-    /** The toast's button: undo, or (with the screen opening the settings tab) dismiss. */
-    fun onToastAction()
+    /**
+     * The button of toast [toastId]: undo, or (with the screen opening the settings tab) dismiss.
+     * Nothing if another toast has replaced it.
+     */
+    fun onToastAction(toastId: Long)
 
     fun onToastTimeout(toastId: Long)
 

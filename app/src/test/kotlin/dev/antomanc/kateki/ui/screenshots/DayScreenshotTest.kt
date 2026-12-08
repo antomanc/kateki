@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.ui.app.KatekiTab
+import dev.antomanc.kateki.ui.diary.BarcodeScanState
 import dev.antomanc.kateki.ui.diary.ComposerState
 import dev.antomanc.kateki.ui.diary.DayActions
 import dev.antomanc.kateki.ui.diary.DayOverlay
@@ -25,6 +26,7 @@ import dev.antomanc.kateki.ui.diary.MealPanel
 import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanUiState
+import dev.antomanc.kateki.ui.plan.TrainingChange
 import dev.antomanc.kateki.ui.settings.AiSettingsActions
 import dev.antomanc.kateki.ui.settings.AiSettingsState
 import dev.antomanc.kateki.ui.settings.BackupActions
@@ -500,7 +502,10 @@ internal object NoActions : DayActions {
 
     override fun onKeepScanning() = Unit
 
-    override fun onLabelPhotoTaken(uri: String) = Unit
+    override fun onLabelPhotoTaken(
+        uri: String,
+        label: BarcodeScanState.ScanningLabel,
+    ) = Unit
 
     override fun onPhotoTaken(uri: String) = Unit
 
@@ -522,17 +527,21 @@ internal object NoActions : DayActions {
     override fun onItemClick(itemId: Long) = Unit
 
     override fun onGramsChange(
+        mealId: Long,
         itemId: Long,
         grams: Int,
     ) = Unit
 
-    override fun onGramsSettle(itemId: Long) = Unit
+    override fun onGramsSettle(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
 
     override fun onRemoveItem(itemId: Long) = Unit
 
     override fun onDeleteMeal(mealId: Long) = Unit
 
-    override fun onToastAction() = Unit
+    override fun onToastAction(toastId: Long) = Unit
 
     override fun onSaveAsPreset() = Unit
 
@@ -598,7 +607,7 @@ internal object NoSettingsActions : SettingsActions {
 
     override fun onDeleteMemory(canonicalKey: String) = Unit
 
-    override fun onToastAction() = Unit
+    override fun onToastAction(toastId: Long) = Unit
 
     override fun onToastTimeout(toastId: Long) = Unit
 }
@@ -634,7 +643,7 @@ internal object NoPlanActions : PlanActions {
 
     override fun onManualFatChange(grams: Int) = Unit
 
-    override fun onTrainingChange(split: TrainingSplit) = Unit
+    override fun onTrainingChange(change: TrainingChange) = Unit
 
     override fun onCheckInDayChange(day: DayOfWeek) = Unit
 

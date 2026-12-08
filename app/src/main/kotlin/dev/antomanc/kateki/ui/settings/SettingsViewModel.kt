@@ -107,19 +107,19 @@ class SettingsViewModel(
         canonicalKey: String,
         grams: Int,
     ) {
-        if (grams !in MEMORY_GRAMS) return
+        if (grams !in FoodMemoryEditState.GRAMS) return
         viewModelScope.launch {
             val memory = findMemory(canonicalKey) ?: return@launch
-            foodMemory.updateGrams(canonicalKey, grams.toDouble())
+            // Forgotten meanwhile: nothing was saved, so nothing is confirmed.
+            if (!foodMemory.updateGrams(canonicalKey, grams.toDouble())) return@launch
             show(ActiveToast(Toast(ids.next(), AppMessage.GramsRemembered(grams, memory.preferredName))))
         }
     }
 
-    /** Forgets a learned portion, undoable from the toast with its counts and time intact. */
+    /** Forgets a learned portion, undoable from the toast with the row as it was removed, counts and time intact. */
     override fun onDeleteMemory(canonicalKey: String) {
         viewModelScope.launch {
-            val memory = findMemory(canonicalKey) ?: return@launch
-            foodMemory.remove(canonicalKey)
+            val memory = foodMemory.remove(canonicalKey) ?: return@launch
             val toast = Toast(ids.next(), AppMessage.MemoryDeleted(memory.preferredName), ToastAction.UNDO)
             show(ActiveToast(toast) { foodMemory.restore(memory) })
         }
@@ -128,8 +128,9 @@ class SettingsViewModel(
     private suspend fun findMemory(canonicalKey: String): FoodMemory? =
         foodMemory.memories.first().firstOrNull { it.canonicalKey == canonicalKey }
 
-    override fun onToastAction() {
-        val undo = active.getAndUpdate { null }?.undo ?: return
+    override fun onToastAction(toastId: Long) {
+        val pressed = active.getAndUpdate { if (it?.toast?.id == toastId) null else it }?.takeIf { it.toast.id == toastId }
+        val undo = pressed?.undo ?: return
         viewModelScope.launch { undo() }
     }
 
@@ -147,6 +148,5 @@ class SettingsViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
         const val MAX_NOTES = 120
         const val MAX_NAME = 40
-        val MEMORY_GRAMS = 1..3000
     }
 }

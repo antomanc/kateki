@@ -45,6 +45,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,36 +100,43 @@ sealed interface CameraState {
  * ([BarcodeScanState.NotFound]) offers to photograph its nutrition label: while the user aims at
  * it, barcodes are not read and the shutter's photo goes to [onLabelPhoto]. [onPhoto] gets a meal
  * photo's URI. Beside the shutter, a picture from the gallery takes the shutter's place: it is
- * copied into [photos] and goes where the shutter's photo would.
+ * copied into [photos] and goes where the shutter's photo would. A label photo carries the scan it
+ * was taken for, so one that lands after the user moved on is not read as another code's label.
+ *
+ * Without [cameraAllowed] the camera is not opened: the sheet shows it unavailable and the gallery
+ * still works.
  */
 @Composable
 fun CameraSheetContent(
     scanState: BarcodeScanState,
+    cameraAllowed: Boolean,
     photos: MealPhotoStore,
     onBarcode: (String) -> Unit,
     onPhoto: (String) -> Unit,
-    onLabelPhoto: (String) -> Unit,
+    onLabelPhoto: (String, BarcodeScanState.ScanningLabel) -> Unit,
     onScanLabel: () -> Unit,
     onKeepScanning: () -> Unit,
     onPhotoError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val readsBarcodes = scanState !is BarcodeScanState.ScanningLabel && scanState !is BarcodeScanState.ExtractingLabel
-    val camera = rememberMealCamera(onBarcode, readsBarcodes)
+    val camera = rememberMealCamera(onBarcode, readsBarcodes, cameraAllowed)
     val scope = rememberCoroutineScope()
     val resolver = LocalContext.current.contentResolver
-    val currentScan by rememberUpdatedState(scanState)
+    // The label scan the picker was opened for; it outlives a rotation while the picker is up.
+    var galleryLabel by rememberSaveable(stateSaver = LabelTargetSaver) { mutableStateOf<BarcodeScanState.ScanningLabel?>(null) }
+    val deliver = { uri: String, label: BarcodeScanState.ScanningLabel? -> if (label != null) onLabelPhoto(uri, label) else onPhoto(uri) }
     val gallery =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
+            val forLabel = galleryLabel
+            galleryLabel = null
             if (picked == null) return@rememberLauncherForActivityResult
-            val forLabel = currentScan is BarcodeScanState.ScanningLabel
             // An unavailable camera stays unavailable once the picture is in.
             val before = camera.state
             camera.state = CameraState.Capturing
             scope.launch {
                 try {
-                    val uri = photos.import(resolver, picked)
-                    if (forLabel) onLabelPhoto(uri) else onPhoto(uri)
+                    deliver(photos.import(resolver, picked), forLabel)
                 } catch (_: IOException) {
                     // Not a picture, or it could not be written.
                     onPhotoError()
@@ -143,12 +152,11 @@ fun CameraSheetContent(
         scanState = scanState,
         cameraState = camera.state,
         onShutter = {
-            val forLabel = scanState is BarcodeScanState.ScanningLabel
+            val forLabel = scanState as? BarcodeScanState.ScanningLabel
             camera.state = CameraState.Capturing
             scope.launch {
                 try {
-                    val uri = camera.capture(photos)
-                    if (forLabel) onLabelPhoto(uri) else onPhoto(uri)
+                    deliver(camera.capture(photos), forLabel)
                 } catch (_: ImageCaptureException) {
                     onPhotoError()
                 } catch (_: IOException) {
@@ -159,7 +167,10 @@ fun CameraSheetContent(
                 }
             }
         },
-        onGallery = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onGallery = {
+            galleryLabel = scanState as? BarcodeScanState.ScanningLabel
+            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
         onScanLabel = onScanLabel,
         onKeepScanning = onKeepScanning,
         modifier = modifier,
@@ -372,6 +383,13 @@ private fun Shutter(
     }
 }
 
+/** Keeps the picker's label target across a rotation, as its code and session. */
+private val LabelTargetSaver =
+    Saver<BarcodeScanState.ScanningLabel?, List<Any>>(
+        save = { label -> label?.let { listOf(it.code, it.session) } ?: emptyList() },
+        restore = { saved -> if (saved.size == 2) BarcodeScanState.ScanningLabel(saved[0] as String, saved[1] as Long) else null },
+    )
+
 /** Preview, photo capture and barcode analysis bound to the sheet's lifetime. */
 private class MealCamera {
     var surfaceRequest: SurfaceRequest? by mutableStateOf(null)
@@ -418,6 +436,7 @@ private class MealCamera {
 private fun rememberMealCamera(
     onBarcode: (String) -> Unit,
     readsBarcodes: Boolean,
+    allowed: Boolean,
 ): MealCamera {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -434,7 +453,12 @@ private fun rememberMealCamera(
             )
         }
     DisposableEffect(scanner) { onDispose { scanner.close() } }
-    LaunchedEffect(lifecycleOwner) {
+    LaunchedEffect(lifecycleOwner, allowed) {
+        if (!allowed) {
+            // No permission: nothing is bound, and the shutter stays off.
+            camera.state = CameraState.Unavailable
+            return@LaunchedEffect
+        }
         val executor = ContextCompat.getMainExecutor(context)
         camera.analysis.setAnalyzer(
             executor,

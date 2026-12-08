@@ -15,7 +15,8 @@ private const val UNFOLDED = "it-w720dp-h840dp-xhdpi"
 
 /**
  * Goldens of the camera sheet around an empty viewfinder: a barcode Open Food Facts does not
- * know, with the offer to scan its label, and the label being read.
+ * know, with the offer to scan its label, aiming at the label, the label being read, and the
+ * sheet without the camera permission, where only the gallery works.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -24,17 +25,19 @@ class CameraScreenshotTest : ScreenshotHarness() {
         name: String,
         dark: Boolean,
         scan: BarcodeScanState,
+        cameraState: CameraState = CameraState.Ready,
     ) = capture(
         name,
         dark,
         state { copy(overlay = DayOverlay.Camera(scan)) },
         camera = {
-            CameraSheetLayout(scan, CameraState.Ready, onShutter = {}, onGallery = {}, onScanLabel = {}, onKeepScanning = {}) {}
+            CameraSheetLayout(scan, cameraState, onShutter = {}, onGallery = {}, onScanLabel = {}, onKeepScanning = {}) {}
         },
     )
 
-    private val notFound = BarcodeScanState.NotFound("8000000000001")
-    private val reading = BarcodeScanState.ExtractingLabel("8000000000001")
+    private val notFound = BarcodeScanState.NotFound("8000000000001", session = 1)
+    private val reading = BarcodeScanState.ExtractingLabel("8000000000001", session = 1)
+    private val aiming = BarcodeScanState.ScanningLabel("8000000000001", session = 1)
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -67,4 +70,36 @@ class CameraScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = UNFOLDED)
     fun readingLabel720Sumi() = captureCamera("camera_reading_label_720", dark = true, reading)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun scanningLabelWashi() = captureCamera("camera_scanning_label_360", dark = false, aiming)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun scanningLabelSumi() = captureCamera("camera_scanning_label_360", dark = true, aiming)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun scanningLabel720Washi() = captureCamera("camera_scanning_label_720", dark = false, aiming)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun scanningLabel720Sumi() = captureCamera("camera_scanning_label_720", dark = true, aiming)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun deniedWashi() = captureCamera("camera_denied_360", dark = false, BarcodeScanState.Scanning, CameraState.Unavailable)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun deniedSumi() = captureCamera("camera_denied_360", dark = true, BarcodeScanState.Scanning, CameraState.Unavailable)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun denied720Washi() = captureCamera("camera_denied_720", dark = false, BarcodeScanState.Scanning, CameraState.Unavailable)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun denied720Sumi() = captureCamera("camera_denied_720", dark = true, BarcodeScanState.Scanning, CameraState.Unavailable)
 }

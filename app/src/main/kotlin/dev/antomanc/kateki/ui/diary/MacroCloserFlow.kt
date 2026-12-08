@@ -22,7 +22,8 @@ import java.time.LocalTime
 /**
  * The macro closer ([DayOverlay.MacroCloser]): ranks ways to close the day's gap with
  * [MacroCloser], without the AI, and logs the one the user taps. A focus change replaces the
- * ranking under way; leaving the sheet cancels it, so a late result never reopens it.
+ * ranking under way; leaving the sheet cancels it, so a late result never reopens it. The closer
+ * is for today only, and ranks again whenever the day's numbers change under the open sheet.
  */
 internal class MacroCloserFlow(
     private val transient: MutableStateFlow<Transient>,
@@ -33,6 +34,9 @@ internal class MacroCloserFlow(
     private val italian: Boolean,
 ) {
     private var job: Job? = null
+
+    /** The day's numbers the open list was ranked against. */
+    private var rankedFor: DaySummary? = null
 
     /** Opens on the macro furthest from its target, ranked against [summary]. */
     fun open(summary: DaySummary) = load(MacroCloser.defaultFocus(summary), summary)
@@ -45,11 +49,18 @@ internal class MacroCloserFlow(
         if (open.focus != focus) load(focus, summary)
     }
 
+    /** The day changed under the open sheet (a meal landed, the budget moved): rank again against [summary]. */
+    fun refresh(summary: DaySummary) {
+        val open = transient.value.overlay as? DayOverlay.MacroCloser ?: return
+        if (summary != rankedFor) load(open.focus, summary)
+    }
+
     private fun load(
         focus: MacroFocus,
         summary: DaySummary,
     ) {
         job?.cancel()
+        rankedFor = summary
         val loading = DayOverlay.MacroCloser(focus)
         transient.update { it.copy(overlay = loading) }
         job =
@@ -75,16 +86,22 @@ internal class MacroCloserFlow(
 
     /**
      * Logs the suggestion at [index] on [day] at [time] as a ready meal with fresh ids, closes the
-     * sheet through [leave] with the new meal selected, and offers to undo it.
+     * sheet through [leave] with the new meal selected, and offers to undo it. A suggestion that
+     * no longer fits the kcal left in [summary] is not logged: the list is ranked again instead.
      */
     fun log(
         index: Int,
         day: LocalDate,
         time: LocalTime,
+        summary: DaySummary,
         leave: (DayOverlay) -> Unit,
     ) {
         val open = transient.value.overlay as? DayOverlay.MacroCloser ?: return
         val suggestion = (open.suggestions as? CloserSuggestions.Ready)?.items?.getOrNull(index) ?: return
+        if (suggestion.totals.kcal > summary.remainingKcal) {
+            load(open.focus, summary)
+            return
+        }
         val meal =
             Meal(
                 id = ids.next(),
@@ -103,6 +120,7 @@ internal class MacroCloserFlow(
     fun close() {
         job?.cancel()
         job = null
+        rankedFor = null
     }
 
     private companion object {

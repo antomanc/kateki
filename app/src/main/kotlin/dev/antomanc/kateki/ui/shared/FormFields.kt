@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.Icon
@@ -112,11 +113,30 @@ internal fun NumberField(
     onValue: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = KatekiTheme.colors
     val state =
         rememberSyncedTextFieldState(value.toString()) { text ->
             text.toIntOrNull()?.takeIf { it > 0 }?.let(onValue)
         }
+    DigitsInput(state, modifier)
+}
+
+/**
+ * The same field holding the digits exactly as typed, empty included, for a form that judges the
+ * value itself (and says so, by enabling its save).
+ */
+@Composable
+internal fun DigitsField(
+    text: String,
+    onTextChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) = DigitsInput(rememberSyncedTextFieldState(text, onTextChange), modifier)
+
+@Composable
+private fun DigitsInput(
+    state: TextFieldState,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
     BasicTextField(
         state = state,
         inputTransformation = DigitsOnly,

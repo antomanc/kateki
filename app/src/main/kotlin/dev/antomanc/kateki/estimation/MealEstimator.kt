@@ -33,6 +33,9 @@ sealed interface EstimateOutcome {
 
     /** The meal was already being estimated: nothing was done, the running estimate will land. */
     data object AlreadyInFlight : EstimateOutcome
+
+    /** The saved meal had meanwhile been estimated or deleted: nothing was done. */
+    data object Settled : EstimateOutcome
 }
 
 /**
@@ -77,23 +80,42 @@ class MealEstimator(
             fill(day, pending, scheduleWhenOffline = true)
         }
 
-    /** Estimates a failed or queued meal again, now; does nothing while it is already being estimated. */
+    /**
+     * Estimates a failed or queued meal again, now; does nothing while it is already being
+     * estimated. [meal] may be a stale copy from the screen: the saved row decides, read once the
+     * meal is claimed, so a tap on a meal another estimate has just finished changes nothing.
+     */
     suspend fun retry(
         day: LocalDate,
         meal: Meal,
     ): EstimateOutcome =
         claim(meal.id) {
-            val input = meal.input
+            val saved = savedIn(day, meal.id, RETRYABLE) ?: return@claim EstimateOutcome.Settled
+            val input = saved.input
             if (input == null) {
                 val error = nothingToEstimate()
-                diary.updateMeal(day, meal.id) { it.markFailed(error.reason) }
+                diary.updateMeal(day, saved.id) { it.markFailed(error.reason) }
                 EstimateOutcome.Failed(error)
             } else {
-                val pending = meal.markPending(input)
-                diary.updateMeal(day, meal.id) { pending }
+                val pending = saved.markPending(input)
+                diary.updateMeal(day, saved.id) { pending }
                 fill(day, pending, scheduleWhenOffline = true)
             }
         }
+
+    /**
+     * The meal as saved on [day], if its status is still one of [eligible]. Read while holding
+     * the claim, so no other estimate in this process can change it before this one writes.
+     */
+    private suspend fun savedIn(
+        day: LocalDate,
+        mealId: Long,
+        eligible: Set<MealStatus>,
+    ): Meal? =
+        diary
+            .find(mealId)
+            ?.takeIf { it.date == day && it.meal.status in eligible }
+            ?.meal
 
     /**
      * Estimates every queued meal, oldest first, until none is left or the network fails again.
@@ -115,8 +137,9 @@ class MealEstimator(
         meal: Meal,
     ): EstimateOutcome =
         claim(meal.id) {
-            val input = checkNotNull(meal.input) { "A queued meal holds its input" }
-            val pending = meal.markPending(input)
+            val saved = savedIn(date, meal.id, setOf(MealStatus.QUEUED)) ?: return@claim EstimateOutcome.Settled
+            val input = checkNotNull(saved.input) { "A queued meal holds its input" }
+            val pending = saved.markPending(input)
             diary.updateMeal(date, pending.id) { pending }
             val outcome =
                 try {
@@ -180,6 +203,12 @@ class MealEstimator(
     }
 
     private companion object {
+        /**
+         * What a retry may estimate again. PENDING counts: with the claim held, no estimate in
+         * this process is running for it, so it was cut off (cancelled, or a killed process).
+         */
+        val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED, MealStatus.PENDING)
+
         /**
          * WorkManager stops a worker after 10 minutes; a queued meal gets 8, so a read, a re-read
          * and a match that each crawl up to the request timeout end in ERROR instead of being cut

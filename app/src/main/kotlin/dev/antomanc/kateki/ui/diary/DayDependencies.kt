@@ -14,7 +14,9 @@ import dev.antomanc.kateki.core.nutrition.off.ProductCache
 import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.MealPhotos
+import dev.antomanc.kateki.platform.SharedPhotoImport
 import kotlinx.coroutines.CoroutineScope
+import java.io.IOException
 
 /** Storage and nutrition lookup dependencies for [DayViewModel]. */
 class DayRepositories(
@@ -40,4 +42,6 @@ class DayServices(
     val photos: MealPhotos,
     /** Outlives the screen: what a closing screen still has to save runs here. */
     val background: CoroutineScope,
+    /** Copies a picture shared from another app; none can be shared by default. */
+    val sharedPhotos: SharedPhotoImport = SharedPhotoImport { throw IOException("Nothing can be shared here") },
 )

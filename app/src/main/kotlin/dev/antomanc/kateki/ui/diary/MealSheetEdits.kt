@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.diary
 
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,12 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+
+/** Whether [itemId]'s ruler is the one open in this sheet of [mealId]. */
+private fun DayOverlay.MealDetail.isActiveRuler(
+    mealId: Long,
+    itemId: Long,
+) = this.mealId == mealId && !isRefining && expandedItem?.itemId == itemId
 
 /** How the day's helpers show a toast: the ViewModel owns it, with the undo it carries. */
 internal fun interface Toaster {
@@ -83,21 +90,30 @@ internal class MealSheetEdits(
         transient.update { ui -> ui.withMealDetail { it.copy(expandedItem = null, activePanel = next) } }
     }
 
+    /**
+     * The ruler of [itemId] moved. Only the open ruler of the open meal counts: a ruler still
+     * animating out of a closed row or sheet keeps reporting, and is ignored.
+     */
     fun gramsChange(
+        mealId: Long,
         itemId: Long,
         grams: Int,
     ) {
-        editableDetail() ?: return
-        transient.update { ui -> ui.withMealDetail { it.copy(expandedItem = ExpandedItem(itemId, grams)) } }
+        transient.update { ui ->
+            ui.withMealDetail { detail ->
+                if (detail.isActiveRuler(mealId, itemId)) detail.copy(expandedItem = ExpandedItem(itemId, grams)) else detail
+            }
+        }
     }
 
     /** The ruler came to rest: its grams are saved, confirmed, and remembered for the food. */
     fun gramsSettle(
+        mealId: Long,
         itemId: Long,
         learnGestures: suspend () -> Unit,
     ) {
-        val detail = editableDetail() ?: return
-        val draft = detail.expandedItem?.takeIf { it.itemId == itemId }
+        val detail = editableDetail()?.takeIf { it.isActiveRuler(mealId, itemId) } ?: return
+        val draft = detail.expandedItem
         val grams = draft?.draftGrams
         scope.launch {
             if (grams != null) {
@@ -179,5 +195,48 @@ internal class MealSheetEdits(
                     transient.update { ui -> ui.withMealDetail { if (it.mealId == detail.mealId) it.copy(isRefining = false) else it } }
                 }
             }
+    }
+}
+
+/**
+ * The batch split's confirm in the open meal's sheet ([MealPanel.Splitting]). It is consumed at
+ * once, by closing the panel, before anything is written: a double tap splits once.
+ */
+internal class MealSplitter(
+    private val transient: MutableStateFlow<Transient>,
+    private val repos: DayRepositories,
+    private val edits: DayEdits,
+    private val scope: CoroutineScope,
+    private val toaster: Toaster,
+) {
+    /**
+     * Splits the open meal into a [share] portion and a preset for the rest. The split panel's
+     * confirm is consumed at once (the panel closes before anything is written), so a second tap
+     * finds nothing to confirm; the result is toasted for the meal that was split.
+     */
+    fun split(share: Double) {
+        val detail = transient.value.mealDetail?.takeIf { !it.isRefining && it.activePanel == MealPanel.Splitting } ?: return
+        var consumed = false
+        transient.update { ui ->
+            consumed = false
+            ui.withMealDetail {
+                if (it == detail) {
+                    consumed = true
+                    it.copy(expandedItem = null, activePanel = MealPanel.None)
+                } else {
+                    it
+                }
+            }
+        }
+        if (!consumed) return
+        scope.launch {
+            val (day, meal) = repos.diary.find(detail.mealId) ?: return@launch
+            val (kept, preset) = edits.split(meal, day, share)
+            toaster.show(
+                AppMessage.Split(NutritionCalculator.mealTotals(kept.items).kcal),
+                ToastAction.UNDO,
+                Undoable.Split(day, meal, preset.id),
+            )
+        }
     }
 }

@@ -134,7 +134,7 @@ private fun CompactDay(
                         gutter = CompactGutter,
                         onSegmentClick = actions::onMealClick,
                         onTargetClick = links.openPlan,
-                        onMacrosClick = actions::onOpenMacroCloser,
+                        onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
                     )
                 }
                 if (state.isToday) item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
@@ -171,7 +171,7 @@ private fun WideDay(
                     gutter = WideGutter,
                     onSegmentClick = actions::onMealClick,
                     onTargetClick = links.openPlan,
-                    onMacrosClick = actions::onOpenMacroCloser,
+                    onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
                 )
                 if (state.isToday) links.checkIn(Modifier.padding(horizontal = WideGutter, vertical = 8.dp))
                 if (state.presets.isNotEmpty()) {
@@ -532,9 +532,9 @@ fun DayToast(
         onTimeout = actions::onToastTimeout,
         modifier = modifier,
         bottomPadding = bottomPadding,
-        onAction = { action ->
+        onAction = { toastId, action ->
             if (action == ToastAction.OPEN_SETTINGS) links.openSettings()
-            actions.onToastAction()
+            actions.onToastAction(toastId)
         },
     )
 }

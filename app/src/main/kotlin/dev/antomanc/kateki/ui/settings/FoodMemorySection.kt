@@ -35,7 +35,7 @@ import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.diary.badge
-import dev.antomanc.kateki.ui.shared.NumberField
+import dev.antomanc.kateki.ui.shared.DigitsField
 import dev.antomanc.kateki.ui.shared.SectionTitle
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
@@ -65,10 +65,12 @@ internal fun FoodMemorySection(
             if (editing != null) {
                 EditingRow(
                     memory = memory,
-                    draftGrams = editing.draftGrams,
-                    onDraft = { editState = editing.copy(draftGrams = it) },
+                    draftText = editing.draftText,
+                    canSave = editing.grams != null,
+                    onDraft = { editState = editing.copy(draftText = it) },
                     onSave = {
-                        onUpdateGrams(memory.canonicalKey, editing.draftGrams)
+                        val grams = editing.grams ?: return@EditingRow
+                        onUpdateGrams(memory.canonicalKey, grams)
                         editState = FoodMemoryEditState.Idle
                     },
                     onCancel = { editState = FoodMemoryEditState.Idle },
@@ -76,7 +78,10 @@ internal fun FoodMemorySection(
             } else {
                 MemoryRow(
                     memory = memory,
-                    onEdit = { editState = FoodMemoryEditState.Editing(memory.canonicalKey, memory.typicalGrams.roundToInt()) },
+                    onEdit = {
+                        val grams = memory.typicalGrams.roundToInt().coerceIn(FoodMemoryEditState.GRAMS)
+                        editState = FoodMemoryEditState.Editing(memory.canonicalKey, grams.toString())
+                    },
                     onDelete = {
                         if ((editState as? FoodMemoryEditState.Editing)?.canonicalKey == memory.canonicalKey) {
                             editState = FoodMemoryEditState.Idle
@@ -117,8 +122,9 @@ private fun MemoryRow(
 @Composable
 private fun EditingRow(
     memory: FoodMemory,
-    draftGrams: Int,
-    onDraft: (Int) -> Unit,
+    draftText: String,
+    canSave: Boolean,
+    onDraft: (String) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -135,10 +141,11 @@ private fun EditingRow(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))
-        NumberField(
-            value = draftGrams,
-            onValue = onDraft,
-            modifier = Modifier.width(72.dp).semantics { contentDescription = memory.preferredName },
+        val fieldLabel = stringResource(R.string.memory_grams_field, memory.preferredName)
+        DigitsField(
+            text = draftText,
+            onTextChange = onDraft,
+            modifier = Modifier.width(72.dp).semantics { contentDescription = fieldLabel },
         )
         Text(stringResource(R.string.unit_g), style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(start = 6.dp))
         RowIcon(InkIcons.Close, stringResource(R.string.supplement_cancel), onCancel)
@@ -146,8 +153,8 @@ private fun EditingRow(
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(colors.ink)
-                .pressScale(onClickLabel = saveLabel, onClick = onSave)
+                .background(if (canSave) colors.ink else colors.rule)
+                .pressScale(enabled = canSave, onClickLabel = saveLabel, onClick = onSave)
                 .semantics { contentDescription = saveLabel },
             contentAlignment = Alignment.Center,
         ) {
@@ -182,10 +189,10 @@ private val FoodMemoryEditSaver: Saver<FoodMemoryEditState, Any> =
         save = { state ->
             when (state) {
                 FoodMemoryEditState.Idle -> emptyList()
-                is FoodMemoryEditState.Editing -> listOf(state.canonicalKey, state.draftGrams)
+                is FoodMemoryEditState.Editing -> listOf(state.canonicalKey, state.draftText)
             }
         },
         restore = { values ->
-            if (values.isEmpty()) FoodMemoryEditState.Idle else FoodMemoryEditState.Editing(values[0] as String, values[1] as Int)
+            if (values.isEmpty()) FoodMemoryEditState.Idle else FoodMemoryEditState.Editing(values[0], values[1])
         },
     )

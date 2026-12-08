@@ -211,7 +211,10 @@ class MacroCloserViewModelTest {
             assertThat(state.toast?.message).isEqualTo(AppMessage.PresetAdded("Seitan"))
             assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
 
             assertThat(diary.meals(today).first()).isEmpty()
@@ -229,6 +232,41 @@ class MacroCloserViewModelTest {
             viewModel.onOpenMacroCloser()
             advanceUntilIdle()
 
+            assertThat(ready).isEmpty()
+            viewModel.onLogCloserSuggestion(0)
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first()).hasSize(1)
+        }
+
+    @Test
+    fun `the closer is for today only`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onPreviousDay()
+            advanceUntilIdle()
+
+            viewModel.onOpenMacroCloser()
+            advanceUntilIdle()
+
+            assertThat(state.overlay).isEqualTo(DayOverlay.None())
+            assertThat(asked).isEmpty()
+        }
+
+    @Test
+    fun `a meal landing under the open sheet ranks it again against what is left`() =
+        runTest(dispatcher) {
+            subscribe()
+            advanceUntilIdle()
+            viewModel.onOpenMacroCloser()
+            advanceUntilIdle()
+            assertThat(ready).isNotEmpty()
+
+            val dinner =
+                MealItem(1, "pasta", "Pasta", 1400.0, Nutrients(150.0, 5.0, 30.0, 1.0), WeightState.COOKED, NutritionSource.CURATED)
+            diary.upsert(today, Meal(2, LocalTime.of(13, 0), "Pasta", MealState.Ready(listOf(dinner))))
+            advanceUntilIdle()
+
+            assertThat(asked).hasSize(2)
             assertThat(ready).isEmpty()
             viewModel.onLogCloserSuggestion(0)
             advanceUntilIdle()

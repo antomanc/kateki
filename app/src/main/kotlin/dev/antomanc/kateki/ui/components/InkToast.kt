@@ -46,6 +46,8 @@ data class InkToastContent(
 
 /**
  * Transient confirmation: a compact raised pill, centred over the content, with an optional undo.
+ * [onAction] gets the [InkToastContent.key] of the toast whose button was pressed: while one toast
+ * cross-fades into the next, both are drawn, and the press belongs to the one under the finger.
  * It wraps its text (up to [MaxToastWidth]) so it never reads as a full-width banner. The last
  * content stays on screen while the pill fades out, so it leaves whole, never as an empty shrinking
  * capsule; a new message replacing a visible one cross-fades inside the pill as it resizes.
@@ -53,7 +55,7 @@ data class InkToastContent(
 @Composable
 fun InkToast(
     content: InkToastContent?,
-    onAction: () -> Unit,
+    onAction: (key: Any) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -108,7 +110,7 @@ fun InkToast(
                                 Modifier
                                     .padding(start = 6.dp)
                                     .clip(ToastShape)
-                                    .pressScale(onClick = onAction)
+                                    .pressScale(onClick = { onAction(toast.key) })
                                     .padding(horizontal = 12.dp, vertical = 12.dp),
                         )
                     }

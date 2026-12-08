@@ -206,7 +206,10 @@ class DayEditingViewModelTest {
             assertThat(state.presets).isEmpty()
             assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(state.presets.single().name).isEqualTo(name)
         }
@@ -247,7 +250,10 @@ class DayEditingViewModelTest {
             assertThat(state.toast?.message).isEqualTo(AppMessage.DayCopied)
             assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(state.meals).isEmpty()
         }

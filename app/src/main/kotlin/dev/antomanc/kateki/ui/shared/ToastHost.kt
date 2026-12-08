@@ -26,7 +26,9 @@ internal fun toastDuration(toast: Toast): Duration = if (toast.action != null) A
 
 /**
  * Shows the state holder's [toast] above the navigation bar, times it out through [onTimeout]
- * and passes its button to [onAction]. Every tab shows its toasts through this one host.
+ * and passes its button to [onAction] with the id of the toast that was pressed; a press on a
+ * toast already being replaced is dropped here, and the holder checks the id again. Every tab
+ * shows its toasts through this one host.
  */
 @Composable
 fun ToastHost(
@@ -34,7 +36,7 @@ fun ToastHost(
     onTimeout: (toastId: Long) -> Unit,
     modifier: Modifier = Modifier,
     bottomPadding: Dp = 84.dp,
-    onAction: (ToastAction) -> Unit = {},
+    onAction: (toastId: Long, action: ToastAction) -> Unit = { _, _ -> },
 ) {
     val timeout by rememberUpdatedState(onTimeout)
     toast?.let {
@@ -57,7 +59,10 @@ fun ToastHost(
                         },
                 )
             },
-        onAction = { toast?.action?.let(onAction) },
+        onAction = { key ->
+            val pressed = toast?.takeIf { it.id == key }
+            pressed?.action?.let { onAction(pressed.id, it) }
+        },
         modifier = modifier.navigationBarsPadding().padding(bottom = bottomPadding),
     )
 }

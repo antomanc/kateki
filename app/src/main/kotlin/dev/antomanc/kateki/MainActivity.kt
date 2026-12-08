@@ -1,9 +1,12 @@
 package dev.antomanc.kateki
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.view.View
@@ -52,7 +55,6 @@ import dev.antomanc.kateki.ui.settings.SettingsViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.trend.TrendViewModel
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DayViewModel by viewModels {
@@ -79,6 +81,8 @@ class MainActivity : ComponentActivity() {
                             productCache = graph.barcodes,
                             photos = graph.photoStore,
                             background = graph.appScope,
+                            // The application's resolver: the share's read grant belongs to the app, not this activity instance.
+                            sharedPhotos = { uri -> graph.photoStore.import(applicationContext.contentResolver, Uri.parse(uri)) },
                         ),
                     ids = graph.ids,
                     clock = graph.clock,
@@ -210,6 +214,7 @@ class MainActivity : ComponentActivity() {
     private fun DayCamera(state: DayUiState) {
         CameraSheetContent(
             scanState = (state.overlay as? DayOverlay.Camera)?.scanState ?: BarcodeScanState.Scanning,
+            cameraAllowed = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
             photos = (application as KatekiApplication).graph.photoStore,
             onBarcode = viewModel::onBarcode,
             onPhoto = viewModel::onPhotoTaken,
@@ -249,30 +254,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Another app shared a photo or words: the picture is copied into the app while this activity
-     * still holds the grant to read it, then both wait in the dock for the user to send.
+     * Another app shared a photo or words: the day's ViewModel copies the picture in (it outlives
+     * a rotation, this activity does not), then both wait in the dock for the user to send. Each
+     * delivery is handled once: a recreated activity does not see its intent again.
      */
     private fun shared(intent: Intent) {
         val shared = ShareLaunch.parse(intent) ?: return
         tab = KatekiTab.DIARY
-        val image = shared.imageUri
-        if (image == null) {
-            viewModel.onSharedMeal(shared.text, photoUri = null)
-            return
-        }
-        val photos = (application as KatekiApplication).graph.photoStore
-        lifecycleScope.launch {
-            val photo =
-                try {
-                    photos.import(contentResolver, image)
-                } catch (_: IOException) {
-                    null
-                } catch (_: SecurityException) {
-                    null
-                }
-            viewModel.onSharedMeal(shared.text, photo)
-            if (photo == null) viewModel.onPhotoFailed()
-        }
+        viewModel.onShared(shared.text, shared.imageUri?.toString())
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

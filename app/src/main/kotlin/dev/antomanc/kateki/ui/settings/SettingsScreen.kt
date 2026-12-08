@@ -111,7 +111,7 @@ fun SettingsScreen(
             onTimeout = actions::onToastTimeout,
             modifier = Modifier.align(Alignment.BottomCenter),
             bottomPadding = 16.dp,
-            onAction = { actions.onToastAction() },
+            onAction = { toastId, _ -> actions.onToastAction(toastId) },
         )
     }
 }

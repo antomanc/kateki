@@ -186,8 +186,8 @@ fun MealSheetContent(
                         enabled = !isRefining,
                         onClick = { actions.onItemClick(item.id) },
                         onRemove = { actions.onRemoveItem(item.id) },
-                        onGramsChange = { actions.onGramsChange(item.id, it) },
-                        onGramsSettle = { actions.onGramsSettle(item.id) },
+                        onGramsChange = { actions.onGramsChange(meal.id, item.id, it) },
+                        onGramsSettle = { actions.onGramsSettle(meal.id, item.id) },
                     )
                 }
             }

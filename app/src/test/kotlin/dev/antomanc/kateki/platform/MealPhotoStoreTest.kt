@@ -40,6 +40,8 @@ class MealPhotoStoreTest {
             val saved = File(Uri.parse(store().import(resolver, Uri.fromFile(source))).path!!)
 
             assertThat(saved.parentFile).isEqualTo(File(folder.root, "meal_photos"))
+            // Written aside and renamed once complete: nothing half-written is left behind.
+            assertThat(saved.parentFile!!.listFiles()!!.map { it.name }).containsExactly(saved.name)
             assertThat(saved.extension).isEqualTo("webp")
             val stored = BitmapFactory.decodeFile(saved.path)
             assertThat(maxOf(stored.width, stored.height)).isEqualTo(MealPhotoStore.MAX_EDGE)

@@ -148,9 +148,11 @@ class PlanViewModel(
             save(split(now, average.kcal, average.protein, grams), now.budget.training, BudgetOrigin.MANUAL)
         }
 
-    override fun onTrainingChange(split: TrainingSplit) =
+    override fun onTrainingChange(change: TrainingChange) =
         mutate {
-            save(current().budget.average, split, BudgetOrigin.MANUAL)
+            val budget = current().budget
+            val next = change.applyTo(budget.training)
+            if (next != budget.training) save(budget.average, next, BudgetOrigin.MANUAL)
         }
 
     override fun onCheckInDayChange(day: DayOfWeek) =

@@ -33,7 +33,6 @@ import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.DictationProblem
 import dev.antomanc.kateki.platform.MealPhotos
-import dev.antomanc.kateki.platform.ShareLaunch
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.coroutines.CoroutineScope
@@ -255,8 +254,9 @@ class DayViewModelTest {
             viewModel.onMealClick(mealId)
             advanceUntilIdle()
             val tofu = state.openMeal!!.items.first()
+            viewModel.onItemClick(tofu.id)
 
-            viewModel.onGramsChange(tofu.id, 200)
+            viewModel.onGramsChange(mealId, tofu.id, 200)
             advanceUntilIdle()
 
             assertThat(
@@ -267,7 +267,7 @@ class DayViewModelTest {
             ).isEqualTo(200.0)
             assertThat(state.summary.consumed.kcal).isEqualTo(state.meals.single().totalKcalRounded)
 
-            viewModel.onGramsSettle(tofu.id)
+            viewModel.onGramsSettle(mealId, tofu.id)
             advanceUntilIdle()
             assertThat(state.toast?.message).isEqualTo(AppMessage.GramsRemembered(200, tofu.name))
         }
@@ -289,7 +289,10 @@ class DayViewModelTest {
             assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
             assertThat(state.settings.knowsItemGestures).isTrue()
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(state.openMeal!!.items).isEqualTo(items)
             assertThat(state.toast).isNull()
@@ -417,9 +420,10 @@ class DayViewModelTest {
             viewModel.onMealClick(mealId)
             advanceUntilIdle()
             val tofu = state.openMeal!!.items.first()
+            viewModel.onItemClick(tofu.id)
 
-            viewModel.onGramsChange(tofu.id, 180)
-            viewModel.onGramsChange(tofu.id, 190)
+            viewModel.onGramsChange(mealId, tofu.id, 180)
+            viewModel.onGramsChange(mealId, tofu.id, 190)
             advanceUntilIdle()
             assertThat(
                 diary
@@ -433,7 +437,7 @@ class DayViewModelTest {
             assertThat(memory.byKey.value).isEmpty()
 
             assertThat(state.settings.knowsItemGestures).isFalse()
-            viewModel.onGramsSettle(tofu.id)
+            viewModel.onGramsSettle(mealId, tofu.id)
             advanceUntilIdle()
 
             assertThat(state.settings.knowsItemGestures).isTrue()
@@ -470,7 +474,10 @@ class DayViewModelTest {
 
             viewModel.onRemoveItem(oil.id)
             advanceUntilIdle()
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(memory.byKey.value).isEmpty()
 
@@ -527,7 +534,10 @@ class DayViewModelTest {
             assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
             assertThat(state.toast?.message).isEqualTo(AppMessage.Repeated)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(state.meals).containsExactly(original)
         }
@@ -540,6 +550,7 @@ class DayViewModelTest {
             val batch = state.meals.single()
             val presetsBefore = state.presets
             viewModel.onMealClick(mealId)
+            viewModel.onTogglePanel(MealPanel.Splitting)
             advanceUntilIdle()
 
             viewModel.onSplitMeal(0.25)
@@ -553,7 +564,10 @@ class DayViewModelTest {
             assertThat(preset.items.map { it.grams }).isEqualTo(portion.items.map { it.grams })
             assertThat(state.toast?.message).isEqualTo(AppMessage.Split(portion.totalKcalRounded))
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(state.meals).containsExactly(batch)
             assertThat(state.presets).isEqualTo(presetsBefore)
@@ -575,7 +589,10 @@ class DayViewModelTest {
             assertThat(state.toast?.message).isEqualTo(AppMessage.MealDeleted)
             assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(state.meals).containsExactly(meal)
             assertThat(state.toast).isNull()
@@ -623,7 +640,10 @@ class DayViewModelTest {
             assertThat(state.toast?.message).isEqualTo(AppMessage.EstimateFailed(EstimationErrorReason.NOT_CONFIGURED))
             assertThat(state.toast?.action).isEqualTo(ToastAction.OPEN_SETTINGS)
 
-            viewModel.onToastAction()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
             advanceUntilIdle()
             assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
             assertThat(state.toast).isNull()
@@ -699,7 +719,7 @@ class DayViewModelTest {
             viewModel.onOpenCamera()
             viewModel.onBarcode("0000000000000")
             advanceUntilIdle()
-            assertThat((state.overlay as DayOverlay.Camera).scanState).isEqualTo(BarcodeScanState.NotFound("0000000000000"))
+            assertThat(((state.overlay as DayOverlay.Camera).scanState as BarcodeScanState.NotFound).code).isEqualTo("0000000000000")
             assertThat(state.toast).isNull()
 
             viewModel.onBarcode("80177173")
@@ -711,70 +731,24 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `a photo waits in the dock and is sent with its note`() =
+    fun `an undo pressed on a toast that was just replaced does nothing`() =
         runTest(dispatcher) {
             subscribe()
-            viewModel.onOpenCamera()
-            viewModel.onPhotoTaken("file:///photos/a.webp")
+            val mealId = logTofu()
+            viewModel.onDeleteMeal(mealId)
             advanceUntilIdle()
-            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
-            assertThat(state.draftPhoto).isEqualTo("file:///photos/a.webp")
-
-            viewModel.onDraftChange("tofu e zucchine")
-            viewModel.onSubmit()
+            val deleted = checkNotNull(state.toast)
+            viewModel.onDeletePreset(7)
             advanceUntilIdle()
+            val presetDeleted = checkNotNull(state.toast)
+            assertThat(presetDeleted.message).isEqualTo(AppMessage.PresetDeleted("Pane"))
 
-            val meal = state.meals.single()
-            assertThat(meal.input?.photoUri).isEqualTo("file:///photos/a.webp")
-            assertThat(meal.photo).isEqualTo("file:///photos/a.webp")
-            assertThat(state.draftPhoto).isNull()
-            assertThat(deletedPhotos).isEmpty()
-        }
-
-    @Test
-    fun `a removed or replaced photo is deleted`() =
-        runTest(dispatcher) {
-            subscribe()
-            viewModel.onPhotoTaken("file:///photos/a.webp")
-            viewModel.onPhotoTaken("file:///photos/b.webp")
-            viewModel.onRemovePhoto()
+            // The press landed on the meal's toast as it faded out under the preset's.
+            viewModel.onToastAction(deleted.id)
             advanceUntilIdle()
 
-            assertThat(state.draftPhoto).isNull()
-            assertThat(deletedPhotos).containsExactly("file:///photos/a.webp", "file:///photos/b.webp").inOrder()
-        }
-
-    @Test
-    fun `a shared photo and caption wait in the dock on today, replacing an unsent photo`() =
-        runTest(dispatcher) {
-            subscribe()
-            viewModel.onPhotoTaken("file:///photos/a.webp")
-            viewModel.onDraftChange("cena:")
-            viewModel.onPreviousDay()
-            viewModel.onOpenCamera()
-            viewModel.onSharedMeal("pasta al pomodoro", "file:///photos/shared.webp")
-            advanceUntilIdle()
-
-            assertThat(state.date).isEqualTo(today)
-            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
-            assertThat(state.draft).isEqualTo("cena: pasta al pomodoro")
-            assertThat(state.draftPhoto).isEqualTo("file:///photos/shared.webp")
-            assertThat(state.quickLog).isEqualTo(QuickLog.WRITE)
-            assertThat(deletedPhotos).containsExactly("file:///photos/a.webp")
+            assertThat(state.presets).isEmpty()
             assertThat(state.meals).isEmpty()
-        }
-
-    @Test
-    fun `shared words alone keep the unsent photo, and the draft stays capped`() =
-        runTest(dispatcher) {
-            subscribe()
-            viewModel.onPhotoTaken("file:///photos/a.webp")
-            viewModel.onSharedMeal("x".repeat(ShareLaunch.MAX_TEXT), photoUri = null)
-            viewModel.onSharedMeal("more", photoUri = null)
-            advanceUntilIdle()
-
-            assertThat(state.draft).hasLength(ShareLaunch.MAX_TEXT)
-            assertThat(state.draftPhoto).isEqualTo("file:///photos/a.webp")
-            assertThat(deletedPhotos).isEmpty()
+            assertThat(state.toast).isEqualTo(presetDeleted)
         }
 }

@@ -219,6 +219,34 @@ class MealEstimatorTest {
         }
 
     @Test
+    fun `a stale retry tap on a meal the worker has just estimated changes nothing`() =
+        runTest {
+            val queued = meal(1, "riso", MealStatus.QUEUED)
+            diary.upsert(monday, queued)
+            answer("riso")
+            assertThat(estimator.drainQueue()).isTrue()
+            answers.remove("riso")
+
+            assertThat(estimator.retry(monday, queued)).isEqualTo(EstimateOutcome.Settled)
+
+            val saved = diary.meals(monday).first().single()
+            assertThat(saved.status).isEqualTo(MealStatus.READY)
+            assertThat(saved.title).isEqualTo("RISO")
+            assertThat(asked).containsExactly("riso")
+        }
+
+    @Test
+    fun `a retry of a deleted meal does nothing`() =
+        runTest {
+            val failed = meal(1, "riso", MealStatus.ERROR)
+            diary.upsert(monday, failed)
+            diary.delete(monday, failed.id)
+
+            assertThat(estimator.retry(monday, failed)).isEqualTo(EstimateOutcome.Settled)
+            assertThat(asked).isEmpty()
+        }
+
+    @Test
     fun `nothing to recover asks for no run`() =
         runTest {
             estimator.recoverInterrupted()

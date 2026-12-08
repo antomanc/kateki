@@ -207,7 +207,10 @@ class PlanViewModelTest {
 
             viewModel.onManualKcalChange(1800)
             viewModel.onManualProteinChange(150)
-            viewModel.onTrainingChange(TrainingSplit(enabled = true, days = setOf(DayOfWeek.MONDAY)))
+            // From the default Monday, Wednesday and Friday; two taps before either lands.
+            viewModel.onTrainingChange(TrainingChange.Enabled(true))
+            viewModel.onTrainingChange(TrainingChange.ToggleDay(DayOfWeek.WEDNESDAY))
+            viewModel.onTrainingChange(TrainingChange.ToggleDay(DayOfWeek.FRIDAY))
             advanceUntilIdle()
 
             val saved = PlanBudget.on(plan.budgets.first(), today)

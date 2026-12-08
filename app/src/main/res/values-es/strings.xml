@@ -471,5 +471,6 @@
     <string name="memory_edit">Cambiar la porción de %1$s</string>
     <string name="memory_remove">Olvidar %1$s</string>
     <string name="memory_save">Guardar porción</string>
+    <string name="memory_grams_field">Porción de %1$s, en gramos (de 1 a 3000)</string>
     <string name="toast_memory_deleted">Porción olvidada: %1$s</string>
 </resources>
