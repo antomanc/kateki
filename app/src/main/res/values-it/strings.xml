@@ -213,8 +213,8 @@
     <string name="toast_preset_renamed">Rinominato in %1$s</string>
     <string name="settings_usuals">Abituali</string>
     <string name="settings_usuals_body">Rinomina o elimina i pasti salvati. Tocca un abituale nel giorno per aggiungerlo in un tocco.</string>
-    <string name="error_short_not_configured">nessun modello · tocca per riprovare</string>
-    <string name="error_short_auth">chiave rifiutata · tocca per riprovare</string>
+    <string name="error_short_not_configured">nessun modello · sceglilo in Impostazioni, poi tocca</string>
+    <string name="error_short_auth">chiave rifiutata · correggila in Impostazioni, poi tocca</string>
     <string name="error_short_rate_limit">troppe richieste · tocca per riprovare</string>
     <string name="error_short_provider">errore provider · tocca per riprovare</string>
     <string name="error_short_timeout">troppo lenta · tocca per riprovare</string>

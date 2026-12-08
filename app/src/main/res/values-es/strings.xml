@@ -213,8 +213,8 @@
     <string name="toast_preset_renamed">Renombrado a %1$s</string>
     <string name="settings_usuals">Habituales</string>
     <string name="settings_usuals_body">Renombra o quita comidas guardadas. Toca un habitual en la pantalla del día para registrarlo con un toque.</string>
-    <string name="error_short_not_configured">sin modelo · toca para reintentar</string>
-    <string name="error_short_auth">clave rechazada · toca para reintentar</string>
+    <string name="error_short_not_configured">sin modelo · elige uno en Ajustes y toca</string>
+    <string name="error_short_auth">clave rechazada · corrígela en Ajustes y toca</string>
     <string name="error_short_rate_limit">límite de peticiones · toca para reintentar</string>
     <string name="error_short_provider">error del proveedor · toca para reintentar</string>
     <string name="error_short_timeout">demasiado lenta · toca para reintentar</string>

@@ -213,8 +213,8 @@
     <string name="toast_preset_renamed">Renomeado para %1$s</string>
     <string name="settings_usuals">Habituais</string>
     <string name="settings_usuals_body">Renomeie ou remova refeições salvas. Toque em um habitual na tela do dia para registrá-lo com um toque.</string>
-    <string name="error_short_not_configured">sem modelo · toque para tentar de novo</string>
-    <string name="error_short_auth">chave recusada · toque para tentar de novo</string>
+    <string name="error_short_not_configured">sem modelo · escolha um em Configurações e toque</string>
+    <string name="error_short_auth">chave recusada · corrija em Configurações e toque</string>
     <string name="error_short_rate_limit">limite atingido · toque para tentar de novo</string>
     <string name="error_short_provider">erro do provedor · toque para tentar de novo</string>
     <string name="error_short_timeout">lenta demais · toque para tentar de novo</string>

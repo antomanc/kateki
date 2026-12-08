@@ -218,8 +218,8 @@
     <string name="toast_preset_renamed">Renommé en %1$s</string>
     <string name="settings_usuals">Habituels</string>
     <string name="settings_usuals_body">Renomme ou retire des repas enregistrés. Touche un habituel sur l\'écran du jour pour l\'enregistrer d\'un geste.</string>
-    <string name="error_short_not_configured">pas de modèle · touche pour réessayer</string>
-    <string name="error_short_auth">clé refusée · touche pour réessayer</string>
+    <string name="error_short_not_configured">pas de modèle · choisis-en un dans Réglages, puis touche</string>
+    <string name="error_short_auth">clé refusée · corrige-la dans Réglages, puis touche</string>
     <string name="error_short_rate_limit">limite atteinte · touche pour réessayer</string>
     <string name="error_short_provider">erreur du fournisseur · touche pour réessayer</string>
     <string name="error_short_timeout">trop lente · touche pour réessayer</string>
