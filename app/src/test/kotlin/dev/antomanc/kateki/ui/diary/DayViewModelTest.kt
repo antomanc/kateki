@@ -710,6 +710,10 @@ class DayViewModelTest {
             assertThat(item.source).isEqualTo(NutritionSource.OFF)
             assertThat(state.overlay).isEqualTo(DayOverlay.MealDetail(meal.id, ExpandedItem(item.id)))
             assertThat(meal.totalKcalRounded).isEqualTo(92)
+            // In the pantry: typed later, it grounds to this label.
+            val kept = checkNotNull(memory.byKey.value[item.foodKey])
+            assertThat(kept.typicalGrams).isEqualTo(170.0)
+            assertThat(kept.correctionCount).isEqualTo(0)
         }
 
     @Test

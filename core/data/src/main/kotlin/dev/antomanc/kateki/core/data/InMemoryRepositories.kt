@@ -124,6 +124,10 @@ class InMemoryFoodMemoryRepository(
         state.update { all -> all + (item.foodKey to PortionLearning.learn(all[item.foodKey], item, grams, nowMs = 0)) }
     }
 
+    override suspend fun rememberProduct(item: MealItem) {
+        state.update { all -> if (item.foodKey in all) all else all + (item.foodKey to PortionLearning.product(item, nowMs = 0)) }
+    }
+
     override suspend fun top(limit: Int): List<FoodMemory> = memories.first().take(limit)
 
     override suspend fun updateGrams(

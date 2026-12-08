@@ -472,7 +472,7 @@
     <string name="closer_empty_none">Nothing fits what is left. Try another macro.</string>
     <string name="camera_gallery">Choose from gallery</string>
     <string name="settings_memory">Learned portions</string>
-    <string name="settings_memory_body">Portions Kateki remembers from your edits and uses in estimates.</string>
+    <string name="settings_memory_body">Portions Kateki remembers from your edits and the products you scan, and uses in estimates.</string>
     <string name="memory_edit">Change the portion of %1$s</string>
     <string name="memory_remove">Forget %1$s</string>
     <string name="memory_save">Save portion</string>

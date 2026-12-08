@@ -475,7 +475,7 @@
     <string name="closer_empty_none">Rien ne tient dans ce qui reste. Essaie un autre macro.</string>
     <string name="camera_gallery">Choisir dans la galerie</string>
     <string name="settings_memory">Portions apprises</string>
-    <string name="settings_memory_body">Les portions que Kateki retient de vos corrections et utilise dans ses estimations.</string>
+    <string name="settings_memory_body">Les portions que Kateki retient de vos corrections et des produits que vous scannez, et utilise dans ses estimations.</string>
     <string name="memory_edit">Modifier la portion de %1$s</string>
     <string name="memory_remove">Oublier %1$s</string>
     <string name="memory_save">Enregistrer la portion</string>

@@ -77,6 +77,13 @@ interface FoodMemoryRepository {
         grams: Double = item.grams,
     )
 
+    /**
+     * The user logged [item] from a product's barcode or label: from now on the engine finds it by
+     * name, at this portion, as one of their foods. A food already learned stays as it is, and the
+     * first correction replaces the portion, since logging a pack is not a choice of grams.
+     */
+    suspend fun rememberProduct(item: MealItem)
+
     /** The user removed [item]: its portion learns toward zero. */
     suspend fun recordRemoval(item: MealItem) = recordPortion(item, grams = 0.0)
 

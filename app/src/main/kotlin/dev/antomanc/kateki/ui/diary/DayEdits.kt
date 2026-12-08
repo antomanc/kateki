@@ -118,6 +118,8 @@ internal class DayEdits(
         val checked = AtwaterValidator.validate(listOf(item)).items.singleOrNull() ?: return null
         val meal = Meal(ids.next(), time, name, MealState.Ready(listOf(checked)))
         repos.diary.upsert(day, meal)
+        // The pack in the cupboard: typed or photographed later, it grounds to this label, offline.
+        repos.foodMemory.rememberProduct(checked)
         return meal
     }
 

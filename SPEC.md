@@ -255,6 +255,7 @@ interface MealEstimationEngine {
 - **Zero-Drift Rounding:** each meal's displayed total is `round(sum of its items)`; the day's consumed kcal (and each macro) is `meals.sumOf { it.totalKcalRounded }`, never the rounded sum of raw values, and `remaining = target - consumed`. What the list shows always adds up to the hero.
 - **Anti-Spam Clarification Gate:** Discard `clarification` silently if all items originate from `PRESET`/`user_food_memory`, if `options.size !in 2..3`, or if it is too small to matter: keep it only when the spread between its options is at least 120 kcal **or** at least 5 g protein (a soy vs oat drink barely moves kcal but changes protein a lot). Options that fall outside the active `diet_profile` are dropped first.
 - **Correction Learning Loop:** Every user edit via `GramRuler`, item deletion, or clarification tap updates `user_food_memory` asynchronously so personal portions converge over time: the first correction sets `typical_grams`, the next ones average in, and from the fourth on each weighs a quarter. A deletion counts as 0 g, and only once its undo window has closed.
+- **Pantry:** a product logged from its barcode or label also becomes one of the person's foods (`user_food_memory`, no correction counted, at its pack portion; a food already learned stays as it is), so typing or photographing it later grounds to its label, offline, ahead of the generic table row. The first correction replaces the pack portion.
 
 ### 5.3 Diet Profile
 

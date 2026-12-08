@@ -188,6 +188,27 @@ class RoomRepositoriesTest {
         }
 
     @Test
+    fun `a logged product is remembered once, and its first correction replaces the pack portion`() =
+        runTest {
+            val tofu = item(1, "off_8003170012345", 125.0, kcal = 150.0).copy(name = "Tofu al naturale · Conad", source = NutritionSource.OFF)
+
+            memory.rememberProduct(tofu)
+            memory.rememberProduct(tofu.copy(grams = 250.0))
+            val kept = memory.top(5).single()
+            assertThat(kept.preferredName).isEqualTo("Tofu al naturale · Conad")
+            assertThat(kept.typicalGrams).isEqualTo(125.0)
+            assertThat(kept.correctionCount).isEqualTo(0)
+
+            memory.recordPortion(tofu, 200.0)
+            val corrected = memory.top(5).single()
+            assertThat(corrected.typicalGrams).isEqualTo(200.0)
+            assertThat(corrected.correctionCount).isEqualTo(1)
+
+            memory.rememberProduct(tofu)
+            assertThat(memory.top(5).single()).isEqualTo(corrected)
+        }
+
+    @Test
     fun `learned portions are listed, edited by hand, removed and restored exactly`() =
         runTest {
             val oil = item(1, "usda_171413", 10.0, kcal = 884.0).copy(name = "Olio EVO")
