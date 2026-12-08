@@ -45,35 +45,49 @@ class NutrientBackfill(
         val yieldFactor: Double?,
     )
 
-    /** The rows to rewrite, each with its filled JSON. */
+    /** A row to rewrite: its JSON as read, which the write must still find, and its filled JSON. */
+    private class Rewrite(
+        val id: Long,
+        val read: String,
+        val filled: String,
+    )
+
+    /** The rows to rewrite. */
     private class Updates(
         val items: List<Pair<MealItemEntity, Micronutrients>>,
-        val presets: List<Pair<Long, List<ItemJson>>>,
-        val memories: List<Pair<Long, MemoryValuesJson>>,
-        val clarifications: List<Pair<Long, ClarificationJson>>,
+        val presets: List<Rewrite>,
+        val memories: List<Rewrite>,
+        val clarifications: List<Rewrite>,
     ) {
         fun isEmpty(): Boolean = items.isEmpty() && presets.isEmpty() && memories.isEmpty() && clarifications.isEmpty()
     }
 
-    /** Fills every null row; returns the ready meals whose items gained nutrients. */
+    /**
+     * Fills every null row; returns the ready meals whose items gained nutrients. The lookups run
+     * outside the write, so each write applies only if its row is still the one read: an edit, an
+     * answered question or a restore in between wins over the backfill.
+     */
     suspend fun run(): List<MealRef> {
         val lookup = Lookup()
         val updates = Updates(lookup.items(), lookup.presets(), lookup.memories(), lookup.clarifications())
         if (updates.isEmpty()) return emptyList()
-        database.useWriterConnection { connection ->
-            connection.immediateTransaction {
-                updates.items.forEach { (item, micros) -> dao.setItemNutrients(item.id, encodeNutrients(micros)) }
-                updates.presets.forEach { (id, list) -> dao.setPresetItems(id, StorageJson.encodeToString(ItemList, list)) }
-                updates.memories.forEach { (id, values) ->
-                    dao.setMemoryValues(id, StorageJson.encodeToString(MemoryValuesJson.serializer(), values))
-                }
-                updates.clarifications.forEach { (id, json) ->
-                    dao.setClarification(id, StorageJson.encodeToString(ClarificationJson.serializer(), json))
+        val written =
+            database.useWriterConnection { connection ->
+                connection.immediateTransaction {
+                    updates.presets.forEach { dao.setPresetItems(it.id, it.read, it.filled) }
+                    updates.memories.forEach { dao.setMemoryValues(it.id, it.read, it.filled) }
+                    updates.clarifications.forEach { dao.setClarification(it.id, it.read, it.filled) }
+                    val changed = mutableListOf<Pair<MealItemEntity, Micronutrients>>()
+                    for (update in updates.items) {
+                        val item = update.first
+                        val json = encodeNutrients(update.second)
+                        if (dao.setItemNutrients(item.id, item.foodDbId, item.weightState, json) > 0) changed += update
+                    }
+                    changed
                 }
             }
-        }
         val gained =
-            updates.items
+            written
                 .filterNot { it.second.isEmpty() }
                 .map { it.first.mealId }
                 .distinct()
@@ -91,7 +105,9 @@ class NutrientBackfill(
 
         suspend fun presets() =
             dao.presets().mapNotNull { preset ->
-                fill(StorageJson.decodeFromString(ItemList, preset.itemsJson))?.let { preset.id to it }
+                fill(StorageJson.decodeFromString(ItemList, preset.itemsJson))?.let {
+                    Rewrite(preset.id, preset.itemsJson, StorageJson.encodeToString(ItemList, it))
+                }
             }
 
         suspend fun memories() =
@@ -99,7 +115,8 @@ class NutrientBackfill(
                 val values = StorageJson.decodeFromString(MemoryValuesJson.serializer(), memory.macrosPer100gJson)
                 if (values.nutrients != null) return@mapNotNull null
                 val micros = micros(memory.foodDbId ?: memory.canonicalKey, memory.weightState)
-                memory.id to values.copy(nutrients = micros.toKeyed())
+                val filled = values.copy(nutrients = micros.toKeyed())
+                Rewrite(memory.id, memory.macrosPer100gJson, StorageJson.encodeToString(MemoryValuesJson.serializer(), filled))
             }
 
         suspend fun clarifications() =
@@ -107,7 +124,11 @@ class NutrientBackfill(
                 val json = meal.clarificationJson ?: return@mapNotNull null
                 val question = StorageJson.decodeFromString(ClarificationJson.serializer(), json)
                 val options = question.options.map { option -> fill(option.items)?.let { option.copy(items = it) } ?: option }
-                if (options == question.options) null else meal.id to question.copy(options = options)
+                if (options == question.options) {
+                    null
+                } else {
+                    Rewrite(meal.id, json, StorageJson.encodeToString(ClarificationJson.serializer(), question.copy(options = options)))
+                }
             }
 
         /** The items with their nutrients filled, or null when none needed it. */

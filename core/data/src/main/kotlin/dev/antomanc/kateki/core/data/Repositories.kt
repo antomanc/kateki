@@ -94,7 +94,10 @@ interface FoodMemoryRepository {
 
     suspend fun remove(canonicalKey: String)
 
-    /** Puts [memory] back exactly as it was, counts and time included: the undo of [remove]. */
+    /**
+     * Puts [memory] back exactly as it was, counts and time included: the undo of [remove]. When
+     * the diary has learned the food again meanwhile, the newer learning stays and this does nothing.
+     */
     suspend fun restore(memory: FoodMemory)
 }
 

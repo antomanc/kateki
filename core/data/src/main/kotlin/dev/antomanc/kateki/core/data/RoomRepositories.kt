@@ -152,10 +152,11 @@ class RoomFoodMemoryRepository(
 
     override suspend fun remove(canonicalKey: String) = dao.delete(canonicalKey)
 
+    /** Puts a forgotten memory back unless the diary learned the food again meanwhile: the newer learning wins. */
     override suspend fun restore(memory: FoodMemory) =
         database.useWriterConnection { connection ->
             connection.immediateTransaction {
-                dao.upsert(memory.toEntity(id = dao.find(memory.canonicalKey)?.id ?: 0))
+                if (dao.find(memory.canonicalKey) == null) dao.upsert(memory.toEntity(id = 0))
             }
         }
 }

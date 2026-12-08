@@ -137,7 +137,8 @@ class InMemoryFoodMemoryRepository(
 
     override suspend fun remove(canonicalKey: String) = state.update { it - canonicalKey }
 
-    override suspend fun restore(memory: FoodMemory) = state.update { it + (memory.canonicalKey to memory) }
+    override suspend fun restore(memory: FoodMemory) =
+        state.update { if (memory.canonicalKey in it) it else it + (memory.canonicalKey to memory) }
 }
 
 class InMemorySettingsRepository(

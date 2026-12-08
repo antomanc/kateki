@@ -45,6 +45,14 @@ fun interface ProductCache {
         barcode: String,
         product: BrandedProduct,
     )
+
+    companion object {
+        /**
+         * The category of a product read from its own label, not from Open Food Facts: the cache
+         * keeps such a row when Open Food Facts does not know the code, and drops any other expired one.
+         */
+        const val LABEL_CATEGORY = "Label"
+    }
 }
 
 sealed interface ProductLookup {

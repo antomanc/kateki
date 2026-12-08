@@ -6,6 +6,7 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -218,11 +219,17 @@ interface NutrientBackfillDao {
     @Query("SELECT * FROM meal_items WHERE nutrients_per_100g IS NULL")
     suspend fun itemsWithoutNutrients(): List<MealItemEntity>
 
-    @Query("UPDATE meal_items SET nutrients_per_100g = :json WHERE id = :id")
+    /** Only while the row is still the one read: null nutrients, same food and state. Returns the rows changed. */
+    @Query(
+        "UPDATE meal_items SET nutrients_per_100g = :json WHERE id = :id AND nutrients_per_100g IS NULL " +
+            "AND food_db_id IS :foodDbId AND weight_state = :weightState",
+    )
     suspend fun setItemNutrients(
         id: Long,
+        foodDbId: String?,
+        weightState: WeightState,
         json: String,
-    )
+    ): Int
 
     @Query("SELECT * FROM meals WHERE id IN (:ids)")
     suspend fun meals(ids: List<Long>): List<MealEntity>
@@ -230,27 +237,31 @@ interface NutrientBackfillDao {
     @Query("SELECT * FROM meals WHERE clarification_json IS NOT NULL")
     suspend fun mealsWithClarification(): List<MealEntity>
 
-    @Query("UPDATE meals SET clarification_json = :json WHERE id = :id")
+    /** Only while the question is still the one read, so an answer given meanwhile stays answered. */
+    @Query("UPDATE meals SET clarification_json = :json WHERE id = :id AND clarification_json = :read")
     suspend fun setClarification(
         id: Long,
+        read: String,
         json: String,
     )
 
     @Query("SELECT * FROM food_presets")
     suspend fun presets(): List<FoodPresetEntity>
 
-    @Query("UPDATE food_presets SET items_json = :json WHERE id = :id")
+    @Query("UPDATE food_presets SET items_json = :json WHERE id = :id AND items_json = :read")
     suspend fun setPresetItems(
         id: Long,
+        read: String,
         json: String,
     )
 
     @Query("SELECT * FROM user_food_memory")
     suspend fun memories(): List<FoodMemoryEntity>
 
-    @Query("UPDATE user_food_memory SET macros_per_100g_json = :json WHERE id = :id")
+    @Query("UPDATE user_food_memory SET macros_per_100g_json = :json WHERE id = :id AND macros_per_100g_json = :read")
     suspend fun setMemoryValues(
         id: Long,
+        read: String,
         json: String,
     )
 }

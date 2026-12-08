@@ -76,6 +76,20 @@ class ConfiguredEstimationEngineTest {
     }
 
     @Test
+    fun `a saved meal with impossible values fails instead of logging`() {
+        val corrupt = MealItem(1, "bread", "Pane", 60.0, Nutrients(250.0, 90.0, 48.0, 2.0), WeightState.AS_SERVED, NutritionSource.CURATED)
+        val personal =
+            object : PersonalFoods {
+                override suspend fun presets() = listOf(Preset(9, "Pane", listOf(corrupt)))
+
+                override suspend fun memories(limit: Int) = emptyList<FoodMemory>()
+            }
+        val shortcut = PresetShortcut(personal, SequentialIds(100))
+
+        assertThrows(EstimationException::class.java) { runBlocking { shortcut.match(MealInput("pane")) } }
+    }
+
+    @Test
     fun `a local server runs without a key`() =
         runTest {
             setup = AiSetup(AiConfig(AiProvider.CUSTOM, "llama", "http://localhost:8080/v1"), apiKey = null)

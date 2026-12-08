@@ -18,8 +18,9 @@ import java.time.Duration
 
 /**
  * Local Room cache around [BarcodeLookup]: fresh hits resolve in <5 ms with zero network;
- * expired hits fall back to the cached product when offline or when Open Food Facts does not
- * know the code (a product read from its label is only here), and new lookups populate the cache.
+ * expired hits fall back to the cached product when offline, and, when Open Food Facts does not
+ * know the code, only if the product was read from its label (it is only here); an Open Food
+ * Facts product it dropped stays dropped. New lookups populate the cache.
  */
 class CachedBarcodeLookup(
     private val remote: BarcodeLookup,
@@ -49,7 +50,7 @@ class CachedBarcodeLookup(
             }
 
             ProductLookup.NotFound -> {
-                if (cached != null) ProductLookup.Found(cached.toProduct()) else ProductLookup.NotFound
+                if (cached?.category == ProductCache.LABEL_CATEGORY) ProductLookup.Found(cached.toProduct()) else ProductLookup.NotFound
             }
         }
     }

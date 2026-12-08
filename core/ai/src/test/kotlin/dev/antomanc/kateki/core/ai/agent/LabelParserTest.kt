@@ -67,6 +67,22 @@ class LabelParserTest {
     }
 
     @Test
+    fun `a label that does not say it is readable, or leaves out energy or a macro, is no label`() {
+        assertThat(LabelParser.parse(label().replace("\"readable\":true,", ""))).isNull()
+        assertThat(LabelParser.parse(label().replace("\"kcal\":420,", ""))).isNull()
+        assertThat(LabelParser.parse(label().replace("\"fat\":10,", ""))).isNull()
+        assertThat(LabelParser.parse(label().replace("\"protein\":11", "\"protein\":null"))).isNull()
+    }
+
+    @Test
+    fun `printed zero macros are kept as zero`() {
+        val zeros = """"kcal":0,"protein":0,"carbs":0,"fat":0"""
+        val read = LabelParser.parse(label().replace(""""kcal":420,"protein":11,"carbs":68,"fat":10""", zeros))!!
+
+        assertThat(read.per100g).isEqualTo(Nutrients(0.0, 0.0, 0.0, 0.0))
+    }
+
+    @Test
     fun `a missing name falls back to the brand, an odd diet class to omnivore, no serving to null`() {
         val read =
             LabelParser.parse(

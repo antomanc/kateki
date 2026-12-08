@@ -142,7 +142,7 @@ object MacroCloser {
     /** Grams of the macro a suggestion must bring at least, unless less than twice that is left. */
     private const val MIN_CONTRIBUTION = 5.0
 
-    /** The macro with the largest share of its target still open, protein when nearly tied. */
+    /** The macro with the largest share of its target still open, protein when nearly tied and still open. */
     fun defaultFocus(summary: DaySummary): MacroFocus {
         val gap = MacroGap.of(summary)
         val shares =
@@ -151,7 +151,8 @@ object MacroCloser {
                 if (target > 0) gap.of(focus).toDouble() / target else 0.0
             }
         val best = shares.maxBy { it.value }
-        return if (shares.getValue(MacroFocus.PROTEIN) >= best.value - PROTEIN_TIE) MacroFocus.PROTEIN else best.key
+        val protein = shares.getValue(MacroFocus.PROTEIN)
+        return if (protein > 0.0 && protein >= best.value - PROTEIN_TIE) MacroFocus.PROTEIN else best.key
     }
 
     /**
@@ -206,6 +207,8 @@ object MacroCloser {
             }
         val items = if (share == 1.0) preset.items else Portions.scale(preset.items, share)
         val nutrients = NutritionCalculator.exactTotals(items)
+        // Scaling rounds each item's grams, which can push a half just past what is left.
+        if (nutrients.kcal > gap.kcal) return null
         // A usual must be a real source of the macro too: the boost only orders what closes it.
         if (focus.energyShare(nutrients) < focus.minEnergyShare || !contributes(nutrients, gap, focus)) return null
         return Scored(

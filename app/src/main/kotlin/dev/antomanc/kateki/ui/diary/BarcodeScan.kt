@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.model.NutritionLabel
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
+import dev.antomanc.kateki.core.nutrition.off.ProductCache
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
@@ -162,7 +163,7 @@ internal class BarcodeScan(
                         id = "off_${code.filter(Char::isDigit)}",
                         nameEn = brand?.takeUnless { name.contains(it, ignoreCase = true) }?.let { "$name · $it" } ?: name,
                         nameIt = null,
-                        category = "Packaged",
+                        category = ProductCache.LABEL_CATEGORY,
                         weightState = WeightState.AS_SERVED,
                         per100g = per100g,
                         yieldFactor = null,

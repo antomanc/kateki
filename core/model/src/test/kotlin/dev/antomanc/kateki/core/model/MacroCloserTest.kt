@@ -269,6 +269,33 @@ class MacroCloserTest {
         assertThat(MacroCloser.defaultFocus(day(kcalLeft = 500, protein = 10, carbs = 20, fat = 50))).isEqualTo(MacroFocus.FAT)
         // 28 % of protein against 30 % of carbs: protein wins the near tie.
         assertThat(MacroCloser.defaultFocus(day(kcalLeft = 500, protein = 40, carbs = 60, fat = 0))).isEqualTo(MacroFocus.PROTEIN)
+        // Protein met and 15 g of carbs open: the near tie never picks a macro with nothing left.
+        assertThat(MacroCloser.defaultFocus(day(kcalLeft = 500, protein = 0, carbs = 15, fat = 0))).isEqualTo(MacroFocus.CARBS)
+    }
+
+    @Test
+    fun `a half usual whose rounded grams pass the kcal left is left out`() {
+        val spoon =
+            Preset(
+                id = 4,
+                name = "Peanut butter spoon",
+                items =
+                    listOf(
+                        MealItem(
+                            1,
+                            "cur_peanut_butter",
+                            "Peanut butter",
+                            21.0,
+                            peanutButter.per100g,
+                            WeightState.AS_SERVED,
+                            NutritionSource.CURATED,
+                        ),
+                    ),
+            )
+
+        val result = suggest(day(kcalLeft = 62, fat = 20), focus = MacroFocus.FAT, presets = listOf(spoon), foods = emptyList())
+
+        assertThat(result.flatMap { it.items }.sumOf { it.grams / 100 * it.per100g.kcal }).isAtMost(62.0)
     }
 
     @Test

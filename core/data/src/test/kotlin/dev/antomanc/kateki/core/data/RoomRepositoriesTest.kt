@@ -215,6 +215,21 @@ class RoomRepositoriesTest {
         }
 
     @Test
+    fun `undoing a forget keeps what the diary learned meanwhile`() =
+        runTest {
+            val oil = item(1, "usda_171413", 10.0, kcal = 884.0)
+            memory.recordPortion(oil, 6.0)
+            val forgotten = memory.top(5).single()
+            memory.remove(forgotten.canonicalKey)
+            memory.recordPortion(oil, 14.0)
+            val relearned = memory.top(5).single()
+
+            memory.restore(forgotten)
+
+            assertThat(memory.top(5)).containsExactly(relearned)
+        }
+
+    @Test
     fun `plan budgets are versioned by day and each day reads its own`() =
         runTest {
             assertThat(plan.targetsOn(today).first()).isEqualTo(DayTargets(Targets.DEFAULT, null))

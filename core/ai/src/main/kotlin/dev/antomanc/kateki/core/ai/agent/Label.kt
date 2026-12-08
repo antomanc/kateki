@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 
 /** The label call's answer: one column of the table as printed, and the grams it refers to. */
 internal object LabelSchema {
@@ -53,18 +54,21 @@ internal object LabelSchema {
 
 /**
  * Reads the label answer leniently, like [DraftParser], and scales the column it read to 100 g.
- * Null when the model saw no readable table, gave no column size, or named nothing.
+ * Null when the model did not say the table is readable, gave no column size, left out energy or
+ * a macro (a printed zero is a number; a missing one is not), or named nothing: a label read is
+ * cached and reused offline, so a guess never fills a gap.
  */
 internal object LabelParser {
     fun parse(text: String): NutritionLabel? {
         val root = outermostObject(text) ?: return null
-        if ((root["readable"] as? JsonPrimitive)?.booleanOrNull == false) return null
+        if ((root["readable"] as? JsonPrimitive)?.booleanOrNull != true) return null
         val column = root.number("column_grams")
         if (column <= 0.0 || column > MAX_GRAMS) return null
         val brand = root.text("brand").ifBlank { null }
         val name = root.text("name").ifBlank { brand } ?: return null
         val scale = HUNDRED / column
-        val per100g = Nutrients(root.number("kcal"), root.number("protein"), root.number("carbs"), root.number("fat")) * scale
+        val printed = listOf("kcal", "protein", "carbs", "fat").map { root.printedAmount(it) ?: return null }
+        val per100g = Nutrients(printed[0], printed[1], printed[2], printed[3]) * scale
         return NutritionLabel(
             name = name,
             brand = brand,
@@ -75,11 +79,16 @@ internal object LabelParser {
         )
     }
 
+    /** A finite, non-negative number the model wrote for [key]; null when it left the field out. */
+    private fun JsonObject.printedAmount(key: String): Double? =
+        (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() && it >= 0.0 }
+
     /**
      * The printed rows per 100 g. Salt becomes sodium (salt = sodium × 2.5) unless sodium is
      * printed too; a negative amount, or one heavier than the 100 g it is part of, is a misread
      * and left out, so the nutrient stays unknown.
      */
+
     private fun nutrients(
         rows: JsonArray?,
         scale: Double,

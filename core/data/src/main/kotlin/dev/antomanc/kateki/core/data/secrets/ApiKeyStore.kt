@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.GeneralSecurityException
@@ -45,7 +47,13 @@ class EncryptedFileKeyStore(
     private val present = MutableStateFlow(AiProvider.entries.filter { file(it).exists() }.toSet())
     override val providersWithKey: StateFlow<Set<AiProvider>> = present.asStateFlow()
 
+    /** One read or write at a time, so a read that fails to decrypt never deletes a key saved meanwhile. */
+    private val lock = Mutex()
+
     override suspend fun read(provider: AiProvider): String? =
+        lock.withLock { readLocked(provider) }
+
+    private suspend fun readLocked(provider: AiProvider): String? =
         withContext(dispatcher) {
             val file = file(provider)
             if (!file.exists()) return@withContext null
@@ -64,6 +72,13 @@ class EncryptedFileKeyStore(
         key: String?,
     ) {
         val value = key?.trim().orEmpty()
+        lock.withLock { writeLocked(provider, value) }
+    }
+
+    private suspend fun writeLocked(
+        provider: AiProvider,
+        value: String,
+    ) {
         withContext(dispatcher) {
             val file = file(provider)
             if (value.isEmpty()) {
