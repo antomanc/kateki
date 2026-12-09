@@ -1,0 +1,4 @@
+- Peer meal sittings: foods logged together (dock, barcode, usuals within 30 min) group under a shared time header and combined kcal total, without meal-slot labels
+- Tap a sitting header for combined macros, nutrients, + Add, Save as Usual, Repeat, or Delete; tap any entry inside to edit, refine, or detach it individually
+- One-tap Separate from the toast or sheet, plus Join previous for nearby standalone meals
+- Room database v7 and Backup v7 preserve meal groupings cleanly across upgrades
