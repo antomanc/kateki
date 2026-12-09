@@ -27,9 +27,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
@@ -177,7 +179,8 @@ private fun PlannerEntryPill(
     Box(
         modifier
             .heightIn(min = 48.dp)
-            .pressScale(onClickLabel = label, onClick = onOpen)
+            .pressScale(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = label }
             .testTag("planner_entry"),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -190,7 +193,7 @@ private fun PlannerEntryPill(
         ) {
             Icon(InkIcons.Plate, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text(label, style = KatekiTheme.type.small, color = colors.ink, maxLines = 1)
+            Text(label, style = KatekiTheme.type.small, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -87,7 +87,7 @@ object InkIcons {
     val Lock = icon("lock", LOCK_BODY, "M8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3", "M12 14.5v2")
 
     /** A free planned ingredient: the planner may move its grams. */
-    val LockOpen = icon("lock_open", LOCK_BODY, "M8.5 10.5v-3a3.5 3.5 0 0 1 6.9-.8", "M12 14.5v2")
+    val LockOpen = icon("lock_open", LOCK_BODY, "M8.5 10.5V6.5a3.5 3.5 0 0 1 6.5-1.8", "M12 14.5v2")
 
     /** The meal planner: a plate between fork and knife. */
     val Plate =

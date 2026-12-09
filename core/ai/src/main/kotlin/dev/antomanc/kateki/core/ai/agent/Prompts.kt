@@ -84,10 +84,15 @@ internal object Prompts {
         entries: List<JsonObject>,
     ): String = if (entries.isEmpty()) "" else load(name) + entries.joinToString("\n")
 
+    private val placeholder = Regex("""\{\{(\w+)\}\}""")
+
     private fun fill(
         template: String,
         vararg values: Pair<String, String>,
-    ): String = values.fold(template) { text, (key, value) -> text.replace("{{$key}}", value) }.trimEnd()
+    ): String {
+        val lookup = values.toMap()
+        return placeholder.replace(template) { match -> lookup[match.groupValues[1]] ?: match.value }.trimEnd()
+    }
 
     private fun load(name: String): String =
         checkNotNull(Prompts::class.java.getResource("/prompts/$name.md")) { "Missing prompt $name" }.readText()

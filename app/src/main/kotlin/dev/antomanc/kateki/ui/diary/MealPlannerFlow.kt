@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.diary
 
 import dev.antomanc.kateki.core.ai.EstimationException
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealPlanDraft
@@ -12,12 +13,14 @@ import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 /**
  * The meal planner ([DayOverlay.MealPlanner]): today's draft, kept in [DayRepositories.planDrafts]
@@ -44,7 +47,9 @@ internal class MealPlannerFlow(
 ) : PlannerActions,
     PlannedProducts,
     PlannedItemRestore {
+    private var openJob: Job? = null
     private var planJob: Job? = null
+    private var turnId = 0L
 
     /** The open planner, unless a turn is with the AI: then the plan takes no edits. */
     private fun editable(): DayOverlay.MealPlanner? = transient.value.planner?.takeUnless { it.isPlanning }
@@ -67,10 +72,16 @@ internal class MealPlannerFlow(
 
     override fun onOpenMealPlanner() {
         val day = today() ?: return
-        scope.launch {
-            val saved = repos.planDrafts.observe(day.date.toString()).first()
-            show(saved?.let(::plannerFor) ?: freshPlanner(day.date.toString(), day.summary))
-        }
+        if (transient.value.planner != null || transient.value.cameraTarget is CameraTarget.Planner) return
+        openJob?.cancel()
+        openJob =
+            scope.launch {
+                val saved = repos.planDrafts.observe(day.date.toString()).first()
+                val current = today()
+                if (current == null || current.date != day.date) return@launch
+                if (transient.value.planner != null || transient.value.cameraTarget is CameraTarget.Planner) return@launch
+                show(saved?.let(::plannerFor) ?: freshPlanner(current.date.toString(), current.summary))
+            }
     }
 
     /** Called before the day's overlay becomes [next]: a planner left for good stops its turn and drops its photo. */
@@ -79,6 +90,8 @@ internal class MealPlannerFlow(
         val left = current as? DayOverlay.MealPlanner ?: (current.cameraTarget() as? CameraTarget.Planner)?.planner ?: return
         if (current is DayOverlay.MealPlanner) dock.stopDictation()
         if (next is DayOverlay.MealPlanner || next.cameraTarget() is CameraTarget.Planner) return
+        openJob?.cancel()
+        turnId++
         planJob?.cancel()
         left.photoUri?.let(::deletePhoto)
     }
@@ -111,6 +124,7 @@ internal class MealPlannerFlow(
     fun photoTaken(uri: String) {
         var replaced: String? = null
         transient.update { ui ->
+            replaced = null
             val planner = (ui.cameraTarget as? CameraTarget.Planner)?.planner ?: return@update ui
             replaced = planner.photoUri?.takeIf { it != uri }
             ui.copy(overlay = planner.copy(photoUri = uri))
@@ -127,6 +141,7 @@ internal class MealPlannerFlow(
         val item = edits.productItem(product, italian) ?: return false
         var back: DayOverlay.MealPlanner? = null
         transient.update { ui ->
+            back = null
             val camera = ui.overlay as? DayOverlay.Camera
             val planner = (camera?.target as? CameraTarget.Planner)?.planner
             if (camera?.scanState != expected || planner == null) return@update ui
@@ -169,52 +184,82 @@ internal class MealPlannerFlow(
         if (if (recalculate) open.draft.proposal == null else !open.canSubmit) return
         dock.stopDictation()
         val ready = open.withRulerCommitted()
+        if (ready.draft != open.draft) save(ready.draft)
+        val turn = ++turnId
+        planJob?.cancel()
+        transient.update { ui -> ui.withPlanner { ready.copy(status = MealPlannerStatus.Planning, expandedItem = null) } }
+        planJob = scope.launch { runTurn(turn, day, ready, recalculate) }
+    }
+
+    private suspend fun runTurn(
+        turn: Long,
+        day: PlannerDay,
+        ready: DayOverlay.MealPlanner,
+        recalculate: Boolean,
+    ) {
         val draft = ready.draft
-        if (draft != open.draft) save(draft)
         val instruction = if (recalculate) "" else ready.instruction.trim()
         val photo = if (recalculate) null else ready.photoUri
-        transient.update { ui -> ui.withPlanner { ready.copy(status = MealPlannerStatus.Planning, expandedItem = null) } }
-        planJob =
-            scope.launch {
-                val request =
-                    MealPlanRequest(
-                        instruction = instruction,
-                        target = draft.target,
-                        summary = day.summary,
-                        diet =
-                            repos.settings.settings
-                                .first()
-                                .diet,
-                        photoUri = photo,
-                        todayMeals = day.todayMeals,
-                        currentProposal = draft.proposal,
-                        scannedProducts = draft.scannedProducts,
-                        excludedNames = draft.excludedNames,
-                        history = draft.history,
-                    )
-                try {
-                    val proposal = services.planner.plan(request)
-                    val next = draft.afterTurn(proposal, MealPlanTurn(instruction, photo != null, proposal.note))
-                    transient.update { ui ->
-                        ui.withPlanner {
-                            if (recalculate) {
-                                it.copy(draft = next, status = MealPlannerStatus.Idle)
-                            } else {
-                                it.copy(
-                                    draft = next,
-                                    instruction = "",
-                                    photoUri = null,
-                                    status = MealPlannerStatus.Idle,
-                                )
-                            }
-                        }
-                    }
-                    repos.planDrafts.save(next)
-                    photo?.let(::deletePhoto)
-                } catch (e: EstimationException) {
-                    transient.update { ui -> ui.withPlanner { it.copy(status = MealPlannerStatus.Error(e.reason)) } }
+        try {
+            val request =
+                MealPlanRequest(
+                    instruction = instruction,
+                    target = draft.target,
+                    summary = day.summary,
+                    diet =
+                        repos.settings.settings
+                            .first()
+                            .diet,
+                    photoUri = photo,
+                    todayMeals = day.todayMeals,
+                    currentProposal = draft.proposal,
+                    scannedProducts = if (recalculate) emptyList() else draft.scannedProducts,
+                    excludedNames = draft.excludedNames,
+                    history = draft.history,
+                )
+            val proposal = services.planner.plan(request)
+            if (turn != turnId) return
+            val next =
+                if (recalculate) {
+                    draft.afterRecalculate(proposal)
+                } else {
+                    draft.afterTurn(proposal, MealPlanTurn(instruction, photo != null, proposal.note))
+                }
+            finishTurn(next, recalculate, photo)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: EstimationException) {
+            failTurn(turn, e.reason)
+        } catch (_: IOException) {
+            failTurn(turn, EstimationErrorReason.PROVIDER)
+        } catch (_: IllegalStateException) {
+            failTurn(turn, EstimationErrorReason.PROVIDER)
+        }
+    }
+
+    private suspend fun finishTurn(
+        next: MealPlanDraft,
+        recalculate: Boolean,
+        photo: String?,
+    ) {
+        transient.update { ui ->
+            ui.withPlanner {
+                if (recalculate) {
+                    it.copy(draft = next, status = MealPlannerStatus.Idle)
+                } else {
+                    it.copy(draft = next, instruction = "", photoUri = null, status = MealPlannerStatus.Idle)
                 }
             }
+        }
+        repos.planDrafts.save(next)
+        photo?.let(::deletePhoto)
+    }
+
+    private fun failTurn(
+        turn: Long,
+        reason: EstimationErrorReason,
+    ) {
+        if (turn == turnId) transient.update { ui -> ui.withPlanner { it.copy(status = MealPlannerStatus.Error(reason)) } }
     }
 
     /** Opens the item's ruler, or closes it; grams the ruler showed are kept either way. */
@@ -262,13 +307,15 @@ internal class MealPlannerFlow(
 
     /** Keeps the plan among the usuals, without a photo; the sheet stays open on it. */
     override fun onPlannerSaveAsPreset() {
-        val proposal =
-            editable()
-                ?.withRulerCommitted()
-                ?.draft
-                ?.proposal
-                ?.takeIf { it.items.isNotEmpty() } ?: return
+        edit { it.withRulerCommitted() }
+        val proposal = editable()?.draft?.proposal?.takeIf { it.items.isNotEmpty() } ?: return
         scope.launch {
+            if (repos.presets.presets
+                    .first()
+                    .any { it.name.equals(proposal.title, ignoreCase = true) }
+            ) {
+                return@launch
+            }
             repos.presets.add(Preset(ids.next(), proposal.title, proposal.asMealItems().map { it.copy(id = ids.next()) }, photo = null))
             toaster.show(AppMessage.SavedAsPreset, null, null)
         }
@@ -291,6 +338,7 @@ internal class MealPlannerFlow(
     override fun onPlannerReset() {
         val day = today() ?: return
         val open = transient.value.planner ?: return
+        turnId++
         planJob?.cancel()
         dock.stopDictation()
         open.photoUri?.let(::deletePhoto)

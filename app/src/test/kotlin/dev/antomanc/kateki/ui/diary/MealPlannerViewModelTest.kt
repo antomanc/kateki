@@ -631,4 +631,76 @@ class MealPlannerViewModelTest {
             advanceUntilIdle()
             assertThat(state.overlay).isInstanceOf(DayOverlay.MealPlanner::class.java)
         }
+
+    @Test
+    fun `recalculate keeps pending scanned products and does not add an empty turn to history`() =
+        runTest(dispatcher) {
+            subscribe()
+            openPlanned()
+            val historyBefore = open.draft.history
+            plan.onPlannerOpenCamera()
+            viewModel.onBarcode("8001")
+            advanceUntilIdle()
+            plan.onPlannerTargetModeChange(MealPlanTargetMode.CUSTOM)
+            plan.onPlannerCustomFieldChange(PlannerTargetField.KCAL, "550")
+            advanceUntilIdle()
+
+            plan.onPlannerRecalculate()
+            advanceUntilIdle()
+
+            assertThat(requests.last().scannedProducts).isEmpty()
+            assertThat(open.draft.scannedProducts.map { it.barcode }).containsExactly("8001")
+            assertThat(open.draft.history).isEqualTo(historyBefore)
+        }
+
+    @Test
+    fun `rescanning a previously excluded product clears it from exclusions`() =
+        runTest(dispatcher) {
+            subscribe()
+            openPlanned()
+            val name = granola.food.nameIt ?: granola.food.nameEn
+            drafts.save(open.draft.copy(excludedNames = listOf(name)))
+            viewModel.onDismissSheet()
+            plan.onOpenMealPlanner()
+            advanceUntilIdle()
+            assertThat(open.draft.excludedNames).containsExactly(name)
+
+            plan.onPlannerOpenCamera()
+            viewModel.onBarcode("8001")
+            advanceUntilIdle()
+
+            assertThat(open.draft.excludedNames).isEmpty()
+            assertThat(open.draft.scannedProducts.map { it.barcode }).containsExactly("8001")
+        }
+
+    @Test
+    fun `rapid save as preset does not duplicate presets`() =
+        runTest(dispatcher) {
+            subscribe()
+            openPlanned()
+
+            plan.onPlannerSaveAsPreset()
+            plan.onPlannerSaveAsPreset()
+            advanceUntilIdle()
+
+            assertThat(presets.presets.first()).hasSize(1)
+        }
+
+    @Test
+    fun `tapping open while planner is already open preserves typed text and photo`() =
+        runTest(dispatcher) {
+            subscribe()
+            plan.onOpenMealPlanner()
+            advanceUntilIdle()
+            plan.onPlannerInstructionChange("tofu e riso")
+            plan.onPlannerOpenCamera()
+            viewModel.onPhotoTaken("file:///fridge.webp")
+
+            plan.onOpenMealPlanner()
+            advanceUntilIdle()
+
+            assertThat(open.instruction).isEqualTo("tofu e riso")
+            assertThat(open.photoUri).isEqualTo("file:///fridge.webp")
+            assertThat(deleted).isEmpty()
+        }
 }

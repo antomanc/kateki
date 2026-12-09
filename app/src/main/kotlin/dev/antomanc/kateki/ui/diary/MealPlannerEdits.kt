@@ -98,9 +98,13 @@ internal fun MealPlanDraft.withRestored(removal: Undoable.PlannedItemRemoval): M
     return copy(proposal = proposal.copy(items = items), excludedNames = removal.excludedBefore)
 }
 
-/** A scanned product waiting for the next turn; scanning the same code again replaces it. */
-internal fun DayOverlay.MealPlanner.withScanned(product: PlannedBarcodeProduct): DayOverlay.MealPlanner =
-    copy(draft = draft.copy(scannedProducts = draft.scannedProducts.filterNot { it.barcode == product.barcode } + product))
+/** A scanned product waiting for the next turn; scanning the same code again replaces it and clears any exclusion. */
+internal fun DayOverlay.MealPlanner.withScanned(product: PlannedBarcodeProduct): DayOverlay.MealPlanner {
+    val name = product.item.name.trim()
+    val excluded = draft.excludedNames.filterNot { it.trim().equals(name, ignoreCase = true) }
+    val scanned = draft.scannedProducts.filterNot { it.barcode == product.barcode } + product
+    return copy(draft = draft.copy(scannedProducts = scanned, excludedNames = excluded))
+}
 
 /**
  * The draft once a turn has landed: the new proposal, planned for the target it was sent with, the
@@ -111,3 +115,7 @@ internal fun MealPlanDraft.afterTurn(
     proposal: MealPlanProposal,
     turn: MealPlanTurn,
 ): MealPlanDraft = copy(proposal = proposal, plannedTarget = target, scannedProducts = emptyList(), history = history + turn)
+
+/** The draft once a target recalculation has landed: keeps pending scanned products and history intact. */
+internal fun MealPlanDraft.afterRecalculate(proposal: MealPlanProposal): MealPlanDraft =
+    copy(proposal = proposal, plannedTarget = target)

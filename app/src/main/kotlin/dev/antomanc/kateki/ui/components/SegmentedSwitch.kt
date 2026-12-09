@@ -45,6 +45,7 @@ fun SegmentedSwitch(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     showCheck: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val colors = KatekiTheme.colors
     Row(
@@ -55,7 +56,7 @@ fun SegmentedSwitch(
         horizontalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         segments.forEachIndexed { index, segment ->
-            SegmentButton(segment, selected = index == selectedIndex, showCheck = showCheck) { onSelect(index) }
+            SegmentButton(segment, selected = index == selectedIndex, showCheck = showCheck, enabled = enabled) { onSelect(index) }
         }
     }
 }
@@ -65,6 +66,7 @@ private fun SegmentButton(
     segment: Segment,
     selected: Boolean,
     showCheck: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
@@ -77,7 +79,7 @@ private fun SegmentButton(
             .clip(RoundedCornerShape(7.dp))
             .background(background)
             .semantics { this.selected = selected }
-            .pressScale(role = Role.RadioButton, onClick = onClick)
+            .pressScale(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

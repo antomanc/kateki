@@ -486,11 +486,11 @@
     <string name="planner_entry_draft_kcal">Meal draft · %1$s kcal</string>
     <string name="planner_reset">Start over</string>
     <string name="planner_mode_free">Free</string>
-    <string name="planner_mode_remaining">Rest of day</string>
+    <string name="planner_mode_remaining">Rest</string>
     <string name="planner_mode_custom">Target</string>
     <string name="planner_free_line">No number to hit · %1$s kcal left today</string>
     <string name="planner_remaining_line">Closes the day: %1$s kcal</string>
-    <string name="planner_day_full">Today is already full: no number to hit</string>
+    <string name="planner_day_full">Today’s target is met: no number to hit</string>
     <string name="planner_custom_kcal">Meal kcal</string>
     <string name="planner_custom_macro">%1$s for the meal, in grams</string>
     <string name="planner_stale">The plan is for the previous target.</string>
@@ -513,6 +513,6 @@
     <string name="planner_placeholder">Ingredients, amounts, limits…</string>
     <string name="planner_placeholder_refine">Refine in words…</string>
     <string name="planner_send">Plan</string>
-    <string name="planner_log">Log in the diary</string>
+    <string name="planner_log">Log to diary</string>
     <string name="closer_planner_prompt">Want a whole meal instead?</string>
 </resources>

@@ -486,7 +486,7 @@
     <string name="planner_mode_custom">Ziel</string>
     <string name="planner_free_line">Keine Zahl zu treffen · heute noch %1$s kcal</string>
     <string name="planner_remaining_line">Schließt den Tag: %1$s kcal</string>
-    <string name="planner_day_full">Der Tag ist schon voll: keine Zahl zu treffen</string>
+    <string name="planner_day_full">Das Tagesziel ist schon erreicht: keine Zahl zu treffen</string>
     <string name="planner_custom_kcal">Kcal der Mahlzeit</string>
     <string name="planner_custom_macro">%1$s der Mahlzeit, in Gramm</string>
     <string name="planner_stale">Der Plan gilt noch für das alte Ziel.</string>

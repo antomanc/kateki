@@ -104,14 +104,15 @@ fun MealPlanTarget.aim(summary: DaySummary): MealPlanAim =
 
         is MealPlanTarget.Custom -> {
             val required = MealPlanNumbers(kcal, protein, carbs, fat)
-            val share = kcal?.let { proportions(summary) }
+            val positiveKcal = kcal?.takeIf { it > 0 }
+            val share = positiveKcal?.let { proportions(summary) }
             MealPlanAim(
                 required = required,
                 guide =
                     required.copy(
-                        protein = protein ?: share?.let { (it.protein * kcal).roundToInt() },
-                        carbs = carbs ?: share?.let { (it.carbs * kcal).roundToInt() },
-                        fat = fat ?: share?.let { (it.fat * kcal).roundToInt() },
+                        protein = protein ?: share?.let { (it.protein * positiveKcal).roundToInt() },
+                        carbs = carbs ?: share?.let { (it.carbs * positiveKcal).roundToInt() },
+                        fat = fat ?: share?.let { (it.fat * positiveKcal).roundToInt() },
                     ),
             )
         }

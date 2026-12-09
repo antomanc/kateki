@@ -480,7 +480,7 @@
     <string name="planner_entry_new">Planificar comida</string>
     <string name="planner_entry_draft">Borrador de comida</string>
     <string name="planner_entry_draft_kcal">Borrador de comida · %1$s kcal</string>
-    <string name="planner_reset">Empezar de nuevo</string>
+    <string name="planner_reset">Reiniciar</string>
     <string name="planner_mode_free">Libre</string>
     <string name="planner_mode_remaining">Resto</string>
     <string name="planner_mode_custom">Objetivo</string>

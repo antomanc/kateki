@@ -6,12 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -24,10 +28,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
@@ -67,7 +74,7 @@ fun MealPlannerSheetContent(
     val proposal = planner.draft.proposal
     val planning = planner.isPlanning
 
-    Column(modifier.navigationBarsPadding()) {
+    Column(modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             PlannerHeader(onClose = actions::onDismissSheet)
             PlannerTarget(summary, planner, plan, Modifier.padding(horizontal = PlannerGutter))
@@ -131,7 +138,7 @@ private fun Proposal(
             proposal.title,
             style = type.title,
             color = colors.ink,
-            modifier = Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 18.dp),
+            modifier = Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 18.dp).semantics { heading() },
         )
         Row(
             Modifier.fillMaxWidth().padding(start = PlannerGutter, end = PlannerGutter, top = 10.dp),
@@ -225,7 +232,7 @@ private fun PlannerNote(
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(Modifier.width(1.dp).fillMaxHeight().background(colors.rule))
         Spacer(Modifier.width(10.dp))
-        Text(note, style = KatekiTheme.type.small, color = colors.inkSecondary, maxLines = 4)
+        Text(note, style = KatekiTheme.type.small, color = colors.inkSecondary, maxLines = 4, overflow = TextOverflow.Ellipsis)
     }
 }
 

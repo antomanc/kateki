@@ -493,4 +493,32 @@ class AgentMealPlannerEngineTest {
             assertThat(message.image).isSameInstanceAs(image)
             assertThat(message.text.trimEnd()).endsWith("(photo only)")
         }
+
+    @Test
+    fun `a pinned item rewritten without its ref still keeps its pinned grams and lock`() =
+        runTest {
+            val current =
+                MealPlanProposal(
+                    title = "Riso all'olio",
+                    items =
+                        listOf(
+                            planned(1, rice, "Riso", 80.0, pinned = true),
+                            planned(2, oil, "Olio EVO", 10.0, addedFat = true),
+                        ),
+                    note = "",
+                )
+            // Model rewrites rice with no ref and different grams, and drops oil to 0 g.
+            val main =
+                ScriptedLlm(
+                    plan(
+                        item("Riso", "white rice raw", 150, ref = ""),
+                        item("Olio EVO", "olive oil", 0, ref = "item:1", state = "AS_SERVED", addedFat = true),
+                    ),
+                )
+            val fast = ScriptedLlm(matches(0))
+
+            val proposal = engine(main, fast).plan(request(instruction = "senza olio", current = current))
+
+            assertThat(proposal.items).containsExactly(current.items[0])
+        }
 }

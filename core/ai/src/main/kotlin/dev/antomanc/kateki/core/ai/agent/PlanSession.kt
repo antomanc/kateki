@@ -46,35 +46,51 @@ internal class PlanSession(
 
     /**
      * The grounded [items] of the answer [draft] with their pins: an item the model tied to a
-     * pinned one is that item exactly, grams included, and a pinned item the model left out comes
-     * back unless the person excluded it. Items tied to a held one keep its id, so the UI keeps
-     * track of them across refinements.
+     * pinned one (or rewrote to the same food without its ref) is that pinned item exactly, grams
+     * included, and a pinned item the model left out comes back unless the person excluded it.
+     * Unpinned items with zero grams are dropped. Items tied to a held one keep its id, so the UI
+     * keeps track of them across refinements.
      */
     fun pinned(
         draft: List<DraftItem>,
         items: List<MealItem>,
     ): List<PlannedIngredient> {
-        val used = mutableSetOf<String>()
-        val planned =
-            draft.zip(items).mapNotNull { (answer, item) ->
-                val held = held[answer.ref]
-                val first = held != null && used.add(answer.ref)
-                when {
-                    held == null -> PlannedIngredient(item)
-                    held.pinned -> if (first) PlannedIngredient(held.item, pinned = true) else null
-                    first -> PlannedIngredient(item.copy(id = held.item.id))
-                    else -> PlannedIngredient(item)
-                }
-            }
         val excluded = request.excludedNames.map { it.trim().lowercase() }.toSet()
-        val keys = planned.map { it.item.foodKey }.toMutableSet()
-        val restored =
-            held.values.filter {
-                it.pinned && it.item.name
+        val used = mutableSetOf<String>()
+        val activePins =
+            held.entries.filter { (_, entry) ->
+                entry.pinned && entry.item.name
                     .trim()
-                    .lowercase() !in excluded && keys.add(it.item.foodKey)
+                    .lowercase() !in excluded
             }
-        return planned + restored.map { PlannedIngredient(it.item, pinned = true) }
+        val pinnedByKey = activePins.groupBy { (_, entry) -> entry.item.foodKey }
+        val planned = draft.zip(items).mapNotNull { (answer, item) -> resolveItem(answer, item, used, pinnedByKey) }
+        val keys = planned.map { it.item.foodKey }.toMutableSet()
+        val restored = activePins.filter { (ref, entry) -> ref !in used && keys.add(entry.item.foodKey) }
+        return planned + restored.map { PlannedIngredient(it.value.item, pinned = true) }
+    }
+
+    private fun resolveItem(
+        answer: DraftItem,
+        item: MealItem,
+        used: MutableSet<String>,
+        pinnedByKey: Map<String, List<Map.Entry<String, HeldItem>>>,
+    ): PlannedIngredient? {
+        val byRef = held[answer.ref]
+        if (byRef != null) {
+            val first = used.add(answer.ref)
+            return when {
+                byRef.pinned -> if (first) PlannedIngredient(byRef.item, pinned = true) else null
+                item.grams <= 0.0 -> null
+                else -> PlannedIngredient(if (first) item.copy(id = byRef.item.id) else item)
+            }
+        }
+        val fallback = pinnedByKey[item.foodKey]?.firstOrNull { (ref, _) -> used.add(ref) }
+        return when {
+            fallback != null -> PlannedIngredient(fallback.value.item, pinned = true)
+            item.grams <= 0.0 -> null
+            else -> PlannedIngredient(item)
+        }
     }
 
     fun text(instruction: String): PlanRequestText =

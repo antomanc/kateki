@@ -14,12 +14,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,8 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -115,22 +117,26 @@ internal fun PlannerTarget(
             Segment(stringResource(R.string.planner_mode_custom)),
         )
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             SegmentedSwitch(
                 segments = segments,
                 selectedIndex = mode.ordinal,
                 onSelect = { actions.onPlannerTargetModeChange(MealPlanTargetMode.entries[it]) },
                 showCheck = false,
+                enabled = !planner.isPlanning,
                 modifier = Modifier.testTag("planner_target"),
             )
-            Spacer(Modifier.weight(1f))
             if (planner.canReset) {
                 InkButton(
                     stringResource(R.string.planner_reset),
                     actions::onPlannerReset,
                     kind = InkButtonKind.TEXT,
-                    // The label, not its touch padding, lines up with the gutter.
-                    modifier = Modifier.offset(x = 12.dp).testTag("planner_reset"),
+                    modifier = Modifier.testTag("planner_reset"),
                 )
             }
         }
@@ -186,12 +192,15 @@ private fun CustomTargetFields(
             Triple(PlannerTargetField.CARBS, planner.customCarbs, 1),
             Triple(PlannerTargetField.FAT, planner.customFat, 2),
         )
+    val enabled = !planner.isPlanning
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TargetNumber(
             label = stringResource(R.string.kcal_unit),
             tone = KatekiTheme.colors.inkSecondary,
             text = planner.customKcal,
             description = stringResource(R.string.planner_custom_kcal),
+            enabled = enabled,
+            imeAction = ImeAction.Next,
             onTextChange = { actions.onPlannerCustomFieldChange(PlannerTargetField.KCAL, it) },
             modifier = Modifier.weight(KCAL_WEIGHT).testTag("planner_custom_kcal"),
         )
@@ -201,6 +210,8 @@ private fun CustomTargetFields(
                 tone = letters[index].second,
                 text = text,
                 description = stringResource(R.string.planner_custom_macro, names[index]),
+                enabled = enabled,
+                imeAction = if (index == macros.lastIndex) ImeAction.Done else ImeAction.Next,
                 onTextChange = { actions.onPlannerCustomFieldChange(field, it) },
                 modifier = Modifier.weight(1f),
             )
@@ -216,12 +227,21 @@ private fun TargetNumber(
     tone: Color,
     text: String,
     description: String,
+    enabled: Boolean,
+    imeAction: ImeAction,
     onTextChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(label, style = KatekiTheme.type.labelMedium, color = tone, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
-        DigitsField(text, onTextChange, Modifier.semantics { contentDescription = description })
+        Text(label, style = KatekiTheme.type.labelMedium, color = tone, modifier = Modifier.padding(start = 10.dp, bottom = 4.dp))
+        DigitsField(
+            text = text,
+            onTextChange = onTextChange,
+            enabled = enabled,
+            horizontalPadding = 10.dp,
+            imeAction = imeAction,
+            modifier = Modifier.semantics { contentDescription = description },
+        )
     }
 }
 
@@ -231,7 +251,10 @@ internal fun StaleTarget(
     onRecalculate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             stringResource(R.string.planner_stale),
             style = KatekiTheme.type.small,
@@ -261,7 +284,7 @@ internal fun PlannerStatusLine(
         MealPlannerStatus.Idle -> {}
 
         MealPlannerStatus.Planning -> {
-            Column(modifier.fillMaxWidth().testTag("planner_planning")) {
+            Column(modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("planner_planning")) {
                 Text(stringResource(R.string.planner_planning), style = type.small, color = colors.inkSecondary)
                 ShimmerBlock(Modifier.padding(top = 10.dp).fillMaxWidth(SHIMMER_LONG).height(8.dp))
                 ShimmerBlock(Modifier.padding(top = 8.dp).fillMaxWidth(SHIMMER_SHORT).height(8.dp))
@@ -270,7 +293,10 @@ internal fun PlannerStatusLine(
 
         is MealPlannerStatus.Error -> {
             val fixInSettings = status.reason == EstimationErrorReason.NOT_CONFIGURED || status.reason == EstimationErrorReason.AUTH
-            Row(modifier.fillMaxWidth().testTag("planner_error"), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("planner_error"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(plannerErrorText(status.reason), style = type.small, color = colors.error, modifier = Modifier.weight(1f))
                 if (fixInSettings) {
                     InkButton(stringResource(R.string.toast_open_settings), onOpenSettings, kind = InkButtonKind.TEXT)
@@ -344,7 +370,7 @@ private fun ScannedRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(item.name, style = type.body, color = colors.ink, maxLines = 2)
+            Text(item.name, style = type.body, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(meta, style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 3.dp))
         }
         PinToggle(IngredientPin(product.pinned) { actions.onPlannerToggleScannedPin(product.barcode) }, item.name, enabled)
@@ -369,27 +395,38 @@ internal fun PlannerFinalActions(
 ) {
     val colors = KatekiTheme.colors
     val description = stringResource(if (isSaved) R.string.sheet_saved_preset else R.string.sheet_save_preset)
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier
-                .height(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .pressScale(enabled = enabled && !isSaved, onClickLabel = description, onClick = onSave)
-                .semantics(mergeDescendants = true) { contentDescription = description }
-                .padding(horizontal = 8.dp)
-                .testTag("planner_save"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                if (isSaved) InkIcons.StarFilled else InkIcons.Star,
-                contentDescription = null,
-                tint = if (isSaved) colors.accent else colors.ink,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.sheet_action_preset), style = KatekiTheme.type.small, color = colors.ink, maxLines = 1)
+    Row(
+        modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            Row(
+                Modifier
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .pressScale(enabled = enabled && !isSaved, onClickLabel = description, onClick = onSave)
+                    .semantics(mergeDescendants = true) { contentDescription = description }
+                    .padding(horizontal = 8.dp)
+                    .testTag("planner_save"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (isSaved) InkIcons.StarFilled else InkIcons.Star,
+                    contentDescription = null,
+                    tint = if (isSaved) colors.accent else colors.ink,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.sheet_action_preset),
+                    style = KatekiTheme.type.small,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
         InkButton(stringResource(R.string.planner_log), onLog, enabled = enabled, modifier = Modifier.testTag("planner_log"))
     }
 }
@@ -443,82 +480,90 @@ internal fun PlannerComposer(
         }
     val photo = planner.photoUri
     // A pill while it holds one line; longer lists grow it to three, the buttons staying at the foot.
-    val shape = RoundedCornerShape(24.dp)
-    Row(
+    val shape = RoundedCornerShape(26.dp)
+    Column(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
             .clip(shape)
             .background(colors.field)
             .border(1.dp, colors.rule, shape)
-            .padding(start = if (photo != null) 6.dp else 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.Bottom,
+            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
     ) {
         if (photo != null) {
             val remove = stringResource(R.string.dock_photo_remove)
-            Box(
-                Modifier
-                    .padding(end = 10.dp, bottom = 2.dp)
-                    .pressScale(enabled = !planning, onClickLabel = remove, onClick = plan::onPlannerRemovePhoto)
-                    .semantics { contentDescription = remove }
-                    .testTag("planner_photo"),
-            ) {
-                MealPhoto(photo, size = 36.dp)
+            Row(Modifier.padding(top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(2.dp)
-                        .size(13.dp)
-                        .clip(CircleShape)
-                        .background(colors.ink),
-                    contentAlignment = Alignment.Center,
+                        .size(48.dp)
+                        .pressScale(enabled = !planning, onClickLabel = remove, onClick = plan::onPlannerRemovePhoto)
+                        .semantics { contentDescription = remove }
+                        .testTag("planner_photo"),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Icon(InkIcons.Close, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(8.dp))
+                    Box {
+                        MealPhoto(photo, size = 40.dp)
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(2.dp)
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(colors.ink),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(InkIcons.Close, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(9.dp))
+                        }
+                    }
                 }
             }
         }
-        BasicTextField(
-            state = rememberSyncedTextFieldState(planner.instruction, plan::onPlannerInstructionChange),
-            enabled = !planning,
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = COMPOSER_MAX_LINES),
-            textStyle = type.body.copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-            onKeyboardAction = { if (planner.canSubmit) send() },
-            modifier = Modifier.weight(1f).semantics { contentDescription = placeholder }.testTag("planner_field"),
-            decorator = { field ->
-                Box(Modifier.heightIn(min = 40.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-                    if (planner.instruction.isEmpty()) {
-                        Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    field()
-                }
-            },
-        )
-        if (listening) {
-            ListeningButton(stringResource(R.string.dock_stop_dictation), dictate, Modifier.size(40.dp))
-        } else {
-            IconAction(InkIcons.Mic, stringResource(R.string.dock_dictate), dictate, size = 40.dp, enabled = !planning)
-            IconAction(InkIcons.Camera, stringResource(R.string.dock_camera), openCamera, size = 40.dp, enabled = !planning)
-        }
-        AnimatedVisibility(
-            visible = planner.canSubmit && !listening,
-            enter = fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f),
-            exit = fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f),
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
-            val sendLabel = stringResource(R.string.planner_send)
-            Box(
-                Modifier
-                    .padding(start = 2.dp, top = 1.dp, bottom = 1.dp)
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(colors.ink)
-                    .pressScale(onClickLabel = sendLabel, onClick = send)
-                    .semantics { contentDescription = sendLabel }
-                    .testTag("planner_send"),
-                contentAlignment = Alignment.Center,
+            BasicTextField(
+                state = rememberSyncedTextFieldState(planner.instruction, plan::onPlannerInstructionChange),
+                enabled = !planning,
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = COMPOSER_MAX_LINES),
+                textStyle = type.body.copy(color = colors.ink),
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                onKeyboardAction = { if (planner.canSubmit) send() },
+                modifier = Modifier.weight(1f).semantics { contentDescription = placeholder }.testTag("planner_field"),
+                decorator = { field ->
+                    Box(Modifier.heightIn(min = 44.dp).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+                        if (planner.instruction.isEmpty()) {
+                            Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        field()
+                    }
+                },
+            )
+            if (listening) {
+                ListeningButton(stringResource(R.string.dock_stop_dictation), dictate, Modifier.size(44.dp))
+            } else {
+                IconAction(InkIcons.Mic, stringResource(R.string.dock_dictate), dictate, size = 44.dp, enabled = !planning)
+                IconAction(InkIcons.Camera, stringResource(R.string.dock_camera), openCamera, size = 44.dp, enabled = !planning)
+            }
+            AnimatedVisibility(
+                visible = planner.canSubmit && !listening,
+                enter = fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f),
+                exit = fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f),
             ) {
-                Icon(InkIcons.ArrowUp, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(18.dp))
+                val sendLabel = stringResource(R.string.planner_send)
+                Box(
+                    Modifier
+                        .padding(start = 2.dp, top = 1.dp, bottom = 1.dp)
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(colors.ink)
+                        .pressScale(onClickLabel = sendLabel, onClick = send)
+                        .semantics { contentDescription = sendLabel }
+                        .testTag("planner_send"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.ArrowUp, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(18.dp))
+                }
             }
         }
     }

@@ -452,10 +452,12 @@ class DayViewModel(
         val expanded = ui.mealDetail?.expandedItem
         val mealId = ui.mealDetail?.mealId
         val plan = ui.planner?.let { open -> open.withRulerCommitted().draft.takeIf { it != open.draft } }
+        val plannerPhoto = ui.planner?.photoUri ?: (ui.cameraTarget as? CameraTarget.Planner)?.planner?.photoUri
         services.background.launch {
             undoable?.let { undoController.finalize(it) }
             if (mealId != null && expanded?.draftGrams != null) sheet.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
             plan?.let { repos.planDrafts.save(it) }
+            plannerPhoto?.let { services.photos.delete(it) }
         }
         super.onCleared()
     }

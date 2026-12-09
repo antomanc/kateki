@@ -28,7 +28,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
@@ -128,21 +130,28 @@ internal fun DigitsField(
     text: String,
     onTextChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-) = DigitsInput(rememberSyncedTextFieldState(text, onTextChange), modifier)
+    enabled: Boolean = true,
+    horizontalPadding: Dp = 16.dp,
+    imeAction: ImeAction = ImeAction.Default,
+) = DigitsInput(rememberSyncedTextFieldState(text, onTextChange), modifier, enabled, horizontalPadding, imeAction)
 
 @Composable
 private fun DigitsInput(
     state: TextFieldState,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    horizontalPadding: Dp = 16.dp,
+    imeAction: ImeAction = ImeAction.Default,
 ) {
     val colors = KatekiTheme.colors
     BasicTextField(
         state = state,
+        enabled = enabled,
         inputTransformation = DigitsOnly,
         lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = KatekiTheme.type.macro.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
         modifier = modifier,
         decorator = { field ->
             Box(
@@ -152,7 +161,7 @@ private fun DigitsInput(
                     .clip(CircleShape)
                     .background(colors.field)
                     .border(1.dp, colors.rule, CircleShape)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = horizontalPadding),
                 contentAlignment = Alignment.CenterStart,
             ) { field() }
         },

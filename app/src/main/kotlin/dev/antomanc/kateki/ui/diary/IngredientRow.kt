@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -143,25 +144,32 @@ internal fun IngredientRow(
                         },
                     )
                 } else {
-                    Text(
-                        "${item.grams.roundToInt()} g",
-                        style = type.macro,
-                        color = if (expanded) colors.ink else colors.inkSecondary,
-                        modifier =
-                            Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(chip)
-                                .then(
-                                    if (expanded) {
-                                        Modifier
-                                            .pressScale(onClickLabel = stringResource(R.string.item_grams_input, item.name)) {
-                                                editingGrams = true
-                                            }.testTag("gram_chip_${item.id}")
-                                    } else {
-                                        Modifier
-                                    },
-                                ).padding(horizontal = 9.dp, vertical = 5.dp),
-                    )
+                    val chipText: @Composable () -> Unit = {
+                        Text(
+                            "${item.grams.roundToInt()} g",
+                            style = type.macro,
+                            color = if (expanded) colors.ink else colors.inkSecondary,
+                            modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(chip)
+                                    .then(
+                                        if (expanded) {
+                                            Modifier
+                                                .pressScale(onClickLabel = stringResource(R.string.item_grams_input, item.name)) {
+                                                    editingGrams = true
+                                                }.testTag("gram_chip_${item.id}")
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).padding(horizontal = 9.dp, vertical = 5.dp),
+                        )
+                    }
+                    if (pin != null) {
+                        Box(Modifier.widthIn(min = 62.dp), contentAlignment = Alignment.CenterEnd) { chipText() }
+                    } else {
+                        chipText()
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.width(44.dp), contentAlignment = Alignment.CenterEnd) {
