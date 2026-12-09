@@ -191,9 +191,11 @@ private fun HeroBigFigure(
             }
 
             is PhaseHeroState.Cutting -> {
-                val moved = hero.changeKg?.let { signedOneDecimal(it, formats) + " kg" } ?: "0,0 kg"
+                val moved = hero.changeKg?.let { signedOneDecimal(it, formats) } ?: "0,0"
                 val ofGoal =
-                    hero.goalChangeKg?.let { stringResource(R.string.trend_hero_of_kg, kg1(abs(it), formats)) }.orEmpty()
+                    hero.goalChangeKg
+                        ?.let { unbroken("kg " + stringResource(R.string.trend_hero_of_kg, kg1(abs(it), formats))) }
+                        ?: "kg"
                 moved to ofGoal
             }
 
@@ -203,20 +205,22 @@ private fun HeroBigFigure(
             }
 
             is PhaseHeroState.Maintaining -> {
-                val weight = hero.trendKg?.let { kg1(it, formats) + " kg" } ?: "—"
+                val weight = hero.trendKg?.let { kg1(it, formats) } ?: "—"
                 val status =
                     when (hero.insideBand) {
-                        true -> stringResource(R.string.trend_band_inside)
-                        false -> stringResource(R.string.trend_band_outside)
-                        null -> ""
+                        true -> unbroken("kg · " + stringResource(R.string.trend_band_inside))
+                        false -> unbroken("kg · " + stringResource(R.string.trend_band_outside))
+                        null -> "kg"
                     }
                 weight to status
             }
 
             is PhaseHeroState.Bulking -> {
-                val moved = hero.changeKg?.let { signedOneDecimal(it, formats) + " kg" } ?: "+0,0 kg"
+                val moved = hero.changeKg?.let { signedOneDecimal(it, formats) } ?: "+0,0"
                 val ceiling =
-                    hero.ceilingKg?.let { stringResource(R.string.trend_hero_ceiling, kg1(it, formats)) }.orEmpty()
+                    hero.ceilingKg
+                        ?.let { unbroken("kg · " + stringResource(R.string.trend_hero_ceiling, kg1(it, formats))) }
+                        ?: "kg"
                 moved to ceiling
             }
         }
