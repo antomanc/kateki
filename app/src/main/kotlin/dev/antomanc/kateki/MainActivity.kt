@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                             foodMemory = graph.foodMemory,
                             plan = graph.plan,
                             catalog = graph.nutrition,
+                            planDrafts = graph.mealPlanDrafts,
                         ),
                     services =
                         DayServices(
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
                             background = graph.appScope,
                             // The application's resolver: the share's read grant belongs to the app, not this activity instance.
                             sharedPhotos = { uri -> graph.photoStore.import(applicationContext.contentResolver, Uri.parse(uri)) },
+                            planner = graph.mealPlanner,
                         ),
                     ids = graph.ids,
                     clock = graph.clock,

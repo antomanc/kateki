@@ -21,7 +21,6 @@ import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.PersonalFoods
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -119,9 +118,9 @@ class AgentMealEstimationEngine(
         val readRequest = LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort)
         val plan = read(client, readRequest, recheck = message.text.takeIf { message.image == null && current.isEmpty() })
         // Matching is text only, whatever the read saw: the fast model is enough.
-        val draft = match(fast, plan, lookup, registry)
+        val draft = matchDraft(fast, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)
-        val checked = checked(grounder.items(draft))
+        val checked = atwaterChecked(grounder.items(draft))
         // A refine that leaves nothing would empty the meal: removing it is the user's own gesture.
         if (checked.isEmpty()) throw EstimationException("No food recognised")
         val clarification =
@@ -138,59 +137,6 @@ class AgentMealEstimationEngine(
             photo = photo,
         )
     }
-
-    /**
-     * The second call: every item (and clarification option) without a ref that grounds gets
-     * candidates, and the model picks one per distinct food. A ref the model did not get from a
-     * candidate list or the prompt is dropped, so the item stays the model's own estimate.
-     */
-    private suspend fun match(
-        client: LlmClient,
-        plan: Draft,
-        lookup: FoodLookup,
-        registry: FoodRegistry,
-    ): Draft {
-        val targets = plan.items + plan.options.map { it.item }
-        val open = targets.filter { registry[it.ref] == null }.distinctBy(::matchKey)
-        val refs = targets.associateWith { it.ref.takeIf { ref -> registry[ref] != null }.orEmpty() }.toMutableMap()
-        if (open.isNotEmpty()) {
-            val candidates = lookup.candidates(open)
-            if (candidates.any { it.isNotEmpty() }) {
-                // Picking among a few named rows is a simple step: little reasoning, much less latency.
-                val request =
-                    LlmRequest(
-                        system = Prompts.match(),
-                        conversation = listOf(LlmMessage.User(matchInput(open, candidates))),
-                        outputSchema = MatchSchema.schema,
-                        effort = Effort.LOW,
-                    )
-                val chosen = MatchParser.parse(complete(client, request).text)
-                val byKey =
-                    open.indices.associate { index ->
-                        val choice = chosen[index] ?: -1
-                        val ref = (candidates[index].getOrNull(choice)?.get("ref") as? JsonPrimitive)?.content.orEmpty()
-                        matchKey(open[index]) to ref
-                    }
-                targets.filter { registry[it.ref] == null }.forEach { refs[it] = byKey[matchKey(it)].orEmpty() }
-            } else {
-                targets.filter { registry[it.ref] == null }.forEach { refs[it] = "" }
-            }
-        }
-        return plan.copy(
-            items = plan.items.map { it.copy(ref = refs[it].orEmpty()) },
-            options = plan.options.map { it.copy(item = it.item.copy(ref = refs[it.item].orEmpty())) },
-        )
-    }
-
-    /** Atwater-checked items. Dropping one would leave the meal short without a word, so impossible values fail it. */
-    private fun checked(items: List<MealItem>): List<MealItem> {
-        val validated = AtwaterValidator.validate(items)
-        if (validated.rejected.isNotEmpty()) throw EstimationException("An item came with impossible values")
-        return validated.items
-    }
-
-    /** Items asking for the same food in the same state share one match. */
-    private fun matchKey(item: DraftItem): String = "${item.search.lowercase()}|${item.name.lowercase()}|${item.weightState}"
 
     /**
      * Call 1. A fresh text read ([recheck] holds its text) that looks wrong is read once more; the second answer replaces

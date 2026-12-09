@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,17 +17,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
@@ -65,6 +70,9 @@ fun Hero(
     /** A one-time line under the macros saying they open the closer. */
     closerHint: Boolean = false,
     onDismissCloserHint: () -> Unit = {},
+    /** What the planner's entry says; shown only with [onOpenPlanner] (today). */
+    plannerEntry: PlannerEntry = PlannerEntry.New,
+    onOpenPlanner: (() -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -143,6 +151,49 @@ fun Hero(
             ) {
                 CloserHint(onOpen = onMacrosClick, onDismiss = onDismissCloserHint)
             }
+        }
+        if (onOpenPlanner != null) PlannerEntryPill(plannerEntry, onOpenPlanner, Modifier.padding(top = 6.dp))
+    }
+}
+
+/** "Programma pasto", or today's draft with its kcal: a quiet ruled pill, never the accent. */
+@Composable
+private fun PlannerEntryPill(
+    entry: PlannerEntry,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val formats = rememberFormats()
+    val label =
+        when (entry) {
+            PlannerEntry.New -> {
+                stringResource(R.string.planner_entry_new)
+            }
+
+            is PlannerEntry.Draft -> {
+                entry.kcal?.let { stringResource(R.string.planner_entry_draft_kcal, formats.integer(it)) }
+                    ?: stringResource(R.string.planner_entry_draft)
+            }
+        }
+    Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .pressScale(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .testTag("planner_entry"),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .border(1.dp, colors.rule, CircleShape)
+                .padding(start = 12.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(InkIcons.Plate, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = KatekiTheme.type.small, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

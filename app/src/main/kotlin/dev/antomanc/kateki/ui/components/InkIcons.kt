@@ -80,6 +80,24 @@ object InkIcons {
     val Trend = icon("trend", "M3.5 17.5L9 12l4 3.5 7.5-9", "M16.5 6.5h4v4")
     val Diary =
         icon("diary", "M6 3.5h11.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z", "M9.5 3.5v17", "M12.5 8.5h3.5", "M12.5 12h3.5")
+    private const val LOCK_BODY =
+        "M6.5 10.5h11a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19v-7a1.5 1.5 0 0 1 1.5-1.5z"
+
+    /** A pinned planned ingredient: its grams stay as they are. */
+    val Lock = icon("lock", LOCK_BODY, "M8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3", "M12 14.5v2")
+
+    /** A free planned ingredient: the planner may move its grams. */
+    val LockOpen = icon("lock_open", LOCK_BODY, "M8.5 10.5V6.5a3.5 3.5 0 0 1 6.5-1.8", "M12 14.5v2")
+
+    /** The meal planner: a plate between fork and knife. */
+    val Plate =
+        icon(
+            "plate",
+            "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10z",
+            "M2.5 4v3.5a1.5 1.5 0 0 0 3 0V4",
+            "M4 9v11",
+            "M21 20V4c-1.3.8-2 2.6-2 5v2.5h2",
+        )
 }
 
 /** The star, filled: "saved as preset". */

@@ -1,11 +1,14 @@
 package dev.antomanc.kateki.ui.diary
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -139,6 +142,46 @@ fun MacroCloserSheetContent(
                 onLog = { actions.onLogCloserSuggestion(index) },
                 modifier = Modifier.testTag("closer_row_$index"),
             )
+        }
+        PlannerLink(actions.planner::onOpenMealPlanner, Modifier.padding(top = 10.dp))
+    }
+}
+
+/** Below the portions, a way to the planner when a single food is not what the day needs. */
+@Composable
+private fun PlannerLink(
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val link = stringResource(R.string.planner_title)
+    Column(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.hairline),
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .pressScale(onClickLabel = link, onClick = onOpen)
+                .padding(horizontal = Gutter)
+                .testTag("closer_planner_link"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.closer_planner_prompt),
+                style = type.small,
+                color = colors.inkSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(link, style = type.small, color = colors.ink)
+            Icon(InkIcons.ChevronRight, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(14.dp))
         }
     }
 }

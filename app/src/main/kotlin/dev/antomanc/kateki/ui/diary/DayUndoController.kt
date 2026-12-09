@@ -2,10 +2,14 @@ package dev.antomanc.kateki.ui.diary
 
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
+import dev.antomanc.kateki.core.data.MealPlanDraftRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealPlanDraft
+import dev.antomanc.kateki.core.model.PlannedIngredient
 import dev.antomanc.kateki.core.model.Preset
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 /** What the undo toast can still reverse. */
@@ -47,6 +51,26 @@ internal sealed interface Undoable {
         val date: LocalDate,
         val mealIds: List<Long>,
     ) : Undoable
+
+    /** An item taken out of the planner's proposal, and the exclusions from before it. */
+    data class PlannedItemRemoval(
+        val dateKey: String,
+        val index: Int,
+        val item: PlannedIngredient,
+        val excludedBefore: List<String>,
+    ) : Undoable
+
+    /** A plan logged as a meal; undo deletes the meal and brings the plan's draft back. */
+    data class PlanLogged(
+        val date: LocalDate,
+        val mealId: Long,
+        val draft: MealPlanDraft,
+    ) : Undoable
+}
+
+/** Puts an item back into the planner's proposal, open or saved. */
+internal fun interface PlannedItemRestore {
+    suspend fun restore(removal: Undoable.PlannedItemRemoval)
 }
 
 /**
@@ -57,6 +81,8 @@ internal class DayUndoController(
     private val diary: DiaryRepository,
     private val presets: PresetRepository,
     private val foodMemory: FoodMemoryRepository,
+    private val planDrafts: MealPlanDraftRepository,
+    private val plannedItems: PlannedItemRestore,
 ) {
     /** The undo window closed: a removed ingredient is now learned as unwanted. */
     suspend fun finalize(undoable: Undoable) {
@@ -96,6 +122,16 @@ internal class DayUndoController(
 
             is Undoable.DayCopy -> {
                 undoable.mealIds.forEach { diary.delete(undoable.date, it) }
+            }
+
+            is Undoable.PlannedItemRemoval -> {
+                plannedItems.restore(undoable)
+            }
+
+            // The draft comes back unless a new plan was started meanwhile.
+            is Undoable.PlanLogged -> {
+                diary.delete(undoable.date, undoable.mealId)
+                if (planDrafts.observe(undoable.draft.dateKey).first() == null) planDrafts.save(undoable.draft)
             }
         }
     }

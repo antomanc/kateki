@@ -1,9 +1,14 @@
 package dev.antomanc.kateki.ui.diary
 
+import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DayTargets
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealPlanDraft
+import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.TodayMealSummary
 import dev.antomanc.kateki.ui.shared.Toast
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** UI-only state the repositories do not own. Each part is its own state machine. */
 internal data class Transient(
@@ -19,6 +24,15 @@ internal data class Transient(
     /** Changes the open meal's sheet; does nothing while no meal is open. */
     fun withMealDetail(transform: (DayOverlay.MealDetail) -> DayOverlay.MealDetail): Transient =
         mealDetail?.let { copy(overlay = transform(it)) } ?: this
+
+    val planner: DayOverlay.MealPlanner? get() = overlay as? DayOverlay.MealPlanner
+
+    /** Changes the open planner; does nothing while it is closed. */
+    fun withPlanner(transform: (DayOverlay.MealPlanner) -> DayOverlay.MealPlanner): Transient =
+        planner?.let { copy(overlay = transform(it)) } ?: this
+
+    /** Where the open camera's photo and products go; null while the camera is closed. */
+    val cameraTarget: CameraTarget? get() = (overlay as? DayOverlay.Camera)?.target
 
     /** The open camera's scan state; null while the camera is closed. */
     val scanState: BarcodeScanState? get() = (overlay as? DayOverlay.Camera)?.scanState
@@ -54,4 +68,17 @@ internal data class DaySnapshot(
     val targets: DayTargets,
     /** Of the seven days before this one, how many have a logged meal. */
     val recentLoggedDays: Int,
+    /** The meal plan saved for this day; only today ever has one. */
+    val planDraft: MealPlanDraft?,
 )
+
+/** Today as the planner sees it: its numbers, its meals, and the time a logged plan takes. */
+internal class PlannerDay(
+    val date: LocalDate,
+    val summary: DaySummary,
+    val meals: List<Meal>,
+    val time: LocalTime,
+) {
+    val todayMeals: List<TodayMealSummary>
+        get() = meals.filter { it.status == MealStatus.READY }.map { TodayMealSummary(it.title, it.totals) }
+}

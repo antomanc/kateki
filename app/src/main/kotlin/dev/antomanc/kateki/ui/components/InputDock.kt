@@ -206,7 +206,7 @@ fun InputDock(
                 exit =
                     fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f) + shrinkHorizontally(Motion.settle<IntSize>()),
             ) {
-                ListeningButton(labels.stopDictation, onDictate)
+                ListeningButton(labels.stopDictation, onDictate, Modifier.padding(start = 4.dp).size(42.dp))
             }
             AnimatedVisibility(
                 visible = !sendable && !listening,
@@ -245,11 +245,15 @@ fun InputDock(
     }
 }
 
-/** The mic while listening: an accent disc that breathes slowly (still under reduced motion). */
+/**
+ * The mic while listening: an accent disc that breathes slowly (still under reduced motion). The
+ * caller sizes it; the dock and the planner's field share it.
+ */
 @Composable
-private fun ListeningButton(
+internal fun ListeningButton(
     description: String,
     onStop: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val reduced = LocalReducedMotion.current
@@ -267,9 +271,7 @@ private fun ListeningButton(
             value
         }
     Box(
-        Modifier
-            .padding(start = 4.dp)
-            .size(42.dp)
+        modifier
             .pressScale(onClickLabel = description, onClick = onStop)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,

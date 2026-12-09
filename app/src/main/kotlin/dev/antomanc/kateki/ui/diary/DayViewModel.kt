@@ -15,7 +15,6 @@ import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.ui.shared.AppMessage
-import dev.antomanc.kateki.ui.shared.Toast
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,9 +38,9 @@ import java.time.temporal.ChronoUnit
 
 /**
  * The diary tab. What the repositories do not own lives in [Transient], one state machine per
- * concern: the [DayOverlay] (nothing, the camera with its [BarcodeScanState], one meal's sheet, or
- * the macro closer),
- * the [ComposerState], and the [ActiveToast] with the undo it carries.
+ * concern: the [DayOverlay] (nothing, the camera with its [BarcodeScanState], one meal's sheet, the
+ * macro closer, or the meal planner), the [ComposerState], and the [ActiveToast] with the undo it
+ * carries ([DayToasts]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayViewModel(
@@ -57,14 +56,18 @@ class DayViewModel(
     private val today = MutableStateFlow(LocalDate.now(clock))
     private val date = MutableStateFlow(today.value)
     private val transient = MutableStateFlow(Transient())
-    private val undoController = DayUndoController(repos.diary, repos.presets, repos.foodMemory)
+    private val undoController: DayUndoController =
+        DayUndoController(repos.diary, repos.presets, repos.foodMemory, repos.planDrafts) { plannerFlow.restore(it) }
     private val edits = DayEdits(repos, ids)
-    private val toaster = Toaster(::toast)
+    private val toaster = DayToasts(transient, undoController, ids, viewModelScope)
     private val sheet = MealSheetEdits(transient, repos, services, edits, viewModelScope, toaster)
     private val splitter = MealSplitter(transient, repos, edits, viewModelScope, toaster)
-    private val scan = BarcodeScan(transient, services, edits, clock, viewModelScope, toaster)
     private val closer = MacroCloserFlow(transient, repos, ids, viewModelScope, toaster, italian = language == Language.IT)
     private val dock = DockDraft(transient, services, viewModelScope, toaster)
+    private val plannerFlow: MealPlannerFlow =
+        MealPlannerFlow(transient, repos, services, edits, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
+    private val scan = BarcodeScan(transient, services, edits, clock, viewModelScope, toaster, plannerFlow)
+    override val planner: PlannerActions get() = plannerFlow
 
     private val daySnapshot =
         date.flatMapLatest { day ->
@@ -75,7 +78,8 @@ class DayViewModel(
                 repos.diary.mealsInRange(day.minusDays(RECENT_DAYS), day.minusDays(1)).map { days ->
                     days.values.count { meals -> meals.any { it.status == MealStatus.READY } }
                 },
-            ) { meals, hasPrev, targets, recent -> DaySnapshot(day, meals, hasPrev, targets, recent) }
+                repos.planDrafts.observe(day.toString()),
+            ) { meals, hasPrev, targets, recent, plan -> DaySnapshot(day, meals, hasPrev, targets, recent, plan) }
         }
 
     val state: StateFlow<DayUiState> =
@@ -102,6 +106,7 @@ class DayViewModel(
                 overlay = ui.overlay,
                 toast = ui.toast?.toast,
                 quickLog = ui.quickLog,
+                plannerEntry = PlannerEntry.of(snapshot.planDraft),
                 showCloserHint =
                     snapshot.day == currentDay &&
                         !settings.knowsMacroCloser &&
@@ -122,22 +127,17 @@ class DayViewModel(
 
     private fun now(): LocalTime = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
 
-    /** Shows [message]; the toast it replaces closes its undo window, which commits its undoable. */
     private fun toast(
         message: AppMessage,
         action: ToastAction? = null,
         undoable: Undoable? = null,
-    ) {
-        val shown = ActiveToast(Toast(ids.next(), message, action), undoable)
-        transient
-            .getAndUpdate { it.copy(toast = shown) }
-            .toast
-            ?.undoable
-            ?.let(::finalize)
-    }
+    ) = toaster.show(message, action, undoable)
 
-    private fun finalize(undoable: Undoable) {
-        viewModelScope.launch { undoController.finalize(undoable) }
+    /** Today as the planner sees it; null while another day (or nothing yet) is on screen. */
+    private fun plannerDay(): PlannerDay? {
+        val ui = state.value
+        if (!ui.isLoaded || ui.date != today.value || date.value != today.value) return null
+        return PlannerDay(ui.date, ui.summary, ui.meals, now())
     }
 
     /** The open meal as it is saved now, wherever the day screen is. */
@@ -149,6 +149,7 @@ class DayViewModel(
     private fun editableDetail(): DayOverlay.MealDetail? = sheet.editableDetail()
 
     private fun leaveOverlay(next: DayOverlay) {
+        plannerFlow.beforeLeaving(next)
         scan.close()
         closer.close()
         sheet.leave(next)
@@ -188,7 +189,8 @@ class DayViewModel(
 
     override fun onOpenCamera() = leaveOverlay(DayOverlay.Camera())
 
-    override fun onPhotoTaken(uri: String) = dock.photoTaken(uri)
+    override fun onPhotoTaken(uri: String) =
+        if (transient.value.cameraTarget is CameraTarget.Planner) plannerFlow.photoTaken(uri) else dock.photoTaken(uri)
 
     override fun onPhotoFailed() = toast(AppMessage.PhotoFailed)
 
@@ -196,7 +198,7 @@ class DayViewModel(
 
     /** No camera, but the sheet opens anyway: its gallery works without the permission. */
     override fun onCameraDenied() {
-        leaveOverlay(DayOverlay.Camera())
+        if (transient.value.planner != null) plannerFlow.onPlannerOpenCamera() else leaveOverlay(DayOverlay.Camera())
         toast(AppMessage.CameraDenied)
     }
 
@@ -235,7 +237,9 @@ class DayViewModel(
         }
     }
 
-    override fun onDismissSheet() = leaveOverlay(DayOverlay.None())
+    /** Closes what is open; a camera opened from the planner goes back to it. */
+    override fun onDismissSheet() =
+        leaveOverlay((transient.value.cameraTarget as? CameraTarget.Planner)?.planner ?: DayOverlay.None())
 
     override fun onClarificationAnswer(
         mealId: Long,
@@ -273,39 +277,15 @@ class DayViewModel(
             when (val overlay = transient.value.overlay) {
                 is DayOverlay.MealDetail -> if (overlay.mealId == mealId) leaveOverlay(DayOverlay.None())
                 is DayOverlay.None -> if (overlay.selectedMealId == mealId) transient.update { it.copy(overlay = DayOverlay.None()) }
-                is DayOverlay.Camera, is DayOverlay.MacroCloser -> Unit
+                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> Unit
             }
             toast(AppMessage.MealDeleted, ToastAction.UNDO, Undoable.MealDeletion(day, meal))
         }
     }
 
-    override fun onToastAction(toastId: Long) {
-        val active =
-            transient
-                .getAndUpdate { if (it.toast?.toast?.id == toastId) it.copy(toast = null) else it }
-                .toast
-                ?.takeIf { it.toast.id == toastId } ?: return
-        val action = active.toast.action ?: return
-        when (action) {
-            ToastAction.UNDO -> {
-                active.undoable?.let { viewModelScope.launch { undoController.undo(it) } }
-            }
+    override fun onToastAction(toastId: Long) = toaster.act(toastId)
 
-            // The screen switches to the settings tab; here the toast just goes, and the selection with it.
-            ToastAction.OPEN_SETTINGS -> {
-                transient.update { ui -> if (ui.overlay is DayOverlay.None) ui.copy(overlay = DayOverlay.None()) else ui }
-            }
-        }
-    }
-
-    override fun onToastTimeout(toastId: Long) {
-        var expired: ActiveToast? = null
-        transient.update { ui ->
-            expired = ui.toast?.takeIf { it.toast.id == toastId }
-            if (expired != null) ui.copy(toast = null) else ui
-        }
-        expired?.undoable?.let(::finalize)
-    }
+    override fun onToastTimeout(toastId: Long) = toaster.timeout(toastId)
 
     override fun onSaveAsPreset() {
         editableDetail() ?: return
@@ -463,17 +443,21 @@ class DayViewModel(
 
     /**
      * The screen is gone for good: the toast's undo window closes now, so a removed ingredient is
-     * still learned, and grams the ruler showed are still saved. [viewModelScope] is cancelled by
-     * now, so both run in the app's scope.
+     * still learned, and grams a ruler showed (a meal's, or the plan's) are still saved.
+     * [viewModelScope] is cancelled by now, so all of it runs in the app's scope.
      */
     override fun onCleared() {
         val ui = transient.value
         val undoable = ui.toast?.undoable
         val expanded = ui.mealDetail?.expandedItem
         val mealId = ui.mealDetail?.mealId
+        val plan = ui.planner?.let { open -> open.withRulerCommitted().draft.takeIf { it != open.draft } }
+        val plannerPhoto = ui.planner?.photoUri ?: (ui.cameraTarget as? CameraTarget.Planner)?.planner?.photoUri
         services.background.launch {
             undoable?.let { undoController.finalize(it) }
             if (mealId != null && expanded?.draftGrams != null) sheet.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
+            plan?.let { repos.planDrafts.save(it) }
+            plannerPhoto?.let { services.photos.delete(it) }
         }
         super.onCleared()
     }

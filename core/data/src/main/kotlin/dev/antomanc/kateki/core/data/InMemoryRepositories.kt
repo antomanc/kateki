@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.data
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
@@ -183,5 +184,25 @@ class InMemoryWeightRepository(
 
     override suspend fun delete(date: LocalDate) {
         state.update { all -> all - date }
+    }
+}
+
+class InMemoryMealPlanDraftRepository(
+    initial: MealPlanDraft? = null,
+) : MealPlanDraftRepository {
+    private val state = MutableStateFlow(initial)
+
+    override fun observe(dateKey: String): Flow<MealPlanDraft?> =
+        state
+            .map {
+                it?.takeIf { draft -> draft.dateKey == dateKey }
+            }.distinctUntilChanged()
+
+    override suspend fun save(draft: MealPlanDraft) {
+        state.value = draft
+    }
+
+    override suspend fun clear() {
+        state.value = null
     }
 }

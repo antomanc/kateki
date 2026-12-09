@@ -7,18 +7,23 @@ import androidx.health.connect.client.HealthConnectClient
 import dev.antomanc.kateki.core.ai.AiSetup
 import dev.antomanc.kateki.core.ai.ConfiguredEstimationEngine
 import dev.antomanc.kateki.core.ai.ConfiguredLabelExtractor
+import dev.antomanc.kateki.core.ai.ConfiguredMealPlannerEngine
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.MealEstimationEngine
+import dev.antomanc.kateki.core.ai.MealPlannerEngine
 import dev.antomanc.kateki.core.ai.NutritionLabelExtractor
 import dev.antomanc.kateki.core.ai.PresetShortcut
 import dev.antomanc.kateki.core.ai.agent.AgentLabelExtractor
 import dev.antomanc.kateki.core.ai.agent.AgentMealEstimationEngine
+import dev.antomanc.kateki.core.ai.agent.AgentMealPlannerEngine
 import dev.antomanc.kateki.core.ai.llm.LlmClient
 import dev.antomanc.kateki.core.ai.llm.LlmClients
 import dev.antomanc.kateki.core.ai.llm.llmHttpClient
+import dev.antomanc.kateki.core.data.DataStoreMealPlanDraftRepository
 import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
+import dev.antomanc.kateki.core.data.MealPlanDraftRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.RoomDiaryRepository
 import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
@@ -80,6 +85,10 @@ class AppGraph(
     private val preferences =
         DataStoreSettingsRepository.create(File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"))
     val settings: SettingsRepository = preferences
+
+    /** Today's meal plan, in its own preferences file: on this device only, outside backups. */
+    val mealPlanDrafts: MealPlanDraftRepository =
+        DataStoreMealPlanDraftRepository.create(File(context.filesDir, "datastore/${DataStoreMealPlanDraftRepository.FILE_NAME}"))
 
     /** Upgrading from schema 2 turns the targets kept in the preferences into the first plan. */
     private val database = KatekiDatabase.open(context, preferences::legacyTargets)
@@ -170,6 +179,24 @@ class AppGraph(
             presets = PresetShortcut(personal, ids),
             build = { setup ->
                 AgentMealEstimationEngine(
+                    llm = llmClient(setup),
+                    foods = nutrition,
+                    personal = personal,
+                    ids = ids,
+                    language = language,
+                    photos = photos,
+                    branded = openFoodFacts,
+                    fastLlm = LlmClients.createFast(setup.config, setup.apiKey, http),
+                )
+            },
+        )
+
+    /** Plans a meal before it is eaten, on the same provider and models as the estimate. */
+    val mealPlanner: MealPlannerEngine =
+        ConfiguredMealPlannerEngine(
+            setup = ::aiSetup,
+            build = { setup ->
+                AgentMealPlannerEngine(
                     llm = llmClient(setup),
                     foods = nutrition,
                     personal = personal,

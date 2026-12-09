@@ -23,6 +23,9 @@ import dev.antomanc.kateki.ui.diary.DayActions
 import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.ExpandedItem
 import dev.antomanc.kateki.ui.diary.MealPanel
+import dev.antomanc.kateki.ui.diary.MealPlanTargetMode
+import dev.antomanc.kateki.ui.diary.PlannerActions
+import dev.antomanc.kateki.ui.diary.PlannerTargetField
 import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanUiState
@@ -496,6 +499,8 @@ internal object NoAiActions : AiSettingsActions {
 }
 
 internal object NoActions : DayActions {
+    override val planner: PlannerActions = NoPlannerActions
+
     override fun onDraftChange(text: String) = Unit
 
     override fun onRepeatMeal() = Unit
@@ -594,6 +599,54 @@ internal object NoActions : DayActions {
     override fun onShown() = Unit
 
     override fun onTogglePanel(panel: MealPanel) = Unit
+}
+
+internal object NoPlannerActions : PlannerActions {
+    override fun onOpenMealPlanner() = Unit
+
+    override fun onPlannerTargetModeChange(mode: MealPlanTargetMode) = Unit
+
+    override fun onPlannerCustomFieldChange(
+        field: PlannerTargetField,
+        value: String,
+    ) = Unit
+
+    override fun onPlannerInstructionChange(text: String) = Unit
+
+    override fun onPlannerDictate() = Unit
+
+    override fun onPlannerOpenCamera() = Unit
+
+    override fun onPlannerRemovePhoto() = Unit
+
+    override fun onPlannerRemoveScannedProduct(barcode: String) = Unit
+
+    override fun onPlannerToggleScannedPin(barcode: String) = Unit
+
+    override fun onPlannerSubmit() = Unit
+
+    override fun onPlannerRecalculate() = Unit
+
+    override fun onPlannerItemClick(itemId: Long) = Unit
+
+    override fun onPlannerGramsChange(
+        itemId: Long,
+        grams: Int,
+    ) = Unit
+
+    override fun onPlannerGramsSettle(itemId: Long) = Unit
+
+    override fun onPlannerTogglePin(itemId: Long) = Unit
+
+    override fun onPlannerRemoveItem(itemId: Long) = Unit
+
+    override fun onPlannerToggleNutrients() = Unit
+
+    override fun onPlannerSaveAsPreset() = Unit
+
+    override fun onPlannerLogMeal() = Unit
+
+    override fun onPlannerReset() = Unit
 }
 
 internal object NoSettingsActions : SettingsActions {
