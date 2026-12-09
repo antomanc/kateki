@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -13,20 +15,29 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DayKind
+import dev.antomanc.kateki.core.model.Phase
+import dev.antomanc.kateki.core.model.PhaseEngine
+import dev.antomanc.kateki.core.model.PhaseKind
+import dev.antomanc.kateki.core.model.PhasePresets
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.TrainingSplit
+import dev.antomanc.kateki.ui.components.PhaseGlyph
+import dev.antomanc.kateki.ui.components.PhaseTimeline
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
+import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
@@ -40,8 +51,8 @@ private val ProteinRange = 20..400
 private val FatRange = 20..300
 
 /**
- * The plan sheet, opened from the plan summary in Trend or from the day's target in the diary:
- * the numbers first, then every choice behind them, in the order they matter.
+ * The plan sheet, opened from the hero's target or the phase hero in Trend: active phase first,
+ * then today's numbers, phase-aware macros, body profile, training split and check-in day.
  */
 @Composable
 fun PlanSheetContent(
@@ -65,6 +76,11 @@ fun PlanSheetContent(
         )
         PlanHeadline(state, Modifier.padding(top = 10.dp))
 
+        if (state.isGuided) {
+            SheetSection(stringResource(R.string.plan_phase_section))
+            ActivePhaseSection(state, actions)
+        }
+
         SheetSection(stringResource(R.string.plan_mode))
         ModeSwitch(state.isGuided) { guided -> actions.onModeChange(if (guided) PlanMode.COLLABORATIVE else PlanMode.MANUAL) }
         Hint(
@@ -72,8 +88,10 @@ fun PlanSheetContent(
             Modifier.padding(top = 8.dp),
         )
 
-        SheetSection(stringResource(R.string.plan_goal))
-        GoalFields(state.settings.goal, state.weightKg, actions::onGoalChange)
+        if (!state.isGuided || state.phase == null) {
+            SheetSection(stringResource(R.string.plan_goal))
+            GoalFields(state.settings.goal, state.weightKg, actions::onGoalChange)
+        }
 
         SheetSection(stringResource(R.string.plan_macros_title))
         MacroFields(state, actions)
@@ -108,6 +126,141 @@ fun PlanSheetContent(
 }
 
 @Composable
+private fun ActivePhaseSection(
+    state: PlanUiState,
+    actions: PlanActions,
+) {
+    val phase = state.phase
+    if (phase == null) {
+        Column {
+            Hint(stringResource(R.string.plan_phase_empty))
+            Spacer(Modifier.height(12.dp))
+            WideInkButton(stringResource(R.string.plan_start_phase), "plan_start_phase", actions.phases::onOpenPhaseSetup)
+        }
+        return
+    }
+    val formats = rememberFormats()
+    Column(Modifier.testTag("plan_active_phase")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PhaseGlyph(phase.strategy, Modifier.padding(end = 12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(phaseName(phase.strategy), style = KatekiTheme.type.title, color = KatekiTheme.colors.ink)
+                Text(
+                    phaseStatusSubtitle(state.hero, formats),
+                    style = KatekiTheme.type.small,
+                    color = KatekiTheme.colors.inkSecondary,
+                )
+            }
+        }
+        state.timeline?.let { timeline ->
+            PhaseTimeline(
+                totalWeeks = timeline.totalWeeks,
+                currentWeek = timeline.currentWeek,
+                dietBreakWeeks = timeline.dietBreakWeeks,
+                description = stringResource(R.string.plan_timeline_cd, timeline.currentWeek + 1, timeline.totalWeeks),
+                nextPhaseLabel = timeline.next?.let { phaseBadge(it) },
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        if (phase.kind == PhaseKind.MAINTAIN) {
+            InlineMaintenanceEditor(phase, state.weightKg, actions.phases::onMaintenanceChange)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WideInkButton(
+                label = stringResource(R.string.plan_change_phase),
+                tag = "plan_change_phase",
+                onClick = actions.phases::onOpenPhaseSetup,
+                primary = false,
+                modifier = Modifier.weight(1f),
+            )
+            if (phase.kind == PhaseKind.CUT) {
+                val running = phase.isOnDietBreak(state.today)
+                WideInkButton(
+                    label = stringResource(if (running) R.string.diet_break_manage else R.string.diet_break_open),
+                    tag = "plan_diet_break",
+                    onClick = actions.phases::onOpenDietBreak,
+                    primary = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.InlineMaintenanceEditor(
+    phase: Phase,
+    weightKg: Double?,
+    onChange: (Double, Double) -> Unit,
+) {
+    val formats = rememberFormats()
+    val anchor = phase.targetWeightKg ?: phase.startWeightKg ?: weightKg ?: return
+    val bandPct = phase.bandPct ?: PhasePresets.DEFAULT_MAINTENANCE_BAND_PCT
+    FieldLabel(stringResource(R.string.setup_anchor_weight))
+    Text(stringResource(R.string.unit_kg, kg1(anchor, formats)), style = KatekiTheme.type.macro, color = KatekiTheme.colors.ink)
+    WeightRuler(
+        weightKg = anchor,
+        onWeightChange = { onChange(it, bandPct) },
+        accessibilityLabel = stringResource(R.string.setup_anchor_weight_cd),
+        modifier = Modifier.padding(top = 6.dp).testTag("plan_maintenance_anchor"),
+    )
+    FieldLabel(stringResource(R.string.setup_band))
+    OptionPills(
+        options = PhasePresets.MAINTENANCE_BAND_PRESETS_PCT.toImmutableList(),
+        selected = bandPct,
+        label = { stringResource(R.string.setup_band_value, formats.decimal2(it)) },
+        onSelect = { onChange(anchor, it) },
+        tagPrefix = "plan_maintenance_band",
+    )
+    PhaseEngine.maintenanceBand(phase)?.let { band ->
+        Hint(
+            stringResource(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats)),
+            Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun phaseStatusSubtitle(
+    hero: PhaseHeroState,
+    formats: dev.antomanc.kateki.ui.format.Formats,
+): String =
+    when (hero) {
+        PhaseHeroState.NoPhase -> {
+            ""
+        }
+
+        is PhaseHeroState.Cutting -> {
+            val weekText =
+                hero.totalWeeks?.let { stringResource(R.string.phase_week_of, hero.week, it) }
+                    ?: stringResource(R.string.phase_week_only, hero.week)
+            "$weekText · ${stringResource(R.string.unit_percent_week, formats.decimal2(hero.ratePct))}"
+        }
+
+        is PhaseHeroState.OnBreak -> {
+            val remaining = (hero.totalDays - hero.day).coerceAtLeast(0)
+            stringResource(
+                R.string.diet_break_subtitle,
+                hero.day,
+                hero.totalDays,
+                pluralStringResource(R.plurals.days, remaining, remaining),
+            )
+        }
+
+        is PhaseHeroState.Maintaining -> {
+            hero.band?.let { band ->
+                stringResource(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats))
+            } ?: stringResource(R.string.phase_week_only, hero.week)
+        }
+
+        is PhaseHeroState.Bulking -> {
+            val weekText = stringResource(R.string.phase_week_only, hero.week)
+            "$weekText · +${stringResource(R.string.unit_percent_week, formats.decimal2(hero.ratePct))}"
+        }
+    }
+
+@Composable
 private fun SheetSection(title: String) {
     Column(Modifier.padding(top = 22.dp)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(KatekiTheme.colors.hairline))
@@ -120,7 +273,7 @@ private fun SheetSection(title: String) {
     }
 }
 
-/** Guided: protein per kg and a style. Manual: kcal, protein and fat typed, carbs what is left. */
+/** Guided: protein per kg and a style (auto-derived from the phase unless hand-edited). Manual: kcal, protein and fat typed. */
 @Composable
 private fun MacroFields(
     state: PlanUiState,
@@ -130,6 +283,24 @@ private fun MacroFields(
     val formats = rememberFormats()
     val average = state.budget.average
     if (state.isGuided) {
+        state.phase?.let { activePhase ->
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (state.settings.autoMacros) {
+                    MonoBadge(stringResource(R.string.plan_macros_auto_badge, kindBadge(activePhase.kind)))
+                } else {
+                    Hint(stringResource(R.string.plan_macros_custom))
+                    TextAction(
+                        label = stringResource(R.string.plan_macros_restore),
+                        tag = "plan_macros_restore",
+                        onClick = actions::onRestoreAutoMacros,
+                    )
+                }
+            }
+        }
         FieldLabel(stringResource(R.string.plan_protein_per_kg))
         OptionPills(
             options = PlanSettings.PROTEIN_PRESETS.toImmutableList(),

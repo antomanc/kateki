@@ -32,6 +32,7 @@ import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.TrainingExperience
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.Segment
@@ -47,6 +48,7 @@ import java.time.LocalDate
 private const val MIN_AGE = 14
 private const val OLDEST_BIRTH_YEAR = 1920
 private val HeightRange = 120..230
+private val BodyFatRange = 3.0..65.0
 
 /**
  * The plan in one glance: the day's kcal as a numeral, its macros, the goal with its projected
@@ -203,6 +205,41 @@ internal fun ProfileFields(
             }
         }
     }
+    OptionalBodyFields(profile, onChange)
+}
+
+/** Optional training experience (calibrates lean bulk) and estimated body fat % (refines FFM & EA). */
+@Composable
+internal fun OptionalBodyFields(
+    profile: BodyProfile,
+    onChange: (BodyProfile) -> Unit,
+    modifier: Modifier = Modifier,
+) = Column(modifier) {
+    val formats = rememberFormats()
+    FieldLabel(stringResource(R.string.plan_experience_optional))
+    OptionPills(
+        options = TrainingExperience.entries.toImmutableList(),
+        selected = profile.experience,
+        label = { experienceLabel(it) },
+        onSelect = { exp ->
+            val next = if (profile.experience == exp) null else exp
+            onChange(profile.copy(experience = next))
+        },
+        tagPrefix = "plan_experience",
+    )
+    FieldLabel(stringResource(R.string.plan_body_fat_optional))
+    CommitNumberField(
+        value = profile.bodyFatPct,
+        format = { formats.decimal(it) },
+        parse = { text -> text.replace(',', '.').toDoubleOrNull()?.takeIf { it in BodyFatRange } },
+        onCommit = { onChange(profile.copy(bodyFatPct = it)) },
+        label = stringResource(R.string.plan_body_fat_optional),
+        decimal = true,
+        allowEmpty = true,
+        suffix = "%",
+        modifier = Modifier.testTag("plan_body_fat"),
+    )
+    Hint(stringResource(R.string.plan_body_fat_hint), Modifier.padding(top = 6.dp))
 }
 
 /** A single-choice row with an optional line under the label, a check when chosen. */

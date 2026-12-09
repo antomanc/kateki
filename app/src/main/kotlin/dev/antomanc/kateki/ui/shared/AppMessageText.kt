@@ -106,6 +106,30 @@ fun AppMessage.text(): String =
         is AppMessage.AdaptiveTargetsApplied -> {
             stringResource(R.string.toast_adaptive_applied, rememberFormats().integer(kcal))
         }
+
+        is AppMessage.PhaseStarted -> {
+            stringResource(R.string.toast_phase_started, stringResource(strategy.nameRes()))
+        }
+
+        AppMessage.DietBreakStarted -> {
+            stringResource(R.string.toast_diet_break_started)
+        }
+
+        AppMessage.DietBreakExtended -> {
+            stringResource(R.string.toast_diet_break_extended)
+        }
+
+        AppMessage.DietBreakEnded -> {
+            stringResource(R.string.toast_diet_break_ended)
+        }
+
+        AppMessage.CheckInKept -> {
+            stringResource(R.string.toast_check_in_kept)
+        }
+
+        AppMessage.PhaseCompleted -> {
+            stringResource(R.string.toast_phase_completed)
+        }
     }
 
 @Composable

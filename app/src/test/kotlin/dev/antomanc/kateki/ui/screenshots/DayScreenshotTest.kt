@@ -2,13 +2,16 @@ package dev.antomanc.kateki.ui.screenshots
 
 import dev.antomanc.kateki.core.data.backup.BackupSummary
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.Biofeedback
 import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.Guardrail
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
@@ -27,6 +30,10 @@ import dev.antomanc.kateki.ui.diary.MealPlanTargetMode
 import dev.antomanc.kateki.ui.diary.PlannerActions
 import dev.antomanc.kateki.ui.diary.PlannerTargetField
 import dev.antomanc.kateki.ui.diary.QuickLog
+import dev.antomanc.kateki.ui.plan.CheckInChoice
+import dev.antomanc.kateki.ui.plan.NextPhaseChoice
+import dev.antomanc.kateki.ui.plan.PhaseFlowActions
+import dev.antomanc.kateki.ui.plan.PhaseSetupDraft
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.plan.TrainingChange
@@ -48,6 +55,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 
 private const val COMPACT = "it-w360dp-h800dp-xxhdpi"
@@ -693,7 +701,68 @@ internal object NoTrendActions : TrendActions {
     override fun onToastTimeout(toastId: Long) = Unit
 }
 
+internal object NoPhaseFlowActions : PhaseFlowActions {
+    override fun onOpenPhaseSetup() = Unit
+
+    override fun onPickStrategy(strategy: PhaseStrategy) = Unit
+
+    override fun onDraftChange(draft: PhaseSetupDraft) = Unit
+
+    override fun onSetupNext() = Unit
+
+    override fun onSelectWeek(week: Int) = Unit
+
+    override fun onStartPhase(startDate: LocalDate) = Unit
+
+    override fun onOpenCheckIn() = Unit
+
+    override fun onBiofeedbackChange(biofeedback: Biofeedback) = Unit
+
+    override fun onCheckInNext() = Unit
+
+    override fun onSkipSignals() = Unit
+
+    override fun onCheckInChoice(choice: CheckInChoice) = Unit
+
+    override fun onConfirmCheckIn() = Unit
+
+    override fun onKeepProposal() = Unit
+
+    override fun onOpenDietBreak() = Unit
+
+    override fun onDietBreakWeeksChange(weeks: Int) = Unit
+
+    override fun onStartDietBreak() = Unit
+
+    override fun onExtendDietBreak() = Unit
+
+    override fun onEndDietBreak() = Unit
+
+    override fun onMilestoneNext() = Unit
+
+    override fun onNextPhaseChoice(choice: NextPhaseChoice) = Unit
+
+    override fun onFinishMilestone() = Unit
+
+    override fun onOpenGuardrail(guardrail: Guardrail) = Unit
+
+    override fun onGuardrailAction(guardrail: Guardrail) = Unit
+
+    override fun onDismissGuardrail(guardrail: Guardrail) = Unit
+
+    override fun onMaintenanceChange(
+        anchorKg: Double,
+        bandPct: Double,
+    ) = Unit
+
+    override fun onFlowBack() = Unit
+
+    override fun onCloseFlow() = Unit
+}
+
 internal object NoPlanActions : PlanActions {
+    override val phases: PhaseFlowActions = NoPhaseFlowActions
+
     override fun onShown() = Unit
 
     override fun onModeChange(mode: PlanMode) = Unit
@@ -708,6 +777,8 @@ internal object NoPlanActions : PlanActions {
 
     override fun onMacroStyleChange(style: dev.antomanc.kateki.core.model.MacroStyle) = Unit
 
+    override fun onRestoreAutoMacros() = Unit
+
     override fun onManualKcalChange(kcal: Int) = Unit
 
     override fun onManualProteinChange(grams: Int) = Unit
@@ -721,6 +792,8 @@ internal object NoPlanActions : PlanActions {
     override fun onApplyCheckIn() = Unit
 
     override fun onKeepCheckIn() = Unit
+
+    override fun onOnboardingPhaseChange(draft: PhaseSetupDraft?) = Unit
 
     override fun onFinishOnboarding() = Unit
 

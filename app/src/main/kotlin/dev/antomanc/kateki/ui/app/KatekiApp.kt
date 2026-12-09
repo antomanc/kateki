@@ -28,6 +28,8 @@ import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.plan.CheckInCard
 import dev.antomanc.kateki.ui.plan.OnboardingContent
 import dev.antomanc.kateki.ui.plan.PlanActions
+import dev.antomanc.kateki.ui.plan.PlanFlowHost
+import dev.antomanc.kateki.ui.plan.PlanFlowOverlay
 import dev.antomanc.kateki.ui.plan.PlanSheetContent
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.settings.SettingsActions
@@ -105,7 +107,13 @@ fun KatekiApp(
     }
     // A shortcut or the widget starts logging on the diary: nothing may stay open over it.
     LaunchedEffect(day.quickLog) {
-        if (day.quickLog != null) overlay = AppOverlay.None
+        if (day.quickLog != null) {
+            overlay = AppOverlay.None
+            plan.actions.phases.onCloseFlow()
+        }
+    }
+    LaunchedEffect(plan.state.flow) {
+        if (plan.state.flow != PlanFlowOverlay.None) overlay = AppOverlay.None
     }
     LifecycleResumeEffect(Unit) {
         dayActions.onShown()
@@ -191,6 +199,7 @@ private fun PlanSheets(
     InkSheet(visible = planOpen, onDismiss = onPlanDismiss, dismissLabel = dismiss, topInset = 72.dp) {
         PlanSheetContent(plan.state, plan.actions)
     }
+    PlanFlowHost(plan.state, plan.actions)
     InkSheet(
         visible = showOnboarding,
         onDismiss = { onFinishOnboarding(false) },

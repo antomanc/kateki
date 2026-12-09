@@ -35,9 +35,11 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.MacroPlanner
+import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
+import dev.antomanc.kateki.ui.components.PhaseGlyph
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -135,8 +137,14 @@ fun OnboardingContent(
 
             OnboardingStep.GOAL -> {
                 StepTitle(stringResource(R.string.onboarding_goal_title))
-                Spacer(Modifier.height(12.dp))
-                GoalFields(state.settings.goal, state.weightKg, actions::onGoalChange)
+                Spacer(Modifier.height(10.dp))
+                OnboardingPhaseChoices(
+                    selected = state.onboardingPhase?.strategy,
+                    onPick = { strategy ->
+                        val draft = PhaseSetupDraft.defaults(strategy, weightKg, state.settings.profile)
+                        actions.onOnboardingPhaseChange(draft)
+                    },
+                )
                 PlanWarnings(state)
             }
 
@@ -204,6 +212,33 @@ private fun StepHeader(
 @Composable
 private fun StepTitle(text: String) {
     Text(text, style = KatekiTheme.type.titleItalic, color = KatekiTheme.colors.ink, modifier = Modifier.semantics { heading() })
+}
+
+@Composable
+private fun OnboardingPhaseChoices(
+    selected: PhaseStrategy?,
+    onPick: (PhaseStrategy) -> Unit,
+) {
+    val choices =
+        listOf(
+            PhaseStrategy.INVERSE_CUT,
+            PhaseStrategy.LINEAR_CUT,
+            PhaseStrategy.DYNAMIC_MAINTENANCE,
+            PhaseStrategy.LEAN_BULK,
+        )
+    Column(Modifier.selectableGroup()) {
+        choices.forEachIndexed { index, strategy ->
+            if (index > 0) Hairline()
+            RadioRow(
+                title = phaseName(strategy),
+                body = phaseDescription(strategy),
+                selected = selected == strategy,
+                tag = "onboarding_phase_${strategy.name.lowercase()}",
+                onSelect = { onPick(strategy) },
+                leading = { PhaseGlyph(strategy) },
+            )
+        }
+    }
 }
 
 @Composable

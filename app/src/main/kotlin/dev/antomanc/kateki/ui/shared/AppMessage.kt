@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.shared
 
 import androidx.compose.runtime.Immutable
 import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.platform.DictationProblem
 import java.time.LocalTime
 
@@ -87,6 +88,22 @@ sealed interface AppMessage {
     data class AdaptiveTargetsApplied(
         val kcal: Int,
     ) : AppMessage
+
+    data class PhaseStarted(
+        val strategy: PhaseStrategy,
+    ) : AppMessage
+
+    data object DietBreakStarted : AppMessage
+
+    data object DietBreakExtended : AppMessage
+
+    data object DietBreakEnded : AppMessage
+
+    /** The weekly check-in kept the plan as it was. */
+    data object CheckInKept : AppMessage
+
+    /** A phase archived without a new one: eating at expenditure until the next is chosen. */
+    data object PhaseCompleted : AppMessage
 }
 
 /** What the toast's one button does. */

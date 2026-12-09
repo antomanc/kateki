@@ -11,7 +11,9 @@ import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutrientPanel
 import dev.antomanc.kateki.core.model.NutrientReport
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.Phase
 import dev.antomanc.kateki.core.model.PlanBudget
+import dev.antomanc.kateki.core.model.WeeklyCheckInLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.LocalDate
@@ -22,6 +24,8 @@ private const val WINDOW_DAYS = 28L
 /**
  * The weight trend, the expenditure estimate and the last week for [day], each day measured
  * against its own target. A preliminary estimate leans on the profile's, else on the plan's kcal.
+ * In the days after the active phase starts or a diet break begins or ends, the estimate leans on
+ * the expenditure from before the change, so the water that follows does not move it.
  */
 fun metabolicSnapshots(
     day: LocalDate,
@@ -31,19 +35,45 @@ fun metabolicSnapshots(
     settings: SettingsRepository,
 ): Flow<MetabolicSnapshot> {
     val from = day.minusDays(WINDOW_DAYS)
+    val anchor = combine(plan.observeActivePhase(), plan.observeCheckInLogs()) { phase, logs -> phase?.let { graceAnchor(it, logs, day) } }
     return combine(
         weights.weights,
         diary.mealsInRange(from, day),
         plan.targetKcalIn(from, day),
         plan.budgets,
-        settings.settings,
-    ) { entries, meals, targetKcalOn, budgets, current ->
+        combine(settings.settings, anchor, ::Pair),
+    ) { entries, meals, targetKcalOn, budgets, (current, grace) ->
         val intakes = meals.mapValues { (_, dayMeals) -> NutritionCalculator.consumed(dayMeals) }
         val reference =
             EnergyMath.estimatedTdee(current.plan.profile, entries.lastOrNull()?.weightKg, day.year)
                 ?: PlanBudget.on(budgets, day).average.kcal
-        MetabolicEngine.analyze(day, entries, intakes, targetKcalOn, reference)
+        MetabolicEngine.analyze(day, entries, intakes, targetKcalOn, reference, grace?.date, grace?.tdeeKcal)
     }
+}
+
+/** The latest change of intake inside the active phase, and the expenditure known before it. */
+internal data class GraceAnchor(
+    val date: LocalDate,
+    val tdeeKcal: Int?,
+)
+
+/**
+ * The phase's last transition on or before [day] and the expenditure before it: the phase's own
+ * starting expenditure for its start, else the latest check-in's estimate up to that day.
+ */
+internal fun graceAnchor(
+    phase: Phase,
+    logs: List<WeeklyCheckInLog>,
+    day: LocalDate,
+): GraceAnchor? {
+    val date = phase.lastTransitionDate(day).takeUnless { it.isAfter(day) } ?: return null
+    val before =
+        if (date == phase.startDate) {
+            phase.startTdeeKcal
+        } else {
+            logs.filter { !it.date.isAfter(date) }.maxByOrNull { it.date }?.estimatedTdeeKcal ?: phase.startTdeeKcal
+        }
+    return GraceAnchor(date, before)
 }
 
 /**
