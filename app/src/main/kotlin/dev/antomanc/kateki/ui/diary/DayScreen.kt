@@ -84,12 +84,16 @@ private const val RIGHT_PANE_WEIGHT = 0.55f
 private val DaySwipeThreshold = 72.dp
 private const val DAY_SWIPE_HORIZONTAL_RATIO = 1.5f
 
-/** What the day screen reaches outside itself: the settings tab, the plan sheet and the check-in card. */
+/** What the day screen reaches outside itself: settings, plan, trend phase chip, check-in pill and Level 3 limit. */
 @Immutable
 class DayLinks(
     val openSettings: () -> Unit,
     val openPlan: () -> Unit = {},
     val checkIn: @Composable (Modifier) -> Unit = {},
+    val phaseChip: String? = null,
+    val openTrend: () -> Unit = {},
+    val onOpenCheckIn: (() -> Unit)? = null,
+    val level3Notice: (@Composable (Modifier) -> Unit)? = null,
 )
 
 /** The day: hero, diary and dock. Splits 40/60 from the medium width class up (unfolded foldables, tablets). */
@@ -123,7 +127,7 @@ private fun CompactDay(
             .dayHorizontalSwipe(state.isToday, actions::onPreviousDay, actions::onNextDay),
     ) {
         Column(Modifier.fillMaxSize()) {
-            DayHeader(state, actions, CompactGutter, Modifier.statusBarsPadding())
+            DayHeader(state, actions, links, CompactGutter, Modifier.statusBarsPadding())
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
                 item(key = "hero") {
                     Hero(
@@ -139,9 +143,13 @@ private fun CompactDay(
                         onDismissCloserHint = actions::onDismissCloserHint,
                         plannerEntry = state.plannerEntry,
                         onOpenPlanner = if (state.isToday) actions.planner::onOpenMealPlanner else null,
+                        onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
+                        level3Notice = if (state.isToday) links.level3Notice else null,
                     )
                 }
-                if (state.isToday) item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
+                if (state.isToday && links.onOpenCheckIn == null) {
+                    item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
+                }
                 diary(state, actions)
             }
         }
@@ -166,7 +174,7 @@ private fun WideDay(
                 .dayHorizontalSwipe(state.isToday, actions::onPreviousDay, actions::onNextDay),
         ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-                DayHeader(state, actions, WideGutter, Modifier.statusBarsPadding())
+                DayHeader(state, actions, links, WideGutter, Modifier.statusBarsPadding())
                 Hero(
                     summary = state.summary,
                     meals = state.meals,
@@ -180,8 +188,12 @@ private fun WideDay(
                     onDismissCloserHint = actions::onDismissCloserHint,
                     plannerEntry = state.plannerEntry,
                     onOpenPlanner = if (state.isToday) actions.planner::onOpenMealPlanner else null,
+                    onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
+                    level3Notice = if (state.isToday) links.level3Notice else null,
                 )
-                if (state.isToday) links.checkIn(Modifier.padding(horizontal = WideGutter, vertical = 8.dp))
+                if (state.isToday && links.onOpenCheckIn == null) {
+                    links.checkIn(Modifier.padding(horizontal = WideGutter, vertical = 8.dp))
+                }
                 if (state.presets.isNotEmpty()) {
                     UsualsSection(
                         presets = state.presets,
@@ -319,6 +331,7 @@ private fun DiaryTitle(
 private fun DayHeader(
     state: DayUiState,
     actions: DayActions,
+    links: DayLinks,
     gutter: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -359,9 +372,37 @@ private fun DayHeader(
                 modifier = Modifier.alignByBaseline(),
             )
         }
+        links.phaseChip?.let { chip -> PhaseHeaderChip(chip, links.openTrend) }
         state.dayKind?.let { kind -> DayKindChip(kind, actions::onToggleDayKind) }
         HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
         HeaderButton(InkIcons.ChevronRight, stringResource(R.string.day_next), enabled = !state.isToday, onClick = actions::onNextDay)
+    }
+}
+
+@Composable
+private fun PhaseHeaderChip(
+    label: String,
+    onOpen: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val openLabel = stringResource(R.string.diary_phase_chip_cd, label)
+    Box(
+        Modifier
+            .height(48.dp)
+            .pressScale(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
+            .padding(end = 4.dp)
+            .testTag("diary_phase_chip"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .border(1.dp, colors.rule, CircleShape)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = KatekiTheme.type.label, color = colors.inkSecondary, maxLines = 1)
+        }
     }
 }
 

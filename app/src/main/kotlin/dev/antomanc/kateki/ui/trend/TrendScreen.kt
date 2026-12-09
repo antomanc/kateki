@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,13 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.TdeeConfidence
@@ -50,27 +52,28 @@ import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.WeightCanvasExpandedHeight
+import dev.antomanc.kateki.ui.components.WeightCanvasHeight
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.Formats
 import dev.antomanc.kateki.ui.format.rememberFormats
-import dev.antomanc.kateki.ui.plan.CheckInCard
 import dev.antomanc.kateki.ui.plan.PlanActions
-import dev.antomanc.kateki.ui.plan.PlanSummaryRow
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.shared.ToastHost
 import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
-import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.abs
 
 private val TrendGutter = 22.dp
+private val WideGutter = 24.dp
+private const val LEFT_PANE_WEIGHT = 0.45f
+private const val RIGHT_PANE_WEIGHT = 0.55f
 private const val DEFAULT_WEIGHT_KG = 70.0
 private const val BAR_MAX_HEIGHT_DP = 36
 
 /** Two readings closer than the ruler's 0,1 kg step are the same reading. */
 private const val SAME_READING_KG = 0.05
-private val MaxContentWidth = 640.dp
 private const val DASH_PX = 6f
 
 /** The plan the Trend tab shows at its top, and how to open it. */
@@ -82,8 +85,8 @@ class TrendPlan(
 )
 
 /**
- * The Andamento tab: the plan in three lines (and the check-in when due), the morning weigh-in
- * ruler, the trend weight chart, what you burn, the last seven finished days and their nutrients.
+ * The Andamento tab — Kateki's travel journal. Single column on compact screens; 45/55 two-pane
+ * split on unfolded foldables (≥600dp) so the weight & energy charts get the space they deserve.
  */
 @Composable
 fun TrendScreen(
@@ -93,20 +96,19 @@ fun TrendScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
+    val wide =
+        currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     LifecycleResumeEffect(Unit) {
         actions.onShown()
         onPauseOrDispose {}
     }
     Box(modifier.fillMaxSize().background(colors.canvas)) {
         state.snapshot?.let { snapshot ->
-            TrendContent(
-                state = state,
-                snapshot = snapshot,
-                plan = plan,
-                onLogWeight = actions::onLogWeight,
-                onCopyForCoach = actions::onCopyForCoach,
-                modifier = Modifier.align(Alignment.TopCenter).widthIn(max = MaxContentWidth),
-            )
+            if (wide) {
+                WideTrend(state, snapshot, plan, actions)
+            } else {
+                CompactTrend(state, snapshot, plan, actions)
+            }
         }
         ToastHost(
             toast = state.toast,
@@ -118,21 +120,19 @@ fun TrendScreen(
 }
 
 @Composable
-private fun TrendContent(
+private fun CompactTrend(
     state: TrendUiState,
     snapshot: MetabolicSnapshot,
     plan: TrendPlan,
-    onLogWeight: (Double) -> Unit,
-    onCopyForCoach: () -> Unit,
-    modifier: Modifier = Modifier,
+    actions: TrendActions,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     var draftKg by remember(snapshot.latestRawKg) { mutableDoubleStateOf(snapshot.latestRawKg ?: DEFAULT_WEIGHT_KG) }
 
     Column(
-        modifier
-            .fillMaxWidth()
+        Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .navigationBarsPadding()
@@ -145,8 +145,12 @@ private fun TrendContent(
             color = colors.ink,
             modifier = Modifier.semantics { heading() },
         )
-        PlanSummaryRow(plan.state, plan.onOpen, Modifier.padding(top = 10.dp))
-        CheckInCard(plan.state, plan.actions, Modifier.padding(top = 12.dp))
+        TrendPhaseHero(plan, Modifier.padding(top = 10.dp))
+
+        if (plan.state.phase != null || !plan.state.guardrails.allClear) {
+            Hairline()
+            TrendGuardrailsSection(plan)
+        }
 
         Hairline()
         WeightHeaderAndRuler(
@@ -154,13 +158,16 @@ private fun TrendContent(
             todayKg = state.todayWeightKg,
             draftKg = draftKg,
             onDraftChange = { draftKg = it },
-            onSave = { onLogWeight(draftKg) },
+            onSave = { actions.onLogWeight(draftKg) },
         )
 
         Hairline()
-        Text(stringResource(R.string.trend_weight_section), style = type.sectionItalic, color = colors.ink)
-        Spacer(Modifier.height(6.dp))
-        TrendChart(snapshot.trendPoints.toImmutableList())
+        TrendWeightAndEnergySection(state, snapshot, plan.state, canvasHeight = WeightCanvasHeight)
+
+        if (plan.state.checkInLogs.isNotEmpty()) {
+            Hairline()
+            TrendBiofeedbackSection(plan.state)
+        }
 
         Hairline()
         TdeeBlock(snapshot, plan.state)
@@ -174,8 +181,98 @@ private fun TrendContent(
         }
 
         Hairline()
-        CoachExport(onCopyForCoach)
+        CoachExport(actions::onCopyForCoach)
+
+        if (plan.state.phaseHistory.isNotEmpty()) {
+            Hairline()
+            TrendPastPhasesSection(plan.state.phaseHistory)
+        }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun WideTrend(
+    state: TrendUiState,
+    snapshot: MetabolicSnapshot,
+    plan: TrendPlan,
+    actions: TrendActions,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    var draftKg by remember(snapshot.latestRawKg) { mutableDoubleStateOf(snapshot.latestRawKg ?: DEFAULT_WEIGHT_KG) }
+
+    Row(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(LEFT_PANE_WEIGHT)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = WideGutter)
+                .padding(top = 10.dp, bottom = 24.dp),
+        ) {
+            Text(
+                stringResource(R.string.trend_title),
+                style = type.titleItalic,
+                color = colors.ink,
+                modifier = Modifier.semantics { heading() },
+            )
+            TrendPhaseHero(plan, Modifier.padding(top = 10.dp))
+
+            if (plan.state.phase != null || !plan.state.guardrails.allClear) {
+                Hairline()
+                TrendGuardrailsSection(plan)
+            }
+
+            Hairline()
+            WeightHeaderAndRuler(
+                snapshot = snapshot,
+                todayKg = state.todayWeightKg,
+                draftKg = draftKg,
+                onDraftChange = { draftKg = it },
+                onSave = { actions.onLogWeight(draftKg) },
+            )
+
+            if (plan.state.checkInLogs.isNotEmpty()) {
+                Hairline()
+                TrendBiofeedbackSection(plan.state)
+            }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(colors.hairline))
+        Column(
+            Modifier
+                .weight(RIGHT_PANE_WEIGHT)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = WideGutter)
+                .padding(top = 14.dp, bottom = 24.dp),
+        ) {
+            TrendWeightAndEnergySection(state, snapshot, plan.state, canvasHeight = WeightCanvasExpandedHeight)
+
+            Hairline()
+            TdeeBlock(snapshot, plan.state)
+
+            Hairline()
+            WeeklySummaryBlock(snapshot.weeklySummary)
+
+            state.nutrients?.let { report ->
+                Hairline()
+                NutrientWeek(report, plan.onOpenNutrients)
+            }
+
+            Hairline()
+            CoachExport(actions::onCopyForCoach)
+
+            if (plan.state.phaseHistory.isNotEmpty()) {
+                Hairline()
+                TrendPastPhasesSection(plan.state.phaseHistory)
+            }
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 
@@ -230,7 +327,6 @@ private fun WeightHeaderAndRuler(
     val formats = rememberFormats()
     val saveLabel = stringResource(if (todayKg != null) R.string.trend_update_weight else R.string.trend_log_weight)
     val trendLabel = snapshot.latestEwmaKg?.let { "${formats.kilograms(it)} kg" } ?: stringResource(R.string.trend_no_weight)
-    // Today's reading is already saved and the ruler still shows it: nothing to save, a check says so.
     val saved = todayKg != null && abs(draftKg - todayKg) < SAME_READING_KG
 
     Column {
@@ -303,7 +399,6 @@ private fun TdeeBlock(
                     .pressScale(onClickLabel = explainLabel) { explained = !explained }
                     .semantics { contentDescription = explainLabel }
                     .testTag("trend_tdee_explain"),
-                // The disc ends on the gutter, like "Calibrato" below it; the touch box extends inward.
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Box(
@@ -340,6 +435,14 @@ private fun TdeeBlock(
                 )
             Text(confidence, style = type.label, color = colors.inkSecondary, modifier = Modifier.alignByBaseline())
         }
+        if (plan.inGraceWindow) {
+            Text(
+                stringResource(R.string.trend_tdee_grace_note),
+                style = type.small,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
 }
 
@@ -356,8 +459,6 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
             Text(stringResource(R.string.trend_weekly_empty), style = type.small, color = colors.inkSecondary)
             return@Column
         }
-        // The average and how close it came to the plan share a line; the macros take the next one,
-        // so the verdict never wraps into them on the cover screen.
         Row(Modifier.fillMaxWidth()) {
             Text(
                 "${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}",
@@ -392,13 +493,12 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
         ) {
             summary.dailyBars.forEach { day ->
                 val ratio = (day.nutrients.kcal.toFloat() / maxKcal.toFloat()).coerceIn(0f, 1f)
-                val targetRatio = (day.targetKcal.toFloat() / maxKcal.toFloat()).coerceIn(0f, 1f)
+                val targetRatio = (day.targetKcal.toFloat() / maxKcal.toFloat()).coerceAtLeast(0f).coerceAtMost(1f)
                 val barHeight = (ratio * BAR_MAX_HEIGHT_DP).dp.coerceAtLeast(if (day.nutrients.kcal > 0) 4.dp else 1.dp)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(
                             Modifier
-                                // An ink stroke, not a slab: lighter than the weight curve above it.
                                 .width(6.dp)
                                 .height(barHeight)
                                 .clip(RoundedCornerShape(topStart = 1.dp, topEnd = 1.dp))

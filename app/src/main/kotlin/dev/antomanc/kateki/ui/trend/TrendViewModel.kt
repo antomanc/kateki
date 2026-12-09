@@ -6,15 +6,26 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.model.CoachDay
 import dev.antomanc.kateki.core.model.CoachInput
 import dev.antomanc.kateki.core.model.CoachSummary
+import dev.antomanc.kateki.core.model.GuardrailInputs
+import dev.antomanc.kateki.core.model.Guardrails
 import dev.antomanc.kateki.core.model.IdSource
+import dev.antomanc.kateki.core.model.MetabolicEngine
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutrientReport
+import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.Phase
+import dev.antomanc.kateki.core.model.PhaseEngine
 import dev.antomanc.kateki.core.model.PlanBudget
+import dev.antomanc.kateki.core.model.WeightTrendPoint
+import dev.antomanc.kateki.ui.components.KcalTargetStep
 import dev.antomanc.kateki.ui.plan.PlanRepositories
 import dev.antomanc.kateki.ui.plan.metabolicSnapshots
 import dev.antomanc.kateki.ui.plan.withNutrients
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.Toast
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,12 +33,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import dev.antomanc.kateki.ui.components.DayIntake as ChartDayIntake
+
+private const val HISTORY_DAYS = 180L
 
 @Immutable
 data class TrendUiState(
@@ -36,6 +49,14 @@ data class TrendUiState(
     val toast: Toast? = null,
     /** The week's nutrients; null until the first snapshot. */
     val nutrients: NutrientReport? = null,
+    /** Full weight trend history for the `Fase` and `6 mesi` chart ranges. */
+    val allTrendPoints: ImmutableList<WeightTrendPoint> = persistentListOf(),
+    /** Active and archived phases oldest-first, for vertical phase boundary markers. */
+    val allPhases: ImmutableList<Phase> = persistentListOf(),
+    /** Daily logged kcal over the last 6 months, for `EnergyLane`. */
+    val dailyIntakes: ImmutableList<ChartDayIntake> = persistentListOf(),
+    /** Budget kcal steps over time, for `EnergyLane`. */
+    val kcalSteps: ImmutableList<KcalTargetStep> = persistentListOf(),
 ) {
     /** Today's scale reading, once logged. */
     val todayWeightKg: Double?
@@ -61,8 +82,8 @@ interface TrendActions {
 }
 
 /**
- * The Andamento tab: the weight trend, the estimated TDEE and the last week, all computed from
- * the diary and the weight log for the current date, which follows the clock across midnight.
+ * The Andamento tab: the weight trend, the estimated TDEE, phase charts and the last week,
+ * all computed from the diary and the weight log for the current date.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrendViewModel(
@@ -76,11 +97,45 @@ class TrendViewModel(
     private val today = MutableStateFlow(LocalDate.now(clock))
     private val toast = MutableStateFlow<Toast?>(null)
 
+    private val history =
+        today.flatMapLatest { day ->
+            val from = day.minusDays(HISTORY_DAYS)
+            combine(
+                repos.weights.weights,
+                repos.plan.observeAllPhases(),
+                repos.plan.budgets,
+                repos.diary.mealsInRange(from, day),
+            ) { weights, phases, budgets, mealsByDay ->
+                val trend = MetabolicEngine.computeEwma(weights).filter { !it.date.isAfter(day) }.toImmutableList()
+                val intakes =
+                    mealsByDay.entries
+                        .sortedBy { it.key }
+                        .mapNotNull { (date, meals) ->
+                            val kcal = NutritionCalculator.consumed(meals).kcal
+                            if (kcal > 0) ChartDayIntake(date, kcal) else null
+                        }.toImmutableList()
+                val steps =
+                    budgets
+                        .sortedBy { it.effectiveFrom }
+                        .map { KcalTargetStep(it.effectiveFrom, it.average.kcal) }
+                        .toImmutableList()
+                ChartHistory(trend, phases.toImmutableList(), intakes, steps)
+            }
+        }
+
     private val week =
         today.flatMapLatest { day ->
             val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings)
-            withNutrients(day, snapshots, repos.diary, repos.settings).map { (snapshot, nutrients) ->
-                TrendUiState(day, snapshot, nutrients = nutrients)
+            combine(withNutrients(day, snapshots, repos.diary, repos.settings), history) { (snapshot, nutrients), chart ->
+                TrendUiState(
+                    today = day,
+                    snapshot = snapshot,
+                    nutrients = nutrients,
+                    allTrendPoints = chart.trendPoints,
+                    allPhases = chart.phases,
+                    dailyIntakes = chart.intakes,
+                    kcalSteps = chart.steps,
+                )
             }
         }
 
@@ -113,15 +168,43 @@ class TrendViewModel(
                     .first()
                     .associate { it.date to it.weightKg }
             val settings = repos.settings.settings.first()
+            val activePhase = repos.plan.observeActivePhase().first()
+            val pastPhases = repos.plan.observePhaseHistory().first()
+            val checkInLogs = repos.plan.observeCheckInLogs().first()
             val days =
                 generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(day) }.map { date ->
                     val targets = PlanBudget.on(budgets, date).on(date, kinds[date])
                     CoachDay(date, meals[date].orEmpty(), targets.targets, targets.kind, weights[date])
                 }
-            // Computed for the tapped date, not taken from the screen, which may still show yesterday.
             val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings)
             val (snapshot, nutrients) = withNutrients(day, snapshots, repos.diary, repos.settings).first()
-            val input = CoachInput(days.toList(), settings.plan, settings.diet, snapshot, nutrients, settings.supplements)
+            val guardrails =
+                Guardrails.evaluate(
+                    GuardrailInputs(
+                        today = day,
+                        phase = activePhase,
+                        profile = settings.plan.profile,
+                        targets = PlanBudget.on(budgets, day).average,
+                        trendWeightKg = snapshot.latestEwmaKg,
+                        estimatedTdeeKcal = snapshot.estimatedTdee,
+                        recentRatePct = PhaseEngine.recentRatePct(snapshot.trendPoints),
+                        checkInLogs = checkInLogs,
+                        dismissed = settings.plan.dismissedGuardrails,
+                    ),
+                )
+            val input =
+                CoachInput(
+                    days = days.toList(),
+                    plan = settings.plan,
+                    diet = settings.diet,
+                    snapshot = snapshot,
+                    nutrients = nutrients,
+                    supplements = settings.supplements,
+                    activePhase = activePhase,
+                    pastPhases = pastPhases,
+                    checkInLogs = checkInLogs,
+                    guardrails = guardrails,
+                )
             copyText(CoachSummary.markdown(input))
         }
     }
@@ -131,6 +214,13 @@ class TrendViewModel(
     private fun show(message: AppMessage) {
         toast.value = Toast(ids.next(), message)
     }
+
+    private data class ChartHistory(
+        val trendPoints: ImmutableList<WeightTrendPoint>,
+        val phases: ImmutableList<Phase>,
+        val intakes: ImmutableList<ChartDayIntake>,
+        val steps: ImmutableList<KcalTargetStep>,
+    )
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

@@ -737,4 +737,41 @@
         <item quantity="one">%d dia</item>
         <item quantity="other">%d dias</item>
     </plurals>
+    <!-- Trend travel journal & Diary phase context. -->
+    <string name="diary_checkin_pill">Check-in · 30 s</string>
+    <string name="diary_chip_cut">Cut · sem. %1$d</string>
+    <string name="diary_chip_cut_of">Cut · %1$d/%2$d</string>
+    <string name="diary_chip_break">Pausa · %1$d/%2$d</string>
+    <string name="diary_chip_maintain">Manut.</string>
+    <string name="diary_chip_bulk">Bulk · sem. %1$d</string>
+    <string name="diary_phase_chip_cd">Fase ativa %1$s, abrir Tendência</string>
+    <string name="trend_break_eyebrow">PAUSA DA DIETA · DIA %1$d DE %2$d</string>
+    <string name="trend_hero_of_kg">de %1$s kg</string>
+    <string name="trend_hero_ceiling">teto %1$s kg</string>
+    <string name="trend_band_inside">na faixa</string>
+    <string name="trend_band_outside">fora da faixa</string>
+    <string name="trend_taper_line">Ritmo atual %1$s %%/sem → suaviza para %2$s %%</string>
+    <string name="trend_pace_line">Ritmo %1$s %%/sem</string>
+    <string name="trend_bulk_pace_line">Ritmo superávit +%1$s %%/sem</string>
+    <string name="trend_hero_footer">%1$s kcal hoje · %2$s</string>
+    <string name="trend_open_checkin">Abrir check-in · 30 s</string>
+    <string name="trend_guardrails_clear">%1$d proteções em ordem</string>
+    <string name="trend_check_duration">Duração do déficit no limite</string>
+    <string name="trend_check_loss">Perda acumulada dentro de 10%</string>
+    <string name="trend_check_adaptation">Gasto metabólico estável</string>
+    <string name="trend_check_energy">Disponibilidade energética protegida</string>
+    <string name="trend_check_fat">Gorduras acima do mínimo hormonal</string>
+    <string name="trend_range_4w">4 sem</string>
+    <string name="trend_range_phase">Fase</string>
+    <string name="trend_range_6m">6 meses</string>
+    <string name="trend_grace_label">ajuste</string>
+    <string name="trend_energy_lane_cd">Calorias diárias em relação às metas da fase</string>
+    <string name="trend_biofeedback_section">Como você se sente</string>
+    <string name="trend_signal_cd">%1$s registrado em %2$d semanas recentes</string>
+    <string name="trend_past_phases">Fases anteriores (%1$d)</string>
+    <string name="trend_tdee_grace_note">Mudança recente de fase: ancorado no gasto anterior enquanto glicogênio e água estabilizam.</string>
+    <plurals name="days_only">
+        <item quantity="one">dia restante</item>
+        <item quantity="other">dias restantes</item>
+    </plurals>
 </resources>

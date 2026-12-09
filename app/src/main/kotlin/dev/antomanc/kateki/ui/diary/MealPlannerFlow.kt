@@ -10,6 +10,7 @@ import dev.antomanc.kateki.core.model.MealPlanTurn
 import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.PlannedBarcodeProduct
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.plannerContext
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
@@ -201,6 +202,11 @@ internal class MealPlannerFlow(
         val instruction = if (recalculate) "" else ready.instruction.trim()
         val photo = if (recalculate) null else ready.photoUri
         try {
+            val phaseContext =
+                repos.plan
+                    .observeActivePhase()
+                    .first()
+                    ?.plannerContext(day.date)
             val request =
                 MealPlanRequest(
                     instruction = instruction,
@@ -216,6 +222,7 @@ internal class MealPlannerFlow(
                     scannedProducts = if (recalculate) emptyList() else draft.scannedProducts,
                     excludedNames = draft.excludedNames,
                     history = draft.history,
+                    phaseContext = phaseContext,
                 )
             val proposal = services.planner.plan(request)
             if (turn != turnId) return

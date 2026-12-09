@@ -73,6 +73,10 @@ fun Hero(
     /** What the planner's entry says; shown only with [onOpenPlanner] (today). */
     plannerEntry: PlannerEntry = PlannerEntry.New,
     onOpenPlanner: (() -> Unit)? = null,
+    /** Opens the weekly check-in ritual; shown as a compact pill beside the planner on check-in day. */
+    onOpenCheckIn: (() -> Unit)? = null,
+    /** Only Level 3 hard-floor notices appear in Diario; Levels 1–2 stay in Andamento. */
+    level3Notice: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -152,7 +156,45 @@ fun Hero(
                 CloserHint(onOpen = onMacrosClick, onDismiss = onDismissCloserHint)
             }
         }
-        if (onOpenPlanner != null) PlannerEntryPill(plannerEntry, onOpenPlanner, Modifier.padding(top = 6.dp))
+        if (onOpenCheckIn != null || onOpenPlanner != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onOpenCheckIn != null) CheckInEntryPill(onOpenCheckIn)
+                if (onOpenPlanner != null) PlannerEntryPill(plannerEntry, onOpenPlanner)
+            }
+        }
+        level3Notice?.invoke(Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Compact check-in pill on today's hero, keeping meals above the fold at 360dp. */
+@Composable
+private fun CheckInEntryPill(
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val label = stringResource(R.string.diary_checkin_pill)
+    Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .pressScale(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .testTag("diary_checkin_pill"),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .border(1.dp, colors.ink, CircleShape)
+                .padding(start = 12.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = KatekiTheme.type.small, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

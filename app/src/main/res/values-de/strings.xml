@@ -737,4 +737,41 @@
         <item quantity="one">%d Tag</item>
         <item quantity="other">%d Tage</item>
     </plurals>
+    <!-- Trend travel journal & Diary phase context. -->
+    <string name="diary_checkin_pill">Check-in · 30 s</string>
+    <string name="diary_chip_cut">Cut · Wo. %1$d</string>
+    <string name="diary_chip_cut_of">Cut · %1$d/%2$d</string>
+    <string name="diary_chip_break">Pause · %1$d/%2$d</string>
+    <string name="diary_chip_maintain">Erhalt.</string>
+    <string name="diary_chip_bulk">Bulk · Wo. %1$d</string>
+    <string name="diary_phase_chip_cd">Aktive Phase %1$s, Verlauf öffnen</string>
+    <string name="trend_break_eyebrow">DIÄTPAUSE · TAG %1$d VON %2$d</string>
+    <string name="trend_hero_of_kg">von %1$s kg</string>
+    <string name="trend_hero_ceiling">Grenze %1$s kg</string>
+    <string name="trend_band_inside">im Korridor</string>
+    <string name="trend_band_outside">außerhalb</string>
+    <string name="trend_taper_line">Tempo jetzt %1$s %%/Wo. → sinkt auf %2$s %%</string>
+    <string name="trend_pace_line">Tempo %1$s %%/Wo.</string>
+    <string name="trend_bulk_pace_line">Aufbautempo +%1$s %%/Wo.</string>
+    <string name="trend_hero_footer">%1$s kcal heute · %2$s</string>
+    <string name="trend_open_checkin">Check-in starten · 30 s</string>
+    <string name="trend_guardrails_clear">%1$d Leitplanken im grünen Bereich</string>
+    <string name="trend_check_duration">Defizitdauer im Richtwert</string>
+    <string name="trend_check_loss">Gesamtverlust unter 10 %</string>
+    <string name="trend_check_adaptation">Stoffwechselumsatz stabil</string>
+    <string name="trend_check_energy">Energieverfügbarkeit geschützt</string>
+    <string name="trend_check_fat">Fett über hormonellem Minimum</string>
+    <string name="trend_range_4w">4 Wo</string>
+    <string name="trend_range_phase">Phase</string>
+    <string name="trend_range_6m">6 Mon</string>
+    <string name="trend_grace_label">Übergang</string>
+    <string name="trend_energy_lane_cd">Tägliche Kalorien im Vergleich zu Phasenzielen</string>
+    <string name="trend_biofeedback_section">Wie du dich fühlst</string>
+    <string name="trend_signal_cd">%1$s für %2$d letzte Wochen erfasst</string>
+    <string name="trend_past_phases">Vergangene Phasen (%1$d)</string>
+    <string name="trend_tdee_grace_note">Kürzlicher Phasenwechsel: stabil am vorherigen Verbrauch, während sich Glykogen einpendelt.</string>
+    <plurals name="days_only">
+        <item quantity="one">Tag übrig</item>
+        <item quantity="other">Tage übrig</item>
+    </plurals>
 </resources>

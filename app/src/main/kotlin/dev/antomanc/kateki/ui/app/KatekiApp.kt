@@ -20,18 +20,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.CheckInStatus
+import dev.antomanc.kateki.core.model.GuardrailLevel
 import dev.antomanc.kateki.ui.components.InkSheet
+import dev.antomanc.kateki.ui.components.MarginNote
 import dev.antomanc.kateki.ui.diary.DayActions
 import dev.antomanc.kateki.ui.diary.DayLinks
 import dev.antomanc.kateki.ui.diary.DayScreen
 import dev.antomanc.kateki.ui.diary.DayUiState
-import dev.antomanc.kateki.ui.plan.CheckInCard
 import dev.antomanc.kateki.ui.plan.OnboardingContent
+import dev.antomanc.kateki.ui.plan.PhaseHeroState
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanFlowHost
 import dev.antomanc.kateki.ui.plan.PlanFlowOverlay
 import dev.antomanc.kateki.ui.plan.PlanSheetContent
 import dev.antomanc.kateki.ui.plan.PlanUiState
+import dev.antomanc.kateki.ui.plan.guardrailNote
 import dev.antomanc.kateki.ui.settings.SettingsActions
 import dev.antomanc.kateki.ui.settings.SettingsScreen
 import dev.antomanc.kateki.ui.settings.SettingsSlots
@@ -123,11 +127,39 @@ fun KatekiApp(
     // First-launch setup outranks the other sheets.
     val onboarding = day.showOnboarding && plan.state.isLoaded
     val shown = if (onboarding) AppOverlay.None else overlay
+    val phaseChip = diaryPhaseChip(plan.state.hero)
+    val checkInDue = plan.state.checkIn is CheckInStatus.Due
+    val onOpenCheckIn: (() -> Unit)? =
+        if (checkInDue) {
+            if (plan.state.phase != null) {
+                plan.actions.phases::onOpenCheckIn
+            } else {
+                { onTabSelect(KatekiTab.TREND) }
+            }
+        } else {
+            null
+        }
+    val limitGuardrail =
+        plan.state.guardrails.active
+            .firstOrNull { it.level == GuardrailLevel.LIMIT }
     val links =
         DayLinks(
             openSettings = { onTabSelect(KatekiTab.SETTINGS) },
             openPlan = { overlay = AppOverlay.Plan },
-            checkIn = { cardModifier -> CheckInCard(plan.state, plan.actions, cardModifier) },
+            phaseChip = phaseChip,
+            openTrend = { onTabSelect(KatekiTab.TREND) },
+            onOpenCheckIn = onOpenCheckIn,
+            level3Notice =
+                limitGuardrail?.let { guardrail ->
+                    { noticeModifier ->
+                        MarginNote(
+                            note = guardrailNote(guardrail),
+                            modifier = noticeModifier,
+                            onPrimaryAction = { plan.actions.phases.onGuardrailAction(guardrail) },
+                            onWhy = { plan.actions.phases.onOpenGuardrail(guardrail) },
+                        )
+                    }
+                },
         )
     Box(modifier.fillMaxSize()) {
         KatekiNavigation(tab, onTabSelect, wide) {
@@ -215,6 +247,35 @@ private fun PlanSheets(
         )
     }
 }
+
+@Composable
+private fun diaryPhaseChip(hero: PhaseHeroState): String? =
+    when (hero) {
+        PhaseHeroState.NoPhase -> {
+            null
+        }
+
+        is PhaseHeroState.Cutting -> {
+            val total = hero.totalWeeks
+            if (total != null) {
+                stringResource(R.string.diary_chip_cut_of, hero.week, total)
+            } else {
+                stringResource(R.string.diary_chip_cut, hero.week)
+            }
+        }
+
+        is PhaseHeroState.OnBreak -> {
+            stringResource(R.string.diary_chip_break, hero.day, hero.totalDays)
+        }
+
+        is PhaseHeroState.Maintaining -> {
+            stringResource(R.string.diary_chip_maintain)
+        }
+
+        is PhaseHeroState.Bulking -> {
+            stringResource(R.string.diary_chip_bulk, hero.week)
+        }
+    }
 
 @Composable
 private fun PlanToast(
