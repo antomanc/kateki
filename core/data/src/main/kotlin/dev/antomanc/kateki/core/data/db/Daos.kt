@@ -167,6 +167,24 @@ interface BackupDao {
 
     @Insert
     suspend fun insertWeightLogs(logs: List<WeightLogEntity>)
+
+    @Query("SELECT * FROM phases ORDER BY start_date, id")
+    suspend fun phases(): List<PhaseEntity>
+
+    @Query("DELETE FROM phases")
+    suspend fun clearPhases()
+
+    @Insert
+    suspend fun insertPhases(phases: List<PhaseEntity>)
+
+    @Query("SELECT * FROM check_in_logs ORDER BY date_key, id")
+    suspend fun checkInLogs(): List<CheckInLogEntity>
+
+    @Query("DELETE FROM check_in_logs")
+    suspend fun clearCheckInLogs()
+
+    @Insert
+    suspend fun insertCheckInLogs(logs: List<CheckInLogEntity>)
 }
 
 @Dao
@@ -200,6 +218,34 @@ interface PlanDao {
 
     @Query("DELETE FROM day_kinds WHERE date_key = :dateKey")
     suspend fun deleteDayKind(dateKey: String)
+}
+
+/** Phases (the active one has no end date) and the weekly check-ins. */
+@Dao
+interface PhaseDao {
+    @Query("SELECT * FROM phases WHERE end_date IS NULL ORDER BY start_date DESC, id DESC LIMIT 1")
+    fun observeActive(): Flow<PhaseEntity?>
+
+    @Query("SELECT * FROM phases WHERE end_date IS NOT NULL ORDER BY end_date DESC, start_date DESC, id DESC")
+    fun observeHistory(): Flow<List<PhaseEntity>>
+
+    @Query("SELECT * FROM phases ORDER BY start_date, id")
+    fun observeAll(): Flow<List<PhaseEntity>>
+
+    @Query("SELECT * FROM phases WHERE end_date IS NULL ORDER BY start_date DESC, id DESC")
+    suspend fun active(): List<PhaseEntity>
+
+    @Query("SELECT * FROM phases WHERE id = :id")
+    suspend fun find(id: String): PhaseEntity?
+
+    @Upsert
+    suspend fun upsert(phase: PhaseEntity)
+
+    @Query("SELECT * FROM check_in_logs ORDER BY date_key DESC, id DESC LIMIT :limit")
+    fun observeCheckInLogs(limit: Int): Flow<List<CheckInLogEntity>>
+
+    @Upsert
+    suspend fun upsertCheckInLog(log: CheckInLogEntity)
 }
 
 @Dao

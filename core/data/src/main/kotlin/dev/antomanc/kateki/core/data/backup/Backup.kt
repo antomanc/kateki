@@ -16,6 +16,8 @@ import dev.antomanc.kateki.core.data.db.NutrientsJson
 import dev.antomanc.kateki.core.data.db.StorageJson
 import dev.antomanc.kateki.core.data.db.decodeItems
 import dev.antomanc.kateki.core.data.db.encodeItems
+import dev.antomanc.kateki.core.data.db.toEntity
+import dev.antomanc.kateki.core.data.db.toModel
 import dev.antomanc.kateki.core.data.plan.toEntity
 import dev.antomanc.kateki.core.data.plan.toModel
 import dev.antomanc.kateki.core.data.toModel
@@ -64,7 +66,8 @@ class InvalidBackupException(
 
 /**
  * The user's whole notebook as one zip: `kateki-backup.json` (meals with what was typed,
- * usuals, learned portions, settings, the plan and the weight log) and `photos/`. API keys are never in it, nor the Health
+ * usuals, learned portions, settings, the plan with its phases and check-ins, and the weight
+ * log) and `photos/`. API keys are never in it, nor the Health
  * Connect switch, which needs this device's permission. Restoring replaces everything.
  */
 class BackupService(
@@ -99,6 +102,8 @@ class BackupService(
                     weightLogs = dao.weightLogs().map { it.toBackup() },
                     planBudgets = dao.planBudgets().map { it.toModel().toBackup() },
                     dayKinds = dao.dayKinds().map { it.toBackup() },
+                    phases = dao.phases().map { it.toModel().toBackup() },
+                    checkInLogs = dao.checkInLogs().map { it.toModel().toBackup() },
                 )
             ZipOutputStream(out).use { zip ->
                 zip.putNextEntry(ZipEntry(ENTRY))
@@ -130,6 +135,8 @@ class BackupService(
                 }
                 val meals = backup.meals.map { it.toEntity(::local) }
                 val presets = backup.presets.map { it.toEntity(::local) }
+                val phases = backup.phases.map { it.toModel().toEntity() }
+                val checkIns = backup.checkInLogs.map { it.toModel().toEntity() }
                 database.useWriterConnection { connection ->
                     connection.immediateTransaction {
                         dao.clearMeals()
@@ -138,6 +145,8 @@ class BackupService(
                         dao.clearPlanBudgets()
                         dao.clearDayKinds()
                         dao.clearWeightLogs()
+                        dao.clearPhases()
+                        dao.clearCheckInLogs()
                         dao.insertMeals(meals.map { it.first })
                         dao.insertItems(meals.flatMap { it.second })
                         dao.insertPresets(presets)
@@ -145,6 +154,8 @@ class BackupService(
                         dao.insertPlanBudgets(backup.budgets().map { it.toEntity() })
                         dao.insertDayKinds(backup.kinds().map { (date, kind) -> DayKindEntity(date, kind) })
                         dao.insertWeightLogs(backup.weightLogs.map { it.toEntity() })
+                        dao.insertPhases(phases)
+                        dao.insertCheckInLogs(checkIns)
                     }
                 }
                 settings.update { current -> backup.settings.applyTo(current) }
@@ -189,6 +200,7 @@ class BackupService(
                 backup.format != FORMAT -> "Not a Kateki backup"
                 backup.version > VERSION -> "Backup version ${backup.version} is newer than this app"
                 backup.settings.supplements?.any { it.toModel() == null } == true -> "Unreadable supplement in $ENTRY"
+                !backup.hasReadableDates() -> "Unreadable date in a phase or check-in of $ENTRY"
                 else -> return backup
             }
         throw InvalidBackupException(problem)
@@ -212,7 +224,7 @@ class BackupService(
 
     companion object {
         const val FORMAT = "kateki-backup"
-        const val VERSION = 5
+        const val VERSION = 6
         const val ENTRY = "kateki-backup.json"
         private const val PHOTOS = "photos/"
 

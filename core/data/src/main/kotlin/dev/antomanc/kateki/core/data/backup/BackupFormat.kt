@@ -2,14 +2,21 @@ package dev.antomanc.kateki.core.data.backup
 
 import dev.antomanc.kateki.core.data.SupplementJson
 import dev.antomanc.kateki.core.data.db.ClarificationJson
+import dev.antomanc.kateki.core.data.db.DietBreakJson
+import dev.antomanc.kateki.core.data.db.GuardrailSnapshotJson
 import dev.antomanc.kateki.core.data.db.WeightLogEntity
+import dev.antomanc.kateki.core.data.db.toJson
+import dev.antomanc.kateki.core.data.db.toModel
 import dev.antomanc.kateki.core.data.plan.LegacyTargets
 import dev.antomanc.kateki.core.data.toModel
 import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.Biofeedback
 import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInDecision
+import dev.antomanc.kateki.core.model.CycleStatus
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
@@ -17,19 +24,27 @@ import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.MacroStyle
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.Phase
+import dev.antomanc.kateki.core.model.PhaseCloseReason
+import dev.antomanc.kateki.core.model.PhaseKind
+import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Sex
+import dev.antomanc.kateki.core.model.SignalLevel
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingExperience
 import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeeklyCheckInLog
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.serialization.Serializable
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 // The backup's own DTOs, like the JSON columns: a refactor of the domain model never silently
 // changes the file format. Field names are part of the format (scripts/eval_import.py reads them).
@@ -50,6 +65,10 @@ internal data class BackupJson(
     val dayKinds: List<DayKindBackup> = emptyList(),
     /** Versions 1 and 2: per-day target overrides, read as training or rest picks. */
     val dailyTargets: List<DailyTargetBackup> = emptyList(),
+    /** Version 6: the active phase and the archive. Older backups have none. */
+    val phases: List<PhaseBackup> = emptyList(),
+    /** Version 6: the weekly check-ins. Older backups have none. */
+    val checkInLogs: List<CheckInLogBackup> = emptyList(),
 ) {
     /** The plan's numbers, from version 3 fields or converted from the old targets. */
     fun budgets(): List<PlanBudget> =
@@ -61,6 +80,16 @@ internal data class BackupJson(
         } else {
             val legacy = settings.legacy()
             dailyTargets.map { it.date to legacy.kindOf(it.kcal) }
+        }
+
+    /** Whether every phase and check-in has dates this version can read, checked before a restore changes anything. */
+    fun hasReadableDates(): Boolean =
+        try {
+            phases.forEach { it.toModel() }
+            checkInLogs.forEach { it.toModel() }
+            true
+        } catch (_: DateTimeParseException) {
+            false
         }
 }
 
@@ -121,17 +150,24 @@ internal data class PlanBackup(
     val customFat: Boolean = false,
     val checkInDay: Int = 1,
     val lastCheckIn: String? = null,
+    /** Version 6. */
+    val experience: TrainingExperience? = null,
+    val bodyFatPct: Double? = null,
+    val autoMacros: Boolean = true,
+    val dismissedGuardrails: Map<String, Int> = emptyMap(),
 ) {
     fun toModel() =
         PlanSettings(
             mode = mode,
-            profile = BodyProfile(sex, birthYear, heightCm, activity),
+            profile = BodyProfile(sex, birthYear, heightCm, activity, experience, bodyFatPct),
             goal = PlanGoal(direction, weeklyRatePct, targetWeightKg),
             proteinPerKg = proteinPerKg,
             macroStyle = macroStyle,
             customFat = customFat,
             checkInDay = DayOfWeek.entries.getOrNull(checkInDay - 1) ?: DayOfWeek.MONDAY,
             lastCheckIn = lastCheckIn?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            autoMacros = autoMacros,
+            dismissedGuardrails = dismissedGuardrails,
         )
 }
 
@@ -150,6 +186,149 @@ internal fun PlanSettings.toBackup() =
         customFat = customFat,
         checkInDay = checkInDay.value,
         lastCheckIn = lastCheckIn?.toString(),
+        experience = profile.experience,
+        bodyFatPct = profile.bodyFatPct,
+        autoMacros = autoMacros,
+        dismissedGuardrails = dismissedGuardrails,
+    )
+
+@Serializable
+internal data class PhaseBackup(
+    val id: String,
+    val kind: PhaseKind,
+    val strategy: PhaseStrategy,
+    val startDate: String,
+    val endDate: String? = null,
+    val startWeightKg: Double? = null,
+    val endWeightKg: Double? = null,
+    val targetWeightKg: Double? = null,
+    val plannedWeeks: Int? = null,
+    val startRatePct: Double = 0.0,
+    val endRatePct: Double = 0.0,
+    val bandPct: Double? = null,
+    val startTdeeKcal: Int? = null,
+    val endTdeeKcal: Int? = null,
+    val maxProgressRatio: Double = 0.0,
+    val scheduledBreakEveryWeeks: Int? = null,
+    val scheduledBreakWeeks: Int? = null,
+    val dietBreaks: List<DietBreakJson> = emptyList(),
+    val avgAdherencePct: Int? = null,
+    val avgKcal: Int? = null,
+    val closeReason: PhaseCloseReason? = null,
+) {
+    fun toModel() =
+        Phase(
+            id = id,
+            kind = kind,
+            strategy = strategy,
+            startDate = LocalDate.parse(startDate),
+            endDate = endDate?.let(LocalDate::parse),
+            startWeightKg = startWeightKg,
+            endWeightKg = endWeightKg,
+            targetWeightKg = targetWeightKg,
+            plannedWeeks = plannedWeeks,
+            startRatePct = startRatePct,
+            endRatePct = endRatePct,
+            bandPct = bandPct,
+            startTdeeKcal = startTdeeKcal,
+            endTdeeKcal = endTdeeKcal,
+            maxProgressRatio = maxProgressRatio,
+            scheduledBreakEveryWeeks = scheduledBreakEveryWeeks,
+            scheduledBreakWeeks = scheduledBreakWeeks,
+            dietBreaks = dietBreaks.map { it.toModel() },
+            avgAdherencePct = avgAdherencePct,
+            avgKcal = avgKcal,
+            closeReason = closeReason,
+        )
+}
+
+internal fun Phase.toBackup() =
+    PhaseBackup(
+        id = id,
+        kind = kind,
+        strategy = strategy,
+        startDate = startDate.toString(),
+        endDate = endDate?.toString(),
+        startWeightKg = startWeightKg,
+        endWeightKg = endWeightKg,
+        targetWeightKg = targetWeightKg,
+        plannedWeeks = plannedWeeks,
+        startRatePct = startRatePct,
+        endRatePct = endRatePct,
+        bandPct = bandPct,
+        startTdeeKcal = startTdeeKcal,
+        endTdeeKcal = endTdeeKcal,
+        maxProgressRatio = maxProgressRatio,
+        scheduledBreakEveryWeeks = scheduledBreakEveryWeeks,
+        scheduledBreakWeeks = scheduledBreakWeeks,
+        dietBreaks = dietBreaks.map { it.toJson() },
+        avgAdherencePct = avgAdherencePct,
+        avgKcal = avgKcal,
+        closeReason = closeReason,
+    )
+
+/** The check-in's answers; a skipped one is null. */
+@Serializable
+internal data class BiofeedbackBackup(
+    val energy: SignalLevel? = null,
+    val sleep: SignalLevel? = null,
+    val hunger: SignalLevel? = null,
+    val training: SignalLevel? = null,
+    val cycle: CycleStatus? = null,
+)
+
+@Serializable
+internal data class CheckInLogBackup(
+    val id: String,
+    val date: String,
+    val phaseId: String? = null,
+    val trendWeightKg: Double? = null,
+    val estimatedTdeeKcal: Int? = null,
+    val previousKcal: Int,
+    val proposedKcal: Int,
+    val appliedKcal: Int,
+    val appliedProteinG: Int,
+    val appliedCarbsG: Int,
+    val appliedFatG: Int,
+    val decision: CheckInDecision,
+    val biofeedback: BiofeedbackBackup = BiofeedbackBackup(),
+    val guardrails: List<GuardrailSnapshotJson> = emptyList(),
+) {
+    fun toModel() =
+        WeeklyCheckInLog(
+            id = id,
+            date = LocalDate.parse(date),
+            phaseId = phaseId,
+            trendWeightKg = trendWeightKg,
+            estimatedTdeeKcal = estimatedTdeeKcal,
+            previousKcal = previousKcal,
+            proposedKcal = proposedKcal,
+            appliedKcal = appliedKcal,
+            appliedProteinG = appliedProteinG,
+            appliedCarbsG = appliedCarbsG,
+            appliedFatG = appliedFatG,
+            decision = decision,
+            biofeedback = with(biofeedback) { Biofeedback(energy, sleep, hunger, training, cycle) },
+            guardrails = guardrails.mapNotNull { it.toModel() },
+        )
+}
+
+internal fun WeeklyCheckInLog.toBackup() =
+    CheckInLogBackup(
+        id = id,
+        date = date.toString(),
+        phaseId = phaseId,
+        trendWeightKg = trendWeightKg,
+        estimatedTdeeKcal = estimatedTdeeKcal,
+        previousKcal = previousKcal,
+        proposedKcal = proposedKcal,
+        appliedKcal = appliedKcal,
+        appliedProteinG = appliedProteinG,
+        appliedCarbsG = appliedCarbsG,
+        appliedFatG = appliedFatG,
+        decision = decision,
+        biofeedback = with(biofeedback) { BiofeedbackBackup(energy, sleep, hunger, training, cycle) },
+        guardrails = guardrails.map { it.toJson() },
     )
 
 @Serializable

@@ -9,8 +9,16 @@ import dev.antomanc.kateki.core.data.health.HealthRecordKind
 import dev.antomanc.kateki.core.data.health.RoomPendingHealthChanges
 import dev.antomanc.kateki.core.data.plan.LegacyTargets
 import dev.antomanc.kateki.core.data.plan.RoomPlanRepository
+import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInDecision
 import dev.antomanc.kateki.core.model.DayKind
+import dev.antomanc.kateki.core.model.DietBreak
+import dev.antomanc.kateki.core.model.Phase
+import dev.antomanc.kateki.core.model.PhaseKind
+import dev.antomanc.kateki.core.model.PhaseStrategy
+import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.WeeklyCheckInLog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -91,6 +99,7 @@ class KatekiMigrationTest {
                 },
                 KatekiDatabase.MIGRATION_3_4,
                 KatekiDatabase.MIGRATION_4_5,
+                KatekiDatabase.MIGRATION_5_6,
             ).setDriver(BundledSQLiteDriver())
             .build()
 
@@ -185,6 +194,94 @@ class KatekiMigrationTest {
                         .single()
                         .meal.title,
                 ).isEqualTo("Pasta")
+            } finally {
+                database.close()
+            }
+        }
+
+    /** One row in each version 5 table but the barcode cache. */
+    private fun seedVersion5(connection: SQLiteConnection) {
+        connection.execSQL("INSERT INTO meals VALUES (1, 0, '$monday', 'Pasta', NULL, NULL, 'READY', NULL, NULL, 0)")
+        connection.execSQL(
+            "INSERT INTO meal_items VALUES " +
+                "(2, 1, 0, 'Pasta', 'usda_1', 80.0, 'RAW', 371.0, 13.0, 75.0, 1.5, 0, 'USDA', '{\"fiber\":3.2}')",
+        )
+        connection.execSQL("INSERT INTO plan_budgets VALUES ('2000-01-01', 2100, 140, 250, 70, 1, '1,3,5', 15, 'MANUAL')")
+        connection.execSQL("INSERT INTO day_kinds VALUES ('$monday', 'REST')")
+        connection.execSQL("INSERT INTO weight_logs VALUES ('$monday', 74.6, 1000)")
+        connection.execSQL("INSERT INTO health_pending VALUES ('WEIGHT', '$monday')")
+    }
+
+    private val cut =
+        Phase(
+            id = "cut",
+            kind = PhaseKind.CUT,
+            strategy = PhaseStrategy.INVERSE_CUT,
+            startDate = monday,
+            startWeightKg = 74.6,
+            startRatePct = 0.9,
+            endRatePct = 0.35,
+            dietBreaks = listOf(DietBreak(monday.plusWeeks(8), plannedDays = 14, preBreakKcal = 1900)),
+        )
+
+    private val log =
+        WeeklyCheckInLog(
+            id = "w1",
+            date = monday.plusWeeks(1),
+            phaseId = "cut",
+            trendWeightKg = 74.0,
+            estimatedTdeeKcal = 2450,
+            previousKcal = 1900,
+            proposedKcal = 1850,
+            appliedKcal = 1850,
+            appliedProteinG = 150,
+            appliedCarbsG = 170,
+            appliedFatG = 60,
+            decision = CheckInDecision.APPLIED,
+        )
+
+    @Test
+    fun `version 6 keeps everything from version 5 and adds empty phases and check-ins that work`() =
+        runTest {
+            val file = temp.newFile("kateki.db").apply { delete() }
+            createAt(file, version = 5, ::seedVersion5)
+
+            val database = open(file)
+            try {
+                val item =
+                    database
+                        .backup()
+                        .meals()
+                        .single()
+                        .items
+                        .single()
+                assertThat(item.nutrientsPer100gJson).isEqualTo("""{"fiber":3.2}""")
+                val plan = RoomPlanRepository(database)
+                assertThat(
+                    plan.budgets
+                        .first()
+                        .single()
+                        .average,
+                ).isEqualTo(Targets(2100, 140, 250, 70))
+                assertThat(plan.dayKinds(monday, monday).first()).containsExactly(monday, DayKind.REST)
+                assertThat(
+                    database
+                        .backup()
+                        .weightLogs()
+                        .single()
+                        .weightKg,
+                ).isEqualTo(74.6)
+                assertThat(RoomPendingHealthChanges(database).keys(HealthRecordKind.WEIGHT)).containsExactly("$monday")
+                assertThat(plan.observeAllPhases().first()).isEmpty()
+                assertThat(plan.observeActivePhase().first()).isNull()
+                assertThat(plan.observeCheckInLogs().first()).isEmpty()
+
+                plan.startPhase(cut, initialBudget = PlanBudget(monday, Targets(1900, 150, 180, 60), origin = BudgetOrigin.PHASE_START))
+                plan.recordCheckIn(log)
+
+                assertThat(plan.observeActivePhase().first()).isEqualTo(cut)
+                assertThat(plan.observeCheckInLogs().first()).containsExactly(log)
+                assertThat(plan.budgets.first()).hasSize(2)
             } finally {
                 database.close()
             }

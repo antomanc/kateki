@@ -23,8 +23,10 @@ import kotlinx.coroutines.Dispatchers
         DayKindEntity::class,
         OffCacheEntity::class,
         HealthPendingEntity::class,
+        PhaseEntity::class,
+        CheckInLogEntity::class,
     ],
-    version = 5,
+    version = 6,
 )
 abstract class KatekiDatabase : RoomDatabase() {
     abstract fun meals(): MealDao
@@ -44,6 +46,8 @@ abstract class KatekiDatabase : RoomDatabase() {
     abstract fun nutrientBackfill(): NutrientBackfillDao
 
     abstract fun healthPending(): HealthPendingDao
+
+    abstract fun phases(): PhaseDao
 
     companion object {
         const val FILE_NAME = "kateki.db"
@@ -189,6 +193,70 @@ abstract class KatekiDatabase : RoomDatabase() {
                 }
             }
 
+        /** Version 6 adds the phases (one active, the rest archived) and the weekly check-ins, both starting empty. */
+        val MIGRATION_5_6: Migration =
+            object : Migration(5, 6) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `phases` (
+                            `id` TEXT NOT NULL,
+                            `kind` TEXT NOT NULL,
+                            `strategy` TEXT NOT NULL,
+                            `start_date` TEXT NOT NULL,
+                            `end_date` TEXT,
+                            `start_weight_kg` REAL,
+                            `end_weight_kg` REAL,
+                            `target_weight_kg` REAL,
+                            `planned_weeks` INTEGER,
+                            `start_rate_pct` REAL NOT NULL,
+                            `end_rate_pct` REAL NOT NULL,
+                            `band_pct` REAL,
+                            `start_tdee_kcal` INTEGER,
+                            `end_tdee_kcal` INTEGER,
+                            `max_progress_ratio` REAL NOT NULL,
+                            `scheduled_break_every_weeks` INTEGER,
+                            `scheduled_break_weeks` INTEGER,
+                            `diet_breaks_json` TEXT NOT NULL,
+                            `avg_adherence_pct` INTEGER,
+                            `avg_kcal` INTEGER,
+                            `close_reason` TEXT,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("CREATE INDEX IF NOT EXISTS `index_phases_start_date` ON `phases` (`start_date`)")
+                    connection.execSQL("CREATE INDEX IF NOT EXISTS `index_phases_end_date` ON `phases` (`end_date`)")
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `check_in_logs` (
+                            `id` TEXT NOT NULL,
+                            `date_key` TEXT NOT NULL,
+                            `phase_id` TEXT,
+                            `trend_weight_kg` REAL,
+                            `estimated_tdee_kcal` INTEGER,
+                            `previous_kcal` INTEGER NOT NULL,
+                            `proposed_kcal` INTEGER NOT NULL,
+                            `applied_kcal` INTEGER NOT NULL,
+                            `applied_protein_g` INTEGER NOT NULL,
+                            `applied_carbs_g` INTEGER NOT NULL,
+                            `applied_fat_g` INTEGER NOT NULL,
+                            `decision` TEXT NOT NULL,
+                            `energy` TEXT,
+                            `sleep` TEXT,
+                            `hunger` TEXT,
+                            `training` TEXT,
+                            `cycle` TEXT,
+                            `guardrails_json` TEXT NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("CREATE INDEX IF NOT EXISTS `index_check_in_logs_date_key` ON `check_in_logs` (`date_key`)")
+                    connection.execSQL("CREATE INDEX IF NOT EXISTS `index_check_in_logs_phase_id` ON `check_in_logs` (`phase_id`)")
+                }
+            }
+
         /** The app's database, on the bundled SQLite so every device runs the same engine. */
         fun open(
             context: Context,
@@ -196,7 +264,7 @@ abstract class KatekiDatabase : RoomDatabase() {
         ): KatekiDatabase =
             Room
                 .databaseBuilder<KatekiDatabase>(context, context.getDatabasePath(FILE_NAME).absolutePath)
-                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()

@@ -21,11 +21,16 @@ import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingExperience
 import dev.antomanc.kateki.core.model.UserSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -95,6 +100,8 @@ class DataStoreSettingsRepository(
         prefs.putOrRemove(BIRTH_YEAR, plan.profile.birthYear)
         prefs.putOrRemove(HEIGHT_CM, plan.profile.heightCm)
         prefs.putOrRemove(ACTIVITY, plan.profile.activity?.name)
+        prefs.putOrRemove(EXPERIENCE, plan.profile.experience?.name)
+        prefs.putOrRemove(BODY_FAT_PCT, plan.profile.bodyFatPct)
         prefs[GOAL_DIRECTION] = plan.goal.direction.name
         prefs[GOAL_RATE_PCT] = plan.goal.weeklyRatePct
         prefs.putOrRemove(GOAL_TARGET_KG, plan.goal.targetWeightKg)
@@ -103,6 +110,8 @@ class DataStoreSettingsRepository(
         prefs[CUSTOM_FAT] = plan.customFat
         prefs[CHECK_IN_DAY] = plan.checkInDay.value
         prefs.putOrRemove(LAST_CHECK_IN, plan.lastCheckIn?.toString())
+        prefs[AUTO_MACROS] = plan.autoMacros
+        prefs.putOrRemove(DISMISSED_GUARDRAILS, plan.dismissedGuardrails.takeIf { it.isNotEmpty() }?.let(::encodeDismissals))
     }
 
     /** Before the plan was saved for the first time, an old weight goal still says what it wants. */
@@ -117,6 +126,8 @@ class DataStoreSettingsRepository(
                     birthYear = this[BIRTH_YEAR],
                     heightCm = this[HEIGHT_CM],
                     activity = this[ACTIVITY]?.let { name -> ActivityLevel.entries.firstOrNull { it.name == name } },
+                    experience = this[EXPERIENCE]?.let { name -> TrainingExperience.entries.firstOrNull { it.name == name } },
+                    bodyFatPct = this[BODY_FAT_PCT],
                 ),
             goal =
                 PlanGoal(
@@ -129,6 +140,8 @@ class DataStoreSettingsRepository(
             customFat = this[CUSTOM_FAT] ?: base.customFat,
             checkInDay = this[CHECK_IN_DAY]?.let { DayOfWeek.entries.getOrNull(it - 1) } ?: base.checkInDay,
             lastCheckIn = this[LAST_CHECK_IN]?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            autoMacros = this[AUTO_MACROS] ?: base.autoMacros,
+            dismissedGuardrails = decodeDismissals(this[DISMISSED_GUARDRAILS]),
         )
     }
 
@@ -230,7 +243,27 @@ class DataStoreSettingsRepository(
         private val CUSTOM_FAT = booleanPreferencesKey("custom_fat")
         private val CHECK_IN_DAY = intPreferencesKey("check_in_day")
         private val LAST_CHECK_IN = stringPreferencesKey("last_check_in")
+        private val EXPERIENCE = stringPreferencesKey("profile_experience")
+        private val BODY_FAT_PCT = doublePreferencesKey("profile_body_fat_pct")
+        private val AUTO_MACROS = booleanPreferencesKey("auto_macros")
+        private val DISMISSED_GUARDRAILS = stringPreferencesKey("dismissed_guardrails")
         private val SUPPLEMENTS = stringPreferencesKey("supplements")
+
+        private val DismissalMap = MapSerializer(String.serializer(), Int.serializer())
+
+        private fun encodeDismissals(dismissed: Map<String, Int>): String = Json.encodeToString(DismissalMap, dismissed)
+
+        /** The acknowledged guardrails; a value this version cannot read gives none, so they simply show again. */
+        private fun decodeDismissals(json: String?): Map<String, Int> {
+            if (json == null) return emptyMap()
+            return try {
+                Json.decodeFromString(DismissalMap, json)
+            } catch (_: SerializationException) {
+                emptyMap()
+            } catch (_: IllegalArgumentException) {
+                emptyMap()
+            }
+        }
 
         private fun <T> MutablePreferences.putOrRemove(
             key: Preferences.Key<T>,

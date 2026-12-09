@@ -8,14 +8,25 @@ import dev.antomanc.kateki.core.data.RoomFoodMemoryRepository
 import dev.antomanc.kateki.core.data.RoomPresetRepository
 import dev.antomanc.kateki.core.data.RoomWeightRepository
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
+import dev.antomanc.kateki.core.data.plan.PhaseClosure
 import dev.antomanc.kateki.core.data.plan.RoomPlanRepository
+import dev.antomanc.kateki.core.data.plan.closedWith
+import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.Biofeedback
+import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInDecision
+import dev.antomanc.kateki.core.model.CycleStatus
 import dev.antomanc.kateki.core.model.DayKind
+import dev.antomanc.kateki.core.model.DietBreak
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
+import dev.antomanc.kateki.core.model.GuardrailKind
+import dev.antomanc.kateki.core.model.GuardrailLevel
+import dev.antomanc.kateki.core.model.GuardrailSnapshot
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
@@ -25,16 +36,24 @@ import dev.antomanc.kateki.core.model.Micronutrients
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.Phase
+import dev.antomanc.kateki.core.model.PhaseCloseReason
+import dev.antomanc.kateki.core.model.PhaseKind
+import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.Sex
+import dev.antomanc.kateki.core.model.SignalLevel
 import dev.antomanc.kateki.core.model.Supplement
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingExperience
 import dev.antomanc.kateki.core.model.TrainingSplit
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeeklyCheckInLog
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -85,9 +104,12 @@ class BackupServiceTest {
             plan =
                 PlanSettings(
                     mode = PlanMode.COLLABORATIVE,
+                    profile = BodyProfile(Sex.FEMALE, 1994, 168, ActivityLevel.LIGHT, TrainingExperience.INTERMEDIATE, 27.5),
                     goal = PlanGoal(GoalDirection.LOSE, 0.5, targetWeightKg = 70.0),
                     proteinPerKg = 2.0,
                     lastCheckIn = LocalDate.of(2026, 11, 30),
+                    autoMacros = false,
+                    dismissedGuardrails = mapOf("CUT_DURATION" to 21),
                 ),
             supplements =
                 listOf(
@@ -106,6 +128,99 @@ class BackupServiceTest {
             ),
         )
     private val settings = InMemorySettingsRepository(mine)
+    private val bulk =
+        Phase(
+            id = "bulk",
+            kind = PhaseKind.BULK,
+            strategy = PhaseStrategy.LEAN_BULK,
+            startDate = LocalDate.of(2026, 3, 2),
+            startWeightKg = 70.2,
+            targetWeightKg = 74.0,
+            startRatePct = 0.25,
+            endRatePct = 0.25,
+            startTdeeKcal = 2300,
+        )
+    private val cut =
+        Phase(
+            id = "cut",
+            kind = PhaseKind.CUT,
+            strategy = PhaseStrategy.INVERSE_CUT,
+            startDate = LocalDate.of(2026, 9, 7),
+            startWeightKg = 75.8,
+            targetWeightKg = 70.0,
+            plannedWeeks = 16,
+            startRatePct = 0.9,
+            endRatePct = 0.35,
+            startTdeeKcal = 2550,
+            maxProgressRatio = 0.62,
+            scheduledBreakEveryWeeks = 8,
+            scheduledBreakWeeks = 2,
+            dietBreaks =
+                listOf(
+                    DietBreak(LocalDate.of(2026, 11, 2), 14, LocalDate.of(2026, 11, 16), preBreakKcal = 1850, reason = "SCHEDULED"),
+                    DietBreak(LocalDate.of(2026, 11, 30), 7, preBreakKcal = 1800),
+                ),
+        )
+    private val bulkClosure =
+        PhaseClosure(
+            cut.startDate,
+            PhaseCloseReason.TARGET_REACHED,
+            endWeightKg = 74.1,
+            endTdeeKcal = 2600,
+            avgAdherencePct = 88,
+            avgKcal = 2650,
+        )
+    private val checkIns =
+        listOf(
+            WeeklyCheckInLog(
+                id = "w1",
+                date = LocalDate.of(2026, 11, 23),
+                phaseId = "cut",
+                trendWeightKg = 72.4,
+                estimatedTdeeKcal = 2480,
+                previousKcal = 1850,
+                proposedKcal = 1800,
+                appliedKcal = 1800,
+                appliedProteinG = 150,
+                appliedCarbsG = 170,
+                appliedFatG = 56,
+                decision = CheckInDecision.APPLIED,
+                biofeedback = Biofeedback(SignalLevel.GOOD, SignalLevel.MODERATE, SignalLevel.LOW, null, CycleStatus.REGULAR),
+            ),
+            WeeklyCheckInLog(
+                id = "w2",
+                date = LocalDate.of(2026, 11, 30),
+                phaseId = "cut",
+                trendWeightKg = null,
+                estimatedTdeeKcal = null,
+                previousKcal = 1800,
+                proposedKcal = 1800,
+                appliedKcal = 2150,
+                appliedProteinG = 150,
+                appliedCarbsG = 255,
+                appliedFatG = 56,
+                decision = CheckInDecision.DIET_BREAK,
+                guardrails =
+                    listOf(
+                        GuardrailSnapshot(GuardrailKind.CUT_DURATION, GuardrailLevel.ADVISORY),
+                        GuardrailSnapshot(GuardrailKind.BIOFEEDBACK_FATIGUE, GuardrailLevel.LIMIT),
+                    ),
+            ),
+        )
+
+    private suspend fun assertPhasesRestored(phases: List<Phase>) {
+        assertThat(plan.observeAllPhases().first()).isEqualTo(phases)
+        assertThat(plan.observeActivePhase().first()).isEqualTo(cut)
+        assertThat(plan.observePhaseHistory().first()).containsExactly(bulk.closedWith(bulkClosure))
+        assertThat(plan.observeCheckInLogs().first()).containsExactly(checkIns[1], checkIns[0]).inOrder()
+    }
+
+    /** A bulk closed into the current cut, and two check-ins of the cut. */
+    private suspend fun seedPhases() {
+        plan.startPhase(bulk)
+        plan.startPhase(cut, bulkClosure)
+        checkIns.forEach { plan.recordCheckIn(it) }
+    }
 
     @After
     fun close() = database.close()
@@ -153,6 +268,8 @@ class BackupServiceTest {
             budgets.forEach { plan.put(it) }
             plan.setDayKind(today, DayKind.TRAINING)
             weights.log(today, 74.6)
+            seedPhases()
+            val phases = plan.observeAllPhases().first()
             val out = ByteArrayOutputStream()
 
             val exported = service(photos).export(out)
@@ -167,6 +284,8 @@ class BackupServiceTest {
             database.backup().clearPlanBudgets()
             database.backup().clearDayKinds()
             database.backup().clearWeightLogs()
+            database.backup().clearPhases()
+            database.backup().clearCheckInLogs()
             photo.delete()
             settings.update { UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.OMNIVORE)) }
 
@@ -193,6 +312,7 @@ class BackupServiceTest {
                     .single()
                     .weightKg,
             ).isWithin(1e-6).of(74.6)
+            assertPhasesRestored(phases)
             val now = settings.settings.first()
             assertThat(now.copy(healthConnect = true)).isEqualTo(mine)
             assertThat(now.healthConnect).isFalse()
@@ -296,6 +416,76 @@ class BackupServiceTest {
             ).isEqualTo(Micronutrients.UNKNOWN)
         }
 
+    @Test
+    fun `a version 5 backup, from before phases, clears the phases and check-ins and takes the new settings' defaults`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            budgets.forEach { plan.put(it) }
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", MealState.Ready(listOf(pasta, oil))))
+            val backup = legacyBackup(photos, version = 5, oldSettings = emptyMap(), keepPlan = true)
+            // Phases and check-ins made on this phone after that backup was taken.
+            seedPhases()
+
+            service(photos).restore(backup)
+
+            assertThat(plan.observeAllPhases().first()).isEmpty()
+            assertThat(plan.observeCheckInLogs().first()).isEmpty()
+            assertThat(plan.budgets.first()).isEqualTo(budgets)
+            // Version 5 knew nutrients and supplements: they come back as they were.
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items,
+            ).containsExactly(pasta, oil)
+            val now = settings.settings.first()
+            assertThat(now.supplements).isEqualTo(mine.supplements)
+            assertThat(now.plan).isEqualTo(
+                mine.plan.copy(
+                    profile = mine.plan.profile.copy(experience = null, bodyFatPct = null),
+                    autoMacros = true,
+                    dismissedGuardrails = emptyMap(),
+                ),
+            )
+        }
+
+    @Test
+    fun `a backup with a phase date this version cannot read is refused, and nothing changes`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            seedPhases()
+            val out = ByteArrayOutputStream()
+            service(photos).export(out)
+            val tampered = rewriteEntry(out.toByteArray()) { it.replace("\"2026-03-02\"", "\"spring\"") }
+            plan.closeActivePhase(PhaseClosure(today, PhaseCloseReason.USER_CHANGED))
+            val before = plan.observeAllPhases().first()
+
+            val error = runCatching { service(photos).restore(ByteArrayInputStream(tampered)) }.exceptionOrNull()
+
+            assertThat(error).isInstanceOf(InvalidBackupException::class.java)
+            assertThat(plan.observeAllPhases().first()).isEqualTo(before)
+            assertThat(plan.observeCheckInLogs().first()).hasSize(2)
+        }
+
+    /** The archive with its JSON entry passed through [edit]. */
+    private fun rewriteEntry(
+        zipped: ByteArray,
+        edit: (String) -> String,
+    ): ByteArray {
+        val rewritten = ByteArrayOutputStream()
+        ZipOutputStream(rewritten).use { zip ->
+            ZipInputStream(ByteArrayInputStream(zipped)).use { source ->
+                generateSequence { source.nextEntry }.forEach { entry ->
+                    zip.putNextEntry(ZipEntry(entry.name))
+                    val bytes = source.readBytes()
+                    zip.write(if (entry.name == BackupService.ENTRY) edit(bytes.decodeToString()).encodeToByteArray() else bytes)
+                }
+            }
+        }
+        return rewritten.toByteArray()
+    }
+
     private fun target(
         kcal: Int,
         protein: Int,
@@ -346,15 +536,26 @@ class BackupServiceTest {
         overrides: List<JsonElement>,
         keepPlan: Boolean,
     ): ByteArray {
-        val exported = stripNutrients(Json.parseToJsonElement(bytes.decodeToString())).jsonObject
-        // Backups before version 5 carry no supplements.
-        val root = JsonObject(exported + ("settings" to JsonObject(exported.getValue("settings").jsonObject - "supplements")))
+        val parsed = Json.parseToJsonElement(bytes.decodeToString())
+        val exported = (if (version < NUTRIENTS_VERSION) stripNutrients(parsed) else parsed).jsonObject
+        // Backups before version 5 carry no supplements; before version 6, no phases, check-ins or their settings.
+        val exportedSettings = exported.getValue("settings").jsonObject
+        val olderPlan = exportedSettings["plan"]?.let { "plan" to JsonObject(it.jsonObject - PHASE_PLAN_FIELDS) }
+        val unknown = if (version < SUPPLEMENTS_VERSION) setOf("supplements") else emptySet()
+        val olderSettings = JsonObject(exportedSettings - unknown + listOfNotNull(olderPlan))
+        val root = JsonObject(exported - setOf("phases", "checkInLogs") + ("settings" to olderSettings))
         if (keepPlan) return JsonObject(root + ("version" to JsonPrimitive(version))).toString().encodeToByteArray()
         val settings = JsonObject(root.getValue("settings").jsonObject - "plan" + oldSettings)
         val dropped = setOf("planBudgets", "dayKinds") + if (version < 2) setOf("weightLogs") else emptySet()
         val rewritten =
             root - dropped + mapOf("version" to JsonPrimitive(version), "settings" to settings, "dailyTargets" to JsonArray(overrides))
         return JsonObject(rewritten).toString().encodeToByteArray()
+    }
+
+    private companion object {
+        const val NUTRIENTS_VERSION = 4
+        const val SUPPLEMENTS_VERSION = 5
+        val PHASE_PLAN_FIELDS = setOf("experience", "bodyFatPct", "autoMacros", "dismissedGuardrails")
     }
 
     /** Backups before version 4 carry no nutrients anywhere. */

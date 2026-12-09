@@ -13,6 +13,7 @@ import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
+import dev.antomanc.kateki.core.model.GuardrailKind
 import dev.antomanc.kateki.core.model.MacroStyle
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.PlanGoal
@@ -22,6 +23,7 @@ import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Supplement
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TrainingExperience
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -172,5 +174,77 @@ class DataStoreSettingsRepositoryTest {
                     .first()
                     .plan.goal,
             ).isEqualTo(PlanGoal(GoalDirection.GAIN, 0.25))
+        }
+
+    @Test
+    fun `experience, body fat, auto macros and dismissed guardrails are written and read back`() =
+        runTest {
+            val repo = DataStoreSettingsRepository.create(folder.root.resolve("f.preferences_pb"))
+            val plan =
+                PlanSettings(
+                    mode = PlanMode.COLLABORATIVE,
+                    profile = BodyProfile(Sex.FEMALE, 1992, 165, ActivityLevel.MODERATE, TrainingExperience.ADVANCED, 24.5),
+                    autoMacros = false,
+                    dismissedGuardrails = mapOf("CUT_DURATION" to 22, "LOW_FAT" to 20),
+                )
+
+            repo.update { it.copy(plan = plan) }
+            assertThat(repo.settings.first().plan).isEqualTo(plan)
+
+            repo.update { it.copy(plan = plan.copy(profile = plan.profile.copy(experience = null, bodyFatPct = null))) }
+            val cleared = repo.settings.first().plan
+            assertThat(cleared.profile.experience).isNull()
+            assertThat(cleared.profile.bodyFatPct).isNull()
+            assertThat(cleared.dismissedGuardrails).isEqualTo(plan.dismissedGuardrails)
+        }
+
+    @Test
+    fun `a plan saved before phases reads with the new fields at their defaults`() =
+        runTest {
+            val store = PreferenceDataStoreFactory.create(produceFile = { folder.root.resolve("g.preferences_pb") })
+            store.edit { prefs ->
+                prefs[stringPreferencesKey("plan_mode")] = "COLLABORATIVE"
+                prefs[stringPreferencesKey("profile_sex")] = "MALE"
+                prefs[intPreferencesKey("profile_height_cm")] = 180
+            }
+
+            val plan = DataStoreSettingsRepository(store).settings.first().plan
+
+            assertThat(plan.mode).isEqualTo(PlanMode.COLLABORATIVE)
+            assertThat(plan.profile).isEqualTo(BodyProfile(sex = Sex.MALE, heightCm = 180))
+            assertThat(plan.autoMacros).isTrue()
+            assertThat(plan.dismissedGuardrails).isEmpty()
+        }
+
+    @Test
+    fun `a guardrail is dismissed at its severity, raised again, and all are cleared`() =
+        runTest {
+            val store = PreferenceDataStoreFactory.create(produceFile = { folder.root.resolve("h.preferences_pb") })
+            val repo = DataStoreSettingsRepository(store)
+
+            repo.dismissGuardrail(GuardrailKind.CUT_DURATION, 21)
+            repo.dismissGuardrail(GuardrailKind.LOW_FAT, 20)
+            repo.dismissGuardrail(GuardrailKind.CUT_DURATION, 22)
+            assertThat(
+                repo.settings
+                    .first()
+                    .plan.dismissedGuardrails,
+            ).containsExactly("CUT_DURATION", 22, "LOW_FAT", 20)
+
+            repo.clearDismissedGuardrails()
+            assertThat(
+                repo.settings
+                    .first()
+                    .plan.dismissedGuardrails,
+            ).isEmpty()
+            assertThat(store.data.first()[stringPreferencesKey("dismissed_guardrails")]).isNull()
+
+            // A value this version cannot read shows every guardrail again rather than failing.
+            store.edit { it[stringPreferencesKey("dismissed_guardrails")] = "[1, 2]" }
+            assertThat(
+                repo.settings
+                    .first()
+                    .plan.dismissedGuardrails,
+            ).isEmpty()
         }
 }

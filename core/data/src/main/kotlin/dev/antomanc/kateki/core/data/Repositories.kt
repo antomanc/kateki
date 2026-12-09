@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.core.data
 
 import dev.antomanc.kateki.core.model.FoodMemory
+import dev.antomanc.kateki.core.model.GuardrailKind
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
@@ -118,6 +119,15 @@ interface SettingsRepository {
 
     suspend fun update(transform: (UserSettings) -> UserSettings)
 }
+
+/** Remembers `Ho capito` on a guardrail of [kind]: it stays quiet until its severity rises above [severity]. */
+suspend fun SettingsRepository.dismissGuardrail(
+    kind: GuardrailKind,
+    severity: Int,
+) = update { it.copy(plan = it.plan.copy(dismissedGuardrails = it.plan.dismissedGuardrails + (kind.name to severity))) }
+
+/** Forgets every acknowledged guardrail, so all of them show again. */
+suspend fun SettingsRepository.clearDismissedGuardrails() = update { it.copy(plan = it.plan.copy(dismissedGuardrails = emptyMap())) }
 
 /** Daily body-weight measurements, ordered chronologically. */
 interface WeightRepository {

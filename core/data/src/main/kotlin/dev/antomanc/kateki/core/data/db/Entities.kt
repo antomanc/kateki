@@ -9,10 +9,16 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Relation
 import dev.antomanc.kateki.core.data.health.HealthRecordKind
 import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInDecision
+import dev.antomanc.kateki.core.model.CycleStatus
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.PhaseCloseReason
+import dev.antomanc.kateki.core.model.PhaseKind
+import dev.antomanc.kateki.core.model.PhaseStrategy
+import dev.antomanc.kateki.core.model.SignalLevel
 import dev.antomanc.kateki.core.model.WeightState
 
 // The schema of SPEC §4.1, v0.2 tables included so later versions add no churn. Two columns go
@@ -147,4 +153,59 @@ data class OffCacheEntity(
 data class HealthPendingEntity(
     val kind: HealthRecordKind,
     val key: String,
+)
+
+/**
+ * A phase of the plan (version 6). The active one has no [endDate]; closed rows form the archive.
+ * Dates are ISO (`YYYY-MM-DD`); [dietBreaksJson] is a JSON list of `DietBreakJson`.
+ */
+@Entity(tableName = "phases", indices = [Index("start_date"), Index("end_date")])
+data class PhaseEntity(
+    @PrimaryKey val id: String,
+    val kind: PhaseKind,
+    val strategy: PhaseStrategy,
+    @ColumnInfo(name = "start_date") val startDate: String,
+    @ColumnInfo(name = "end_date") val endDate: String?,
+    @ColumnInfo(name = "start_weight_kg") val startWeightKg: Double?,
+    @ColumnInfo(name = "end_weight_kg") val endWeightKg: Double?,
+    @ColumnInfo(name = "target_weight_kg") val targetWeightKg: Double?,
+    @ColumnInfo(name = "planned_weeks") val plannedWeeks: Int?,
+    @ColumnInfo(name = "start_rate_pct") val startRatePct: Double,
+    @ColumnInfo(name = "end_rate_pct") val endRatePct: Double,
+    @ColumnInfo(name = "band_pct") val bandPct: Double?,
+    @ColumnInfo(name = "start_tdee_kcal") val startTdeeKcal: Int?,
+    @ColumnInfo(name = "end_tdee_kcal") val endTdeeKcal: Int?,
+    @ColumnInfo(name = "max_progress_ratio") val maxProgressRatio: Double,
+    @ColumnInfo(name = "scheduled_break_every_weeks") val scheduledBreakEveryWeeks: Int?,
+    @ColumnInfo(name = "scheduled_break_weeks") val scheduledBreakWeeks: Int?,
+    @ColumnInfo(name = "diet_breaks_json") val dietBreaksJson: String,
+    @ColumnInfo(name = "avg_adherence_pct") val avgAdherencePct: Int?,
+    @ColumnInfo(name = "avg_kcal") val avgKcal: Int?,
+    @ColumnInfo(name = "close_reason") val closeReason: PhaseCloseReason?,
+)
+
+/**
+ * One completed weekly check-in (version 6), with the week's biofeedback and the guardrails as
+ * they stood ([guardrailsJson], a JSON list of `GuardrailSnapshotJson`).
+ */
+@Entity(tableName = "check_in_logs", indices = [Index("date_key"), Index("phase_id")])
+data class CheckInLogEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "date_key") val dateKey: String,
+    @ColumnInfo(name = "phase_id") val phaseId: String?,
+    @ColumnInfo(name = "trend_weight_kg") val trendWeightKg: Double?,
+    @ColumnInfo(name = "estimated_tdee_kcal") val estimatedTdeeKcal: Int?,
+    @ColumnInfo(name = "previous_kcal") val previousKcal: Int,
+    @ColumnInfo(name = "proposed_kcal") val proposedKcal: Int,
+    @ColumnInfo(name = "applied_kcal") val appliedKcal: Int,
+    @ColumnInfo(name = "applied_protein_g") val appliedProteinG: Int,
+    @ColumnInfo(name = "applied_carbs_g") val appliedCarbsG: Int,
+    @ColumnInfo(name = "applied_fat_g") val appliedFatG: Int,
+    val decision: CheckInDecision,
+    val energy: SignalLevel?,
+    val sleep: SignalLevel?,
+    val hunger: SignalLevel?,
+    val training: SignalLevel?,
+    val cycle: CycleStatus?,
+    @ColumnInfo(name = "guardrails_json") val guardrailsJson: String,
 )
