@@ -781,4 +781,24 @@
         <item quantity="one">jour restant</item>
         <item quantity="other">jours restants</item>
     </plurals>
+    <string name="toast_separate">Séparer</string>
+    <string name="toast_added_to_sitting">Ajouté au repas de %1$s</string>
+    <string name="toast_meal_separated">Séparé du repas</string>
+    <string name="toast_meal_joined">Rattaché au repas de %1$s</string>
+    <string name="toast_sitting_deleted">Repas supprimé</string>
+    <string name="toast_sitting_repeated">Repas répété</string>
+    <string name="sitting_open">Ouvrir le repas de %1$s</string>
+    <string name="sitting_sheet_title">Repas · %1$s</string>
+    <string name="sitting_separate">Séparer</string>
+    <string name="sitting_action_add">Ajouter</string>
+    <string name="sitting_breadcrumb">Repas %1$s · %2$s kcal</string>
+    <string name="sitting_join_previous">Rattacher au repas de %1$s</string>
+    <string name="sheet_refine_entry_placeholder">Corriger uniquement cette entrée…</string>
+    <string name="dock_placeholder_sitting">Ajouter à %1$s…</string>
+    <string name="dock_target_sitting">+ dans le repas %1$s</string>
+    <string name="dock_target_detach">Commencer un nouveau repas</string>
+    <plurals name="sitting_entry_count">
+        <item quantity="one">%1$d entrée</item>
+        <item quantity="other">%1$d entrées</item>
+    </plurals>
 </resources>

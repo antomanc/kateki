@@ -443,6 +443,8 @@ internal data class MealBackup(
     val photo: String? = null,
     val clarification: ClarificationJson? = null,
     val clarificationResolved: Boolean = false,
+    /** Version 7: optional sitting id linking peer entries consumed together. */
+    val groupId: String? = null,
     val items: List<ItemBackup>,
 )
 

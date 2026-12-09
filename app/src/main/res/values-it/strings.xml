@@ -774,4 +774,24 @@
         <item quantity="one">giorno rimasto</item>
         <item quantity="other">giorni rimasti</item>
     </plurals>
+    <string name="toast_separate">Separa</string>
+    <string name="toast_added_to_sitting">Aggiunto al pasto delle %1$s</string>
+    <string name="toast_meal_separated">Separato dal pasto</string>
+    <string name="toast_meal_joined">Unito al pasto delle %1$s</string>
+    <string name="toast_sitting_deleted">Pasto eliminato</string>
+    <string name="toast_sitting_repeated">Pasto ripetuto</string>
+    <string name="sitting_open">Apri il pasto delle %1$s</string>
+    <string name="sitting_sheet_title">Pasto · %1$s</string>
+    <string name="sitting_separate">Separa</string>
+    <string name="sitting_action_add">Aggiungi</string>
+    <string name="sitting_breadcrumb">Pasto %1$s · %2$s kcal</string>
+    <string name="sitting_join_previous">Unisci al pasto delle %1$s</string>
+    <string name="sheet_refine_entry_placeholder">Correggi solo questa voce…</string>
+    <string name="dock_placeholder_sitting">Aggiungi alle %1$s…</string>
+    <string name="dock_target_sitting">+ nel pasto %1$s</string>
+    <string name="dock_target_detach">Inizia un nuovo pasto</string>
+    <plurals name="sitting_entry_count">
+        <item quantity="one">%1$d voce</item>
+        <item quantity="other">%1$d voci</item>
+    </plurals>
 </resources>

@@ -319,6 +319,22 @@ class BackupServiceTest {
         }
 
     @Test
+    fun `a version 7 backup preserves meal groupId across export and restore`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos_v7")
+            diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", MealState.Ready(listOf(pasta)), groupId = "sit-1"))
+            diary.upsert(today, Meal(2, LocalTime.of(13, 20), "Olio", MealState.Ready(listOf(oil)), groupId = "sit-1"))
+            val out = ByteArrayOutputStream()
+
+            service(photos).export(out)
+            database.backup().clearMeals()
+            service(photos).restore(ByteArrayInputStream(out.toByteArray()))
+
+            val restored = diary.meals(today).first()
+            assertThat(restored.map { it.groupId }).containsExactly("sit-1", "sit-1")
+        }
+
+    @Test
     fun `a version 2 backup turns its targets, training targets, goal and day overrides into the plan`() =
         runTest {
             val photos = temp.newFolder("meal_photos")

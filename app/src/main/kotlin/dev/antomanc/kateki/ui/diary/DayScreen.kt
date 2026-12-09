@@ -63,6 +63,7 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkScrim
 import dev.antomanc.kateki.ui.components.InkSheet
@@ -74,6 +75,7 @@ import dev.antomanc.kateki.ui.plan.dayKindLabel
 import dev.antomanc.kateki.ui.shared.ToastAction
 import dev.antomanc.kateki.ui.shared.ToastHost
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.abs
 
 private val CompactGutter = 22.dp
@@ -130,13 +132,20 @@ private fun CompactDay(
             DayHeader(state, actions, links, CompactGutter, Modifier.statusBarsPadding())
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
                 item(key = "hero") {
+                    val sittings = remember(state.meals) { state.sittings.toImmutableList() }
                     Hero(
                         summary = state.summary,
-                        meals = state.meals,
-                        selectedMealId = state.selectedMealId,
+                        sittings = sittings,
+                        selectedSittingKey = state.selectedSittingKey,
                         wide = false,
                         gutter = CompactGutter,
-                        onSegmentClick = actions::onMealClick,
+                        onSegmentClick = { sitting ->
+                            if (sitting.isGroup) {
+                                actions.sittings.onSittingClick(sitting.key)
+                            } else {
+                                actions.onMealClick(sitting.primaryId)
+                            }
+                        },
                         onTargetClick = links.openPlan,
                         onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
                         closerHint = state.showCloserHint,
@@ -175,13 +184,20 @@ private fun WideDay(
         ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                 DayHeader(state, actions, links, WideGutter, Modifier.statusBarsPadding())
+                val sittings = remember(state.meals) { state.sittings.toImmutableList() }
                 Hero(
                     summary = state.summary,
-                    meals = state.meals,
-                    selectedMealId = state.selectedMealId,
+                    sittings = sittings,
+                    selectedSittingKey = state.selectedSittingKey,
                     wide = true,
                     gutter = WideGutter,
-                    onSegmentClick = actions::onMealClick,
+                    onSegmentClick = { sitting ->
+                        if (sitting.isGroup) {
+                            actions.sittings.onSittingClick(sitting.key)
+                        } else {
+                            actions.onMealClick(sitting.primaryId)
+                        }
+                    },
                     onTargetClick = links.openPlan,
                     onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
                     closerHint = state.showCloserHint,
@@ -207,7 +223,7 @@ private fun WideDay(
         Box(Modifier.width(1.dp).fillMaxHeight().background(KatekiTheme.colors.hairline))
         Box(Modifier.weight(RIGHT_PANE_WEIGHT).fillMaxHeight()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                DiaryTitle(state.meals.size, Modifier.padding(start = CompactGutter, end = CompactGutter, top = 18.dp, bottom = 6.dp))
+                DiaryTitle(state.sittings.size, Modifier.padding(start = CompactGutter, end = CompactGutter, top = 18.dp, bottom = 6.dp))
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
                     diary(state, actions)
                 }
@@ -266,16 +282,32 @@ private fun LazyListScope.diary(
         item(key = "empty") { EmptyDay(state.isToday, state.hasPreviousDayMeals, actions::onCopyPreviousDay) }
         return
     }
-    itemsIndexed(state.meals, key = { _, meal -> meal.id }) { index, meal ->
-        MealRow(
-            meal = meal,
-            selected = meal.id == state.selectedMealId,
-            showDivider = index > 0,
-            onClick = { actions.onMealClick(meal.id) },
-            onClarificationAnswer = { option -> actions.onClarificationAnswer(meal.id, option) },
-            onDelete = { actions.onDeleteMeal(meal.id) },
-            modifier = Modifier.animateItem(),
-        )
+    val sittings = state.sittings
+    itemsIndexed(sittings, key = { _, sitting -> sitting.key }) { index, sitting ->
+        if (sitting.isGroup) {
+            MealSittingBlock(
+                sitting = sitting,
+                selectedSitting = sitting.key == state.selectedSittingKey,
+                selectedMealId = state.mealDetail?.mealId,
+                showDivider = index > 0,
+                onSittingClick = { actions.sittings.onSittingClick(sitting.key) },
+                onMealClick = actions::onMealClick,
+                onClarificationAnswer = actions::onClarificationAnswer,
+                onDeleteMeal = actions::onDeleteMeal,
+                modifier = Modifier.animateItem(),
+            )
+        } else {
+            val meal = sitting.meals.single()
+            MealRow(
+                meal = meal,
+                selected = meal.id == state.selectedMealId,
+                showDivider = index > 0,
+                onClick = { actions.onMealClick(meal.id) },
+                onClarificationAnswer = { option -> actions.onClarificationAnswer(meal.id, option) },
+                onDelete = { actions.onDeleteMeal(meal.id) },
+                modifier = Modifier.animateItem(),
+            )
+        }
     }
 }
 
@@ -517,11 +549,12 @@ private fun BoxScope.Dock(
         actions.onQuickLogHandled()
     }
     val filteredPresets = remember(state.presets, state.draft) { filterPresets(state.presets, state.draft) }
+    val targetSitting = state.dockTargetSitting
     val placeholder =
-        if (state.isToday) {
-            stringResource(R.string.dock_placeholder)
-        } else {
-            stringResource(R.string.dock_placeholder_day, formats.dayMonth(state.date))
+        when {
+            targetSitting != null -> stringResource(R.string.dock_placeholder_sitting, formats.time(targetSitting.startTime))
+            state.isToday -> stringResource(R.string.dock_placeholder)
+            else -> stringResource(R.string.dock_placeholder_day, formats.dayMonth(state.date))
         }
     InkScrim(visible = composing, onDismiss = { focusManager.clearFocus() }, dismissLabel = stringResource(R.string.sheet_close))
     InputDock(
@@ -547,6 +580,15 @@ private fun BoxScope.Dock(
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         onOpenChange = { composing = it },
         fieldFocus = fieldFocus,
+        banner =
+            targetSitting?.let { sitting ->
+                {
+                    DockTargetChip(
+                        sitting = sitting,
+                        onDetach = actions.sittings::onDetachDockTarget,
+                    )
+                }
+            },
         suggestions =
             if (showUsuals && filteredPresets.isNotEmpty()) {
                 {
@@ -596,7 +638,16 @@ private fun Sheets(
     camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
-    val open = rememberLastShown(state.openMeal?.let { meal -> state.mealDetail?.let { OpenMeal(meal, it) } })
+    val open =
+        rememberLastShown(
+            state.openMeal?.let { meal ->
+                state.mealDetail?.let { detail ->
+                    val parent = state.sittingForMeal(meal.id)?.takeIf { it.isGroup }
+                    val previous = if (parent == null) state.previousSittingFor(meal.id) else null
+                    OpenMeal(meal, detail, parent, previous)
+                }
+            },
+        )
     InkSheet(visible = state.openMeal != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
         open?.let {
             MealSheetContent(
@@ -604,6 +655,22 @@ private fun Sheets(
                 detail = it.detail,
                 showHint = !state.settings.knowsItemGestures,
                 isSaved = state.isOpenMealSaved,
+                actions = actions,
+                parentSitting = it.parentSitting,
+                previousSitting = it.previousSitting,
+            )
+        }
+    }
+    val openSitting =
+        rememberLastShown(
+            state.openSitting?.let { sitting -> state.sittingDetail?.let { OpenSitting(sitting, it) } },
+        )
+    InkSheet(visible = state.openSitting != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
+        openSitting?.let {
+            SittingSheetContent(
+                sitting = it.sitting,
+                detail = it.detail,
+                isSaved = state.isOpenSittingSaved,
                 actions = actions,
             )
         }
@@ -635,10 +702,56 @@ private fun Sheets(
     }
 }
 
+/** Quiet pill above the dock saying the next submission joins [sitting]; tapping × starts a new meal. */
+@Composable
+private fun DockTargetChip(
+    sitting: MealSitting,
+    onDetach: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val label = stringResource(R.string.dock_target_sitting, formats.time(sitting.startTime))
+    val detachLabel = stringResource(R.string.dock_target_detach)
+    Row(
+        Modifier
+            .padding(start = 4.dp)
+            .clip(CircleShape)
+            .background(colors.sheet)
+            .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape)
+            .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+            .testTag("dock_target_chip"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = type.label, color = colors.ink, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .pressScale(onClickLabel = detachLabel, onClick = onDetach)
+                .testTag("dock_target_detach"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(InkIcons.Close, contentDescription = detachLabel, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))
+        }
+    }
+}
+
 /** The open meal and its sheet's state, kept together while the sheet animates out. */
 private class OpenMeal(
     val meal: Meal,
     val detail: DayOverlay.MealDetail,
+    val parentSitting: MealSitting?,
+    val previousSitting: MealSitting?,
+)
+
+/** The open sitting and its sheet's state, kept together while the sheet animates out. */
+private class OpenSitting(
+    val sitting: MealSitting,
+    val detail: DayOverlay.SittingDetail,
 )
 
 /** Keeps showing the last thing a sheet showed while the sheet animates out. */

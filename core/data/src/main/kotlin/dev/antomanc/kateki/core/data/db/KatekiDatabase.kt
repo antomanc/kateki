@@ -26,7 +26,7 @@ import kotlinx.coroutines.Dispatchers
         PhaseEntity::class,
         CheckInLogEntity::class,
     ],
-    version = 6,
+    version = 7,
 )
 abstract class KatekiDatabase : RoomDatabase() {
     abstract fun meals(): MealDao
@@ -257,6 +257,14 @@ abstract class KatekiDatabase : RoomDatabase() {
                 }
             }
 
+        /** Version 7 links peer meal entries consumed in the same sitting via a nullable `group_id`. */
+        val MIGRATION_6_7: Migration =
+            object : Migration(6, 7) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("ALTER TABLE `meals` ADD COLUMN `group_id` TEXT")
+                }
+            }
+
         /** The app's database, on the bundled SQLite so every device runs the same engine. */
         fun open(
             context: Context,
@@ -264,7 +272,7 @@ abstract class KatekiDatabase : RoomDatabase() {
         ): KatekiDatabase =
             Room
                 .databaseBuilder<KatekiDatabase>(context, context.getDatabasePath(FILE_NAME).absolutePath)
-                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()

@@ -37,6 +37,7 @@ internal fun Meal.toEntity(
     errorMessage = errorReason?.name,
     clarificationJson = clarification?.encode(),
     clarificationResolved = clarificationResolved,
+    groupId = groupId,
 )
 
 internal fun MealItem.toEntity(
@@ -79,6 +80,7 @@ internal fun MealWithItems.toModel(zone: ZoneId): Meal =
         title = meal.title,
         state = stateOf(meal, items),
         photo = meal.photoUri,
+        groupId = meal.groupId,
     )
 
 /**

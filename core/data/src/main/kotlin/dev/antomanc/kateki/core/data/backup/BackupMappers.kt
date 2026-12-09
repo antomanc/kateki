@@ -52,6 +52,7 @@ internal fun MealWithItems.toBackup(
     photo = photo(meal.photoUri),
     clarification = meal.clarificationJson?.let { StorageJson.decodeFromString(ClarificationJson.serializer(), it) },
     clarificationResolved = meal.clarificationResolved,
+    groupId = meal.groupId,
     items = items.sortedBy { it.position }.map { it.toItemBackup() },
 )
 
@@ -71,6 +72,7 @@ internal fun MealBackup.toEntity(photo: (String?) -> String?): Pair<MealEntity, 
             errorMessage = LostFailureReason.name.takeIf { restored == MealStatus.ERROR },
             clarificationJson = clarification?.let { StorageJson.encodeToString(ClarificationJson.serializer(), it) },
             clarificationResolved = clarificationResolved,
+            groupId = groupId,
         )
     val rows =
         items.mapIndexed { position, item ->

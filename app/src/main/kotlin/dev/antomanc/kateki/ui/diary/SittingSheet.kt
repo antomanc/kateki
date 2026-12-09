@@ -1,0 +1,341 @@
+package dev.antomanc.kateki.ui.diary
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealSitting
+import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.NutrientIntake
+import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.MealPhoto
+import dev.antomanc.kateki.ui.components.OdometerNumber
+import dev.antomanc.kateki.ui.components.StarFilled
+import dev.antomanc.kateki.ui.components.pressScale
+import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.theme.KatekiTheme
+
+private val SittingGutter = 22.dp
+
+/**
+ * Combined sheet for a multi-entry sitting: time range, total kcal and macros, expandable combined
+ * nutrients, peer entries (tap to edit one entry, or detach it), and whole-sitting actions
+ * (+ Add, Save as Preset, Repeat, Delete).
+ */
+@Composable
+fun SittingSheetContent(
+    sitting: MealSitting,
+    detail: DayOverlay.SittingDetail,
+    isSaved: Boolean,
+    actions: DayActions,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val range = sittingTimeRange(sitting, formats)
+    val totals = sitting.totals
+    val allItems = remember(sitting.meals) { sitting.allItems }
+    val intake = remember(allItems) { NutrientIntake.of(allItems) }
+    val knownShare = remember(allItems) { NutrientIntake.knownShare(allItems) }
+
+    Column(modifier.navigationBarsPadding()) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            Row(Modifier.padding(start = SittingGutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.sitting_sheet_title, range), style = type.title, color = colors.ink)
+                    val entriesText = pluralStringResource(R.plurals.sitting_entry_count, sitting.meals.size, sitting.meals.size)
+                    val itemsText = pluralStringResource(R.plurals.ingredient_count, allItems.size, allItems.size)
+                    Text(
+                        "$entriesText · $itemsText",
+                        style = type.label,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                val close = stringResource(R.string.sheet_close)
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .pressScale(onClickLabel = close, onClick = actions::onDismissSheet)
+                        .semantics { contentDescription = close },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(
+                    start = SittingGutter,
+                    end = SittingGutter,
+                    top = 14.dp,
+                    bottom = if (intake.amounts.isEmpty()) 14.dp else 4.dp,
+                ),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                OdometerNumber(totals.kcal, type.headline, colors.ink, Modifier.alignByBaseline())
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.kcal_unit),
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.alignByBaseline(),
+                )
+                Spacer(Modifier.weight(1f))
+                val letters =
+                    listOf(
+                        stringResource(R.string.macro_protein_letter) to colors.protein,
+                        stringResource(R.string.macro_carbs_letter) to colors.carbs,
+                        stringResource(R.string.macro_fat_letter) to colors.fat,
+                    )
+                Text(
+                    buildAnnotatedString { appendMacros(totals, letters, leadingSeparator = false) },
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
+            MealNutrients(
+                intake = intake,
+                knownShare = knownShare,
+                expanded = detail.showNutrients,
+                onToggle = actions.sittings::onToggleSittingNutrients,
+                modifier = Modifier.padding(start = SittingGutter, end = SittingGutter, bottom = 10.dp),
+            )
+            Box(
+                Modifier
+                    .padding(horizontal = SittingGutter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.hairline),
+            )
+            sitting.meals.forEachIndexed { index, meal ->
+                SittingEntryRow(
+                    meal = meal,
+                    showDivider = index > 0,
+                    onOpen = { actions.onMealClick(meal.id) },
+                    onDetach = { actions.sittings.onDetachMeal(meal.id) },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            SittingActionsRow(
+                isSaved = isSaved,
+                hasReady = sitting.readyMeals.isNotEmpty(),
+                onAdd = { actions.sittings.onAddToSitting(sitting.key) },
+                onSave = actions.sittings::onSaveSittingAsPreset,
+                onRepeat = actions.sittings::onRepeatSitting,
+                onDelete = actions.sittings::onDeleteSitting,
+                modifier = Modifier.padding(horizontal = SittingGutter - 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SittingEntryRow(
+    meal: Meal,
+    showDivider: Boolean,
+    onOpen: () -> Unit,
+    onDetach: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val pending = meal.state is MealState.Pending
+    val detachLabel = stringResource(R.string.sitting_separate)
+    Column(Modifier.fillMaxWidth()) {
+        if (showDivider) {
+            Box(
+                Modifier
+                    .padding(horizontal = SittingGutter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.hairline),
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = SittingGutter, end = SittingGutter - 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .pressScale(enabled = !pending, onClick = onOpen)
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                meal.photo?.let {
+                    MealPhoto(it, size = 32.dp)
+                    Spacer(Modifier.width(10.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
+                        style = type.rowTitle,
+                        color = if (pending) colors.inkSecondary else colors.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val meta =
+                        when (meal.state) {
+                            is MealState.Ready -> {
+                                formats.time(meal.time) + " · " +
+                                    pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size)
+                            }
+
+                            is MealState.Pending -> {
+                                formats.time(meal.time) + " · " + stringResource(R.string.meal_estimating)
+                            }
+
+                            is MealState.Queued -> {
+                                formats.time(meal.time) + " · " + stringResource(R.string.meal_queued)
+                            }
+
+                            is MealState.Failed -> {
+                                formats.time(meal.time) + " · " + shortErrorLabel(meal.errorReason)
+                            }
+                        }
+                    Text(meta, style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+            if (meal.state is MealState.Ready) {
+                Spacer(Modifier.width(8.dp))
+                OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                    .pressScale(onClickLabel = detachLabel, onClick = onDetach)
+                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                    .testTag("sitting_detach_${meal.id}"),
+            ) {
+                Text(detachLabel, style = type.label, color = colors.inkSecondary, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SittingActionsRow(
+    isSaved: Boolean,
+    hasReady: Boolean,
+    onAdd: () -> Unit,
+    onSave: () -> Unit,
+    onRepeat: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val addLabel = stringResource(R.string.sitting_action_add)
+        Row(
+            Modifier
+                .height(38.dp)
+                .clip(CircleShape)
+                .background(colors.primaryButton)
+                .pressScale(onClickLabel = addLabel, onClick = onAdd)
+                .padding(horizontal = 14.dp)
+                .testTag("sitting_add_button"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(InkIcons.Plus, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(addLabel, style = KatekiTheme.type.small, color = colors.canvas, maxLines = 1)
+        }
+        SittingActionButton(
+            icon = if (isSaved) InkIcons.StarFilled else InkIcons.Star,
+            label = stringResource(R.string.sheet_action_preset),
+            description = stringResource(if (isSaved) R.string.sheet_saved_preset else R.string.sheet_save_preset),
+            tint = if (isSaved) colors.accent else colors.ink,
+            enabled = hasReady && !isSaved,
+            onClick = onSave,
+        )
+        SittingActionButton(
+            icon = InkIcons.Repeat,
+            label = stringResource(R.string.sheet_action_repeat),
+            description = stringResource(R.string.sheet_repeat),
+            tint = colors.ink,
+            enabled = hasReady,
+            onClick = onRepeat,
+        )
+        SittingActionButton(
+            icon = InkIcons.Trash,
+            label = null,
+            description = stringResource(R.string.meal_delete),
+            tint = colors.inkSecondary,
+            enabled = true,
+            onClick = onDelete,
+        )
+    }
+}
+
+@Composable
+private fun SittingActionButton(
+    icon: ImageVector,
+    label: String?,
+    description: String,
+    tint: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .pressScale(enabled = enabled, onClickLabel = description, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = 6.dp)
+            .widthIn(min = 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        if (label != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = KatekiTheme.type.small, color = KatekiTheme.colors.ink, maxLines = 1)
+        }
+    }
+}

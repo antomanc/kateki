@@ -46,7 +46,7 @@ internal class DayToasts(
                 .toast
                 ?.takeIf { it.toast.id == toastId } ?: return
         when (active.toast.action ?: return) {
-            ToastAction.UNDO -> {
+            ToastAction.UNDO, ToastAction.SEPARATE -> {
                 active.undoable?.let { scope.launch { undo.undo(it) } }
             }
 

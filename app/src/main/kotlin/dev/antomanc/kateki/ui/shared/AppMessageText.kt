@@ -130,6 +130,26 @@ fun AppMessage.text(): String =
         AppMessage.PhaseCompleted -> {
             stringResource(R.string.toast_phase_completed)
         }
+
+        is AppMessage.AddedToSitting -> {
+            stringResource(R.string.toast_added_to_sitting, rememberFormats().time(time))
+        }
+
+        AppMessage.MealSeparated -> {
+            stringResource(R.string.toast_meal_separated)
+        }
+
+        is AppMessage.MealJoined -> {
+            stringResource(R.string.toast_meal_joined, rememberFormats().time(time))
+        }
+
+        AppMessage.SittingDeleted -> {
+            stringResource(R.string.toast_sitting_deleted)
+        }
+
+        AppMessage.SittingRepeated -> {
+            stringResource(R.string.toast_sitting_repeated)
+        }
     }
 
 @Composable

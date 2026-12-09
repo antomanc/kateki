@@ -97,6 +97,7 @@ fun InputDock(
     photo: String? = null,
     onRemovePhoto: () -> Unit = {},
     onOpenChange: (Boolean) -> Unit = {},
+    banner: (@Composable () -> Unit)? = null,
     suggestions: (@Composable () -> Unit)? = null,
     fieldFocus: FocusRequester? = null,
 ) {
@@ -133,6 +134,9 @@ fun InputDock(
     ) {
         AnimatedVisibility(visible = suggestions != null && focused) {
             Box(Modifier.padding(bottom = 10.dp)) { suggestions?.invoke() }
+        }
+        AnimatedVisibility(visible = banner != null) {
+            Box(Modifier.padding(bottom = 8.dp)) { banner?.invoke() }
         }
         Row(
             Modifier

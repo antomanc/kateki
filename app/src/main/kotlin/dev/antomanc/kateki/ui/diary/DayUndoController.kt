@@ -66,6 +66,39 @@ internal sealed interface Undoable {
         val mealId: Long,
         val draft: MealPlanDraft,
     ) : Undoable
+
+    /** Undoables for peer-sitting grouping and sitting-wide actions. */
+    sealed interface SittingUndo : Undoable
+
+    /**
+     * A meal joined a sitting (auto-joined on submit/scan, or manually joined to the previous sitting).
+     * Reversing restores [mealId]'s prior group and demotes [promotedPartnerId] if it was promoted just for this join.
+     */
+    data class SittingJoin(
+        val date: LocalDate,
+        val mealId: Long,
+        val previousGroupId: String?,
+        val promotedPartnerId: Long?,
+        val previousPartnerGroupId: String?,
+    ) : SittingUndo
+
+    /** One meal was detached from [groupId]; undo restores it and any lone partner whose group was cleared. */
+    data class SittingDetach(
+        val date: LocalDate,
+        val mealId: Long,
+        val groupId: String,
+        val demotedPartnerId: Long?,
+    ) : SittingUndo
+
+    data class SittingDeletion(
+        val date: LocalDate,
+        val meals: List<Meal>,
+    ) : SittingUndo
+
+    data class SittingRepeat(
+        val date: LocalDate,
+        val mealIds: List<Long>,
+    ) : SittingUndo
 }
 
 /** Puts an item back into the planner's proposal, open or saved. */
@@ -132,6 +165,36 @@ internal class DayUndoController(
             is Undoable.PlanLogged -> {
                 diary.delete(undoable.date, undoable.mealId)
                 if (planDrafts.observe(undoable.draft.dateKey).first() == null) planDrafts.save(undoable.draft)
+            }
+
+            is Undoable.SittingUndo -> {
+                undoSitting(undoable)
+            }
+        }
+    }
+
+    private suspend fun undoSitting(undoable: Undoable.SittingUndo) {
+        when (undoable) {
+            is Undoable.SittingJoin -> {
+                diary.updateMeal(undoable.date, undoable.mealId) { it.copy(groupId = undoable.previousGroupId) }
+                undoable.promotedPartnerId?.let { partnerId ->
+                    diary.updateMeal(undoable.date, partnerId) { it.copy(groupId = undoable.previousPartnerGroupId) }
+                }
+            }
+
+            is Undoable.SittingDetach -> {
+                diary.updateMeal(undoable.date, undoable.mealId) { it.copy(groupId = undoable.groupId) }
+                undoable.demotedPartnerId?.let { partnerId ->
+                    diary.updateMeal(undoable.date, partnerId) { it.copy(groupId = undoable.groupId) }
+                }
+            }
+
+            is Undoable.SittingDeletion -> {
+                undoable.meals.forEach { diary.upsert(undoable.date, it) }
+            }
+
+            is Undoable.SittingRepeat -> {
+                undoable.mealIds.forEach { diary.delete(undoable.date, it) }
             }
         }
     }

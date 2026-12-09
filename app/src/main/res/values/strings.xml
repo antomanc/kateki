@@ -778,4 +778,24 @@
         <item quantity="one">day left</item>
         <item quantity="other">days left</item>
     </plurals>
+    <string name="toast_separate">Separate</string>
+    <string name="toast_added_to_sitting">Added to %1$s meal</string>
+    <string name="toast_meal_separated">Separated from meal</string>
+    <string name="toast_meal_joined">Joined %1$s meal</string>
+    <string name="toast_sitting_deleted">Meal deleted</string>
+    <string name="toast_sitting_repeated">Meal repeated</string>
+    <string name="sitting_open">Open %1$s meal</string>
+    <string name="sitting_sheet_title">Meal · %1$s</string>
+    <string name="sitting_separate">Separate</string>
+    <string name="sitting_action_add">Add</string>
+    <string name="sitting_breadcrumb">Meal %1$s · %2$s kcal</string>
+    <string name="sitting_join_previous">Join %1$s meal</string>
+    <string name="sheet_refine_entry_placeholder">Refine just this entry…</string>
+    <string name="dock_placeholder_sitting">Add to %1$s…</string>
+    <string name="dock_target_sitting">+ in %1$s meal</string>
+    <string name="dock_target_detach">Start a new meal instead</string>
+    <plurals name="sitting_entry_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
 </resources>

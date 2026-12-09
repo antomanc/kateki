@@ -23,13 +23,13 @@ internal class DayEdits(
     private val repos: DayRepositories,
     private val ids: IdSource,
 ) {
-    /** Logs [meal] again on [day] at [time] as a fresh, ready copy. */
+    /** Logs [meal] again on [day] at [time] as a fresh, standalone ready copy. */
     suspend fun repeat(
         meal: Meal,
         day: LocalDate,
         time: LocalTime,
     ): Meal {
-        val copy = meal.freshCopy().copy(time = time)
+        val copy = meal.freshCopy().copy(time = time, groupId = null)
         repos.diary.upsert(day, copy)
         return copy
     }
@@ -52,7 +52,8 @@ internal class DayEdits(
         presetId: Long,
         day: LocalDate,
         time: LocalTime,
-    ): Preset? {
+        groupId: String? = null,
+    ): Pair<Preset, Meal>? {
         val preset =
             repos.presets.presets
                 .first()
@@ -64,21 +65,24 @@ internal class DayEdits(
                 title = preset.name,
                 state = MealState.Ready(preset.items.map { it.copy(id = ids.next()) }),
                 photo = preset.photo,
+                groupId = groupId,
             )
         repos.diary.upsert(day, meal)
         repos.presets.recordUse(preset.id)
-        return preset
+        return preset to meal
     }
 
-    /** Copies the previous day's ready meals onto [day] and returns the new meal ids. */
+    /** Copies the previous day's ready meals onto [day] (preserving sittings) and returns the new meal ids. */
     suspend fun copyPreviousDay(day: LocalDate): List<Long> {
         val source =
             repos.diary
                 .meals(day.minusDays(1))
                 .first()
                 .filter { it.status == MealStatus.READY }
+        val groupMap = mutableMapOf<String, String>()
         return source.map { meal ->
-            val copy = meal.freshCopy()
+            val remappedGroup = meal.groupId?.let { old -> groupMap.getOrPut(old) { "g-${ids.next()}" } }
+            val copy = meal.freshCopy().copy(groupId = remappedGroup)
             repos.diary.upsert(day, copy)
             copy.id
         }
@@ -125,6 +129,7 @@ internal class DayEdits(
         day: LocalDate,
         time: LocalTime,
         italian: Boolean,
+        groupId: String? = null,
     ): Meal? {
         val checked = productItem(product, italian) ?: return null
         // The pack in the cupboard: typed or photographed later, it grounds to this label, offline. Kept
@@ -135,7 +140,7 @@ internal class DayEdits(
                 .first()
                 .diet.profile
         if (diet.allows(product.food.dietClass)) repos.foodMemory.rememberProduct(checked)
-        val meal = Meal(ids.next(), time, checked.name, MealState.Ready(listOf(checked)))
+        val meal = Meal(ids.next(), time, checked.name, MealState.Ready(listOf(checked)), groupId = groupId)
         repos.diary.upsert(day, meal)
         return meal
     }

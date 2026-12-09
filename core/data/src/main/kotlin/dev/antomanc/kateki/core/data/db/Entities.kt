@@ -37,6 +37,8 @@ data class MealEntity(
     @ColumnInfo(name = "error_message") val errorMessage: String?,
     @ColumnInfo(name = "clarification_json") val clarificationJson: String?,
     @ColumnInfo(name = "clarification_resolved") val clarificationResolved: Boolean,
+    /** Version 7: nullable sitting id shared by peer entries consumed together on the same day. */
+    @ColumnInfo(name = "group_id") val groupId: String? = null,
 )
 
 @Entity(

@@ -104,10 +104,27 @@ sealed interface AppMessage {
 
     /** A phase archived without a new one: eating at expenditure until the next is chosen. */
     data object PhaseCompleted : AppMessage
+
+    /** A new submission joined an existing sitting on today (or an explicitly attached one). */
+    data class AddedToSitting(
+        val time: LocalTime,
+    ) : AppMessage
+
+    /** One entry was detached from a sitting into a standalone meal. */
+    data object MealSeparated : AppMessage
+
+    /** A standalone meal was joined onto the preceding sitting. */
+    data class MealJoined(
+        val time: LocalTime,
+    ) : AppMessage
+
+    data object SittingDeleted : AppMessage
+
+    data object SittingRepeated : AppMessage
 }
 
 /** What the toast's one button does. */
-enum class ToastAction { UNDO, OPEN_SETTINGS }
+enum class ToastAction { UNDO, OPEN_SETTINGS, SEPARATE }
 
 @Immutable
 data class Toast(

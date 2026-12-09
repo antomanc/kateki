@@ -36,8 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DaySummary
-import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.ui.components.BarSegment
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkProgressBar
@@ -58,11 +57,11 @@ import kotlin.math.abs
 @Composable
 fun Hero(
     summary: DaySummary,
-    meals: ImmutableList<Meal>,
-    selectedMealId: Long?,
+    sittings: ImmutableList<MealSitting>,
+    selectedSittingKey: String?,
     wide: Boolean,
     gutter: Dp,
-    onSegmentClick: (Long) -> Unit,
+    onSegmentClick: (MealSitting) -> Unit,
     modifier: Modifier = Modifier,
     onTargetClick: () -> Unit = {},
     /** Opens the macro closer; null (another day than today) leaves the macros untappable. */
@@ -82,11 +81,12 @@ fun Hero(
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val target = summary.targets.kcal
+    val readySittings = sittings.filter { it.readyMeals.isNotEmpty() }
     val segments =
-        meals
-            .filter { it.status == MealStatus.READY }
-            .map { BarSegment(it.id, if (target > 0) it.totalKcalRounded.toFloat() / target else 0f) }
+        readySittings
+            .map { BarSegment(it.primaryId, if (target > 0) it.totalKcalRounded.toFloat() / target else 0f) }
             .toImmutableList()
+    val selectedSegmentId = readySittings.firstOrNull { it.key == selectedSittingKey }?.primaryId
     Column(modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 8.dp, bottom = 12.dp)) {
         Row {
             OdometerNumber(
@@ -130,9 +130,11 @@ fun Hero(
         Spacer(Modifier.height(2.dp))
         InkProgressBar(
             segments = segments,
-            selectedMealId = selectedMealId,
+            selectedMealId = selectedSegmentId,
             description = stringResource(R.string.bar_description, formats.integer(summary.consumed.kcal), formats.integer(target)),
-            onSegmentClick = onSegmentClick,
+            onSegmentClick = { primaryId ->
+                readySittings.firstOrNull { it.primaryId == primaryId }?.let(onSegmentClick)
+            },
         )
         // The macros open the closer; at rest only the one-time tip below says so.
         val openCloser = stringResource(R.string.hero_open_closer)

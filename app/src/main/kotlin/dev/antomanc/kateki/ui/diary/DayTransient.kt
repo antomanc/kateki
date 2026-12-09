@@ -18,12 +18,19 @@ internal data class Transient(
     val overlay: DayOverlay = DayOverlay.None(),
     val toast: ActiveToast? = null,
     val quickLog: QuickLog? = null,
+    val dockTarget: DockTarget = DockTarget.Auto,
 ) {
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
+
+    val sittingDetail: DayOverlay.SittingDetail? get() = overlay as? DayOverlay.SittingDetail
 
     /** Changes the open meal's sheet; does nothing while no meal is open. */
     fun withMealDetail(transform: (DayOverlay.MealDetail) -> DayOverlay.MealDetail): Transient =
         mealDetail?.let { copy(overlay = transform(it)) } ?: this
+
+    /** Changes the open sitting's sheet; does nothing while no sitting is open. */
+    fun withSittingDetail(transform: (DayOverlay.SittingDetail) -> DayOverlay.SittingDetail): Transient =
+        sittingDetail?.let { copy(overlay = transform(it)) } ?: this
 
     val planner: DayOverlay.MealPlanner? get() = overlay as? DayOverlay.MealPlanner
 

@@ -100,6 +100,7 @@ class KatekiMigrationTest {
                 KatekiDatabase.MIGRATION_3_4,
                 KatekiDatabase.MIGRATION_4_5,
                 KatekiDatabase.MIGRATION_5_6,
+                KatekiDatabase.MIGRATION_6_7,
             ).setDriver(BundledSQLiteDriver())
             .build()
 
@@ -282,6 +283,37 @@ class KatekiMigrationTest {
                 assertThat(plan.observeActivePhase().first()).isEqualTo(cut)
                 assertThat(plan.observeCheckInLogs().first()).containsExactly(log)
                 assertThat(plan.budgets.first()).hasSize(2)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `version 7 keeps existing meals as standalone and stores group_id`() =
+        runTest {
+            val file = temp.newFile("kateki.db").apply { delete() }
+            createAt(file, version = 6) { connection ->
+                connection.execSQL("INSERT INTO meals VALUES (1, 0, '$monday', 'Pasta', NULL, NULL, 'READY', NULL, NULL, 0)")
+            }
+
+            val database = open(file)
+            try {
+                val existing =
+                    database
+                        .backup()
+                        .meals()
+                        .single()
+                        .meal
+                assertThat(existing.groupId).isNull()
+
+                database.meals().upsertMeal(existing.copy(id = 2, title = "Pane", groupId = "g1"))
+                val saved =
+                    database
+                        .backup()
+                        .meals()
+                        .first { it.meal.id == 2L }
+                        .meal
+                assertThat(saved.groupId).isEqualTo("g1")
             } finally {
                 database.close()
             }

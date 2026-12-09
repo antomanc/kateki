@@ -10,7 +10,13 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Guardrail
 import dev.antomanc.kateki.core.model.MacroFocus
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealSittings
+import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
@@ -19,6 +25,7 @@ import dev.antomanc.kateki.core.model.TargetProposal
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingSplit
+import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.ui.app.KatekiTab
 import dev.antomanc.kateki.ui.diary.BarcodeScanState
 import dev.antomanc.kateki.ui.diary.ComposerState
@@ -30,6 +37,7 @@ import dev.antomanc.kateki.ui.diary.MealPlanTargetMode
 import dev.antomanc.kateki.ui.diary.PlannerActions
 import dev.antomanc.kateki.ui.diary.PlannerTargetField
 import dev.antomanc.kateki.ui.diary.QuickLog
+import dev.antomanc.kateki.ui.diary.SittingActions
 import dev.antomanc.kateki.ui.plan.CheckInChoice
 import dev.antomanc.kateki.ui.plan.NextPhaseChoice
 import dev.antomanc.kateki.ui.plan.PhaseFlowActions
@@ -49,6 +57,7 @@ import dev.antomanc.kateki.ui.shared.Toast
 import dev.antomanc.kateki.ui.shared.ToastAction
 import dev.antomanc.kateki.ui.trend.TrendActions
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -80,6 +89,111 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = UNFOLDED)
     fun day720Sumi() = capture("day_720", dark = true, state())
+
+    private fun groupedState(
+        overlay: DayOverlay = DayOverlay.None(),
+        withDockTarget: Boolean = true,
+    ) = state {
+        val crackers =
+            Meal(
+                id = 910,
+                time = LocalTime.of(13, 15),
+                title = "Crackers integrali",
+                state =
+                    MealState.Ready(
+                        listOf(
+                            MealItem(
+                                911,
+                                "off_crackers",
+                                "Crackers integrali",
+                                30.0,
+                                Nutrients(400.0, 11.0, 66.0, 10.0),
+                                WeightState.AS_SERVED,
+                                NutritionSource.OFF,
+                            ),
+                        ),
+                    ),
+                groupId = "lunch",
+            )
+        val apple =
+            Meal(
+                id = 920,
+                time = LocalTime.of(13, 35),
+                title = "Mela",
+                state =
+                    MealState.Ready(
+                        listOf(
+                            MealItem(
+                                921,
+                                "crea_apple",
+                                "Mela con buccia",
+                                150.0,
+                                Nutrients(53.0, 0.3, 13.8, 0.2),
+                                WeightState.RAW,
+                                NutritionSource.CREA,
+                            ),
+                        ),
+                    ),
+                groupId = "lunch",
+            )
+        val grouped =
+            listOf(
+                demo[0],
+                crackers,
+                pasta.copy(groupId = "lunch"),
+                apple,
+                demo[3],
+            )
+        val sittings = MealSittings.group(grouped)
+        val lunchSitting = sittings.first { it.groupId == "lunch" }
+        copy(
+            meals = grouped.toImmutableList(),
+            summary = NutritionCalculator.summary(grouped, summary.targets),
+            overlay = overlay,
+            dockTargetSitting = if (withDockTarget) lunchSitting else null,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun dayGrouped360Washi() = capture("day_grouped_360", dark = false, groupedState())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun dayGrouped360Sumi() = capture("day_grouped_360", dark = true, groupedState())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun dayGrouped720Washi() = capture("day_grouped_720", dark = false, groupedState())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun dayGrouped720Sumi() = capture("day_grouped_720", dark = true, groupedState())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun sittingSheet360Washi() =
+        capture("sitting_sheet_360", dark = false, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun sittingSheet360Sumi() =
+        capture("sitting_sheet_360", dark = true, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun sittingSheet720Washi() =
+        capture("sitting_sheet_720", dark = false, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun mealInSitting360Washi() =
+        capture("meal_in_sitting_360", dark = false, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun mealInSitting360Sumi() =
+        capture("meal_in_sitting_360", dark = true, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -506,8 +620,29 @@ internal object NoAiActions : AiSettingsActions {
     override fun onCheck() = Unit
 }
 
+internal object NoSittingActions : SittingActions {
+    override fun onSittingClick(sittingKey: String) = Unit
+
+    override fun onToggleSittingNutrients() = Unit
+
+    override fun onAddToSitting(sittingKey: String) = Unit
+
+    override fun onDetachDockTarget() = Unit
+
+    override fun onDetachMeal(mealId: Long) = Unit
+
+    override fun onJoinPreviousSitting(mealId: Long) = Unit
+
+    override fun onSaveSittingAsPreset() = Unit
+
+    override fun onRepeatSitting() = Unit
+
+    override fun onDeleteSitting() = Unit
+}
+
 internal object NoActions : DayActions {
     override val planner: PlannerActions = NoPlannerActions
+    override val sittings: SittingActions = NoSittingActions
 
     override fun onDraftChange(text: String) = Unit
 

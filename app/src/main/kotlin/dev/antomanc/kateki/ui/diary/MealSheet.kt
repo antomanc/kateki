@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.NutrientIntake
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
@@ -78,6 +79,10 @@ fun MealSheetContent(
     isSaved: Boolean,
     actions: DayActions,
     modifier: Modifier = Modifier,
+    /** Non-null when [meal] belongs to a multi-entry sitting; shows breadcrumb and Detach. */
+    parentSitting: MealSitting? = null,
+    /** Non-null when [meal] is standalone and preceded by another sitting on the same day. */
+    previousSitting: MealSitting? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -93,6 +98,15 @@ fun MealSheetContent(
     // being cut in half by the sheet's edge.
     Column(modifier.navigationBarsPadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 6.dp)) {
+            if (parentSitting != null) {
+                SittingBreadcrumbRow(
+                    sitting = parentSitting,
+                    enabled = !isRefining,
+                    onOpenSitting = { actions.sittings.onSittingClick(parentSitting.key) },
+                    onDetach = { actions.sittings.onDetachMeal(meal.id) },
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 4.dp, bottom = 4.dp),
+                )
+            }
             Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(meal.title.ifBlank { stringResource(R.string.meal_photo_title) }, style = type.title, color = colors.ink)
@@ -225,6 +239,14 @@ fun MealSheetContent(
                 onDelete = { actions.onDeleteMeal(meal.id) },
                 modifier = Modifier.padding(horizontal = Gutter - 8.dp),
             )
+            if (parentSitting == null && previousSitting != null && !splitting) {
+                JoinPreviousRow(
+                    previous = previousSitting,
+                    enabled = !isRefining,
+                    onJoin = { actions.sittings.onJoinPreviousSitting(meal.id) },
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 4.dp),
+                )
+            }
             AnimatedVisibility(
                 visible = splitting,
                 enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
@@ -238,7 +260,84 @@ fun MealSheetContent(
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
-        RefineField(isRefining, actions::onRefine, Modifier.padding(start = Gutter, end = Gutter, top = 10.dp, bottom = 14.dp))
+        RefineField(
+            refining = isRefining,
+            inSitting = parentSitting != null,
+            onRefine = actions::onRefine,
+            modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp, bottom = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun SittingBreadcrumbRow(
+    sitting: MealSitting,
+    enabled: Boolean,
+    onOpenSitting: () -> Unit,
+    onDetach: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val range = sittingTimeRange(sitting, formats)
+    val crumbLabel = stringResource(R.string.sitting_breadcrumb, range, formats.integer(sitting.totalKcalRounded))
+    val detachLabel = stringResource(R.string.sitting_separate)
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(colors.canvas)
+                .border(1.dp, colors.hairline, CircleShape)
+                .pressScale(enabled = enabled, onClickLabel = crumbLabel, onClick = onOpenSitting)
+                .padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 5.dp)
+                .testTag("meal_sitting_breadcrumb"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(InkIcons.ChevronLeft, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(crumbLabel, style = type.label, color = colors.ink, maxLines = 1)
+        }
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                .pressScale(enabled = enabled, onClickLabel = detachLabel, onClick = onDetach)
+                .padding(horizontal = 9.dp, vertical = 5.dp)
+                .testTag("meal_detach_button"),
+        ) {
+            Text(detachLabel, style = type.label, color = colors.inkSecondary, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun JoinPreviousRow(
+    previous: MealSitting,
+    enabled: Boolean,
+    onJoin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val label = stringResource(R.string.sitting_join_previous, formats.time(previous.startTime))
+    Row(
+        modifier
+            .clip(CircleShape)
+            .border(1.dp, colors.rule, CircleShape)
+            .pressScale(enabled = enabled, onClickLabel = label, onClick = onJoin)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .testTag("meal_join_previous"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = type.label, color = colors.inkSecondary, maxLines = 1)
     }
 }
 
@@ -381,6 +480,7 @@ private fun SheetAction(
 @Composable
 private fun RefineField(
     refining: Boolean,
+    inSitting: Boolean,
     onRefine: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -388,7 +488,7 @@ private fun RefineField(
     val type = KatekiTheme.type
     val field = rememberTextFieldState()
     val text = field.text.toString()
-    val placeholder = stringResource(R.string.sheet_refine_placeholder)
+    val placeholder = stringResource(if (inSitting) R.string.sheet_refine_entry_placeholder else R.string.sheet_refine_placeholder)
     val send = stringResource(R.string.sheet_refine_send)
 
     fun submit() {

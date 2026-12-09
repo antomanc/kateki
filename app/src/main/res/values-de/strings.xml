@@ -774,4 +774,24 @@
         <item quantity="one">Tag übrig</item>
         <item quantity="other">Tage übrig</item>
     </plurals>
+    <string name="toast_separate">Trennen</string>
+    <string name="toast_added_to_sitting">Zur Mahlzeit um %1$s hinzugefügt</string>
+    <string name="toast_meal_separated">Von Mahlzeit getrennt</string>
+    <string name="toast_meal_joined">Mit Mahlzeit um %1$s verbunden</string>
+    <string name="toast_sitting_deleted">Mahlzeit gelöscht</string>
+    <string name="toast_sitting_repeated">Mahlzeit wiederholt</string>
+    <string name="sitting_open">Mahlzeit um %1$s öffnen</string>
+    <string name="sitting_sheet_title">Mahlzeit · %1$s</string>
+    <string name="sitting_separate">Trennen</string>
+    <string name="sitting_action_add">Hinzufügen</string>
+    <string name="sitting_breadcrumb">Mahlzeit %1$s · %2$s kcal</string>
+    <string name="sitting_join_previous">Mit Mahlzeit um %1$s verbinden</string>
+    <string name="sheet_refine_entry_placeholder">Nur diesen Eintrag anpassen…</string>
+    <string name="dock_placeholder_sitting">Zu %1$s hinzufügen…</string>
+    <string name="dock_target_sitting">+ in Mahlzeit %1$s</string>
+    <string name="dock_target_detach">Stattdessen neue Mahlzeit starten</string>
+    <plurals name="sitting_entry_count">
+        <item quantity="one">%1$d Eintrag</item>
+        <item quantity="other">%1$d Einträge</item>
+    </plurals>
 </resources>

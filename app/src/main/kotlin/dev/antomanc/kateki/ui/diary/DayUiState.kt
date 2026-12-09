@@ -7,6 +7,8 @@ import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealPlanDraft
+import dev.antomanc.kateki.core.model.MealSitting
+import dev.antomanc.kateki.core.model.MealSittings
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.Targets
@@ -38,6 +40,12 @@ sealed interface DayOverlay {
         /** A correction is with the AI: the meal takes no edits until it lands. */
         val isRefining: Boolean = false,
         val activePanel: MealPanel = MealPanel.None,
+    ) : DayOverlay
+
+    /** Combined sheet for a multi-entry sitting: total, nutrients, peer entries, add/save/repeat/delete. */
+    data class SittingDetail(
+        val sittingKey: String,
+        val showNutrients: Boolean = false,
     ) : DayOverlay
 
     /** Ways to close the day's [focus] macro gap from the user's own foods and the core's staples. */
@@ -143,6 +151,22 @@ sealed interface ComposerState {
     ) : ComposerState
 }
 
+/** Whether the dock starts a new sitting or attaches to an existing one. */
+@Immutable
+sealed interface DockTarget {
+    /** Follow the proximity window on today (auto-join a recent sitting when one exists). */
+    data object Auto : DockTarget
+
+    /** The user dismissed the target chip: the next submission starts a new sitting. */
+    data object Detached : DockTarget
+
+    /** Explicitly attached via "+ Add" from a sitting sheet until sent, dismissed, or day changes. */
+    data class Attached(
+        val sittingKey: String,
+        val anchorMealId: Long,
+    ) : DockTarget
+}
+
 /** Where a launcher shortcut or the widget drops the user: typing, dictating or the camera. */
 enum class QuickLog { WRITE, DICTATE, CAMERA }
 
@@ -168,9 +192,13 @@ data class DayUiState(
     val plannerEntry: PlannerEntry = PlannerEntry.New,
     /** Today's hero points at the macro closer: used on a few recent days, closer never opened. */
     val showCloserHint: Boolean = false,
+    /** Sitting the next dock or barcode submission will join, when one is active; null means a new sitting. */
+    val dockTargetSitting: MealSitting? = null,
     /** False only for the placeholder state shown before the repositories first emit. */
     val isLoaded: Boolean = true,
 ) {
+    val sittings: List<MealSitting> get() = MealSittings.group(meals)
+
     val isToday: Boolean get() = date == today
 
     val isDictating: Boolean get() = composer is ComposerState.Dictating
@@ -185,17 +213,41 @@ data class DayUiState(
             when (overlay) {
                 is DayOverlay.None -> overlay.selectedMealId
                 is DayOverlay.MealDetail -> overlay.mealId
+                is DayOverlay.SittingDetail -> openSitting?.primaryId
+                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> null
+            }
+
+    /** The sitting highlighted in the hero bar and the diary list. */
+    val selectedSittingKey: String?
+        get() =
+            when (overlay) {
+                is DayOverlay.SittingDetail -> overlay.sittingKey
+                is DayOverlay.MealDetail -> sittingForMeal(overlay.mealId)?.key
+                is DayOverlay.None -> overlay.selectedMealId?.let { sittingForMeal(it)?.key }
                 is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> null
             }
 
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
 
+    val sittingDetail: DayOverlay.SittingDetail? get() = overlay as? DayOverlay.SittingDetail
+
     val openMeal: Meal?
         get() = mealDetail?.let { open -> meals.firstOrNull { it.id == open.mealId } }
+
+    val openSitting: MealSitting?
+        get() = sittingDetail?.let { open -> sittings.firstOrNull { it.key == open.sittingKey && it.isGroup } }
+
+    fun sittingForMeal(mealId: Long): MealSitting? = sittings.firstOrNull { sitting -> sitting.meals.any { it.id == mealId } }
+
+    fun previousSittingFor(mealId: Long): MealSitting? = MealSittings.previousSittingFor(sittings, mealId)
 
     /** A meal counts as saved when a preset carries its name. */
     val isOpenMealSaved: Boolean
         get() = openMeal?.let { meal -> presets.any { it.name.equals(meal.title, ignoreCase = true) } } == true
+
+    /** A sitting counts as saved when a preset carries its combined name. */
+    val isOpenSittingSaved: Boolean
+        get() = openSitting?.let { sitting -> presets.any { it.name.equals(MealSittings.presetName(sitting), ignoreCase = true) } } == true
 
     /** The open plan counts as saved when a preset carries its title, as a meal does. */
     val isPlanSaved: Boolean
@@ -299,6 +351,31 @@ interface DayNavigationActions {
     fun onToggleDayKind()
 }
 
+/** Peer-sitting actions: opening the sitting sheet, attaching the dock, detaching and joining. */
+interface SittingActions {
+    fun onSittingClick(sittingKey: String)
+
+    fun onToggleSittingNutrients()
+
+    /** Closes the sitting sheet, attaches the dock to [sittingKey], and focuses input. */
+    fun onAddToSitting(sittingKey: String)
+
+    /** Dismisses the dock's target sitting chip so the next submission starts a new sitting. */
+    fun onDetachDockTarget()
+
+    /** Detaches [mealId] from its sitting into a standalone meal, undoable from the toast. */
+    fun onDetachMeal(mealId: Long)
+
+    /** Joins standalone [mealId] onto the immediately preceding sitting, undoable from the toast. */
+    fun onJoinPreviousSitting(mealId: Long)
+
+    fun onSaveSittingAsPreset()
+
+    fun onRepeatSitting()
+
+    fun onDeleteSitting()
+}
+
 /** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
 interface DayActions :
     MealActions,
@@ -308,6 +385,9 @@ interface DayActions :
     DayNavigationActions {
     /** The meal planner's intents, kept apart: its sheet is a tool of its own. */
     val planner: PlannerActions
+
+    /** Peer-sitting intents (opening a sitting sheet, attaching the dock, detaching and joining). */
+    val sittings: SittingActions
 
     fun onDraftChange(text: String)
 

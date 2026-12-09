@@ -55,6 +55,7 @@ fun ToastHost(
                         when (it.action) {
                             ToastAction.UNDO -> stringResource(R.string.toast_undo)
                             ToastAction.OPEN_SETTINGS -> stringResource(R.string.toast_open_settings)
+                            ToastAction.SEPARATE -> stringResource(R.string.toast_separate)
                             null -> null
                         },
                 )

@@ -64,10 +64,16 @@ class DayViewModel(
     private val splitter = MealSplitter(transient, repos, edits, viewModelScope, toaster)
     private val closer = MacroCloserFlow(transient, repos, ids, viewModelScope, toaster, italian = language == Language.IT)
     private val dock = DockDraft(transient, services, viewModelScope, toaster)
+    private val sittingFlow =
+        SittingEdits(transient, repos, ids, clock, date, today, { state.value }, viewModelScope, toaster, ::leaveOverlay)
     private val plannerFlow: MealPlannerFlow =
         MealPlannerFlow(transient, repos, services, edits, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
-    private val scan = BarcodeScan(transient, services, edits, clock, viewModelScope, toaster, plannerFlow)
+    private val scan =
+        BarcodeScan(transient, services, edits, clock, viewModelScope, toaster, plannerFlow) { day, time ->
+            sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
+        }
     override val planner: PlannerActions get() = plannerFlow
+    override val sittings: SittingActions get() = sittingFlow
 
     private val daySnapshot =
         date.flatMapLatest { day ->
@@ -111,6 +117,7 @@ class DayViewModel(
                     snapshot.day == currentDay &&
                         !settings.knowsMacroCloser &&
                         snapshot.recentLoggedDays >= CLOSER_HINT_AFTER_DAYS,
+                dockTargetSitting = sittingFlow.dockTargetSitting(meals, ui.dockTarget, snapshot.day == currentDay, now()),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today.value, initialSettings))
 
@@ -165,9 +172,17 @@ class DayViewModel(
         dock.stopDictation()
         transient.update { it.copy(draft = "", draftPhoto = null) }
         val day = date.value
+        val isToday = day == today.value
+        val time = now()
         val input = MealInput(text, photoUri = photo)
-        val pending = Meal(ids.next(), now(), text, MealState.Pending(input), photo = photo)
-        viewModelScope.launch { report(services.estimator.submit(day, pending)) }
+        viewModelScope.launch {
+            val assignment = sittingFlow.claimTargetForNewMeal(day, isToday, time)
+            val pending = Meal(ids.next(), time, text, MealState.Pending(input), photo = photo, groupId = assignment?.groupId)
+            if (assignment != null) {
+                toast(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, pending.id))
+            }
+            report(services.estimator.submit(day, pending))
+        }
     }
 
     private fun report(outcome: EstimateOutcome) {
@@ -274,10 +289,11 @@ class DayViewModel(
         viewModelScope.launch {
             val (day, meal) = repos.diary.find(mealId) ?: return@launch
             repos.diary.delete(day, mealId)
+            sittingFlow.cleanUpOrphan(day, meal)
             when (val overlay = transient.value.overlay) {
                 is DayOverlay.MealDetail -> if (overlay.mealId == mealId) leaveOverlay(DayOverlay.None())
                 is DayOverlay.None -> if (overlay.selectedMealId == mealId) transient.update { it.copy(overlay = DayOverlay.None()) }
-                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> Unit
+                is DayOverlay.SittingDetail, is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> Unit
             }
             toast(AppMessage.MealDeleted, ToastAction.UNDO, Undoable.MealDeletion(day, meal))
         }
@@ -316,11 +332,17 @@ class DayViewModel(
 
     override fun onQuickAdd(presetId: Long) {
         val day = date.value
+        val isToday = day == today.value
         val time = now()
         viewModelScope.launch {
-            val preset = edits.addPreset(presetId, day, time) ?: return@launch
+            val assignment = sittingFlow.claimTargetForNewMeal(day, isToday, time)
+            val (preset, meal) = edits.addPreset(presetId, day, time, groupId = assignment?.groupId) ?: return@launch
             transient.update { it.copy(draft = "") }
-            toast(AppMessage.PresetAdded(preset.name))
+            if (assignment != null) {
+                toast(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, meal.id))
+            } else {
+                toast(AppMessage.PresetAdded(preset.name))
+            }
         }
     }
 
@@ -365,6 +387,7 @@ class DayViewModel(
     /** Moves to [next], closing what was open over the day left behind. */
     private fun changeDay(next: LocalDate) {
         if (next == date.value) return
+        sittingFlow.resetDockTarget()
         leaveOverlay(DayOverlay.None())
         date.value = next
     }

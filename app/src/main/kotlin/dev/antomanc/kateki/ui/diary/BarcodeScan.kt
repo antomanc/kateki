@@ -56,6 +56,7 @@ internal class BarcodeScan(
     private val scope: CoroutineScope,
     private val toaster: Toaster,
     private val planned: PlannedProducts,
+    private val resolveSitting: suspend (LocalDate, LocalTime) -> SittingAssignment?,
 ) {
     private var lookupJob: Job? = null
     private var labelJob: Job? = null
@@ -183,9 +184,14 @@ internal class BarcodeScan(
     ): Boolean {
         if (transient.value.scanState != expected) return true
         if (transient.value.cameraTarget is CameraTarget.Planner) return planned.add(expected.code, product, expected, italian)
-        val meal = edits.logProduct(product, day, time, italian) ?: return false
+        if (edits.productItem(product, italian) == null) return false
+        val assignment = resolveSitting(day, time)
+        val meal = edits.logProduct(product, day, time, italian, groupId = assignment?.groupId) ?: return false
         val opened = DayOverlay.MealDetail(meal.id, ExpandedItem(meal.items.single().id))
         transient.update { ui -> if (ui.scanState == expected) ui.copy(overlay = opened) else ui }
+        if (assignment != null) {
+            toaster.show(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, meal.id))
+        }
         return true
     }
 

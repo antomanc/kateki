@@ -109,6 +109,8 @@ data class Meal(
     val title: String,
     val state: MealState,
     val photo: String? = null,
+    /** Non-null when this entry was consumed together with peer entries in the same sitting. */
+    val groupId: String? = null,
 ) {
     val status: MealStatus
         get() =
