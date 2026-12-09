@@ -501,14 +501,13 @@
     <string name="planner_after_over">Después de esta comida: %1$s kcal de más</string>
     <string name="planner_empty">Escribe qué tienes, cuánto quieres y qué evitar, o fotografía la nevera y escanea un producto: la comida se planifica con los números de hoy.</string>
     <string name="planner_no_items">Sin ingredientes: escribe qué añadir.</string>
-    <string name="planner_scanned">Para el próximo plan</string>
     <string name="planner_remove_product">Quitar %1$s</string>
     <string name="planner_pin">Fijar %1$s en estos gramos</string>
     <string name="planner_unpin">Soltar %1$s</string>
     <string name="planner_pinned_state">fijado</string>
     <string name="planner_free_state">libre</string>
     <string name="planner_placeholder">Ingredientes, cantidades, límites…</string>
-    <string name="planner_placeholder_refine">Ajusta: sin aceite, más tofu…</string>
+    <string name="planner_placeholder_refine">Ajusta con palabras…</string>
     <string name="planner_send">Planificar</string>
     <string name="planner_log">Registrar en el diario</string>
     <string name="closer_planner_prompt">¿Prefieres una comida completa?</string>

@@ -501,14 +501,13 @@
     <string name="planner_after_over">Dopo questo pasto: %1$s kcal oltre</string>
     <string name="planner_empty">Scrivi cosa hai, quanto ne vuoi e cosa evitare, o fotografa il frigo e scansiona un prodotto: il pasto nasce sui numeri di oggi.</string>
     <string name="planner_no_items">Nessun ingrediente: scrivi cosa aggiungere.</string>
-    <string name="planner_scanned">Per il prossimo piano</string>
     <string name="planner_remove_product">Togli %1$s</string>
     <string name="planner_pin">Blocca %1$s a questi grammi</string>
     <string name="planner_unpin">Sblocca %1$s</string>
     <string name="planner_pinned_state">bloccato</string>
     <string name="planner_free_state">libero</string>
     <string name="planner_placeholder">Ingredienti, quantità, vincoli…</string>
-    <string name="planner_placeholder_refine">Raffina: es. togli l\'olio, più tofu…</string>
+    <string name="planner_placeholder_refine">Raffina a parole…</string>
     <string name="planner_send">Programma</string>
     <string name="planner_log">Registra nel diario</string>
     <string name="closer_planner_prompt">Vuoi comporre un pasto completo?</string>

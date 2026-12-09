@@ -69,14 +69,13 @@ val DayOverlay.MealPlanner.liveItems: List<MealItem>
 
 val DayOverlay.MealPlanner.isPlanning: Boolean get() = status is MealPlannerStatus.Planning
 
-/** Anything to start over from: a plan, products, a conversation, or words and a photo not sent yet. */
-val DayOverlay.MealPlanner.hasContent: Boolean
+/** The draft holds something to start over from: a plan, products, exclusions or a conversation. */
+val DayOverlay.MealPlanner.canReset: Boolean
     get() =
         draft.proposal != null ||
             draft.scannedProducts.isNotEmpty() ||
-            draft.history.isNotEmpty() ||
-            instruction.isNotBlank() ||
-            photoUri != null
+            draft.excludedNames.isNotEmpty() ||
+            draft.history.isNotEmpty()
 
 /**
  * Whether send has something to say: words, a photo or products not sent yet, or, before the

@@ -187,7 +187,8 @@ data class MealPlanProposal(
 /**
  * The day's planning session, kept across closing the sheet and restarts. It belongs to
  * [dateKey] (`YYYY-MM-DD`) and is dropped when the date rolls over, the meal is logged, or the
- * person starts over.
+ * person starts over. [plannedTarget] is the target the [proposal] was planned for: when the
+ * person picks another, the plan [isStale] until it is recalculated.
  */
 data class MealPlanDraft(
     val dateKey: String,
@@ -196,7 +197,11 @@ data class MealPlanDraft(
     val excludedNames: List<String> = emptyList(),
     val history: List<MealPlanTurn> = emptyList(),
     val proposal: MealPlanProposal? = null,
-)
+    val plannedTarget: MealPlanTarget? = null,
+) {
+    /** The plan was made for another target than the one now chosen. */
+    val isStale: Boolean get() = proposal != null && plannedTarget != null && plannedTarget != target
+}
 
 /** A meal already logged today, as the planner sees it. */
 data class TodayMealSummary(

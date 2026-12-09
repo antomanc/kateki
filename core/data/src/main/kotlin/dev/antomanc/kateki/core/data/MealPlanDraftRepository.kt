@@ -80,6 +80,8 @@ internal data class MealPlanDraftJson(
     val excluded: List<String> = emptyList(),
     val history: List<TurnJson> = emptyList(),
     val proposal: ProposalJson? = null,
+    /** The target [proposal] was planned for; absent in drafts saved before it was kept. */
+    val plannedTarget: TargetJson? = null,
 )
 
 /** [mode] is `FREE`, `REMAINING_TODAY` or `CUSTOM`; the numbers are a custom target's. */
@@ -131,6 +133,7 @@ internal fun encodeDraft(draft: MealPlanDraft): String =
                 draft.proposal?.let { proposal ->
                     ProposalJson(proposal.title, proposal.items.map { PlannedJson(it.item.toJson(), it.pinned) }, proposal.note)
                 },
+            plannedTarget = draft.plannedTarget?.toJson(),
         ),
     )
 
@@ -148,6 +151,7 @@ internal fun decodeDraft(json: String?): MealPlanDraft? {
             dto.proposal?.let { proposal ->
                 MealPlanProposal(proposal.title, proposal.items.map { PlannedIngredient(it.item.toModel(), it.pinned) }, proposal.note)
             },
+        plannedTarget = dto.plannedTarget?.toModel(),
     )
 }
 

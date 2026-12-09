@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
@@ -71,11 +73,9 @@ import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.roundToInt
 
-/** The sheet's title, "Ricomincia" once there is something to start over from, and close. */
+/** The sheet's title on one line, and close. */
 @Composable
 internal fun PlannerHeader(
-    showReset: Boolean,
-    onReset: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,21 +85,18 @@ internal fun PlannerHeader(
             stringResource(R.string.planner_title),
             style = KatekiTheme.type.titleItalic,
             color = colors.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        if (showReset) {
-            InkButton(
-                stringResource(R.string.planner_reset),
-                onReset,
-                kind = InkButtonKind.TEXT,
-                modifier = Modifier.testTag("planner_reset"),
-            )
-        }
         IconAction(InkIcons.Close, stringResource(R.string.sheet_close), onClose, tint = colors.inkSecondary)
     }
 }
 
-/** Free, the rest of today, or numbers of one's own, with what the choice means on one quiet line. */
+/**
+ * Free, the rest of today, or numbers of one's own, with what the choice means on one quiet line;
+ * "Ricomincia" at the switch's end once the draft holds something to start over from.
+ */
 @Composable
 internal fun PlannerTarget(
     summary: DaySummary,
@@ -118,13 +115,26 @@ internal fun PlannerTarget(
             Segment(stringResource(R.string.planner_mode_custom)),
         )
     Column(modifier.fillMaxWidth()) {
-        SegmentedSwitch(
-            segments = segments,
-            selectedIndex = mode.ordinal,
-            onSelect = { actions.onPlannerTargetModeChange(MealPlanTargetMode.entries[it]) },
-            showCheck = false,
-            modifier = Modifier.padding(top = 12.dp).testTag("planner_target"),
-        )
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            SegmentedSwitch(
+                segments = segments,
+                selectedIndex = mode.ordinal,
+                onSelect = { actions.onPlannerTargetModeChange(MealPlanTargetMode.entries[it]) },
+                showCheck = false,
+                modifier = Modifier.testTag("planner_target"),
+            )
+            Spacer(Modifier.weight(1f))
+            if (planner.canReset) {
+                InkButton(
+                    stringResource(R.string.planner_reset),
+                    actions::onPlannerReset,
+                    kind = InkButtonKind.TEXT,
+                    // The label, not its touch padding, lines up with the gutter.
+                    modifier = Modifier.offset(x = 12.dp).testTag("planner_reset"),
+                )
+            }
+        }
+        val fieldsModifier = Modifier.padding(top = 10.dp)
         val letters = macroLetters()
         val left = summary.remainingKcal
         val line =
@@ -149,9 +159,9 @@ internal fun PlannerTarget(
                 }
             }
         if (line != null) {
-            Text(line, style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 10.dp))
+            Text(line, style = type.label, color = colors.inkSecondary, modifier = fieldsModifier)
         } else {
-            CustomTargetFields(planner, actions, Modifier.padding(top = 10.dp))
+            CustomTargetFields(planner, actions, fieldsModifier)
         }
     }
 }
@@ -296,22 +306,14 @@ internal fun ScannedProducts(
 ) {
     val colors = KatekiTheme.colors
     Column(modifier.fillMaxWidth()) {
-        Text(
-            stringResource(R.string.planner_scanned),
-            style = KatekiTheme.type.small,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(horizontal = PlannerGutter),
-        )
-        planner.draft.scannedProducts.forEachIndexed { index, product ->
-            if (index > 0) {
-                Box(
-                    Modifier
-                        .padding(horizontal = PlannerGutter)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.hairline),
-                )
-            }
+        planner.draft.scannedProducts.forEach { product ->
+            Box(
+                Modifier
+                    .padding(horizontal = PlannerGutter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.hairline),
+            )
             ScannedRow(product, enabled = !planner.isPlanning, actions)
         }
     }
@@ -440,21 +442,23 @@ internal fun PlannerComposer(
             else -> stringResource(R.string.planner_placeholder_refine)
         }
     val photo = planner.photoUri
+    // A pill while it holds one line; longer lists grow it to three, the buttons staying at the foot.
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(CircleShape)
+            .heightIn(min = 48.dp)
+            .clip(shape)
             .background(colors.field)
-            .border(1.dp, colors.rule, CircleShape)
-            .padding(start = if (photo != null) 6.dp else 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, colors.rule, shape)
+            .padding(start = if (photo != null) 6.dp else 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
         if (photo != null) {
             val remove = stringResource(R.string.dock_photo_remove)
             Box(
                 Modifier
-                    .padding(end = 10.dp)
+                    .padding(end = 10.dp, bottom = 2.dp)
                     .pressScale(enabled = !planning, onClickLabel = remove, onClick = plan::onPlannerRemovePhoto)
                     .semantics { contentDescription = remove }
                     .testTag("planner_photo"),
@@ -476,15 +480,17 @@ internal fun PlannerComposer(
         BasicTextField(
             state = rememberSyncedTextFieldState(planner.instruction, plan::onPlannerInstructionChange),
             enabled = !planning,
-            lineLimits = TextFieldLineLimits.SingleLine,
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = COMPOSER_MAX_LINES),
             textStyle = type.body.copy(color = colors.ink),
             cursorBrush = SolidColor(colors.accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             onKeyboardAction = { if (planner.canSubmit) send() },
             modifier = Modifier.weight(1f).semantics { contentDescription = placeholder }.testTag("planner_field"),
             decorator = { field ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (planner.instruction.isEmpty()) Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1)
+                Box(Modifier.heightIn(min = 40.dp).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+                    if (planner.instruction.isEmpty()) {
+                        Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     field()
                 }
             },
@@ -503,7 +509,7 @@ internal fun PlannerComposer(
             val sendLabel = stringResource(R.string.planner_send)
             Box(
                 Modifier
-                    .padding(start = 2.dp)
+                    .padding(start = 2.dp, top = 1.dp, bottom = 1.dp)
                     .size(38.dp)
                     .clip(CircleShape)
                     .background(colors.ink)
@@ -517,6 +523,8 @@ internal fun PlannerComposer(
         }
     }
 }
+
+private const val COMPOSER_MAX_LINES = 3
 
 /** A bare icon with a round touch target, as in the sheet headers and the dock. */
 @Composable

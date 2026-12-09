@@ -198,14 +198,13 @@ internal class MealPlannerFlow(
                     transient.update { ui ->
                         ui.withPlanner {
                             if (recalculate) {
-                                it.copy(draft = next, status = MealPlannerStatus.Idle, targetDirty = false)
+                                it.copy(draft = next, status = MealPlannerStatus.Idle)
                             } else {
                                 it.copy(
                                     draft = next,
                                     instruction = "",
                                     photoUri = null,
                                     status = MealPlannerStatus.Idle,
-                                    targetDirty = false,
                                 )
                             }
                         }

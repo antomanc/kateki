@@ -61,8 +61,9 @@ class MealPlannerScreenshotTest : ScreenshotHarness() {
             title = "Bowl di tofu, riso e zucchine",
             items =
                 listOf(
-                    PlannedIngredient(food("tofu", 150.0), pinned = true),
-                    PlannedIngredient(food("rice", 160.0)),
+                    PlannedIngredient(food("tofu", 150.0).copy(source = NutritionSource.CURATED), pinned = true),
+                    // The planner doses grains raw, as they go into the pot.
+                    PlannedIngredient(food("rice", 55.0).copy(weightState = WeightState.RAW, per100g = Nutrients(356.0, 7.5, 78.0, 0.9))),
                     PlannedIngredient(food("zucchini", 200.0)),
                     PlannedIngredient(food("olive_oil", 8.0)),
                 ),
@@ -89,8 +90,14 @@ class MealPlannerScreenshotTest : ScreenshotHarness() {
 
     private fun customState() =
         state {
-            val draft = MealPlanDraft(todayKey, MealPlanTarget.Custom(kcal = 650, protein = 40), proposal = proposal)
-            copy(overlay = DayOverlay.MealPlanner(draft, customKcal = "650", customProtein = "40", targetDirty = true))
+            val draft =
+                MealPlanDraft(
+                    todayKey,
+                    MealPlanTarget.Custom(kcal = 650, protein = 40),
+                    proposal = proposal,
+                    plannedTarget = MealPlanTarget.RemainingToday,
+                )
+            copy(overlay = DayOverlay.MealPlanner(draft, customKcal = "650", customProtein = "40"))
         }
 
     private fun planningState() =

@@ -62,8 +62,6 @@ sealed interface DayOverlay {
         val status: MealPlannerStatus = MealPlannerStatus.Idle,
         val expandedItem: ExpandedItem? = null,
         val showNutrients: Boolean = false,
-        /** The target changed under a plan made for the old one: it waits for "Ricalcola". */
-        val targetDirty: Boolean = false,
     ) : DayOverlay
 }
 

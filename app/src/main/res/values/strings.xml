@@ -505,14 +505,13 @@
     <string name="planner_after_over">After this meal: %1$s kcal over</string>
     <string name="planner_empty">Say what you have, how much you want and what to avoid, or photograph the fridge and scan a pack: the meal is planned on today\'s numbers.</string>
     <string name="planner_no_items">No ingredients left: say what to add.</string>
-    <string name="planner_scanned">For the next plan</string>
     <string name="planner_remove_product">Remove %1$s</string>
     <string name="planner_pin">Lock %1$s at these grams</string>
     <string name="planner_unpin">Unlock %1$s</string>
     <string name="planner_pinned_state">locked</string>
     <string name="planner_free_state">free to change</string>
     <string name="planner_placeholder">Ingredients, amounts, limits…</string>
-    <string name="planner_placeholder_refine">Refine: no oil, more tofu…</string>
+    <string name="planner_placeholder_refine">Refine in words…</string>
     <string name="planner_send">Plan</string>
     <string name="planner_log">Log in the diary</string>
     <string name="closer_planner_prompt">Want a whole meal instead?</string>

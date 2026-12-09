@@ -508,14 +508,13 @@
     <string name="planner_after_over">Après ce repas : %1$s kcal de trop</string>
     <string name="planner_empty">Dis ce que tu as, combien tu en veux et ce qu\'il faut éviter, ou photographie le frigo et scanne un produit : le repas suit les chiffres du jour.</string>
     <string name="planner_no_items">Plus d\'ingrédients : dis quoi ajouter.</string>
-    <string name="planner_scanned">Pour le prochain plan</string>
     <string name="planner_remove_product">Retirer %1$s</string>
     <string name="planner_pin">Bloquer %1$s à ces grammes</string>
     <string name="planner_unpin">Débloquer %1$s</string>
     <string name="planner_pinned_state">bloqué</string>
     <string name="planner_free_state">libre</string>
     <string name="planner_placeholder">Ingrédients, quantités, contraintes…</string>
-    <string name="planner_placeholder_refine">Affine : sans huile, plus de tofu…</string>
+    <string name="planner_placeholder_refine">Ajuster par écrit…</string>
     <string name="planner_send">Planifier</string>
     <string name="planner_log">Noter dans le journal</string>
     <string name="closer_planner_prompt">Envie d\'un repas complet ?</string>

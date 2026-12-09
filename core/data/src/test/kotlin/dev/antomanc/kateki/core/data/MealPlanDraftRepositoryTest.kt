@@ -79,6 +79,7 @@ class MealPlanDraftRepositoryTest {
                         ),
                     note = "Ho dosato il riso.",
                 ),
+            plannedTarget = MealPlanTarget.RemainingToday,
         )
 
     private fun repository(name: String = "draft.preferences_pb") = DataStoreMealPlanDraftRepository.create(folder.root.resolve(name))

@@ -501,14 +501,13 @@
     <string name="planner_after_over">Nach dieser Mahlzeit: %1$s kcal darüber</string>
     <string name="planner_empty">Schreib, was du hast, wie viel du willst und was du meiden möchtest, oder fotografiere den Kühlschrank und scanne ein Produkt: Die Mahlzeit richtet sich nach den Zahlen von heute.</string>
     <string name="planner_no_items">Keine Zutaten mehr: Schreib, was dazukommen soll.</string>
-    <string name="planner_scanned">Für den nächsten Plan</string>
     <string name="planner_remove_product">%1$s entfernen</string>
     <string name="planner_pin">%1$s bei dieser Menge festhalten</string>
     <string name="planner_unpin">%1$s freigeben</string>
     <string name="planner_pinned_state">festgehalten</string>
     <string name="planner_free_state">frei</string>
     <string name="planner_placeholder">Zutaten, Mengen, Vorgaben…</string>
-    <string name="planner_placeholder_refine">Verfeinern: ohne Öl, mehr Tofu…</string>
+    <string name="planner_placeholder_refine">Mit Worten anpassen…</string>
     <string name="planner_send">Planen</string>
     <string name="planner_log">Ins Tagebuch eintragen</string>
     <string name="closer_planner_prompt">Lieber eine ganze Mahlzeit?</string>

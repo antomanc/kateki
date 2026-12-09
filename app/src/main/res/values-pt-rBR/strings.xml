@@ -501,14 +501,13 @@
     <string name="planner_after_over">Depois desta refeição: %1$s kcal a mais</string>
     <string name="planner_empty">Diga o que você tem, quanto quer e o que evitar, ou fotografe a geladeira e escaneie um produto: a refeição segue os números de hoje.</string>
     <string name="planner_no_items">Sem ingredientes: diga o que adicionar.</string>
-    <string name="planner_scanned">Para o próximo plano</string>
     <string name="planner_remove_product">Remover %1$s</string>
     <string name="planner_pin">Travar %1$s nesses gramas</string>
     <string name="planner_unpin">Destravar %1$s</string>
     <string name="planner_pinned_state">travado</string>
     <string name="planner_free_state">livre</string>
     <string name="planner_placeholder">Ingredientes, quantidades, limites…</string>
-    <string name="planner_placeholder_refine">Ajuste: sem óleo, mais tofu…</string>
+    <string name="planner_placeholder_refine">Ajustar com palavras…</string>
     <string name="planner_send">Planejar</string>
     <string name="planner_log">Registrar no diário</string>
     <string name="closer_planner_prompt">Quer uma refeição completa?</string>

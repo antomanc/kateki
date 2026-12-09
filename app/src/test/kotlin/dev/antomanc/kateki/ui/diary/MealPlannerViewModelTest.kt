@@ -301,7 +301,8 @@ class MealPlannerViewModelTest {
             advanceUntilIdle()
 
             assertThat(requests).hasSize(calls)
-            assertThat(open.targetDirty).isTrue()
+            assertThat(open.draft.isStale).isTrue()
+            assertThat(saved()?.isStale).isTrue()
             assertThat(open.customKcal).isEqualTo("500")
             assertThat(open.draft.target).isEqualTo(MealPlanTarget.Custom(kcal = 500))
             assertThat(saved()?.target).isEqualTo(MealPlanTarget.Custom(kcal = 500))
@@ -311,7 +312,27 @@ class MealPlannerViewModelTest {
 
             assertThat(requests.last().instruction).isEmpty()
             assertThat(requests.last().target).isEqualTo(MealPlanTarget.Custom(kcal = 500))
-            assertThat(open.targetDirty).isFalse()
+            assertThat(open.draft.isStale).isFalse()
+        }
+
+    @Test
+    fun `an out of date plan stays so after the sheet is closed, and going back to its target clears it`() =
+        runTest(dispatcher) {
+            subscribe()
+            openPlanned()
+            val planned = open.draft.target
+            val other = if (planned == MealPlanTarget.Free) MealPlanTargetMode.REMAINING_TODAY else MealPlanTargetMode.FREE
+
+            plan.onPlannerTargetModeChange(other)
+            advanceUntilIdle()
+            viewModel.onDismissSheet()
+            plan.onOpenMealPlanner()
+            advanceUntilIdle()
+            assertThat(open.draft.isStale).isTrue()
+
+            plan.onPlannerTargetModeChange(planned.mode)
+            advanceUntilIdle()
+            assertThat(open.draft.isStale).isFalse()
         }
 
     @Test

@@ -69,13 +69,9 @@ fun MealPlannerSheetContent(
 
     Column(modifier.navigationBarsPadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-            PlannerHeader(
-                showReset = planner.hasContent,
-                onReset = plan::onPlannerReset,
-                onClose = actions::onDismissSheet,
-            )
+            PlannerHeader(onClose = actions::onDismissSheet)
             PlannerTarget(summary, planner, plan, Modifier.padding(horizontal = PlannerGutter))
-            if (planner.targetDirty && proposal != null && !planning) {
+            if (planner.draft.isStale && !planning) {
                 StaleTarget(plan::onPlannerRecalculate, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 8.dp))
             }
             PlannerStatusLine(planner.status, onOpenSettings, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 14.dp))

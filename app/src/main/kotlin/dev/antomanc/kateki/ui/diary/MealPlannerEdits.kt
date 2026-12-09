@@ -53,7 +53,7 @@ internal fun DayOverlay.MealPlanner.withCustomField(
 
 private fun DayOverlay.MealPlanner.retargeted(target: MealPlanTarget): DayOverlay.MealPlanner {
     if (target == draft.target) return this
-    return copy(draft = draft.copy(target = target), targetDirty = targetDirty || draft.proposal != null)
+    return copy(draft = draft.copy(target = target))
 }
 
 /** Grams the open ruler shows but has not saved, kept and pinned: the person chose them. */
@@ -103,10 +103,11 @@ internal fun DayOverlay.MealPlanner.withScanned(product: PlannedBarcodeProduct):
     copy(draft = draft.copy(scannedProducts = draft.scannedProducts.filterNot { it.barcode == product.barcode } + product))
 
 /**
- * The draft once a turn has landed: the new proposal, the turn in the history, and no pending
- * products, since every one sent is part of the plan now (or was left out on purpose).
+ * The draft once a turn has landed: the new proposal, planned for the target it was sent with, the
+ * turn in the history, and no pending products, since every one sent is part of the plan now (or
+ * was left out on purpose).
  */
 internal fun MealPlanDraft.afterTurn(
     proposal: MealPlanProposal,
     turn: MealPlanTurn,
-): MealPlanDraft = copy(proposal = proposal, scannedProducts = emptyList(), history = history + turn)
+): MealPlanDraft = copy(proposal = proposal, plannedTarget = target, scannedProducts = emptyList(), history = history + turn)
