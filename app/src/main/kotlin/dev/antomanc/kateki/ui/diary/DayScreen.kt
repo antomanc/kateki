@@ -137,6 +137,8 @@ private fun CompactDay(
                         onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
                         closerHint = state.showCloserHint,
                         onDismissCloserHint = actions::onDismissCloserHint,
+                        plannerEntry = state.plannerEntry,
+                        onOpenPlanner = if (state.isToday) actions.planner::onOpenMealPlanner else null,
                     )
                 }
                 if (state.isToday) item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
@@ -144,7 +146,7 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions, camera)
+        Sheets(state, actions, links, camera)
         DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -176,6 +178,8 @@ private fun WideDay(
                     onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
                     closerHint = state.showCloserHint,
                     onDismissCloserHint = actions::onDismissCloserHint,
+                    plannerEntry = state.plannerEntry,
+                    onOpenPlanner = if (state.isToday) actions.planner::onOpenMealPlanner else null,
                 )
                 if (state.isToday) links.checkIn(Modifier.padding(horizontal = WideGutter, vertical = 8.dp))
                 if (state.presets.isNotEmpty()) {
@@ -197,7 +201,7 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions, camera)
+            Sheets(state, actions, links, camera)
             DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -547,10 +551,11 @@ fun DayToast(
 private fun Sheets(
     state: DayUiState,
     actions: DayActions,
+    links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
-    val open = rememberLast(state.openMeal?.let { meal -> state.mealDetail?.let { OpenMeal(meal, it) } })
+    val open = rememberLastShown(state.openMeal?.let { meal -> state.mealDetail?.let { OpenMeal(meal, it) } })
     InkSheet(visible = state.openMeal != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
         open?.let {
             MealSheetContent(
@@ -562,9 +567,27 @@ private fun Sheets(
             )
         }
     }
-    val closer = rememberLastCloser(state.overlay as? DayOverlay.MacroCloser)
+    val closer = rememberLastShown(state.overlay as? DayOverlay.MacroCloser)
     InkSheet(visible = state.overlay is DayOverlay.MacroCloser, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
         closer?.let { MacroCloserSheetContent(state.summary, it, actions) }
+    }
+    val planner = rememberLastShown(state.overlay as? DayOverlay.MealPlanner)
+    InkSheet(
+        visible = state.overlay is DayOverlay.MealPlanner,
+        onDismiss = actions::onDismissSheet,
+        dismissLabel = dismiss,
+        topInset = 96.dp,
+    ) {
+        planner?.let {
+            MealPlannerSheetContent(
+                summary = state.summary,
+                planner = it,
+                isSaved = state.isPlanSaved,
+                listening = state.isDictating,
+                actions = actions,
+                onOpenSettings = links.openSettings,
+            )
+        }
     }
     InkSheet(visible = state.overlay is DayOverlay.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         camera()
@@ -577,26 +600,14 @@ private class OpenMeal(
     val detail: DayOverlay.MealDetail,
 )
 
-/** Keeps showing the last open meal while its sheet animates out. */
+/** Keeps showing the last thing a sheet showed while the sheet animates out. */
 @Composable
-private fun rememberLast(open: OpenMeal?): OpenMeal? {
-    val holder = remember { LastOpen() }
+private fun <T : Any> rememberLastShown(open: T?): T? {
+    val holder = remember { LastShown<T>() }
     if (open != null) holder.value = open
     return holder.value
 }
 
-/** Keeps showing the last closer while its sheet animates out. */
-@Composable
-private fun rememberLastCloser(open: DayOverlay.MacroCloser?): DayOverlay.MacroCloser? {
-    val holder = remember { LastCloser() }
-    if (open != null) holder.value = open
-    return holder.value
-}
-
-private class LastCloser {
-    var value: DayOverlay.MacroCloser? = null
-}
-
-private class LastOpen {
-    var value: OpenMeal? = null
+private class LastShown<T : Any> {
+    var value: T? = null
 }

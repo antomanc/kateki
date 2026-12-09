@@ -27,20 +27,28 @@ internal class DockDraft(
     private var latestShare = 0L
 
     /** Starts dictating after what was typed, or stops the dictation running. */
-    fun dictate() {
+    fun dictate() = dictateInto(transient.value.draft.trim()) { ui, text -> ui.copy(draft = text) }
+
+    /**
+     * Starts dictating into a field, or stops the dictation running: the spoken words go after
+     * [typed], and [write] puts the result where it belongs (the dock, or the planner's field).
+     */
+    fun dictateInto(
+        typed: String,
+        write: (Transient, String) -> Transient,
+    ) {
         if (transient.value.composer is ComposerState.Dictating) {
             services.dictation.stop()
             return
         }
-        val typed = transient.value.draft.trim()
         transient.update { it.copy(composer = ComposerState.Dictating(baseText = typed)) }
         dictationJob =
             scope.launch {
                 try {
                     services.dictation.listen().collect { event ->
                         when (event) {
-                            is DictationEvent.Partial -> transient.update { it.copy(draft = joinWords(typed, event.text)) }
-                            is DictationEvent.Final -> transient.update { it.copy(draft = joinWords(typed, event.text)) }
+                            is DictationEvent.Partial -> transient.update { write(it, joinWords(typed, event.text)) }
+                            is DictationEvent.Final -> transient.update { write(it, joinWords(typed, event.text)) }
                             is DictationEvent.Failed -> toaster.show(AppMessage.DictationFailed(event.problem), null, null)
                         }
                     }

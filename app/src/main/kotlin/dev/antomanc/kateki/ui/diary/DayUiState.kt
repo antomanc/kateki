@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.Targets
@@ -18,7 +19,7 @@ import java.time.LocalTime
 
 /**
  * What is open over the day, one thing at a time: nothing (a meal may stay selected in the hero),
- * the camera, one meal's sheet, or the macro closer.
+ * the camera, one meal's sheet, the macro closer, or the meal planner.
  */
 @Immutable
 sealed interface DayOverlay {
@@ -28,6 +29,7 @@ sealed interface DayOverlay {
 
     data class Camera(
         val scanState: BarcodeScanState = BarcodeScanState.Scanning,
+        val target: CameraTarget = CameraTarget.Dock,
     ) : DayOverlay
 
     data class MealDetail(
@@ -42,6 +44,26 @@ sealed interface DayOverlay {
     data class MacroCloser(
         val focus: MacroFocus,
         val suggestions: CloserSuggestions = CloserSuggestions.Loading,
+    ) : DayOverlay
+
+    /**
+     * "Programma pasto": today's [draft] (target, scanned products, the conversation, the plan),
+     * and the turn being written. The custom target's fields keep the digits as typed; [photoUri]
+     * goes with the next turn only and is never saved with the draft or the logged meal.
+     */
+    data class MealPlanner(
+        val draft: MealPlanDraft,
+        val customKcal: String = "",
+        val customProtein: String = "",
+        val customCarbs: String = "",
+        val customFat: String = "",
+        val instruction: String = "",
+        val photoUri: String? = null,
+        val status: MealPlannerStatus = MealPlannerStatus.Idle,
+        val expandedItem: ExpandedItem? = null,
+        val showNutrients: Boolean = false,
+        /** The target changed under a plan made for the old one: it waits for "Ricalcola". */
+        val targetDirty: Boolean = false,
     ) : DayOverlay
 }
 
@@ -144,6 +166,8 @@ data class DayUiState(
     val toast: Toast? = null,
     /** A shortcut asked to start logging; the dock acts on it once and reports back. */
     val quickLog: QuickLog? = null,
+    /** What the planner's entry on today says: a new plan, or today's draft. */
+    val plannerEntry: PlannerEntry = PlannerEntry.New,
     /** Today's hero points at the macro closer: used on a few recent days, closer never opened. */
     val showCloserHint: Boolean = false,
     /** False only for the placeholder state shown before the repositories first emit. */
@@ -163,7 +187,7 @@ data class DayUiState(
             when (overlay) {
                 is DayOverlay.None -> overlay.selectedMealId
                 is DayOverlay.MealDetail -> overlay.mealId
-                is DayOverlay.Camera, is DayOverlay.MacroCloser -> null
+                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> null
             }
 
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
@@ -174,6 +198,13 @@ data class DayUiState(
     /** A meal counts as saved when a preset carries its name. */
     val isOpenMealSaved: Boolean
         get() = openMeal?.let { meal -> presets.any { it.name.equals(meal.title, ignoreCase = true) } } == true
+
+    /** The open plan counts as saved when a preset carries its title, as a meal does. */
+    val isPlanSaved: Boolean
+        get() {
+            val title = (overlay as? DayOverlay.MealPlanner)?.draft?.proposal?.title ?: return false
+            return presets.any { it.name.equals(title, ignoreCase = true) }
+        }
 
     /** First-launch setup, only on a fresh install with no meals or provider yet. */
     val showOnboarding: Boolean
@@ -277,6 +308,9 @@ interface DayActions :
     PresetActions,
     CloserActions,
     DayNavigationActions {
+    /** The meal planner's intents, kept apart: its sheet is a tool of its own. */
+    val planner: PlannerActions
+
     fun onDraftChange(text: String)
 
     fun onSubmit()
@@ -295,7 +329,10 @@ interface DayActions :
 
     fun onRemovePhoto()
 
-    /** The user declined the camera permission: the sheet opens for the gallery, without the camera. */
+    /**
+     * The user declined the camera permission: the sheet opens for the gallery, without the camera,
+     * for the planner when it asked for the camera.
+     */
     fun onCameraDenied()
 
     /** The camera read a barcode: look the product up and log it at its declared serving. */

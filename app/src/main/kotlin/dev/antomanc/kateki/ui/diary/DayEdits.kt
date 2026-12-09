@@ -96,6 +96,29 @@ internal class DayEdits(
         repos.plan.setDayKind(day, next.takeUnless { it == budget.scheduledKind(day) })
     }
 
+    /**
+     * A scanned product as one item at its declared serving, checked as every estimate is; null
+     * when its label fails the Atwater check.
+     */
+    fun productItem(
+        product: BrandedProduct,
+        italian: Boolean,
+    ): MealItem? {
+        val food = product.food
+        val item =
+            MealItem(
+                id = ids.next(),
+                foodKey = food.id,
+                name = food.name(italian = italian),
+                grams = product.servingGrams ?: DEFAULT_SERVING_GRAMS,
+                per100g = food.per100g,
+                weightState = food.weightState,
+                source = food.source,
+                micronutrientsPer100g = food.micronutrientsPer100g,
+            )
+        return AtwaterValidator.validate(listOf(item)).items.singleOrNull()
+    }
+
     /** Logs a scanned product as a one-item meal; null when its label fails the Atwater check. */
     suspend fun logProduct(
         product: BrandedProduct,
@@ -103,20 +126,7 @@ internal class DayEdits(
         time: LocalTime,
         italian: Boolean,
     ): Meal? {
-        val food = product.food
-        val name = food.name(italian = italian)
-        val item =
-            MealItem(
-                id = ids.next(),
-                foodKey = food.id,
-                name = name,
-                grams = product.servingGrams ?: DEFAULT_SERVING_GRAMS,
-                per100g = food.per100g,
-                weightState = food.weightState,
-                source = food.source,
-                micronutrientsPer100g = food.micronutrientsPer100g,
-            )
-        val checked = AtwaterValidator.validate(listOf(item)).items.singleOrNull() ?: return null
+        val checked = productItem(product, italian) ?: return null
         // The pack in the cupboard: typed or photographed later, it grounds to this label, offline. Kept
         // before the meal, so a scan cancelled in between leaves at most a remembered product. A product
         // the diet rules out is logged but not kept: typed later, the diet's own version should win.
@@ -124,8 +134,8 @@ internal class DayEdits(
             repos.settings.settings
                 .first()
                 .diet.profile
-        if (diet.allows(food.dietClass)) repos.foodMemory.rememberProduct(checked)
-        val meal = Meal(ids.next(), time, name, MealState.Ready(listOf(checked)))
+        if (diet.allows(product.food.dietClass)) repos.foodMemory.rememberProduct(checked)
+        val meal = Meal(ids.next(), time, checked.name, MealState.Ready(listOf(checked)))
         repos.diary.upsert(day, meal)
         return meal
     }

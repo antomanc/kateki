@@ -21,6 +21,20 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.concurrent.atomic.AtomicLong
 
+/** Where the camera sends a product it found while open for the planner. */
+internal fun interface PlannedProducts {
+    /**
+     * Adds [product], scanned as [code], to the planner the camera covers and goes back to it, if
+     * the camera still waits in [expected]. False when the product's values are impossible.
+     */
+    suspend fun add(
+        code: String,
+        product: BrandedProduct,
+        expected: BarcodeScanState.Session,
+        italian: Boolean,
+    ): Boolean
+}
+
 /**
  * The camera's barcode reading ([BarcodeScanState]). The camera reports codes at frame rate: one
  * lookup runs at a time, a code that found nothing waits for the user ([BarcodeScanState.NotFound])
@@ -31,7 +45,8 @@ import java.util.concurrent.atomic.AtomicLong
  * the product is kept under the code (`off_cache`), so the next scan of it resolves offline.
  * Closing the camera cancels the lookup and the reading; the label photo is deleted either way.
  * Each lookup is its own session ([BarcodeScanState.Session]): a result is saved and opened only
- * while the camera still waits in that very session.
+ * while the camera still waits in that very session. A camera opened for the planner
+ * ([CameraTarget.Planner]) logs nothing: the product goes to the plan through [planned].
  */
 internal class BarcodeScan(
     private val transient: MutableStateFlow<Transient>,
@@ -40,6 +55,7 @@ internal class BarcodeScan(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val toaster: Toaster,
+    private val planned: PlannedProducts,
 ) {
     private var lookupJob: Job? = null
     private var labelJob: Job? = null
@@ -154,17 +170,19 @@ internal class BarcodeScan(
     }
 
     /**
-     * Logs [product] and opens it on its ruler, if the camera is still waiting in [expected].
-     * False only when the product's values are impossible and nothing was logged.
+     * Logs [product] and opens it on its ruler, if the camera is still waiting in [expected]; a
+     * camera opened for the planner hands it to the plan instead. False only when the product's
+     * values are impossible and nothing was logged.
      */
     private suspend fun log(
         product: BrandedProduct,
-        expected: BarcodeScanState,
+        expected: BarcodeScanState.Session,
         day: LocalDate,
         time: LocalTime,
         italian: Boolean,
     ): Boolean {
         if (transient.value.scanState != expected) return true
+        if (transient.value.cameraTarget is CameraTarget.Planner) return planned.add(expected.code, product, expected, italian)
         val meal = edits.logProduct(product, day, time, italian) ?: return false
         val opened = DayOverlay.MealDetail(meal.id, ExpandedItem(meal.items.single().id))
         transient.update { ui -> if (ui.scanState == expected) ui.copy(overlay = opened) else ui }

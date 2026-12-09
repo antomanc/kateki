@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,8 +46,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,16 @@ private val GramDigitsOnly =
         if (!asCharSequence().all(Char::isDigit)) revertAllChanges()
     }
 
+/**
+ * A planned ingredient's lock: [pinned] keeps its grams through every refinement. Ink when locked,
+ * muted when free; never the accent, which marks the open ruler.
+ */
+@Immutable
+internal class IngredientPin(
+    val pinned: Boolean,
+    val onToggle: () -> Unit,
+)
+
 @Composable
 internal fun IngredientRow(
     item: MealItem,
@@ -83,6 +96,8 @@ internal fun IngredientRow(
     onGramsChange: (Int) -> Unit,
     onGramsSettle: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The planner's lock beside the grams; meals logged in the diary have none. */
+    pin: IngredientPin? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -116,6 +131,7 @@ internal fun IngredientRow(
                         listOfNotNull(item.weightState.badge(), item.source.badge()).forEach { SourceBadge(it) }
                     }
                 }
+                pin?.let { PinToggle(it, item.name, enabled, Modifier.testTag("pin_${item.id}")) }
                 if (expanded && editingGrams) {
                     ExactGramsField(
                         initialGrams = item.grams.roundToInt(),
@@ -254,6 +270,35 @@ private fun ExactGramsField(
         ) {
             Icon(InkIcons.Check, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(13.dp))
         }
+    }
+}
+
+@Composable
+internal fun PinToggle(
+    pin: IngredientPin,
+    name: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val description = stringResource(if (pin.pinned) R.string.planner_unpin else R.string.planner_pin, name)
+    val state = stringResource(if (pin.pinned) R.string.planner_pinned_state else R.string.planner_free_state)
+    Box(
+        modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .semantics {
+                contentDescription = description
+                stateDescription = state
+            }.pressScale(enabled = enabled, role = Role.Switch, onClickLabel = description, onClick = pin.onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (pin.pinned) InkIcons.Lock else InkIcons.LockOpen,
+            contentDescription = null,
+            tint = if (pin.pinned) colors.ink else colors.inkSecondary,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
