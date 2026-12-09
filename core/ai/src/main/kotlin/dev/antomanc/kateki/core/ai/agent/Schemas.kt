@@ -117,3 +117,48 @@ internal object MatchSchema {
                 ),
         )
 }
+
+/** The planner's first call: the meal planned into items, then a short note on the choices. */
+internal object MealPlanSchema {
+    private val per100g =
+        Schema.obj(
+            "kcal" to Schema.number(),
+            "protein" to Schema.number(),
+            "carbs" to Schema.number(),
+            "fat" to Schema.number(),
+        )
+
+    private val item =
+        Schema.obj(
+            "name" to Schema.string("Short display name in the user's language."),
+            "search" to Schema.string("English database query: plain food first, then qualifiers."),
+            "brand" to Schema.string("Brand and product of a packaged product, else empty."),
+            "ref" to Schema.string("The ref of a personal food, scanned product or current item it is, else empty."),
+            "weight_state" to Schema.enum(listOf("RAW", "COOKED", "AS_SERVED")),
+            "grams" to Schema.number("Grams to use, in weight_state."),
+            "per_100g" to per100g,
+            "is_added_fat" to Schema.boolean("Oils, butter, dressings and sauces."),
+        )
+
+    val schema: JsonObject =
+        Schema.obj(
+            "meal_title" to Schema.string(),
+            "items" to Schema.array(item),
+            "note" to Schema.string("One or two short sentences on the dosing, exclusions or substitutions."),
+        )
+}
+
+/** The planner's third call: new grams for the items that move, by index, and the note. */
+internal object RecalibrateSchema {
+    val schema: JsonObject =
+        Schema.obj(
+            "items" to
+                Schema.array(
+                    Schema.obj(
+                        "index" to Schema.integer(),
+                        "grams" to Schema.number("New grams of the item, in its weight_state."),
+                    ),
+                ),
+            "note" to Schema.string(),
+        )
+}

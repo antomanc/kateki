@@ -13,6 +13,9 @@ internal object Refs {
     const val BRANDED = "off:"
     const val CURRENT = "item:"
 
+    /** A product scanned for the meal planner, with its label values. */
+    const val SCANNED = "scan:"
+
     /** Food keys of AI estimates, so memory can still learn their portions. */
     const val ESTIMATE = "ai:"
 
