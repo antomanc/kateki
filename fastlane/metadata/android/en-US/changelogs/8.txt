@@ -1,0 +1,3 @@
+- Meal planner ("Plan a meal"): describe ingredients, constraints or substitutions by text, voice, photo or barcode to dose a meal for free, the rest of today, or a custom kcal/macro target
+- Grounded raw-for-cooking portions with live GramRuler adjustments, pin locks, swipe exclusions and iterative refinement
+- Draft stays saved for today across restarts; log directly to today's diary or save as a usual
