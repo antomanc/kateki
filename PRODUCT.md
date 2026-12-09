@@ -27,7 +27,7 @@ Estimates are grounded, not guessed: an LLM decomposes the meal and estimates po
 ## Capabilities and Constraints
 
 - v0.1: day screen with daily totals vs manual kcal/P/C/F targets, meal timeline with pending estimates, meal detail with per-ingredient grams, source and raw/cooked state, inline clarification chips, presets, camera + barcode, voice dictation, BYOK provider settings (Gemini, Anthropic, OpenAI, OpenRouter, custom OpenAI-compatible endpoint), Health Connect write.
-- v0.2 so far: zip backup and restore, offline estimation queue, repeat and batch portions, home screen widget and launcher shortcuts. Still open: weight log, adaptive TDEE, weekly trends.
+- v0.2: zip backup and restore, offline estimation queue, repeat and batch portions, home screen widget and launcher shortcuts, three-tab navigation, weight log with EWMA trend and adaptive TDEE, science-based phase & guidance system (Inverse/Linear/Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk, Diet Breaks, hormonal & metabolic guardrails, weekly biofeedback & check-in ritual, phase archive), Health Connect meals & weight sync, Open Food Facts cache & label scan, micronutrients & supplements, macro closer, meal planner, and AI coach export.
 - Android 14+, Kotlin + Jetpack Compose. Full technical spec in `SPEC.md`.
 - Visual world: Sumi & Washi, recorded in `DESIGN.md` (the AMOLED "precision instrument" draft in SPEC §2 was rejected as too harsh).
 
@@ -46,3 +46,4 @@ No real users, testimonials, screenshots or food photos yet. Sample meals in moc
 2. Numbers are earned: every figure traces to a table row or a visible estimate, and the user can correct it in place.
 3. Ask only when it matters: a clarification appears only when the answer moves the day by a meaningful amount, and it costs one tap.
 4. The daily state reads at a glance: remaining kcal and macros are legible in one look, on the cover screen, one-handed.
+5. Calm means high signal, not silence: keep `Diario` fast and uncluttered for sub-3s logging, while giving `Andamento`, phase setup, and weekly check-ins rich visual clarity and honest science-based coaching.
