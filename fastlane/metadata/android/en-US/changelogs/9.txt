@@ -1,0 +1,4 @@
+- Science-based nutrition phases: Inverse Cut (front-loaded deficit that tapers up), Linear Cut, Mini-cut, Dynamic Maintenance, and Lean/Moderate Bulk
+- First-class Diet Breaks, 3-level hormonal & metabolic guardrails, optional weekly biofeedback, and a 3-step check-in ritual
+- Trend redesigned as a travel journal with weight trajectory, energy lane, 2-pane tablet layout, and phase archive
+- New Seiboku dark mode (crisp pine-soot slate) and minimalist bowl app icon
