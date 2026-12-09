@@ -288,29 +288,41 @@ private fun SittingBreadcrumbRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        Box(
             Modifier
-                .clip(CircleShape)
-                .background(colors.canvas)
-                .border(1.dp, colors.hairline, CircleShape)
+                .height(48.dp)
                 .pressScale(enabled = enabled, onClickLabel = crumbLabel, onClick = onOpenSitting)
-                .padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 5.dp)
                 .testTag("meal_sitting_breadcrumb"),
-            verticalAlignment = Alignment.CenterVertically,
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Icon(InkIcons.ChevronLeft, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(crumbLabel, style = type.label, color = colors.ink, maxLines = 1)
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(colors.canvas)
+                    .border(1.dp, colors.hairline, CircleShape)
+                    .padding(start = 8.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(InkIcons.ChevronLeft, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(crumbLabel, style = type.label, color = colors.ink, maxLines = 1)
+            }
         }
         Box(
             Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                .height(48.dp)
                 .pressScale(enabled = enabled, onClickLabel = detachLabel, onClick = onDetach)
-                .padding(horizontal = 9.dp, vertical = 5.dp)
                 .testTag("meal_detach_button"),
+            contentAlignment = Alignment.CenterEnd,
         ) {
-            Text(detachLabel, style = type.label, color = colors.inkSecondary, maxLines = 1)
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+            ) {
+                Text(detachLabel, style = type.label, color = colors.inkSecondary, maxLines = 1)
+            }
         }
     }
 }
@@ -326,18 +338,24 @@ private fun JoinPreviousRow(
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val label = stringResource(R.string.sitting_join_previous, formats.time(previous.startTime))
-    Row(
+    Box(
         modifier
-            .clip(CircleShape)
-            .border(1.dp, colors.rule, CircleShape)
+            .height(48.dp)
             .pressScale(enabled = enabled, onClickLabel = label, onClick = onJoin)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
             .testTag("meal_join_previous"),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = type.label, color = colors.inkSecondary, maxLines = 1)
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .border(1.dp, colors.rule, CircleShape)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = type.label, color = colors.inkSecondary, maxLines = 1)
+        }
     }
 }
 

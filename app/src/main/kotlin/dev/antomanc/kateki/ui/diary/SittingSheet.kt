@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -196,9 +197,11 @@ private fun SittingEntryRow(
             Row(
                 Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .pressScale(enabled = !pending, onClick = onOpen)
-                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                    .padding(vertical = 4.dp, horizontal = 2.dp)
+                    .semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 meal.photo?.let {
@@ -242,13 +245,19 @@ private fun SittingEntryRow(
             Spacer(Modifier.width(10.dp))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                    .height(48.dp)
                     .pressScale(onClickLabel = detachLabel, onClick = onDetach)
-                    .padding(horizontal = 9.dp, vertical = 6.dp)
                     .testTag("sitting_detach_${meal.id}"),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(detachLabel, style = type.label, color = colors.inkSecondary, maxLines = 1)
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                ) {
+                    Text(detachLabel, style = type.label, color = colors.inkSecondary, maxLines = 1)
+                }
             }
         }
     }
@@ -271,19 +280,25 @@ private fun SittingActionsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val addLabel = stringResource(R.string.sitting_action_add)
-        Row(
+        Box(
             Modifier
-                .height(38.dp)
-                .clip(CircleShape)
-                .background(colors.primaryButton)
+                .height(48.dp)
                 .pressScale(onClickLabel = addLabel, onClick = onAdd)
-                .padding(horizontal = 14.dp)
                 .testTag("sitting_add_button"),
-            verticalAlignment = Alignment.CenterVertically,
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(InkIcons.Plus, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(addLabel, style = KatekiTheme.type.small, color = colors.canvas, maxLines = 1)
+            Row(
+                Modifier
+                    .height(38.dp)
+                    .clip(CircleShape)
+                    .background(colors.primaryButton)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(InkIcons.Plus, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(addLabel, style = KatekiTheme.type.small, color = colors.canvas, maxLines = 1)
+            }
         }
         SittingActionButton(
             icon = if (isSaved) InkIcons.StarFilled else InkIcons.Star,

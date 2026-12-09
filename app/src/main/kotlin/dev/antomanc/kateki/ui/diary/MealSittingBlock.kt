@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -148,6 +149,7 @@ private fun SittingHeaderRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(background)
             .pressScale(onClickLabel = openLabel, onClick = onClick)
@@ -227,13 +229,15 @@ private fun PeerMealRow(
         Column(
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(background)
                 .pressScale(
                     enabled = !pending,
                     onClickLabel = if (retryable) stringResource(R.string.ai_check_retry) else null,
                     onClick = onClick,
-                ).padding(start = 2.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                ).padding(start = 2.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)
+                .semantics(mergeDescendants = true) {},
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -263,18 +267,8 @@ private fun PeerMealRow(
             meal.clarification?.let { clarification ->
                 val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
                 val proteinLetter = stringResource(R.string.macro_protein_letter)
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        clarification.question,
-                        style = type.small,
-                        color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
+                QuestionAndSwitch(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(clarification.question, style = type.small, color = colors.inkSecondary)
                     SegmentedSwitch(
                         segments =
                             clarification.options

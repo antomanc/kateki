@@ -98,7 +98,7 @@ class MealEstimator(
                 EstimateOutcome.Failed(error)
             } else {
                 val pending = saved.markPending(input)
-                diary.updateMeal(day, saved.id) { pending }
+                diary.updateMeal(day, saved.id) { it.markPending(input) }
                 fill(day, pending, scheduleWhenOffline = true)
             }
         }
@@ -140,7 +140,7 @@ class MealEstimator(
             val saved = savedIn(date, meal.id, setOf(MealStatus.QUEUED)) ?: return@claim EstimateOutcome.Settled
             val input = checkNotNull(saved.input) { "A queued meal holds its input" }
             val pending = saved.markPending(input)
-            diary.updateMeal(date, pending.id) { pending }
+            diary.updateMeal(date, pending.id) { it.markPending(input) }
             val outcome =
                 try {
                     withTimeoutOrNull(QUEUED_ESTIMATE_MS) { fill(date, pending, scheduleWhenOffline = false) }
@@ -174,8 +174,11 @@ class MealEstimator(
         scheduleWhenOffline: Boolean,
     ): EstimateOutcome {
         val (meal, outcome) = estimated(pending)
-        // Only if the meal is still there: the user may have deleted it meanwhile.
-        diary.updateMeal(day, pending.id) { meal }
+        // Apply only what the estimate owns onto the current row, preserving any groupId or time
+        // changed while the meal was estimating (and skipping if the user deleted it meanwhile).
+        diary.updateMeal(day, pending.id) { current ->
+            current.copy(title = meal.title, photo = meal.photo, state = meal.state)
+        }
         if (outcome == EstimateOutcome.Queued && scheduleWhenOffline) scheduler.schedule()
         return outcome
     }

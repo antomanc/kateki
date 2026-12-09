@@ -81,6 +81,7 @@ import kotlin.math.abs
 private val CompactGutter = 22.dp
 private val WideGutter = 24.dp
 private val DockClearance = 132.dp
+private val DockClearanceWithBanner = 176.dp
 private const val LEFT_PANE_WEIGHT = 0.45f
 private const val RIGHT_PANE_WEIGHT = 0.55f
 private val DaySwipeThreshold = 72.dp
@@ -129,8 +130,9 @@ private fun CompactDay(
             .dayHorizontalSwipe(state.isToday, actions::onPreviousDay, actions::onNextDay),
     ) {
         Column(Modifier.fillMaxSize()) {
+            val dockClearance = if (state.dockTargetSitting != null) DockClearanceWithBanner else DockClearance
             DayHeader(state, actions, links, CompactGutter, Modifier.statusBarsPadding())
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = dockClearance)) {
                 item(key = "hero") {
                     val sittings = remember(state.meals) { state.sittings.toImmutableList() }
                     Hero(
@@ -223,8 +225,9 @@ private fun WideDay(
         Box(Modifier.width(1.dp).fillMaxHeight().background(KatekiTheme.colors.hairline))
         Box(Modifier.weight(RIGHT_PANE_WEIGHT).fillMaxHeight()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                val dockClearance = if (state.dockTargetSitting != null) DockClearanceWithBanner else DockClearance
                 DiaryTitle(state.sittings.size, Modifier.padding(start = CompactGutter, end = CompactGutter, top = 18.dp, bottom = 6.dp))
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = dockClearance)) {
                     diary(state, actions)
                 }
             }
@@ -702,7 +705,7 @@ private fun Sheets(
     }
 }
 
-/** Quiet pill above the dock saying the next submission joins [sitting]; tapping × starts a new meal. */
+/** Quiet pill above the dock saying the next submission joins [sitting]; tapping detaches to a new meal. */
 @Composable
 private fun DockTargetChip(
     sitting: MealSitting,
@@ -713,29 +716,28 @@ private fun DockTargetChip(
     val formats = rememberFormats()
     val label = stringResource(R.string.dock_target_sitting, formats.time(sitting.startTime))
     val detachLabel = stringResource(R.string.dock_target_detach)
-    Row(
+    Box(
         Modifier
+            .height(48.dp)
             .padding(start = 4.dp)
-            .clip(CircleShape)
-            .background(colors.sheet)
-            .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape)
-            .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-            .testTag("dock_target_chip"),
-        verticalAlignment = Alignment.CenterVertically,
+            .pressScale(role = Role.Button, onClickLabel = detachLabel, onClick = onDetach)
+            .testTag("dock_target_detach"),
+        contentAlignment = Alignment.BottomStart,
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = type.label, color = colors.ink, maxLines = 1)
-        Spacer(Modifier.width(4.dp))
-        Box(
+        Row(
             Modifier
-                .size(24.dp)
                 .clip(CircleShape)
-                .pressScale(onClickLabel = detachLabel, onClick = onDetach)
-                .testTag("dock_target_detach"),
-            contentAlignment = Alignment.Center,
+                .background(colors.sheet)
+                .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape)
+                .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+                .testTag("dock_target_chip"),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(InkIcons.Close, contentDescription = detachLabel, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = type.label, color = colors.ink, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))
         }
     }
 }

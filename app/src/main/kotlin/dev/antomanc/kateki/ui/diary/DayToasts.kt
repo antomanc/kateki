@@ -47,6 +47,11 @@ internal class DayToasts(
                 ?.takeIf { it.toast.id == toastId } ?: return
         when (active.toast.action ?: return) {
             ToastAction.UNDO, ToastAction.SEPARATE -> {
+                if (active.undoable is Undoable.SittingJoin) {
+                    transient.update { ui ->
+                        if (ui.overlay is DayOverlay.SittingDetail) ui.copy(overlay = DayOverlay.None()) else ui
+                    }
+                }
                 active.undoable?.let { scope.launch { undo.undo(it) } }
             }
 

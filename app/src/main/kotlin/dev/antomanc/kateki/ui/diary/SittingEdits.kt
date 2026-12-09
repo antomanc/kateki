@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -24,6 +27,8 @@ import java.time.temporal.ChronoUnit
 internal data class SittingAssignment(
     val groupId: String,
     val startTime: LocalTime,
+    /** Time the new entry should take so explicitly attached additions stay chronologically coherent. */
+    val entryTime: LocalTime,
     val promotedPartnerId: Long?,
     val previousPartnerGroupId: String?,
 ) {
@@ -50,6 +55,8 @@ internal class SittingEdits(
     private val toaster: Toaster,
     private val leaveOverlay: (DayOverlay) -> Unit,
 ) : SittingActions {
+    private val claimMutex = Mutex()
+
     private fun now(): LocalTime = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
 
     /** Which sitting the dock targets right now, if any. */
@@ -77,36 +84,59 @@ internal class SittingEdits(
 
     /**
      * Resolves and prepares the [SittingAssignment] for a new meal on [day] at [now], promoting a
-     * single-entry anchor meal to a shared `groupId` when needed. Resets [DockTarget.Detached] or
-     * [DockTarget.Attached] back to [DockTarget.Auto] once consumed.
+     * single-entry anchor meal to a shared `groupId` when needed. Serialized by [claimMutex] so
+     * rapid back-to-back submits share one group instead of minting competing ids.
      */
     suspend fun claimTargetForNewMeal(
         day: LocalDate,
         isToday: Boolean,
         now: LocalTime,
-    ): SittingAssignment? {
-        val currentTarget = transient.value.dockTarget
-        val meals = repos.diary.meals(day).first()
-        val sitting = dockTargetSitting(meals, currentTarget, isToday, now)
-        if (currentTarget != DockTarget.Auto) {
-            transient.update { it.copy(dockTarget = DockTarget.Auto) }
+    ): SittingAssignment? =
+        claimMutex.withLock {
+            val currentTarget = transient.value.dockTarget
+            val meals = repos.diary.meals(day).first()
+            val sitting = dockTargetSitting(meals, currentTarget, isToday, now)
+            if (currentTarget != DockTarget.Auto) {
+                transient.update { it.copy(dockTarget = DockTarget.Auto) }
+            }
+            sitting?.let { target ->
+                val span = Duration.between(target.startTime, now).toMinutes()
+                val live = isToday && span in 0..MealSittings.AUTO_JOIN_MAX_SPAN_MINUTES
+                ensureGroup(day, target, entryTime = if (live) now else target.endTime)
+            }
         }
-        return sitting?.let { ensureGroup(day, it) }
-    }
 
     /** Ensures [sitting] has a shared `groupId`, promoting its sole meal when it was standalone. */
     private suspend fun ensureGroup(
         day: LocalDate,
         sitting: MealSitting,
+        entryTime: LocalTime,
     ): SittingAssignment {
         val existing = sitting.groupId
         if (existing != null) {
-            return SittingAssignment(existing, sitting.startTime, promotedPartnerId = null, previousPartnerGroupId = null)
+            return SittingAssignment(existing, sitting.startTime, entryTime, promotedPartnerId = null, previousPartnerGroupId = null)
         }
         val anchor = sitting.meals.first()
         val groupId = "g-${ids.next()}"
         repos.diary.updateMeal(day, anchor.id) { it.copy(groupId = groupId) }
-        return SittingAssignment(groupId, sitting.startTime, promotedPartnerId = anchor.id, previousPartnerGroupId = anchor.groupId)
+        return SittingAssignment(
+            groupId,
+            sitting.startTime,
+            entryTime,
+            promotedPartnerId = anchor.id,
+            previousPartnerGroupId = anchor.groupId,
+        )
+    }
+
+    /** Shows the "Added to HH:MM meal · Separate" toast for [assignment], when present. */
+    fun notifyJoined(
+        day: LocalDate,
+        mealId: Long,
+        assignment: SittingAssignment?,
+    ) {
+        if (assignment != null) {
+            toaster.show(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, mealId))
+        }
     }
 
     override fun onSittingClick(sittingKey: String) = leaveOverlay(DayOverlay.SittingDetail(sittingKey))
@@ -163,7 +193,7 @@ internal class SittingEdits(
             val sittings = MealSittings.group(meals)
             val previous = MealSittings.previousSittingFor(sittings, mealId) ?: return@launch
             val current = meals.firstOrNull { it.id == mealId } ?: return@launch
-            val assignment = ensureGroup(day, previous)
+            val assignment = ensureGroup(day, previous, entryTime = current.time)
             repos.diary.updateMeal(day, mealId) { it.copy(groupId = assignment.groupId) }
             leaveOverlay(DayOverlay.SittingDetail("g:${assignment.groupId}"))
             toaster.show(
@@ -209,6 +239,7 @@ internal class SittingEdits(
                     )
                 }
             copies.forEach { repos.diary.upsert(targetDay, it) }
+            if (date.value != targetDay) resetDockTarget()
             leaveOverlay(DayOverlay.None(selectedMealId = copies.first().id))
             date.value = targetDay
             toaster.show(AppMessage.SittingRepeated, ToastAction.UNDO, Undoable.SittingRepeat(targetDay, copies.map { it.id }))
@@ -226,7 +257,11 @@ internal class SittingEdits(
         }
     }
 
-    /** Clears a lone remaining peer's `groupId` after one of two grouped meals is deleted. */
+    /**
+     * Closes the sitting sheet if deleting [deleted] left fewer than two entries in its group.
+     * The lone peer keeps its `groupId` (collapsing visually to a standalone row) so undoing the
+     * deletion re-forms the original sitting cleanly.
+     */
     suspend fun cleanUpOrphan(
         day: LocalDate,
         deleted: Meal,

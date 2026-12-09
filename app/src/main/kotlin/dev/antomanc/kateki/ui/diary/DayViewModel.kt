@@ -55,6 +55,7 @@ class DayViewModel(
     /** Follows the clock across midnight, checked each time the app comes to the foreground ([onShown]). */
     private val today = MutableStateFlow(LocalDate.now(clock))
     private val date = MutableStateFlow(today.value)
+    private val clockTick = MutableStateFlow(0L)
     private val transient = MutableStateFlow(Transient())
     private val undoController: DayUndoController =
         DayUndoController(repos.diary, repos.presets, repos.foodMemory, repos.planDrafts) { plannerFlow.restore(it) }
@@ -94,7 +95,7 @@ class DayViewModel(
             repos.presets.presets,
             repos.settings.settings,
             transient,
-            today,
+            combine(today, clockTick) { currentDay, _ -> currentDay },
         ) { snapshot, presets, settings, ui, currentDay ->
             val meals = snapshot.meals.withDraft(ui.overlay)
             DayUiState(
@@ -172,23 +173,31 @@ class DayViewModel(
         dock.stopDictation()
         transient.update { it.copy(draft = "", draftPhoto = null) }
         val day = date.value
-        val isToday = day == today.value
         val time = now()
         val input = MealInput(text, photoUri = photo)
         viewModelScope.launch {
-            val assignment = sittingFlow.claimTargetForNewMeal(day, isToday, time)
-            val pending = Meal(ids.next(), time, text, MealState.Pending(input), photo = photo, groupId = assignment?.groupId)
-            if (assignment != null) {
-                toast(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, pending.id))
-            }
-            report(services.estimator.submit(day, pending))
+            val assignment = sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
+            val pending =
+                Meal(
+                    ids.next(),
+                    assignment?.entryTime ?: time,
+                    text,
+                    MealState.Pending(input),
+                    photo = photo,
+                    groupId = assignment?.groupId,
+                )
+            sittingFlow.notifyJoined(day, pending.id, assignment)
+            report(services.estimator.submit(day, pending), keepQueuedQuiet = assignment != null)
         }
     }
 
-    private fun report(outcome: EstimateOutcome) {
+    private fun report(
+        outcome: EstimateOutcome,
+        keepQueuedQuiet: Boolean = false,
+    ) {
         when (outcome) {
             EstimateOutcome.Ready, EstimateOutcome.AlreadyInFlight, EstimateOutcome.Settled -> Unit
-            EstimateOutcome.Queued -> toast(AppMessage.Queued)
+            EstimateOutcome.Queued -> if (!keepQueuedQuiet) toast(AppMessage.Queued)
             is EstimateOutcome.Failed -> failed(outcome.error.reason)
         }
     }
@@ -318,6 +327,7 @@ class DayViewModel(
             val meal = openMeal() ?: return@launch
             val day = today.value
             val copy = edits.repeat(meal, day, now())
+            if (date.value != day) sittingFlow.resetDockTarget()
             leaveOverlay(DayOverlay.None(selectedMealId = copy.id))
             date.value = day
             toast(AppMessage.Repeated, ToastAction.UNDO, Undoable.Repeat(day, copy.id))
@@ -332,17 +342,13 @@ class DayViewModel(
 
     override fun onQuickAdd(presetId: Long) {
         val day = date.value
-        val isToday = day == today.value
         val time = now()
         viewModelScope.launch {
-            val assignment = sittingFlow.claimTargetForNewMeal(day, isToday, time)
-            val (preset, meal) = edits.addPreset(presetId, day, time, groupId = assignment?.groupId) ?: return@launch
+            val (preset, meal, assignment) =
+                edits.addPreset(presetId, day, time) { sittingFlow.claimTargetForNewMeal(day, day == today.value, time) }
+                    ?: return@launch
             transient.update { it.copy(draft = "") }
-            if (assignment != null) {
-                toast(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, meal.id))
-            } else {
-                toast(AppMessage.PresetAdded(preset.name))
-            }
+            if (assignment != null) sittingFlow.notifyJoined(day, meal.id, assignment) else toast(AppMessage.PresetAdded(preset.name))
         }
     }
 
@@ -412,6 +418,7 @@ class DayViewModel(
     override fun onShown() {
         val now = LocalDate.now(clock)
         val previous = today.getAndUpdate { now }
+        clockTick.update { it + 1 }
         if (previous != now && date.value == previous) changeDay(now)
     }
 

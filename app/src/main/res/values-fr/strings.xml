@@ -799,6 +799,7 @@
     <string name="dock_target_detach">Commencer un nouveau repas</string>
     <plurals name="sitting_entry_count">
         <item quantity="one">%1$d entrée</item>
+        <item quantity="many">%1$d entrées</item>
         <item quantity="other">%1$d entrées</item>
     </plurals>
 </resources>

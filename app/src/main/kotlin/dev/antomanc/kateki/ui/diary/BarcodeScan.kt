@@ -184,9 +184,9 @@ internal class BarcodeScan(
     ): Boolean {
         if (transient.value.scanState != expected) return true
         if (transient.value.cameraTarget is CameraTarget.Planner) return planned.add(expected.code, product, expected, italian)
-        if (edits.productItem(product, italian) == null) return false
+        val checked = edits.productItem(product, italian) ?: return false
         val assignment = resolveSitting(day, time)
-        val meal = edits.logProduct(product, day, time, italian, groupId = assignment?.groupId) ?: return false
+        val meal = edits.logProductItem(checked, product, day, assignment?.entryTime ?: time, groupId = assignment?.groupId)
         val opened = DayOverlay.MealDetail(meal.id, ExpandedItem(meal.items.single().id))
         transient.update { ui -> if (ui.scanState == expected) ui.copy(overlay = opened) else ui }
         if (assignment != null) {

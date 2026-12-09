@@ -47,29 +47,30 @@ internal class DayEdits(
         return meal.withItems(portion).withoutClarification() to preset
     }
 
-    /** Logs the preset on [day]; null when it no longer exists. */
+    /** Finds [presetId], resolves its sitting through [assignSitting], and logs it on [day]; null when gone. */
     suspend fun addPreset(
         presetId: Long,
         day: LocalDate,
         time: LocalTime,
-        groupId: String? = null,
-    ): Pair<Preset, Meal>? {
+        assignSitting: suspend () -> SittingAssignment? = { null },
+    ): Triple<Preset, Meal, SittingAssignment?>? {
         val preset =
             repos.presets.presets
                 .first()
                 .firstOrNull { it.id == presetId } ?: return null
+        val assignment = assignSitting()
         val meal =
             Meal(
                 id = ids.next(),
-                time = time,
+                time = assignment?.entryTime ?: time,
                 title = preset.name,
                 state = MealState.Ready(preset.items.map { it.copy(id = ids.next()) }),
                 photo = preset.photo,
-                groupId = groupId,
+                groupId = assignment?.groupId,
             )
         repos.diary.upsert(day, meal)
         repos.presets.recordUse(preset.id)
-        return preset to meal
+        return Triple(preset, meal, assignment)
     }
 
     /** Copies the previous day's ready meals onto [day] (preserving sittings) and returns the new meal ids. */
@@ -123,15 +124,14 @@ internal class DayEdits(
         return AtwaterValidator.validate(listOf(item)).items.singleOrNull()
     }
 
-    /** Logs a scanned product as a one-item meal; null when its label fails the Atwater check. */
-    suspend fun logProduct(
+    /** Logs a pre-validated scanned product item as a one-item meal. */
+    suspend fun logProductItem(
+        checked: MealItem,
         product: BrandedProduct,
         day: LocalDate,
         time: LocalTime,
-        italian: Boolean,
         groupId: String? = null,
-    ): Meal? {
-        val checked = productItem(product, italian) ?: return null
+    ): Meal {
         // The pack in the cupboard: typed or photographed later, it grounds to this label, offline. Kept
         // before the meal, so a scan cancelled in between leaves at most a remembered product. A product
         // the diet rules out is logged but not kept: typed later, the diet's own version should win.

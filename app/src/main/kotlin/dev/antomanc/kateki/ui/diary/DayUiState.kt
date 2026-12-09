@@ -197,7 +197,7 @@ data class DayUiState(
     /** False only for the placeholder state shown before the repositories first emit. */
     val isLoaded: Boolean = true,
 ) {
-    val sittings: List<MealSitting> get() = MealSittings.group(meals)
+    val sittings: List<MealSitting> by lazy { MealSittings.group(meals) }
 
     val isToday: Boolean get() = date == today
 

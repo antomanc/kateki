@@ -65,15 +65,17 @@ object MealSittings {
             val key = meal.groupId?.takeIf { it.isNotBlank() }?.let { "g:$it" } ?: "m:${meal.id}"
             buckets.getOrPut(key) { mutableListOf() }.add(meal)
         }
-        return buckets.entries.map { (key, groupMeals) ->
-            val sharedGroup = groupMeals.first().groupId?.takeIf { it.isNotBlank() && groupMeals.size > 1 }
-            val stableKey = if (sharedGroup != null) key else "m:${groupMeals.first().id}"
-            MealSitting(
-                key = stableKey,
-                groupId = sharedGroup,
-                meals = groupMeals.toList(),
-            )
-        }
+        return buckets.entries
+            .map { (key, groupMeals) ->
+                val ordered = groupMeals.sortedBy { it.time }
+                val sharedGroup = ordered.first().groupId?.takeIf { it.isNotBlank() && ordered.size > 1 }
+                val stableKey = if (sharedGroup != null) key else "m:${ordered.first().id}"
+                MealSitting(
+                    key = stableKey,
+                    groupId = sharedGroup,
+                    meals = ordered,
+                )
+            }.sortedBy { it.startTime }
     }
 
     /**
@@ -96,8 +98,9 @@ object MealSittings {
     }
 
     /**
-     * Returns the sitting immediately preceding [mealId] when [mealId] is standalone (so the single
-     * meal sheet can offer "Join HH:MM"), or null if the meal is already grouped or first on the day.
+     * Returns the sitting immediately preceding [mealId] when [mealId] is standalone and within
+     * [AUTO_JOIN_MAX_SPAN_MINUTES] of the previous sitting's end (so unrelated meals hours apart
+     * stay uncluttered), or null otherwise.
      */
     fun previousSittingFor(
         sittings: List<MealSitting>,
@@ -105,8 +108,11 @@ object MealSittings {
     ): MealSitting? {
         val index = sittings.indexOfFirst { sitting -> sitting.meals.any { it.id == mealId } }
         if (index <= 0) return null
-        if (sittings[index].isGroup) return null
-        return sittings[index - 1]
+        val current = sittings[index]
+        if (current.isGroup) return null
+        val previous = sittings[index - 1]
+        val gap = Duration.between(previous.endTime, current.startTime).toMinutes()
+        return previous.takeIf { gap in 0..AUTO_JOIN_MAX_SPAN_MINUTES }
     }
 
     /** Concise name for saving a multi-entry sitting as a single preset. */

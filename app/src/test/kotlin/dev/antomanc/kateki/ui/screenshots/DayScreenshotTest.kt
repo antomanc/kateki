@@ -186,6 +186,11 @@ class DayScreenshotTest : ScreenshotHarness() {
         capture("sitting_sheet_720", dark = false, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
 
     @Test
+    @Config(qualifiers = UNFOLDED)
+    fun sittingSheet720Sumi() =
+        capture("sitting_sheet_720", dark = true, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
+
+    @Test
     @Config(qualifiers = COMPACT)
     fun mealInSitting360Washi() =
         capture("meal_in_sitting_360", dark = false, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
@@ -194,6 +199,16 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = COMPACT)
     fun mealInSitting360Sumi() =
         capture("meal_in_sitting_360", dark = true, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun mealInSitting720Washi() =
+        capture("meal_in_sitting_720", dark = false, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun mealInSitting720Sumi() =
+        capture("meal_in_sitting_720", dark = true, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
 
     @Test
     @Config(qualifiers = COMPACT)

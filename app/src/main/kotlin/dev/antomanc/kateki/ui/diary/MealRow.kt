@@ -226,7 +226,7 @@ fun AnnotatedString.Builder.appendMacros(
  * cut short.
  */
 @Composable
-private fun QuestionAndSwitch(
+internal fun QuestionAndSwitch(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {

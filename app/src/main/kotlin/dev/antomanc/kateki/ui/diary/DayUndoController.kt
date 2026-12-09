@@ -4,9 +4,11 @@ import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.MealPlanDraftRepository
 import dev.antomanc.kateki.core.data.PresetRepository
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanDraft
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.PlannedIngredient
 import dev.antomanc.kateki.core.model.Preset
 import kotlinx.coroutines.flow.first
@@ -190,7 +192,10 @@ internal class DayUndoController(
             }
 
             is Undoable.SittingDeletion -> {
-                undoable.meals.forEach { diary.upsert(undoable.date, it) }
+                undoable.meals.forEach { meal ->
+                    val restored = if (meal.state is MealState.Pending) meal.markFailed(EstimationErrorReason.OFFLINE) else meal
+                    diary.upsert(undoable.date, restored)
+                }
             }
 
             is Undoable.SittingRepeat -> {

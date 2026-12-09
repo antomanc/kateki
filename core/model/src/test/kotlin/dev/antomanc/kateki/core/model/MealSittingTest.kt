@@ -90,17 +90,19 @@ class MealSittingTest {
     }
 
     @Test
-    fun `previousSittingFor returns preceding sitting only for standalone meal`() {
+    fun `previousSittingFor returns preceding sitting only for nearby standalone meals`() {
         val m1 = meal(1, "08:00", "Porridge", 315.0)
         val m2 = meal(2, "13:15", "Crackers", 120.0, groupId = "g1")
         val m3 = meal(3, "13:20", "Riso", 468.0, groupId = "g1")
-        val m4 = meal(4, "16:40", "Mela", 185.0)
-        val sittings = MealSittings.group(listOf(m1, m2, m3, m4))
+        val m4 = meal(4, "14:10", "Mela", 80.0)
+        val m5 = meal(5, "17:00", "Yogurt", 120.0)
+        val sittings = MealSittings.group(listOf(m1, m2, m3, m4, m5))
 
         assertNull(MealSittings.previousSittingFor(sittings, 1))
         assertNull(MealSittings.previousSittingFor(sittings, 2))
         assertNull(MealSittings.previousSittingFor(sittings, 3))
         assertEquals("g:g1", MealSittings.previousSittingFor(sittings, 4)?.key)
+        assertNull(MealSittings.previousSittingFor(sittings, 5))
     }
 
     @Test

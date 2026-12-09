@@ -1,7 +1,9 @@
 package dev.antomanc.kateki.ui.diary
 
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.MealEstimationEngine
 import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
@@ -10,10 +12,14 @@ import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealEstimate
+import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.SequentialIds
@@ -28,6 +34,7 @@ import dev.antomanc.kateki.platform.DictationEvent
 import dev.antomanc.kateki.platform.MealPhotos
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,7 +76,26 @@ class DaySittingViewModelTest {
     private val ids = SequentialIds(start = 1_000)
     private val diary = InMemoryDiaryRepository()
     private val presets = InMemoryPresetRepository()
-    private val engine = FakeMealEstimationEngine(Language.IT, ids)
+    private val fakeEngine = FakeMealEstimationEngine(Language.IT, ids)
+    private var nextGate: CompletableDeferred<Unit>? = null
+    private var failOffline: Boolean = false
+    private val engine: MealEstimationEngine =
+        object : MealEstimationEngine {
+            override suspend fun estimate(
+                input: MealInput,
+                diet: DietPreferences,
+            ): MealEstimate {
+                nextGate?.await()
+                if (failOffline) throw EstimationException("offline", EstimationErrorReason.OFFLINE)
+                return fakeEngine.estimate(input, diet)
+            }
+
+            override suspend fun refine(
+                meal: Meal,
+                instruction: String,
+                diet: DietPreferences,
+            ): MealEstimate = fakeEngine.refine(meal, instruction, diet)
+        }
     private lateinit var viewModel: DayViewModel
 
     private val crackers =
@@ -254,6 +280,12 @@ class DaySittingViewModelTest {
                     .single()
                     .meals,
             ).hasSize(3)
+            // Attached entry outside the live window adopts the sitting's endTime so order stays chronological.
+            assertThat(
+                viewModel.state.value.sittings
+                    .single()
+                    .endTime,
+            ).isEqualTo(LocalTime.of(13, 20))
         }
 
     @Test
@@ -363,5 +395,112 @@ class DaySittingViewModelTest {
             advanceUntilIdle()
             assertThat(viewModel.state.value.meals).hasSize(2)
             assertThat(viewModel.state.value.sittings).hasSize(1)
+        }
+
+    @Test
+    fun `fast logging preserves groupId when an anchor meal finishes estimating`() =
+        runTest(dispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            nextGate = gate
+            subscribe()
+
+            viewModel.onDraftChange("Pasta al pesto")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+            assertThat(
+                viewModel.state.value.meals
+                    .single()
+                    .status,
+            ).isEqualTo(MealStatus.PENDING)
+
+            viewModel.onDraftChange("Insalata verde")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.sittings).hasSize(1)
+            assertThat(
+                viewModel.state.value.sittings
+                    .single()
+                    .meals,
+            ).hasSize(2)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            val ui = viewModel.state.value
+            assertThat(ui.meals.all { it.status == MealStatus.READY }).isTrue()
+            assertThat(ui.sittings).hasSize(1)
+            assertThat(ui.sittings.single().meals).hasSize(2)
+        }
+
+    @Test
+    fun `detaching a pending meal stays detached after its estimate lands`() =
+        runTest(dispatcher) {
+            diary.upsert(today, sampleMeal(1, LocalTime.of(13, 15), "Crackers", 120.0, groupId = "g1"))
+            diary.upsert(today, sampleMeal(2, LocalTime.of(13, 18), "Riso", 440.0, groupId = "g1"))
+            val gate = CompletableDeferred<Unit>()
+            nextGate = gate
+            subscribe()
+
+            viewModel.onDraftChange("Mela")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+            val toast = viewModel.state.value.toast!!
+            assertThat(toast.action).isEqualTo(ToastAction.SEPARATE)
+
+            viewModel.onToastAction(toast.id)
+            advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertThat(viewModel.state.value.sittings).hasSize(2)
+            assertThat(
+                viewModel.state.value.meals
+                    .last()
+                    .groupId,
+            ).isNull()
+        }
+
+    @Test
+    fun `offline auto-join keeps the Separate toast instead of overwriting it with Queued`() =
+        runTest(dispatcher) {
+            diary.upsert(today, sampleMeal(1, LocalTime.of(13, 15), "Crackers", 120.0))
+            failOffline = true
+            subscribe()
+
+            viewModel.onDraftChange("Pasta")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+
+            val ui = viewModel.state.value
+            assertThat(ui.meals.last().status).isEqualTo(MealStatus.QUEUED)
+            assertThat(ui.toast?.message).isEqualTo(AppMessage.AddedToSitting(LocalTime.of(13, 15)))
+            assertThat(ui.toast?.action).isEqualTo(ToastAction.SEPARATE)
+        }
+
+    @Test
+    fun `undoing a sitting delete turns any previously pending meal into retryable ERROR`() =
+        runTest(dispatcher) {
+            diary.upsert(today, sampleMeal(1, LocalTime.of(13, 15), "Crackers", 120.0, groupId = "g1"))
+            diary.upsert(
+                today,
+                Meal(2, LocalTime.of(13, 18), "Pasta", MealState.Pending(MealInput("Pasta")), groupId = "g1"),
+            )
+            subscribe()
+
+            viewModel.sittings.onSittingClick("g:g1")
+            advanceUntilIdle()
+            viewModel.sittings.onDeleteSitting()
+            advanceUntilIdle()
+
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
+            advanceUntilIdle()
+
+            val restoredPending =
+                viewModel.state.value.meals
+                    .first { it.id == 2L }
+            assertThat(restoredPending.status).isEqualTo(MealStatus.ERROR)
         }
 }
