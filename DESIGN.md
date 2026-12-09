@@ -16,19 +16,19 @@ colors:
   washi-protein: "#3F5C7E"
   washi-carbs: "#8C6A1F"
   washi-fat: "#9C4A34"
-  sumi-charcoal: "#141311"
-  sumi-sheet: "#1E1C19"
-  sumi-field: "#1E1C19"
-  sumi-ink: "#EFECE6"
-  sumi-ink-muted: "#9C968B"
-  sumi-fill: "#2C2925"
-  sumi-hairline: "rgba(239,236,230,.09)"
-  sumi-rule: "rgba(239,236,230,.17)"
-  sumi-track: "rgba(239,236,230,.12)"
-  sumi-accent: "#D9876C"
-  sumi-protein: "#93A9C4"
-  sumi-carbs: "#C9AC6A"
-  sumi-fat: "#CF8A72"
+  sumi-charcoal: "#16191F"
+  sumi-sheet: "#1F232B"
+  sumi-field: "#262B35"
+  sumi-ink: "#EFECE4"
+  sumi-ink-muted: "#9BA3B2"
+  sumi-fill: "#333A47"
+  sumi-hairline: "rgba(218,225,240,.12)"
+  sumi-rule: "rgba(218,225,240,.22)"
+  sumi-track: "rgba(218,225,240,.14)"
+  sumi-accent: "#E57F5C"
+  sumi-protein: "#8EB8E5"
+  sumi-carbs: "#DFBE72"
+  sumi-fat: "#E28E74"
 typography:
   display:
     fontFamily: "Newsreader, Georgia, serif"
@@ -179,7 +179,7 @@ Motion is critically damped and purposeful. Numbers settle into place, bars ease
 - One Display serif numeral anchors each primary tab (`Diario` for today's budget, `Andamento` for the active phase).
 - Hairlines, space, and subtle tonal chart washes instead of Material cards, rings, or shadows on content.
 - Earth-tone macros (indigo, ochre, rust) and a single warm vermilion accent for active selection — plus a one-time `HankoSeal` stamp when completing a phase.
-- Warm neutrals in both themes; no cold blue-grey, no pure black.
+- Warm Washi paper in daylight and crisp Seiboku (青墨) indigo-slate charcoal at night with warm Washi-ivory ink; no pure black.
 - Clarity over minimalism: keep `Diario` light, while letting `Andamento`, guardrails, and coaching rituals surface the exact information the user needs without hiding it behind `?` icons.
 
 ## Colors
@@ -209,7 +209,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 
 **The Pigment Rule.** Macro colours tint letters and 2px lines only (including chart target underlines). A macro colour never fills an area larger than an underline.
 
-**The Warm Neutral Rule.** Every neutral leans warm in both themes. A cool grey or blue-black is off-world.
+**The Paper & Ink Rule.** Washi leans warm paper; Sumi (Seiboku 青墨) uses deep pine-soot indigo-slate surfaces with four distinct elevation steps (`canvas` → `sheet` → `field` → `fill`) paired with warm Washi-ivory typography so dark mode stays crisp, legible, and unmistakably Kateki without muddy yellow shadows or pure black.
 
 ## Typography
 
@@ -335,5 +335,5 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Don't** use alarming red banners or nagging recurring popups for guardrails; escalate through structure (Level 1 quiet note → Level 2 actionable `MarginNote` → Level 3 `error` on the clamped limit numeral only).
 - **Don't** give the navigation bar a surface colour, elevation, or a vermilion indicator; selection there is ink on stone.
 - **Don't** use bounce or overshoot easing anywhere.
-- **Don't** use pure black (#000) or cool blue-grey neutrals in Sumi.
+- **Don't** use pure black (#000) or muddy yellow-brown dark surfaces in Sumi.
 - **Don't** use a solid ink pill for an answer chip; switches and choices use light rules with Warm Stone Fill on the active segment.

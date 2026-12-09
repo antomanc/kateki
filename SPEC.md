@@ -28,22 +28,22 @@ The visual reference is `DESIGN.md` (tokens, rules, components) and the interact
 
 ### 2.1 Color Tokens (`ThemeTokens.kt`)
 
-| Token | Washi (light, default) | Sumi (dark) | Use |
+| Token | Washi (light, default) | Sumi · Seiboku (dark) | Use |
 | --- | --- | --- | --- |
-| `canvas` | `#F6F3EC` | `#141311` | screen ground |
-| `field` | `#EFECE4` | `#1E1C19` | input dock, inline text fields |
-| `sheet` | `#FFFFFF` | `#1E1C19` | bottom sheets, suggestion chips |
-| `ink` | `#1C1B18` | `#EFECE6` | primary text, numerals, bar segments, send button |
-| `inkSecondary` | `#6E695F` | `#9C968B` | meta, units, badges, placeholders (≥ 4.5:1 on canvas and sheet) |
-| `hairline` | `rgba(28,27,24,0.09)` | `rgba(239,236,230,0.09)` | list dividers, pane divider |
-| `rule` | `rgba(28,27,24,0.15)` | `rgba(239,236,230,0.17)` | outlines of switch, badges, dock, + buttons |
-| `track` | `rgba(28,27,24,0.10)` | `rgba(239,236,230,0.12)` | empty part of the ink bar and macro underlines |
-| `fill` | `#E8E2D5` | `#2C2925` | active switch segment, selected gram chip |
-| `accent` | `#A4452C` | `#D9876C` | selection only: highlighted bar segment, ruler marker, the value being edited, single-choice check, saved star; also toast undo and the listening mic |
-| `protein` | `#3F5C7E` (indigo) | `#93A9C4` | macro letter + 2 dp underline |
-| `carbs` | `#8C6A1F` (ochre) | `#C9AC6A` | macro letter + 2 dp underline |
-| `fat` | `#9C4A34` (rust) | `#CF8A72` | macro letter + 2 dp underline |
-| `error` | `#9C3A2A` | `#E59A86` | swipe-to-delete background tint, error text |
+| `canvas` | `#F6F3EC` | `#16191F` | screen ground |
+| `field` | `#EFECE4` | `#262B35` | input dock, inline text fields |
+| `sheet` | `#FFFFFF` | `#1F232B` | bottom sheets, suggestion chips |
+| `ink` | `#1C1B18` | `#EFECE4` | primary text, numerals, bar segments, send button (`primaryButton` `#EAE4D7` in Sumi) |
+| `inkSecondary` | `#6E695F` | `#9BA3B2` | meta, units, badges, placeholders (≥ 4.5:1 on canvas and sheet) |
+| `hairline` | `rgba(28,27,24,0.09)` | `rgba(218,225,240,0.12)` | list dividers, pane divider |
+| `rule` | `rgba(28,27,24,0.15)` | `rgba(218,225,240,0.22)` | outlines of switch, badges, dock, + buttons |
+| `track` | `rgba(28,27,24,0.10)` | `rgba(218,225,240,0.14)` | empty part of the ink bar and macro underlines |
+| `fill` | `#E8E2D5` | `#333A47` | active switch segment, selected gram chip |
+| `accent` | `#A4452C` | `#E57F5C` | selection, active ruler marker, toast undo, listening mic, one-time `HankoSeal` |
+| `protein` | `#3F5C7E` (indigo) | `#8EB8E5` | macro letter + 2 dp underline |
+| `carbs` | `#8C6A1F` (ochre) | `#DFBE72` | macro letter + 2 dp underline |
+| `fat` | `#9C4A34` (rust) | `#E28E74` | macro letter + 2 dp underline |
+| `error` | `#9C3A2A` | `#EB967F` | swipe-to-delete background tint, error text, Level 3 hard-floor numeral |
 
 Macro colours tint letters and 2 dp lines only, never areas. The accent marks exactly one thing at a time.
 

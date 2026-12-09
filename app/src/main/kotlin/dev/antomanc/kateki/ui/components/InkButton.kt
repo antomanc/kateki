@@ -33,7 +33,7 @@ fun InkButton(
     val colors = KatekiTheme.colors
     val surface =
         when (kind) {
-            InkButtonKind.PRIMARY -> Modifier.background(if (enabled) colors.ink else colors.track)
+            InkButtonKind.PRIMARY -> Modifier.background(if (enabled) colors.primaryButton else colors.track)
             InkButtonKind.SECONDARY -> Modifier.border(1.dp, colors.rule, CircleShape)
             InkButtonKind.TEXT -> Modifier
         }

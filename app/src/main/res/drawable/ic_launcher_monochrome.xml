@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome Android 14+ Themed Icon: pure bowl silhouette and sun dot, 100% opaque. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/launcher_ink"
+        android:pathData="M54,23.8 A7.2,7.2 0,1 1,54 38.2 A7.2,7.2 0,1 1,54 23.8 Z" />
+    <path
+        android:fillColor="@color/launcher_ink"
+        android:pathData="M25,45 H83 C83,65 70,76.5 54,76.5 C38,76.5 25,65 25,45 Z" />
+    <path
+        android:fillColor="@color/launcher_ink"
+        android:pathData="M43.3,79.5 H64.7 A2.3,2.3 0,0 1,67 81.8 A2.3,2.3 0,0 1,64.7 84.1 H43.3 A2.3,2.3 0,0 1,41 81.8 A2.3,2.3 0,0 1,43.3 79.5 Z" />
+</vector>

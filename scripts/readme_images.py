@@ -45,7 +45,7 @@ class Theme:
 
 # The same tokens as ThemeTokens.kt; the wallpaper is a quiet sage, top to bottom.
 WASHI = Theme("washi", "#F6F3EC", "#1C1B18", "#6E695F", "#A4452C", (28, 27, 24, 40), (70, 55, 30, 70), ("#CBD0C1", "#97A08A"))
-SUMI = Theme("sumi", "#141311", "#EFECE6", "#9C968B", "#D9876C", (239, 236, 230, 44), (0, 0, 0, 160), ("#2B312C", "#121513"))
+SUMI = Theme("sumi", "#16191F", "#EFECE4", "#9BA3B2", "#E57F5C", (218, 225, 240, 44), (9, 11, 14, 175), ("#222833", "#12151B"))
 
 # The widget's corner radius in the 4x widget captures (system_app_widget_background_radius),
 # a little over, after trimming the anti-aliased edge, so no capture background shows.
@@ -124,30 +124,63 @@ def more(theme: Theme) -> Image.Image:
     return canvas.convert("RGB")
 
 
-def mark(draw: ImageDraw.ImageDraw, x: int, y: int, theme: Theme, scale: float = 3.2) -> None:
-    """The launcher mark: an ink bar of three meal segments over a resting stroke."""
+def cubic(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    p3: tuple[float, float],
+    steps: int = 40,
+) -> list[tuple[float, float]]:
+    pts: list[tuple[float, float]] = []
+    for i in range(1, steps + 1):
+        t = i / steps
+        mt = 1.0 - t
+        x = mt**3 * p0[0] + 3 * mt**2 * t * p1[0] + 3 * mt * t**2 * p2[0] + t**3 * p3[0]
+        y = mt**3 * p0[1] + 3 * mt**2 * t * p1[1] + 3 * mt * t**2 * p2[1] + t**3 * p3[1]
+        pts.append((x, y))
+    return pts
 
-    def bar(left: float, right: float, top: float, bottom: float, fill: str | tuple[int, int, int, int]) -> None:
-        draw.rounded_rectangle(
-            (x + left * scale, y + top * scale, x + right * scale, y + bottom * scale),
-            radius=2 * scale,
-            fill=fill,
-        )
 
-    bar(0, 18, 0, 4, theme.ink)
-    bar(22, 33, 0, 4, theme.ink)
-    bar(35, 44, 0, 4, theme.accent)
-    # The resting stroke is ink at 18 % on the paper; ImageDraw replaces pixels, so blend here.
-    ink, paper = (Image.new("RGB", (1, 1), c).getpixel((0, 0)) for c in (theme.ink, theme.canvas))
-    stroke = tuple(round(p + (i - p) * 0.18) for i, p in zip(ink, paper))
-    draw.rectangle((x - 1 * scale, y + 12 * scale, x + 42 * scale, y + 13.5 * scale), fill=stroke)
+def mark(canvas: Image.Image, x: int, y: int, theme: Theme, size: int = 84) -> None:
+    """The launcher mark: minimalist Japanese bowl with a vermilion seal dot above."""
+    ss = 4
+    w = size * ss
+    scale = w / 64.0
+    ox, oy = -22.0, -21.0
+
+    def pt(vx: float, vy: float) -> tuple[float, float]:
+        return ((vx + ox) * scale, (vy + oy) * scale)
+
+    hi = Image.new("RGBA", (w, w), (0, 0, 0, 0))
+    d = ImageDraw.Draw(hi)
+
+    # Vermilion seal dot: center (54, 31), radius 7.2
+    cx, cy = pt(54.0, 31.0)
+    r = 7.2 * scale
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=theme.accent)
+
+    # Bowl body: M25,45 H83 C83,65 70,76.5 54,76.5 C38,76.5 25,65 25,45 Z
+    bowl_pts = (
+        [pt(25.0, 45.0), pt(83.0, 45.0)]
+        + [pt(px, py) for px, py in cubic((83.0, 45.0), (83.0, 65.0), (70.0, 76.5), (54.0, 76.5))]
+        + [pt(px, py) for px, py in cubic((54.0, 76.5), (38.0, 76.5), (25.0, 65.0), (25.0, 45.0))]
+    )
+    d.polygon(bowl_pts, fill=theme.ink)
+
+    # Rounded foot: x 41..67, y 79.5..84.1, radius 2.3
+    fl, ft = pt(41.0, 79.5)
+    fr, fb = pt(67.0, 84.1)
+    d.rounded_rectangle((fl, ft, fr, fb), radius=2.3 * scale, fill=theme.ink)
+
+    icon = hi.resize((size, size), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(icon, (x, y))
 
 
 def hero(theme: Theme) -> Image.Image:
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), theme.canvas)
     draw = ImageDraw.Draw(canvas)
 
-    mark(draw, MARGIN + 6, 170, theme)
+    mark(canvas, MARGIN + 2, 138, theme)
     draw.text((MARGIN, 250), "Kateki", font=font("newsreader_display_light.ttf", 176), fill=theme.ink)
     tagline = font("inter_regular.ttf", 36)
     draw.text((MARGIN + 6, 500), "Log a meal in three seconds.", font=tagline, fill=theme.ink)
