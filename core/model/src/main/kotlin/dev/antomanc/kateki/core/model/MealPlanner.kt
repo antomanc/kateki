@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.core.model
 
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -210,9 +211,22 @@ data class TodayMealSummary(
     val totals: RoundedNutrients,
 )
 
+/** The active phase as the planner hears it: one line of context in its request (SPEC §5.4). */
+enum class PhaseContext { CUT, DIET_BREAK, DYNAMIC_MAINTENANCE, LEAN_BULK, BULK }
+
+/** What this phase means for a meal planned on [date]: a diet break inside a cut wins over the cut. */
+fun Phase.plannerContext(date: LocalDate): PhaseContext =
+    when {
+        isOnDietBreak(date) -> PhaseContext.DIET_BREAK
+        kind == PhaseKind.CUT -> PhaseContext.CUT
+        kind == PhaseKind.MAINTAIN -> PhaseContext.DYNAMIC_MAINTENANCE
+        strategy == PhaseStrategy.LEAN_BULK -> PhaseContext.LEAN_BULK
+        else -> PhaseContext.BULK
+    }
+
 /**
  * One planning request. [photoUri] is context for this turn only (a fridge, a pack) and never
- * becomes the logged meal's photo.
+ * becomes the logged meal's photo. [phaseContext] is the active phase, if any.
  */
 data class MealPlanRequest(
     val instruction: String,
@@ -225,4 +239,5 @@ data class MealPlanRequest(
     val scannedProducts: List<PlannedBarcodeProduct> = emptyList(),
     val excludedNames: List<String> = emptyList(),
     val history: List<MealPlanTurn> = emptyList(),
+    val phaseContext: PhaseContext? = null,
 )

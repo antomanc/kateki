@@ -17,18 +17,39 @@ enum class ActivityLevel(
     HIGH(factor = 1.725),
 }
 
+/** How long the person has trained consistently; it calibrates the lean bulk's rate. */
+enum class TrainingExperience { BEGINNER, INTERMEDIATE, ADVANCED }
+
 /**
  * What the starting estimate of expenditure needs besides the weight, which comes from the weight
  * log. Every field is optional: without them the plan simply waits for the adaptive estimate.
+ * [experience] and [bodyFatPct] are extras that refine bulk rates, protein and the energy floor;
+ * [isComplete] does not ask for them.
  */
 data class BodyProfile(
     val sex: Sex? = null,
     val birthYear: Int? = null,
     val heightCm: Int? = null,
     val activity: ActivityLevel? = null,
+    val experience: TrainingExperience? = null,
+    val bodyFatPct: Double? = null,
 ) {
     val isComplete: Boolean get() = sex != null && birthYear != null && heightCm != null && activity != null
+
+    companion object {
+        /** Body fat estimates outside this range are treated as unknown. */
+        val BODY_FAT_RANGE_PCT = 3.0..65.0
+    }
 }
+
+/** Fat-free mass at [weightKg], or null without a plausible body fat estimate or a weight. */
+fun BodyProfile.leanMassKg(weightKg: Double?): Double? {
+    val fat = bodyFatPct?.takeIf { it in BodyProfile.BODY_FAT_RANGE_PCT } ?: return null
+    val weight = weightKg ?: return null
+    return weight * (1.0 - fat / PERCENT_SCALE)
+}
+
+private const val PERCENT_SCALE = 100.0
 
 /** Collaborative: the weekly check-in proposes new targets. Manual: the user writes them. */
 enum class PlanMode { COLLABORATIVE, MANUAL }
@@ -80,10 +101,22 @@ data class PlanSettings(
     val checkInDay: DayOfWeek = DayOfWeek.MONDAY,
     /** The day the last check-in was applied or kept; one check-in per week. */
     val lastCheckIn: LocalDate? = null,
+    /** Macros follow the active phase's recommendation (`AUTO · <PHASE>`) until the user edits them. */
+    val autoMacros: Boolean = true,
+    /**
+     * Guardrails the user acknowledged (`Ho capito`): [Guardrail.key] to the [Guardrail.severity]
+     * dismissed. A dismissed guardrail stays quiet until its severity rises.
+     */
+    val dismissedGuardrails: Map<String, Int> = emptyMap(),
 ) {
+    /** These settings with [guardrail] acknowledged at its current severity. */
+    fun dismiss(
+        guardrail: Guardrail,
+    ): PlanSettings = copy(dismissedGuardrails = dismissedGuardrails + (guardrail.key to guardrail.severity))
+
     companion object {
         const val DEFAULT_PROTEIN_PER_KG = 1.8
-        val PROTEIN_PRESETS = listOf(1.6, 1.8, 2.0, 2.2)
+        val PROTEIN_PRESETS = listOf(1.6, 1.8, 2.0, 2.2, 2.4)
     }
 }
 
@@ -107,7 +140,7 @@ data class TrainingSplit(
 }
 
 /** Where a budget version came from. */
-enum class BudgetOrigin { SETUP, MANUAL, CHECK_IN }
+enum class BudgetOrigin { SETUP, MANUAL, CHECK_IN, PHASE_START, DIET_BREAK }
 
 /** One day's targets and, with the training split on, which kind of day it is. */
 data class DayTargets(

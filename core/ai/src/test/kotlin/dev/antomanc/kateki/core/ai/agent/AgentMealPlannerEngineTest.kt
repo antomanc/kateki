@@ -29,6 +29,7 @@ import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PersonalFoods
+import dev.antomanc.kateki.core.model.PhaseContext
 import dev.antomanc.kateki.core.model.PlannedBarcodeProduct
 import dev.antomanc.kateki.core.model.PlannedIngredient
 import dev.antomanc.kateki.core.model.Preset
@@ -136,6 +137,7 @@ class AgentMealPlannerEngineTest {
         excluded: List<String> = emptyList(),
         history: List<MealPlanTurn> = emptyList(),
         photoUri: String? = null,
+        phase: PhaseContext? = null,
     ) = MealPlanRequest(
         instruction = instruction,
         target = target,
@@ -147,6 +149,7 @@ class AgentMealPlannerEngineTest {
         scannedProducts = scanned,
         excludedNames = excluded,
         history = history,
+        phaseContext = phase,
     )
 
     private fun plan(
@@ -233,6 +236,44 @@ class AgentMealPlannerEngineTest {
             // Matching runs on the fast model at low effort; no fine-tuning without a number to hit.
             assertThat(fast.requests.single().outputSchema).isEqualTo(MatchSchema.schema)
             assertThat(fast.requests.single().effort).isEqualTo(Effort.LOW)
+        }
+
+    @Test
+    fun `the active phase adds one line of context after the day, and nothing without one`() =
+        runTest {
+            val cut = ScriptedLlm(plan(riceItem, oilItem))
+            engine(cut, ScriptedLlm(matches(0, 0))).plan(request(phase = PhaseContext.CUT))
+            val cutText =
+                (
+                    cut.requests
+                        .single()
+                        .conversation
+                        .single() as LlmMessage.User
+                ).text
+            assertThat(cutText).contains("\nPhase: cut (calorie deficit). Favor satiety and volume")
+            assertThat(cutText.indexOf("Phase: ")).isLessThan(cutText.indexOf("## Target"))
+
+            val reload = ScriptedLlm(plan(riceItem, oilItem))
+            engine(reload, ScriptedLlm(matches(0, 0))).plan(request(phase = PhaseContext.DIET_BREAK))
+            assertThat(
+                (
+                    reload.requests
+                        .single()
+                        .conversation
+                        .single() as LlmMessage.User
+                ).text,
+            ).contains("reload glycogen")
+
+            val none = ScriptedLlm(plan(riceItem, oilItem))
+            engine(none, ScriptedLlm(matches(0, 0))).plan(request())
+            assertThat(
+                (
+                    none.requests
+                        .single()
+                        .conversation
+                        .single() as LlmMessage.User
+                ).text,
+            ).doesNotContain("Phase:")
         }
 
     @Test

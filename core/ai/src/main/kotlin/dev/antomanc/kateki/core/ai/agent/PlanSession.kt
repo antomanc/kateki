@@ -4,6 +4,7 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanNumbers
 import dev.antomanc.kateki.core.model.MealPlanRequest
 import dev.antomanc.kateki.core.model.MealPlanTarget
+import dev.antomanc.kateki.core.model.PhaseContext
 import dev.antomanc.kateki.core.model.PlannedIngredient
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
@@ -102,7 +103,18 @@ internal class PlanSession(
             excluded = if (request.excludedNames.isEmpty()) NONE else JsonArray(request.excludedNames.map(::JsonPrimitive)).toString(),
             history = history(),
             instruction = instruction,
+            phase = request.phaseContext?.let { "\nPhase: ${phaseLine(it)}" }.orEmpty(),
         )
+
+    /** One concise line on what the active phase asks of a meal (SPEC §5.4). */
+    private fun phaseLine(context: PhaseContext): String =
+        when (context) {
+            PhaseContext.CUT -> "cut (calorie deficit). Favor satiety and volume: lean protein, vegetables, fiber, low energy density."
+            PhaseContext.DIET_BREAK -> "diet break at maintenance inside a cut. Prioritize carbohydrates to reload glycogen."
+            PhaseContext.DYNAMIC_MAINTENANCE -> "maintenance. Balanced, everyday meals."
+            PhaseContext.LEAN_BULK -> "lean bulk (small surplus). Easy-to-digest carbohydrates help reach the surplus; keep protein steady."
+            PhaseContext.BULK -> "bulk (surplus). Easy-to-digest, energy-dense carbohydrates help reach the surplus; keep protein steady."
+        }
 
     private fun day(): JsonObject {
         val summary = request.summary

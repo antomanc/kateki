@@ -47,6 +47,7 @@ internal object Prompts {
         fill(
             load("plan_request"),
             "day" to request.day,
+            "phase" to request.phase,
             "target" to request.target,
             "scanned" to request.scanned,
             "current" to request.current,
@@ -107,4 +108,6 @@ internal data class PlanRequestText(
     val excluded: String,
     val history: String,
     val instruction: String,
+    /** The active phase's line, starting with a newline, or empty without one. */
+    val phase: String = "",
 )

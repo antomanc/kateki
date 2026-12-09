@@ -84,4 +84,10 @@ object CheckIns {
         val targets = PlanCalculator.targets(plan.copy(goal = goal), kcal, inputs.trendWeightKg)
         return CheckInStatus.Due(TargetProposal(targets, kcal - current.kcal, tdee), reached)
     }
+
+    /**
+     * The check-in of an active phase: ledger, proposal, alternatives and guardrails; null until
+     * the snapshot has an expenditure estimate. It does not decide whether a check-in is due.
+     */
+    fun evaluatePhase(context: PhaseCheckInContext): PhaseCheckInPlan? = PhaseCheckIns.evaluate(context)
 }

@@ -61,6 +61,8 @@ data class MetabolicSnapshot(
     /** Days between the first and the last weigh-in of the window. */
     val weighInSpanDays: Int,
     val weeklySummary: WeeklyIntakeSummary,
+    /** The estimate is anchored to the expenditure before a recent phase or diet-break change (`assestamento`). */
+    val inTransitionGraceWindow: Boolean = false,
 ) {
     /** What the check-in needs from this snapshot. */
     fun checkInInputs(): CheckInInputs =

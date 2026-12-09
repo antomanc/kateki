@@ -24,6 +24,7 @@ The request states the day (targets, consumed so far, remaining, meals already l
 - REMAINING_TODAY: the meal closes the day. Hit the remaining kcal and the macros listed as closely as the ingredients allow; kcal and protein come first.
 - CUSTOM: hit the numbers they set. Macros they left out are given as suggested, from the day's proportions: follow them loosely.
 Their words always refine or override the target ("lighter", "more protein", "no carbs").
+A Phase line after the day, when present, says what their current diet phase asks of the meal: let it shape the food choices, never the numbers.
 Dose with the per_100g values: grams × per_100g / 100 for each item, summed, should land on the target.
 
 ## Refining

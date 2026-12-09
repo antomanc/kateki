@@ -7,6 +7,9 @@ import dev.antomanc.kateki.core.model.CoachFormat.one
 import dev.antomanc.kateki.core.model.CoachFormat.plain
 import dev.antomanc.kateki.core.model.CoachFormat.short
 import dev.antomanc.kateki.core.model.CoachFormat.signed
+import dev.antomanc.kateki.core.model.CoachPhases.checkIns
+import dev.antomanc.kateki.core.model.CoachPhases.guardrails
+import dev.antomanc.kateki.core.model.CoachPhases.pastPhases
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -19,7 +22,10 @@ data class CoachDay(
     val weightKg: Double?,
 )
 
-/** Everything the coach export reads, gathered by the app. [days] run oldest first and end today. */
+/**
+ * Everything the coach export reads, gathered by the app. [days] run oldest first and end today.
+ * The phase fields are optional: without them the export reads as before.
+ */
 data class CoachInput(
     val days: List<CoachDay>,
     val plan: PlanSettings,
@@ -27,6 +33,10 @@ data class CoachInput(
     val snapshot: MetabolicSnapshot?,
     val nutrients: NutrientReport?,
     val supplements: List<Supplement>,
+    val activePhase: Phase? = null,
+    val pastPhases: List<Phase> = emptyList(),
+    val checkInLogs: List<WeeklyCheckInLog> = emptyList(),
+    val guardrails: GuardrailReport? = null,
 )
 
 /**
@@ -53,10 +63,13 @@ object CoachSummary {
                     "matched, otherwise from an AI estimate. $last is today and may be incomplete.",
             )
             person(input)
+            guardrails(input.guardrails)
             body(input.snapshot)
             days(input.days)
             week(input.snapshot, input.nutrients)
             supplements(input.supplements)
+            checkIns(input.checkInLogs)
+            pastPhases(input.pastPhases)
             meals(input.days)
         }.trimEnd() + "\n"
 
@@ -78,7 +91,7 @@ object CoachSummary {
                 },
                 profile.heightCm?.let { "$it cm" },
                 profile.activity?.let { "activity ${it.name.lowercase().replace('_', ' ')}" },
-            )
+            ) + CoachPhases.profileFacts(profile)
         val goal = input.plan.goal
         section("Person")
         if (facts.isNotEmpty()) appendLine("- ${facts.joinToString(", ")}")
@@ -91,6 +104,11 @@ object CoachSummary {
         )
         val rate = if (goal.direction == GoalDirection.MAINTAIN) "" else " ${one(goal.weeklyRatePct)} % of body weight per week"
         appendLine("- Goal: ${goal.direction.name.lowercase()}$rate" + goal.targetWeightKg?.let { ", target ${one(it)} kg" }.orEmpty())
+        val today = input.days.lastOrNull()?.date
+        val phase = input.activePhase
+        if (phase != null && today != null) {
+            CoachPhases.activePhase(phase, input.snapshot?.latestEwmaKg, today).forEach(::appendLine)
+        }
     }
 
     private fun StringBuilder.body(snapshot: MetabolicSnapshot?) {

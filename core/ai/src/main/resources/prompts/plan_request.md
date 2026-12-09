@@ -1,5 +1,5 @@
 ## Day
-{{day}}
+{{day}}{{phase}}
 
 ## Target
 {{target}}

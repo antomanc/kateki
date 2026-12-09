@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MetabolicEngineTest {
     private val today = LocalDate.of(2026, 12, 28)
@@ -134,5 +135,57 @@ class MetabolicEngineTest {
         assertThat(snapshot.estimatedTdee).isEqualTo(2000)
         assertThat(snapshot.weeklySummary.avgKcal).isEqualTo(2000)
         assertThat(snapshot.weeklySummary.dailyBars.map { it.date }).doesNotContain(today)
+    }
+
+    @Test
+    fun `a steady surplus is costed at 5500 kcal per kg gained`() {
+        // True TDEE 2500, intake 2800: gains 300 / 5500 kg a day.
+        val start = today.minusDays(27)
+        val dailyGain = 300.0 / 5500.0
+        val weights = (0..27).map { WeightEntry(start.plusDays(it.toLong()), weightKg = 70.0 + dailyGain * it) }
+        val intakes =
+            (0..27).associate { start.plusDays(it.toLong()) to RoundedNutrients(kcal = 2800, protein = 140, carbs = 360, fat = 80) }
+
+        val snapshot = analyze(weights, intakes, 2800)
+
+        assertThat(abs(snapshot.estimatedTdee!! - 2500)).isAtMost(30)
+    }
+
+    @Test
+    fun `the grace window anchors expenditure to before the transition and relaxes over ten days`() {
+        assertThat(MetabolicEngine.graceShare(0)).isEqualTo(0.0)
+        assertThat(MetabolicEngine.graceShare(3)).isWithin(1e-9).of(0.105)
+        assertThat(MetabolicEngine.graceShare(9)).isWithin(1e-9).of(0.315)
+        assertThat(MetabolicEngine.graceShare(10)).isNull()
+        assertThat(MetabolicEngine.graceShare(-1)).isNull()
+    }
+
+    @Test
+    fun `a diet break's glycogen jump does not blow up expenditure during the grace window`() {
+        // Three weeks flat at 2100 kcal, then a break at 2700: the scale jumps 1.2 kg of water.
+        val start = today.minusDays(24)
+        val breakStart = today.minusDays(3)
+        val weights =
+            (0..24).map { day ->
+                val date = start.plusDays(day.toLong())
+                WeightEntry(date, weightKg = if (date.isBefore(breakStart)) 78.0 else 79.2)
+            }
+        val intakes =
+            (0..24).associate { day ->
+                val date = start.plusDays(day.toLong())
+                date to RoundedNutrients(kcal = if (date.isBefore(breakStart)) 2100 else 2700, protein = 150, carbs = 250, fat = 70)
+            }
+
+        val raw = analyze(weights, intakes, 2100)
+        val graced = MetabolicEngine.analyze(today, weights, intakes, { 2100 }, 2100, breakStart, preTransitionTdee = 2100)
+        val later = MetabolicEngine.analyze(today, weights, intakes, { 2100 }, 2100, today.minusDays(10), preTransitionTdee = 2100)
+
+        assertThat(raw.inTransitionGraceWindow).isFalse()
+        assertThat(graced.inTransitionGraceWindow).isTrue()
+        assertThat(graced.estimatedTdee).isEqualTo((2100 * (1 - 0.105) + raw.estimatedTdee!! * 0.105).roundToInt())
+        assertThat(abs(graced.estimatedTdee!! - 2100)).isLessThan(abs(raw.estimatedTdee - 2100))
+        assertThat(abs(graced.estimatedTdee - 2100)).isAtMost(60)
+        assertThat(later.inTransitionGraceWindow).isFalse()
+        assertThat(later.estimatedTdee).isEqualTo(raw.estimatedTdee)
     }
 }

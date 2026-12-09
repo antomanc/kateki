@@ -1,6 +1,8 @@
 package dev.antomanc.kateki.core.model
 
+import java.math.BigDecimal
 import java.math.MathContext
+import java.math.RoundingMode
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -53,6 +55,16 @@ internal object CoachFormat {
     fun one(value: Double): String = String.format(Locale.ROOT, "%.1f", value)
 
     fun signed(value: Double): String = String.format(Locale.ROOT, "%+.1f", value)
+
+    /** At most two decimals, no trailing zeros: 0.65 g/kg, 12 weeks, 13.39 %. */
+    fun metric(value: Double): String =
+        BigDecimal
+            .valueOf(value)
+            .setScale(2, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
+
+    fun twoDigits(value: Double): String = String.format(Locale.ROOT, "%.2f", value)
 
     /** Whole numbers above 10, otherwise up to two significant decimals. */
     fun amount(value: Double): String =

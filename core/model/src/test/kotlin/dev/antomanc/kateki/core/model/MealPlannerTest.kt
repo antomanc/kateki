@@ -110,4 +110,18 @@ class MealPlannerTest {
 
         assertThat(proposal.asMealItems()).containsExactly(first, second).inOrder()
     }
+
+    @Test
+    fun `the planner hears the active phase, a diet break over the cut`() {
+        val start = java.time.LocalDate.of(2026, 1, 5)
+        val cut = PhaseSetup(PhaseStrategy.LINEAR_CUT, 80.0).toPhase("c", start)
+
+        assertThat(cut.plannerContext(start)).isEqualTo(PhaseContext.CUT)
+        val onBreak = cut.copy(dietBreaks = listOf(DietBreak(start.plusDays(7), 7, preBreakKcal = 1900)))
+        assertThat(onBreak.plannerContext(start.plusDays(8))).isEqualTo(PhaseContext.DIET_BREAK)
+        assertThat(PhaseSetup(PhaseStrategy.DYNAMIC_MAINTENANCE, 80.0).toPhase("m", start).plannerContext(start))
+            .isEqualTo(PhaseContext.DYNAMIC_MAINTENANCE)
+        assertThat(PhaseSetup(PhaseStrategy.LEAN_BULK, 80.0).toPhase("l", start).plannerContext(start)).isEqualTo(PhaseContext.LEAN_BULK)
+        assertThat(PhaseSetup(PhaseStrategy.MODERATE_BULK, 80.0).toPhase("b", start).plannerContext(start)).isEqualTo(PhaseContext.BULK)
+    }
 }
