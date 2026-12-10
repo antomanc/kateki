@@ -1,0 +1,3 @@
+- Pre-log meals up to 7 days ahead: swipe or tap forward, use Plan a meal (with per-day drafts) and Macro Closer, toggle Training/Rest, copy from the previous day, and repeat onto the target day
+- Health Connect holds pre-logged future meals locally until their day arrives
+- Replaced automatic portion learning with Saved products: ruler edits and removals no longer teach grams or bias AI prompts, and scanned products live in a collapsible section in Settings (DB v8 cleans legacy rows)
