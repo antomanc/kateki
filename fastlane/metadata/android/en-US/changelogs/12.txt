@@ -1,0 +1,3 @@
+- Opt-in Android AppFunctions (Android 16+): expose getRemainingMacros, getTodaySummary, and quickLogMeal locally for on-device system assistants such as Gemini
+- New On-device assistant switch in Settings (off by default and excluded from backups) controls AppFunctions availability and keeps Android's registry in sync
+- quickLogMeal runs through Kateki's existing estimator and offline queue so meals complete reliably even if the assistant stops waiting
