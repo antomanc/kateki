@@ -76,6 +76,7 @@ import dev.antomanc.kateki.ui.shared.ToastAction
 import dev.antomanc.kateki.ui.shared.ToastHost
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
+import java.time.LocalDate
 import kotlin.math.abs
 
 private val CompactGutter = 22.dp
@@ -127,7 +128,7 @@ private fun CompactDay(
     Box(
         Modifier
             .fillMaxSize()
-            .dayHorizontalSwipe(state.isToday, actions::onPreviousDay, actions::onNextDay),
+            .dayHorizontalSwipe(state.canGoForward, actions::onPreviousDay, actions::onNextDay),
     ) {
         Column(Modifier.fillMaxSize()) {
             val dockClearance = if (state.dockTargetSitting != null) DockClearanceWithBanner else DockClearance
@@ -149,11 +150,11 @@ private fun CompactDay(
                             }
                         },
                         onTargetClick = links.openPlan,
-                        onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
+                        onMacrosClick = if (state.isTodayOrFuture) actions::onOpenMacroCloser else null,
                         closerHint = state.showCloserHint,
                         onDismissCloserHint = actions::onDismissCloserHint,
                         plannerEntry = state.plannerEntry,
-                        onOpenPlanner = if (state.isToday) actions.planner::onOpenMealPlanner else null,
+                        onOpenPlanner = if (state.isTodayOrFuture) actions.planner::onOpenMealPlanner else null,
                         onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                         level3Notice = if (state.isToday) links.level3Notice else null,
                     )
@@ -182,7 +183,7 @@ private fun WideDay(
             Modifier
                 .weight(LEFT_PANE_WEIGHT)
                 .fillMaxHeight()
-                .dayHorizontalSwipe(state.isToday, actions::onPreviousDay, actions::onNextDay),
+                .dayHorizontalSwipe(state.canGoForward, actions::onPreviousDay, actions::onNextDay),
         ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                 DayHeader(state, actions, links, WideGutter, Modifier.statusBarsPadding())
@@ -201,11 +202,11 @@ private fun WideDay(
                         }
                     },
                     onTargetClick = links.openPlan,
-                    onMacrosClick = if (state.isToday) actions::onOpenMacroCloser else null,
+                    onMacrosClick = if (state.isTodayOrFuture) actions::onOpenMacroCloser else null,
                     closerHint = state.showCloserHint,
                     onDismissCloserHint = actions::onDismissCloserHint,
                     plannerEntry = state.plannerEntry,
-                    onOpenPlanner = if (state.isToday) actions.planner::onOpenMealPlanner else null,
+                    onOpenPlanner = if (state.isTodayOrFuture) actions.planner::onOpenMealPlanner else null,
                     onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                     level3Notice = if (state.isToday) links.level3Notice else null,
                 )
@@ -243,11 +244,11 @@ private fun WideDay(
  * if any child consumes the drag, this gesture steps aside.
  */
 private fun Modifier.dayHorizontalSwipe(
-    isToday: Boolean,
+    canGoForward: Boolean,
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
 ): Modifier =
-    pointerInput(isToday, onPreviousDay, onNextDay) {
+    pointerInput(canGoForward, onPreviousDay, onNextDay) {
         val thresholdPx = DaySwipeThreshold.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true)
@@ -263,7 +264,7 @@ private fun Modifier.dayHorizontalSwipe(
                     if (abs(dx) >= thresholdPx && abs(dx) > abs(dy) * DAY_SWIPE_HORIZONTAL_RATIO) {
                         if (dx > 0f) {
                             onPreviousDay()
-                        } else if (!isToday) {
+                        } else if (canGoForward) {
                             onNextDay()
                         }
                     }
@@ -282,7 +283,7 @@ private fun LazyListScope.diary(
     actions: DayActions,
 ) {
     if (state.meals.isEmpty()) {
-        item(key = "empty") { EmptyDay(state.isToday, state.hasPreviousDayMeals, actions::onCopyPreviousDay) }
+        item(key = "empty") { EmptyDay(state.date, state.today, state.hasPreviousDayMeals, actions::onCopyPreviousDay) }
         return
     }
     val sittings = state.sittings
@@ -316,20 +317,33 @@ private fun LazyListScope.diary(
 
 @Composable
 private fun EmptyDay(
-    isToday: Boolean,
+    date: LocalDate,
+    today: LocalDate,
     hasPreviousDayMeals: Boolean,
     onCopyPreviousDay: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
+    val emptyText =
+        when {
+            date == today -> R.string.empty_today
+            date.isAfter(today) -> R.string.empty_future
+            else -> R.string.empty_day
+        }
+    val copyLabel =
+        when (date) {
+            today -> R.string.empty_copy_yesterday
+            today.plusDays(1) -> R.string.empty_copy_today
+            else -> R.string.empty_copy_previous_day
+        }
     Column(Modifier.padding(horizontal = CompactGutter, vertical = 18.dp)) {
         Text(
-            stringResource(if (isToday) R.string.empty_today else R.string.empty_day),
+            stringResource(emptyText),
             style = type.body,
             color = colors.inkSecondary,
         )
         if (hasPreviousDayMeals) {
-            val label = stringResource(R.string.empty_copy_yesterday)
+            val label = stringResource(copyLabel)
             Row(
                 Modifier
                     .padding(top = 14.dp)
@@ -410,7 +424,7 @@ private fun DayHeader(
         links.phaseChip?.let { chip -> PhaseHeaderChip(chip, links.openTrend) }
         state.dayKind?.let { kind -> DayKindChip(kind, actions::onToggleDayKind) }
         HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
-        HeaderButton(InkIcons.ChevronRight, stringResource(R.string.day_next), enabled = !state.isToday, onClick = actions::onNextDay)
+        HeaderButton(InkIcons.ChevronRight, stringResource(R.string.day_next), enabled = state.canGoForward, onClick = actions::onNextDay)
     }
 }
 
@@ -557,6 +571,7 @@ private fun BoxScope.Dock(
         when {
             targetSitting != null -> stringResource(R.string.dock_placeholder_sitting, formats.time(targetSitting.startTime))
             state.isToday -> stringResource(R.string.dock_placeholder)
+            state.isFuture -> stringResource(R.string.dock_placeholder_future, formats.dayMonth(state.date))
             else -> stringResource(R.string.dock_placeholder_day, formats.dayMonth(state.date))
         }
     InkScrim(visible = composing, onDismiss = { focusManager.clearFocus() }, dismissLabel = stringResource(R.string.sheet_close))
@@ -659,6 +674,7 @@ private fun Sheets(
                 showHint = !state.settings.knowsItemGestures,
                 isSaved = state.isOpenMealSaved,
                 actions = actions,
+                isFuture = state.isFuture,
                 parentSitting = it.parentSitting,
                 previousSitting = it.previousSitting,
             )
@@ -697,6 +713,7 @@ private fun Sheets(
                 listening = state.isDictating,
                 actions = actions,
                 onOpenSettings = links.openSettings,
+                isToday = state.isToday,
             )
         }
     }

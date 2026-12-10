@@ -22,6 +22,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 class MealPlanDraftRepositoryTest {
     @get:Rule
@@ -82,7 +85,12 @@ class MealPlanDraftRepositoryTest {
             plannedTarget = MealPlanTarget.RemainingToday,
         )
 
-    private fun repository(name: String = "draft.preferences_pb") = DataStoreMealPlanDraftRepository.create(folder.root.resolve(name))
+    private val today = Instant.parse("2026-12-09T12:00:00Z")
+
+    private fun repository(
+        name: String = "draft.preferences_pb",
+        clock: Clock = Clock.fixed(today, ZoneOffset.UTC),
+    ) = DataStoreMealPlanDraftRepository.create(folder.root.resolve(name), clock)
 
     @Test
     fun `a draft is saved and read back whole, nutrients and barcodes included`() =
@@ -122,9 +130,45 @@ class MealPlanDraftRepositoryTest {
 
             repo.observe("2026-12-09").test {
                 assertThat(awaitItem()).isEqualTo(draft)
-                repo.clear()
+                repo.clear("2026-12-09")
                 assertThat(awaitItem()).isNull()
             }
+        }
+
+    @Test
+    fun `drafts for today and future days live side by side and past drafts are pruned`() =
+        runTest {
+            val repo = repository()
+            val tomorrow = MealPlanDraft("2026-12-10", MealPlanTarget.Free)
+            val yesterday = MealPlanDraft("2026-12-08", MealPlanTarget.Free)
+
+            repo.save(yesterday)
+            assertThat(repo.observe("2026-12-08").first()).isNull()
+
+            repo.save(draft)
+            repo.save(tomorrow)
+            assertThat(repo.observe("2026-12-09").first()).isEqualTo(draft)
+            assertThat(repo.observe("2026-12-10").first()).isEqualTo(tomorrow)
+
+            repo.clear("2026-12-10")
+            assertThat(repo.observe("2026-12-10").first()).isNull()
+            assertThat(repo.observe("2026-12-09").first()).isEqualTo(draft)
+        }
+
+    @Test
+    fun `a legacy single-key draft is still read and migrated on save`() =
+        runTest {
+            val file = folder.root.resolve("legacy.preferences_pb")
+            val store = PreferenceDataStoreFactory.create(produceFile = { file })
+            store.edit { it[stringPreferencesKey("draft")] = encodeDraft(draft) }
+            val repo = DataStoreMealPlanDraftRepository(store, Clock.fixed(today, ZoneOffset.UTC))
+
+            assertThat(repo.observe("2026-12-09").first()).isEqualTo(draft)
+
+            val tomorrow = MealPlanDraft("2026-12-10", MealPlanTarget.Free)
+            repo.save(tomorrow)
+            assertThat(repo.observe("2026-12-09").first()).isEqualTo(draft)
+            assertThat(repo.observe("2026-12-10").first()).isEqualTo(tomorrow)
         }
 
     @Test
@@ -132,7 +176,7 @@ class MealPlanDraftRepositoryTest {
         runTest {
             val file = folder.root.resolve("broken.preferences_pb")
             val store = PreferenceDataStoreFactory.create(produceFile = { file })
-            val repo = DataStoreMealPlanDraftRepository(store)
+            val repo = DataStoreMealPlanDraftRepository(store, Clock.fixed(today, ZoneOffset.UTC))
             val key = stringPreferencesKey("draft")
 
             for (broken in listOf("{not json", """{"dateKey":"2026-12-09","target":{"mode":"SOMEDAY"}}""", "[]")) {
@@ -149,7 +193,7 @@ class MealPlanDraftRepositoryTest {
         runTest {
             val file = folder.root.resolve("garbage.preferences_pb")
             file.writeBytes(byteArrayOf(0x7f, 0x13, 0x00, 0x42, 0x10))
-            val repo = DataStoreMealPlanDraftRepository.create(file)
+            val repo = DataStoreMealPlanDraftRepository.create(file, Clock.fixed(today, ZoneOffset.UTC))
 
             assertThat(repo.observe("2026-12-09").first()).isNull()
             repo.save(draft)
@@ -160,11 +204,14 @@ class MealPlanDraftRepositoryTest {
     fun `the in-memory repository behaves the same`() =
         runTest {
             val repo = InMemoryMealPlanDraftRepository()
+            val tomorrow = MealPlanDraft("2026-12-10", MealPlanTarget.Free)
             repo.save(draft)
+            repo.save(tomorrow)
 
             assertThat(repo.observe("2026-12-09").first()).isEqualTo(draft)
-            assertThat(repo.observe("2026-12-10").first()).isNull()
-            repo.clear()
+            assertThat(repo.observe("2026-12-10").first()).isEqualTo(tomorrow)
+            repo.clear("2026-12-09")
             assertThat(repo.observe("2026-12-09").first()).isNull()
+            assertThat(repo.observe("2026-12-10").first()).isEqualTo(tomorrow)
         }
 }

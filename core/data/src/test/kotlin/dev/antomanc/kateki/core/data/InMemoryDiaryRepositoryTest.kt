@@ -54,31 +54,26 @@ class InMemoryDiaryRepositoryTest {
         }
 
     @Test
-    fun `food memories sort by corrections then recency, and edit, remove and restore by key`() =
+    fun `saved products sort by recency, and remove and restore by key`() =
         runTest {
             fun memory(
                 key: String,
-                count: Int,
                 updatedMs: Long,
-            ) = FoodMemory(key, key, 100.0, WeightState.RAW, key, Nutrients(100.0, 1.0, 2.0, 3.0), count, updatedMs)
-            val oats = memory("oats", count = 2, updatedMs = 1)
-            val rice = memory("rice", count = 2, updatedMs = 5)
-            val milk = memory("milk", count = 0, updatedMs = 9)
+            ) = FoodMemory(key, key, 100.0, WeightState.AS_SERVED, key, Nutrients(100.0, 1.0, 2.0, 3.0), 0, updatedMs)
+            val oats = memory("off_1", updatedMs = 1)
+            val rice = memory("off_2", updatedMs = 5)
+            val milk = memory("off_3", updatedMs = 9)
             val repo = InMemoryFoodMemoryRepository(listOf(oats, rice, milk))
 
             repo.memories.test {
-                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("rice", "oats", "milk").inOrder()
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("off_3", "off_2", "off_1").inOrder()
 
-                assertThat(repo.updateGrams("milk", 250.0)).isTrue()
-                assertThat(awaitItem().single { it.canonicalKey == "milk" }).isEqualTo(milk.copy(typicalGrams = 250.0, correctionCount = 1))
-
-                assertThat(repo.remove("rice")).isEqualTo(rice)
-                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("oats", "milk").inOrder()
-                assertThat(repo.remove("rice")).isNull()
-                assertThat(repo.updateGrams("rice", 90.0)).isFalse()
+                assertThat(repo.remove("off_2")).isEqualTo(rice)
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("off_3", "off_1").inOrder()
+                assertThat(repo.remove("off_2")).isNull()
 
                 repo.restore(rice)
-                assertThat(awaitItem().first()).isEqualTo(rice)
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("off_3", "off_2", "off_1").inOrder()
             }
         }
 }

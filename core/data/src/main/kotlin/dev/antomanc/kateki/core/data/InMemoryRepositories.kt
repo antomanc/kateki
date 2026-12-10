@@ -5,7 +5,6 @@ import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.MealStatus
-import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightEntry
@@ -115,35 +114,14 @@ class InMemoryFoodMemoryRepository(
 
     override val memories: Flow<List<FoodMemory>> =
         state
-            .map { all -> all.values.sortedWith(compareByDescending<FoodMemory> { it.correctionCount }.thenByDescending { it.updatedMs }) }
+            .map { all -> all.values.sortedByDescending { it.updatedMs } }
             .distinctUntilChanged()
 
-    override suspend fun recordPortion(
-        item: MealItem,
-        grams: Double,
-    ) {
-        state.update { all -> all + (item.foodKey to PortionLearning.learn(all[item.foodKey], item, grams, nowMs = 0)) }
-    }
-
     override suspend fun rememberProduct(item: MealItem) {
-        state.update { all -> if (item.foodKey in all) all else all + (item.foodKey to PortionLearning.product(item, nowMs = 0)) }
+        state.update { all -> if (item.foodKey in all) all else all + (item.foodKey to FoodMemory.fromProduct(item, nowMs = 0)) }
     }
 
     override suspend fun top(limit: Int): List<FoodMemory> = memories.first().take(limit)
-
-    override suspend fun updateGrams(
-        canonicalKey: String,
-        grams: Double,
-    ): Boolean {
-        var changed = false
-        state.update { all ->
-            changed = false
-            val memory = all[canonicalKey] ?: return@update all
-            changed = true
-            all + (canonicalKey to memory.copy(typicalGrams = grams, correctionCount = maxOf(memory.correctionCount, 1)))
-        }
-        return changed
-    }
 
     override suspend fun remove(canonicalKey: String): FoodMemory? = state.getAndUpdate { it - canonicalKey }[canonicalKey]
 
@@ -190,19 +168,18 @@ class InMemoryWeightRepository(
 class InMemoryMealPlanDraftRepository(
     initial: MealPlanDraft? = null,
 ) : MealPlanDraftRepository {
-    private val state = MutableStateFlow(initial)
+    private val state = MutableStateFlow(initial?.let { mapOf(it.dateKey to it) } ?: emptyMap())
 
     override fun observe(dateKey: String): Flow<MealPlanDraft?> =
         state
-            .map {
-                it?.takeIf { draft -> draft.dateKey == dateKey }
-            }.distinctUntilChanged()
+            .map { drafts -> drafts[dateKey] }
+            .distinctUntilChanged()
 
     override suspend fun save(draft: MealPlanDraft) {
-        state.value = draft
+        state.update { it + (draft.dateKey to draft) }
     }
 
-    override suspend fun clear() {
-        state.value = null
+    override suspend fun clear(dateKey: String) {
+        state.update { it - dateKey }
     }
 }

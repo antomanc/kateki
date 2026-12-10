@@ -1,7 +1,6 @@
 package dev.antomanc.kateki.ui.diary
 
 import dev.antomanc.kateki.core.data.DiaryRepository
-import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.MealPlanDraftRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.model.EstimationErrorReason
@@ -109,21 +108,15 @@ internal fun interface PlannedItemRestore {
 }
 
 /**
- * Applies an [Undoable]: its reversal when the toast's undo is tapped, or its final commit when
- * the toast goes. Holds no state: which undoable is live travels with its toast ([ActiveToast]).
+ * Applies an [Undoable]: its reversal when the toast's undo is tapped. Holds no state: which
+ * undoable is live travels with its toast ([ActiveToast]).
  */
 internal class DayUndoController(
     private val diary: DiaryRepository,
     private val presets: PresetRepository,
-    private val foodMemory: FoodMemoryRepository,
     private val planDrafts: MealPlanDraftRepository,
     private val plannedItems: PlannedItemRestore,
 ) {
-    /** The undo window closed: a removed ingredient is now learned as unwanted. */
-    suspend fun finalize(undoable: Undoable) {
-        if (undoable is Undoable.ItemRemoval) foodMemory.recordRemoval(undoable.item)
-    }
-
     suspend fun undo(undoable: Undoable) {
         when (undoable) {
             is Undoable.ItemRemoval -> {

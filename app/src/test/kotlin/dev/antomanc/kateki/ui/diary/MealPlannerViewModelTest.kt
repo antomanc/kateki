@@ -211,7 +211,7 @@ class MealPlannerViewModelTest {
         }
 
     @Test
-    fun `the planner is for today only`() =
+    fun `the planner works on today and future days with independent drafts, not past days`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.onPreviousDay()
@@ -219,6 +219,37 @@ class MealPlannerViewModelTest {
             plan.onOpenMealPlanner()
             advanceUntilIdle()
             assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
+
+            // Plan on today first, leaving a draft behind.
+            viewModel.onJumpToToday()
+            advanceUntilIdle()
+            plan.onOpenMealPlanner()
+            advanceUntilIdle()
+            plan.onPlannerInstructionChange("tofu e riso")
+            plan.onPlannerSubmit()
+            advanceUntilIdle()
+            val todayDraft = open.draft
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+
+            // Move to tomorrow: fresh planner, separate draft, logs onto tomorrow without touching today's draft.
+            val tomorrow = today.plusDays(1)
+            viewModel.onNextDay()
+            advanceUntilIdle()
+            assertThat(state.plannerEntry).isEqualTo(PlannerEntry.New)
+            plan.onOpenMealPlanner()
+            advanceUntilIdle()
+            assertThat(open.draft.dateKey).isEqualTo(tomorrow.toString())
+            plan.onPlannerInstructionChange("avena e soia")
+            plan.onPlannerSubmit()
+            advanceUntilIdle()
+            plan.onPlannerLogMeal()
+            advanceUntilIdle()
+
+            assertThat(diary.meals(tomorrow).first()).hasSize(1)
+            assertThat(diary.meals(today).first()).isEmpty()
+            assertThat(drafts.observe(tomorrow.toString()).first()).isNull()
+            assertThat(drafts.observe(today.toString()).first()).isEqualTo(todayDraft)
         }
 
     @Test

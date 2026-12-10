@@ -101,6 +101,7 @@ class KatekiMigrationTest {
                 KatekiDatabase.MIGRATION_4_5,
                 KatekiDatabase.MIGRATION_5_6,
                 KatekiDatabase.MIGRATION_6_7,
+                KatekiDatabase.MIGRATION_7_8,
             ).setDriver(BundledSQLiteDriver())
             .build()
 
@@ -314,6 +315,32 @@ class KatekiMigrationTest {
                         .first { it.meal.id == 2L }
                         .meal
                 assertThat(saved.groupId).isEqualTo("g1")
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `version 8 drops legacy learned portions and keeps scanned products`() =
+        runTest {
+            val file = temp.newFile("kateki.db").apply { delete() }
+            createAt(file, version = 7) { connection ->
+                val oilJson = """{"kcal":884,"protein":0,"carbs":0,"fat":100}"""
+                val soyJson = """{"kcal":33,"protein":3.3,"carbs":0.6,"fat":1.8}"""
+                connection.execSQL(
+                    "INSERT INTO user_food_memory VALUES " +
+                        "(1, 'usda_171413', 'Olio EVO', 0.0, 'AS_SERVED', 'usda_171413', '$oilJson', 3, 10)",
+                )
+                connection.execSQL(
+                    "INSERT INTO user_food_memory VALUES " +
+                        "(2, 'off_8001234567890', 'Bevanda di soia', 200.0, 'AS_SERVED', 'off_8001234567890', '$soyJson', 0, 20)",
+                )
+            }
+
+            val database = open(file)
+            try {
+                val kept = database.backup().memories()
+                assertThat(kept.map { it.canonicalKey }).containsExactly("off_8001234567890")
             } finally {
                 database.close()
             }

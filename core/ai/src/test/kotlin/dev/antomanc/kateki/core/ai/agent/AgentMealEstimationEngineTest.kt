@@ -159,6 +159,7 @@ class AgentMealEstimationEngineTest {
             assertThat(read.tools).isEmpty()
             assertThat(read.outputSchema).isEqualTo(PlanSchema.schema)
             assertThat(read.system).contains("mem:soy_drink")
+            assertThat(read.system).doesNotContain("usual_grams")
             assertThat(match.tools).isEmpty()
             assertThat(match.outputSchema).isEqualTo(MatchSchema.schema)
             assertThat(match.effort).isEqualTo(Effort.LOW)

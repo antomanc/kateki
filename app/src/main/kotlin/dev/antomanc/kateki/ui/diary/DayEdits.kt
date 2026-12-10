@@ -145,7 +145,7 @@ internal class DayEdits(
         return meal
     }
 
-    /** Applies the chosen answer and remembers its portions; null when the option is gone. */
+    /** Applies the chosen answer; null when the option is gone. */
     suspend fun answerClarification(
         day: LocalDate,
         mealId: Long,
@@ -157,7 +157,6 @@ internal class DayEdits(
             chosen = option
             meal.withItems(option.items).withoutClarification()
         }
-        chosen?.items?.forEach { repos.foodMemory.recordPortion(it) }
         return chosen
     }
 

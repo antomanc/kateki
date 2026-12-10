@@ -11,7 +11,6 @@ import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
-import dev.antomanc.kateki.core.model.PortionLearning
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
@@ -126,21 +125,10 @@ class RoomFoodMemoryRepository(
 ) : FoodMemoryRepository {
     private val dao = database.foodMemory()
 
-    override suspend fun recordPortion(
-        item: MealItem,
-        grams: Double,
-    ) = database.useWriterConnection { connection ->
-        connection.immediateTransaction {
-            val existing = dao.find(item.foodKey)
-            val learned = PortionLearning.learn(existing?.toModel(), item, grams, clock.millis())
-            dao.upsert(learned.toEntity(id = existing?.id ?: 0))
-        }
-    }
-
     override suspend fun rememberProduct(item: MealItem) =
         database.useWriterConnection { connection ->
             connection.immediateTransaction {
-                if (dao.find(item.foodKey) == null) dao.upsert(PortionLearning.product(item, clock.millis()).toEntity(id = 0))
+                if (dao.find(item.foodKey) == null) dao.upsert(FoodMemory.fromProduct(item, clock.millis()).toEntity(id = 0))
             }
         }
 
@@ -152,11 +140,6 @@ class RoomFoodMemoryRepository(
             .map { rows -> rows.map { it.toModel() } }
             .distinctUntilChanged()
 
-    override suspend fun updateGrams(
-        canonicalKey: String,
-        grams: Double,
-    ): Boolean = dao.updateGrams(canonicalKey, grams, clock.millis()) > 0
-
     /** Reads and deletes in one transaction, so the undo puts back exactly what was removed. */
     override suspend fun remove(canonicalKey: String): FoodMemory? =
         database.useWriterConnection { connection ->
@@ -167,7 +150,7 @@ class RoomFoodMemoryRepository(
             }
         }
 
-    /** Puts a forgotten memory back unless the diary learned the food again meanwhile: the newer learning wins. */
+    /** Puts a forgotten product back unless it was scanned again meanwhile: the newer entry wins. */
     override suspend fun restore(memory: FoodMemory) =
         database.useWriterConnection { connection ->
             connection.immediateTransaction {

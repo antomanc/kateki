@@ -112,10 +112,10 @@ internal class FoodLookup(
         return remembered + saved.take(MINE_RESULTS)
     }
 
-    /** A personal food, registered so its ref grounds; listed in the first prompt and among candidates. */
+    /** A saved product, registered so its ref grounds; listed in the first prompt and among candidates without imposing grams. */
     fun memory(memory: FoodMemory): JsonObject {
         val ref = registry.register(Refs.MEMORY + memory.canonicalKey, Refs.known(memory))
-        return food(ref, memory.preferredName, memory.weightState, memory.per100g) { put("usual_grams", memory.typicalGrams.roundToInt()) }
+        return food(ref, memory.preferredName, memory.weightState, memory.per100g)
     }
 
     private fun candidate(

@@ -181,7 +181,7 @@ private fun SettingsSections(
         }
 
         if (state.memories.isNotEmpty()) {
-            FoodMemorySection(state.memories, actions::onUpdateMemoryGrams, actions::onDeleteMemory)
+            FoodMemorySection(state.memories, actions::onDeleteMemory)
         }
 
         slots.backup()

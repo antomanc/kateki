@@ -79,6 +79,8 @@ fun MealSheetContent(
     isSaved: Boolean,
     actions: DayActions,
     modifier: Modifier = Modifier,
+    /** True when the viewed day is in the future: Repeat logs onto that day instead of today. */
+    isFuture: Boolean = false,
     /** Non-null when [meal] belongs to a multi-entry sitting; shows breadcrumb and Detach. */
     parentSitting: MealSitting? = null,
     /** Non-null when [meal] is standalone and preceded by another sitting on the same day. */
@@ -232,6 +234,7 @@ fun MealSheetContent(
             val splitting = detail.activePanel == MealPanel.Splitting
             MealActionsRow(
                 isSaved = isSaved,
+                isFuture = isFuture,
                 enabled = !isRefining,
                 onSave = actions::onSaveAsPreset,
                 onRepeat = actions::onRepeatMeal,
@@ -423,6 +426,7 @@ private fun TimeStepButton(
 @Composable
 private fun MealActionsRow(
     isSaved: Boolean,
+    isFuture: Boolean,
     enabled: Boolean,
     onSave: () -> Unit,
     onRepeat: () -> Unit,
@@ -443,7 +447,7 @@ private fun MealActionsRow(
         SheetAction(
             InkIcons.Repeat,
             stringResource(R.string.sheet_action_repeat),
-            stringResource(R.string.sheet_repeat),
+            stringResource(if (isFuture) R.string.sheet_repeat_day else R.string.sheet_repeat),
             colors.ink,
             enabled = enabled,
             onClick = onRepeat,

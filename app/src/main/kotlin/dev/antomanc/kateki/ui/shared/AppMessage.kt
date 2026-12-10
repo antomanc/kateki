@@ -9,11 +9,6 @@ import java.time.LocalTime
 /** Confirmations and failures from any tab, resolved to localized text by the UI. */
 @Immutable
 sealed interface AppMessage {
-    data class GramsRemembered(
-        val grams: Int,
-        val itemName: String,
-    ) : AppMessage
-
     data class ItemRemoved(
         val itemName: String,
     ) : AppMessage
@@ -34,7 +29,7 @@ sealed interface AppMessage {
         val name: String,
     ) : AppMessage
 
-    /** A learned portion was forgotten in settings. */
+    /** A saved product was forgotten in settings. */
     data class MemoryDeleted(
         val name: String,
     ) : AppMessage
@@ -49,7 +44,9 @@ sealed interface AppMessage {
 
     data object SavedAsPreset : AppMessage
 
-    data object Repeated : AppMessage
+    data class Repeated(
+        val onToday: Boolean = true,
+    ) : AppMessage
 
     /** The meal is now one portion of the batch, saved among the usuals. */
     data class Split(

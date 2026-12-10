@@ -58,7 +58,7 @@ class DayViewModel(
     private val clockTick = MutableStateFlow(0L)
     private val transient = MutableStateFlow(Transient())
     private val undoController: DayUndoController =
-        DayUndoController(repos.diary, repos.presets, repos.foodMemory, repos.planDrafts) { plannerFlow.restore(it) }
+        DayUndoController(repos.diary, repos.presets, repos.planDrafts) { plannerFlow.restore(it) }
     private val edits = DayEdits(repos, ids)
     private val toaster = DayToasts(transient, undoController, ids, viewModelScope)
     private val sheet = MealSheetEdits(transient, repos, services, edits, viewModelScope, toaster)
@@ -141,10 +141,10 @@ class DayViewModel(
         undoable: Undoable? = null,
     ) = toaster.show(message, action, undoable)
 
-    /** Today as the planner sees it; null while another day (or nothing yet) is on screen. */
+    /** Viewed day as the planner sees it; null while a past day (or nothing yet) is on screen. */
     private fun plannerDay(): PlannerDay? {
         val ui = state.value
-        if (!ui.isLoaded || ui.date != today.value || date.value != today.value) return null
+        if (!ui.isLoaded || ui.date.isBefore(today.value) || date.value != ui.date) return null
         return PlannerDay(ui.date, ui.summary, ui.meals, now())
     }
 
@@ -325,12 +325,12 @@ class DayViewModel(
         editableDetail() ?: return
         viewModelScope.launch {
             val meal = openMeal() ?: return@launch
-            val day = today.value
+            val day = if (date.value.isAfter(today.value)) date.value else today.value
             val copy = edits.repeat(meal, day, now())
             if (date.value != day) sittingFlow.resetDockTarget()
             leaveOverlay(DayOverlay.None(selectedMealId = copy.id))
             date.value = day
-            toast(AppMessage.Repeated, ToastAction.UNDO, Undoable.Repeat(day, copy.id))
+            toast(AppMessage.Repeated(onToday = day == today.value), ToastAction.UNDO, Undoable.Repeat(day, copy.id))
         }
     }
 
@@ -363,9 +363,9 @@ class DayViewModel(
         }
     }
 
-    /** The closer plans what is left of today: on another day the hero's macros open nothing. */
+    /** The closer plans what is left of today or a future day: on past days the hero's macros open nothing. */
     override fun onOpenMacroCloser() {
-        if (date.value != today.value) return
+        if (date.value.isBefore(today.value)) return
         leaveOverlay(DayOverlay.None())
         closer.open(state.value.summary)
         onDismissCloserHint()
@@ -385,8 +385,8 @@ class DayViewModel(
     override fun onMacroCloserFocusChange(focus: MacroFocus) = closer.focus(focus, state.value.summary)
 
     override fun onLogCloserSuggestion(index: Int) {
-        val day = today.value
-        if (date.value != day) return
+        val day = date.value
+        if (day.isBefore(today.value)) return
         closer.log(index, day, now(), state.value.summary, ::leaveOverlay)
     }
 
@@ -401,7 +401,7 @@ class DayViewModel(
     override fun onPreviousDay() = changeDay(date.value.minusDays(1))
 
     override fun onNextDay() {
-        if (date.value < today.value) changeDay(date.value.plusDays(1))
+        if (date.value.isBefore(today.value.plusDays(DayUiState.MAX_FUTURE_DAYS))) changeDay(date.value.plusDays(1))
     }
 
     override fun onJumpToToday() = changeDay(today.value)
@@ -472,19 +472,17 @@ class DayViewModel(
     }
 
     /**
-     * The screen is gone for good: the toast's undo window closes now, so a removed ingredient is
-     * still learned, and grams a ruler showed (a meal's, or the plan's) are still saved.
-     * [viewModelScope] is cancelled by now, so all of it runs in the app's scope.
+     * The screen is gone for good: grams a ruler showed (a meal's, or the plan's) are still saved,
+     * and any unsent planner photo is deleted. [viewModelScope] is cancelled by now, so all of it
+     * runs in the app's scope.
      */
     override fun onCleared() {
         val ui = transient.value
-        val undoable = ui.toast?.undoable
         val expanded = ui.mealDetail?.expandedItem
         val mealId = ui.mealDetail?.mealId
         val plan = ui.planner?.let { open -> open.withRulerCommitted().draft.takeIf { it != open.draft } }
         val plannerPhoto = ui.planner?.photoUri ?: (ui.cameraTarget as? CameraTarget.Planner)?.planner?.photoUri
         services.background.launch {
-            undoable?.let { undoController.finalize(it) }
             if (mealId != null && expanded?.draftGrams != null) sheet.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
             plan?.let { repos.planDrafts.save(it) }
             plannerPhoto?.let { services.photos.delete(it) }

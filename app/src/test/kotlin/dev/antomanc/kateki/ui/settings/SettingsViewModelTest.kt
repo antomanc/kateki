@@ -162,37 +162,12 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun `a learned portion is set by hand within bounds, and forgetting it can be undone exactly`() =
+    fun `forgetting a saved product can be undone exactly`() =
         runTest(dispatcher) {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
             advanceUntilIdle()
             assertThat(viewModel.state.value.memories).containsExactly(rice)
 
-            viewModel.onUpdateMemoryGrams(rice.canonicalKey, 0)
-            viewModel.onUpdateMemoryGrams(rice.canonicalKey, 3001)
-            advanceUntilIdle()
-            assertThat(
-                viewModel.state.value.memories
-                    .single()
-                    .typicalGrams,
-            ).isEqualTo(80.0)
-            assertThat(viewModel.state.value.toast).isNull()
-
-            viewModel.onUpdateMemoryGrams(rice.canonicalKey, 120)
-            advanceUntilIdle()
-            assertThat(
-                viewModel.state.value.memories
-                    .single()
-                    .typicalGrams,
-            ).isEqualTo(120.0)
-            assertThat(
-                viewModel.state.value.toast
-                    ?.message,
-            ).isEqualTo(AppMessage.GramsRemembered(120, "Riso basmati"))
-
-            val edited =
-                viewModel.state.value.memories
-                    .single()
             viewModel.onDeleteMemory(rice.canonicalKey)
             advanceUntilIdle()
             assertThat(viewModel.state.value.memories).isEmpty()
@@ -210,45 +185,19 @@ class SettingsViewModelTest {
                     .id,
             )
             advanceUntilIdle()
-            assertThat(viewModel.state.value.memories).containsExactly(edited)
+            assertThat(viewModel.state.value.memories).containsExactly(rice)
             assertThat(viewModel.state.value.toast).isNull()
         }
 
     @Test
-    fun `a portion forgotten while it was being saved is not confirmed`() =
+    fun `undoing a forget restores the row as it was removed`() =
         runTest(dispatcher) {
-            // Another screen forgets the food between the read and the write.
-            val racing =
-                object : FoodMemoryRepository by memory {
-                    override suspend fun updateGrams(
-                        canonicalKey: String,
-                        grams: Double,
-                    ): Boolean {
-                        memory.remove(canonicalKey)
-                        return memory.updateGrams(canonicalKey, grams)
-                    }
-                }
-            val racingViewModel =
-                SettingsViewModel(InMemorySettingsRepository(initial), presets, racing, initial, SequentialIds(start = 100), clock)
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { racingViewModel.state.collect {} }
-            advanceUntilIdle()
-
-            racingViewModel.onUpdateMemoryGrams(rice.canonicalKey, 120)
-            advanceUntilIdle()
-
-            assertThat(racingViewModel.state.value.memories).isEmpty()
-            assertThat(racingViewModel.state.value.toast).isNull()
-        }
-
-    @Test
-    fun `undoing a forget restores the row as it was removed, not as the screen last read it`() =
-        runTest(dispatcher) {
-            // The diary learns the food again between Settings' read and its delete.
+            val replacement = rice.copy(preferredName = "Riso basmati integrale")
             val racing =
                 object : FoodMemoryRepository by memory {
                     override suspend fun remove(canonicalKey: String): FoodMemory? {
-                        memory.updateGrams(canonicalKey, 95.0)
-                        return memory.remove(canonicalKey)
+                        memory.remove(canonicalKey)
+                        return replacement
                     }
                 }
             val racingViewModel =
@@ -264,11 +213,6 @@ class SettingsViewModelTest {
             )
             advanceUntilIdle()
 
-            assertThat(
-                memory.memories
-                    .first()
-                    .single()
-                    .typicalGrams,
-            ).isEqualTo(95.0)
+            assertThat(racingViewModel.state.value.memories).containsExactly(replacement)
         }
 }

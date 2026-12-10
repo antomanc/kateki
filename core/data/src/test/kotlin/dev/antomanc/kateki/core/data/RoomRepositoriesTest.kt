@@ -170,25 +170,7 @@ class RoomRepositoriesTest {
         }
 
     @Test
-    fun `portions learn across corrections and removals`() =
-        runTest {
-            val oil = item(1, "usda_171413", 10.0, kcal = 884.0).copy(name = "Olio EVO", isAddedFat = true)
-
-            memory.recordPortion(oil, 6.0)
-            memory.recordPortion(oil, 10.0)
-            memory.recordRemoval(oil)
-            memory.recordPortion(item(2, "usda_169737", 180.0))
-
-            val top = memory.top(5)
-            assertThat(top.map { it.canonicalKey }).containsExactly("usda_171413", "usda_169737").inOrder()
-            // 6 → (6 + 10) / 2 = 8 → 8 − 8 / 3
-            assertThat(top.first().typicalGrams).isWithin(1e-9).of(8.0 - 8.0 / 3)
-            assertThat(top.first().correctionCount).isEqualTo(3)
-            assertThat(top.first().per100g.kcal).isEqualTo(884.0)
-        }
-
-    @Test
-    fun `a logged product is remembered once, and its first correction replaces the pack portion`() =
+    fun `a logged product is remembered once with its label values`() =
         runTest {
             val pack = item(1, "off_8003170012345", 125.0, kcal = 150.0)
             val tofu = pack.copy(name = "Tofu al naturale · Conad", source = NutritionSource.OFF)
@@ -198,60 +180,44 @@ class RoomRepositoriesTest {
             val kept = memory.top(5).single()
             assertThat(kept.preferredName).isEqualTo("Tofu al naturale · Conad")
             assertThat(kept.typicalGrams).isEqualTo(125.0)
+            assertThat(kept.per100g.kcal).isEqualTo(150.0)
             assertThat(kept.correctionCount).isEqualTo(0)
-
-            memory.recordPortion(tofu, 200.0)
-            val corrected = memory.top(5).single()
-            assertThat(corrected.typicalGrams).isEqualTo(200.0)
-            assertThat(corrected.correctionCount).isEqualTo(1)
-
-            memory.rememberProduct(tofu)
-            assertThat(memory.top(5).single()).isEqualTo(corrected)
         }
 
     @Test
-    fun `learned portions are listed, edited by hand, removed and restored exactly`() =
+    fun `saved products are listed newest first, removed and restored exactly`() =
         runTest {
-            val oil = item(1, "usda_171413", 10.0, kcal = 884.0).copy(name = "Olio EVO")
-            val pasta = item(2, "usda_169737", 180.0)
-            memory.recordPortion(oil, 6.0)
-            memory.recordPortion(oil, 10.0)
-            memory.recordPortion(pasta)
+            val soy = item(1, "off_1", 200.0, kcal = 33.0).copy(name = "Bevanda di soia", source = NutritionSource.OFF)
+            val tofu = item(2, "off_2", 125.0, kcal = 150.0).copy(name = "Tofu", source = NutritionSource.OFF)
+            memory.rememberProduct(soy)
+            memory.rememberProduct(tofu)
 
             memory.memories.test {
-                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_171413", "usda_169737").inOrder()
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("off_1", "off_2")
 
-                assertThat(memory.updateGrams("usda_169737", 120.0)).isTrue()
-                val edited = awaitItem().single { it.canonicalKey == "usda_169737" }
-                assertThat(edited.typicalGrams).isEqualTo(120.0)
-                assertThat(edited.correctionCount).isEqualTo(1)
-                assertThat(edited.updatedMs).isEqualTo(clock.millis())
-
-                val top = memory.top(5).first()
-                val removed = memory.remove(top.canonicalKey)
-                assertThat(removed).isEqualTo(top)
-                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("usda_169737")
-                assertThat(memory.remove(top.canonicalKey)).isNull()
-                assertThat(memory.updateGrams(top.canonicalKey, 12.0)).isFalse()
+                val removed = memory.remove("off_1")
+                assertThat(removed?.canonicalKey).isEqualTo("off_1")
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("off_2")
+                assertThat(memory.remove("off_1")).isNull()
 
                 memory.restore(checkNotNull(removed))
-                assertThat(awaitItem().first()).isEqualTo(removed)
+                assertThat(awaitItem().map { it.canonicalKey }).containsExactly("off_1", "off_2")
             }
         }
 
     @Test
-    fun `undoing a forget keeps what the diary learned meanwhile`() =
+    fun `undoing a forget keeps a product scanned again meanwhile`() =
         runTest {
-            val oil = item(1, "usda_171413", 10.0, kcal = 884.0)
-            memory.recordPortion(oil, 6.0)
+            val soy = item(1, "off_1", 200.0, kcal = 33.0).copy(name = "Bevanda di soia", source = NutritionSource.OFF)
+            memory.rememberProduct(soy)
             val forgotten = memory.top(5).single()
             memory.remove(forgotten.canonicalKey)
-            memory.recordPortion(oil, 14.0)
-            val relearned = memory.top(5).single()
+            memory.rememberProduct(soy.copy(name = "Bevanda di soia nuova"))
+            val rescanned = memory.top(5).single()
 
             memory.restore(forgotten)
 
-            assertThat(memory.top(5)).containsExactly(relearned)
+            assertThat(memory.top(5)).containsExactly(rescanned)
         }
 
     @Test

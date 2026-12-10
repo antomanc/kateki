@@ -23,48 +23,88 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import java.io.File
+import java.time.Clock
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 /**
- * The meal planner's session for one day. It lives on this device only: outside Room (no schema
- * version) and outside backups, and a new day starts without it.
+ * The meal planner's sessions, one per date (`YYYY-MM-DD`). Lives on this device only: outside Room
+ * (no schema version) and outside backups; drafts from past days are pruned automatically.
  */
 interface MealPlanDraftRepository {
-    /** The draft saved for [dateKey] (`YYYY-MM-DD`); null when there is none or it belongs to another day. */
+    /** The draft saved for [dateKey] (`YYYY-MM-DD`); null when there is none for that date. */
     fun observe(dateKey: String): Flow<MealPlanDraft?>
 
     suspend fun save(draft: MealPlanDraft)
 
-    suspend fun clear()
+    suspend fun clear(dateKey: String)
 }
 
-/** The draft as JSON in its own preferences file; one that cannot be read is no draft. */
+/** Per-date drafts as JSON in their own preferences file; unreadable entries are dropped safely. */
 class DataStoreMealPlanDraftRepository(
     private val store: DataStore<Preferences>,
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : MealPlanDraftRepository {
     override fun observe(dateKey: String): Flow<MealPlanDraft?> =
         store.data
-            .map { prefs -> decodeDraft(prefs[DRAFT])?.takeIf { it.dateKey == dateKey } }
+            .map { prefs -> readDrafts(prefs)[dateKey] }
             .distinctUntilChanged()
 
     override suspend fun save(draft: MealPlanDraft) {
-        store.edit { it[DRAFT] = encodeDraft(draft) }
+        val today = LocalDate.now(clock)
+        store.edit { prefs ->
+            val next = prune(readDraftDtos(prefs) + (draft.dateKey to draft.toJson()), today)
+            prefs[DRAFTS] = StorageJson.encodeToString(next)
+            prefs.remove(DRAFT)
+        }
     }
 
-    override suspend fun clear() {
-        store.edit { it.remove(DRAFT) }
+    override suspend fun clear(dateKey: String) {
+        val today = LocalDate.now(clock)
+        store.edit { prefs ->
+            val next = prune(readDraftDtos(prefs) - dateKey, today)
+            if (next.isEmpty()) prefs.remove(DRAFTS) else prefs[DRAFTS] = StorageJson.encodeToString(next)
+            prefs.remove(DRAFT)
+        }
     }
+
+    private fun readDrafts(prefs: Preferences): Map<String, MealPlanDraft> =
+        readDraftDtos(prefs).mapNotNull { (key, dto) -> dto.toModel()?.let { key to it } }.toMap()
+
+    private fun readDraftDtos(prefs: Preferences): Map<String, MealPlanDraftJson> {
+        prefs[DRAFTS]?.let(::parseDraftMap)?.let { return it }
+        val legacy = prefs[DRAFT]?.let(::parseDraft) ?: return emptyMap()
+        return mapOf(legacy.dateKey to legacy)
+    }
+
+    private fun prune(
+        drafts: Map<String, MealPlanDraftJson>,
+        today: LocalDate,
+    ): Map<String, MealPlanDraftJson> =
+        drafts.filterKeys { key ->
+            try {
+                !LocalDate.parse(key).isBefore(today)
+            } catch (_: DateTimeParseException) {
+                false
+            }
+        }
 
     companion object {
         const val FILE_NAME = "meal_plan_draft.preferences_pb"
+        private val DRAFTS = stringPreferencesKey("drafts")
         private val DRAFT = stringPreferencesKey("draft")
 
         /** A file that is no longer a preferences file starts over empty rather than failing the planner. */
-        fun create(file: File): DataStoreMealPlanDraftRepository =
+        fun create(
+            file: File,
+            clock: Clock = Clock.systemDefaultZone(),
+        ): DataStoreMealPlanDraftRepository =
             DataStoreMealPlanDraftRepository(
                 PreferenceDataStoreFactory.create(
                     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
                     produceFile = { file },
                 ),
+                clock,
             )
     }
 }
@@ -121,39 +161,49 @@ internal data class ProposalJson(
     val note: String = "",
 )
 
-internal fun encodeDraft(draft: MealPlanDraft): String =
-    StorageJson.encodeToString(
-        MealPlanDraftJson(
-            dateKey = draft.dateKey,
-            target = draft.target.toJson(),
-            scanned = draft.scannedProducts.map { ScannedJson(it.barcode, it.item.toJson(), it.pinned) },
-            excluded = draft.excludedNames,
-            history = draft.history.map { TurnJson(it.instruction, it.hadPhoto, it.assistantNote) },
-            proposal =
-                draft.proposal?.let { proposal ->
-                    ProposalJson(proposal.title, proposal.items.map { PlannedJson(it.item.toJson(), it.pinned) }, proposal.note)
-                },
-            plannedTarget = draft.plannedTarget?.toJson(),
-        ),
+private fun MealPlanDraft.toJson(): MealPlanDraftJson =
+    MealPlanDraftJson(
+        dateKey = dateKey,
+        target = target.toJson(),
+        scanned = scannedProducts.map { ScannedJson(it.barcode, it.item.toJson(), it.pinned) },
+        excluded = excludedNames,
+        history = history.map { TurnJson(it.instruction, it.hadPhoto, it.assistantNote) },
+        proposal =
+            proposal?.let { p ->
+                ProposalJson(p.title, p.items.map { PlannedJson(it.item.toJson(), it.pinned) }, p.note)
+            },
+        plannedTarget = plannedTarget?.toJson(),
     )
 
+internal fun encodeDraft(draft: MealPlanDraft): String = StorageJson.encodeToString(draft.toJson())
+
 /** The stored draft; null when there is none, or it cannot be read as it was meant (a target this version does not know). */
-internal fun decodeDraft(json: String?): MealPlanDraft? {
-    val dto = json?.let(::parseDraft) ?: return null
-    val target = dto.target.toModel() ?: return null
+internal fun decodeDraft(json: String?): MealPlanDraft? = json?.let(::parseDraft)?.toModel()
+
+private fun MealPlanDraftJson.toModel(): MealPlanDraft? {
+    val target = target.toModel() ?: return null
     return MealPlanDraft(
-        dateKey = dto.dateKey,
+        dateKey = dateKey,
         target = target,
-        scannedProducts = dto.scanned.map { PlannedBarcodeProduct(it.barcode, it.item.toModel(), it.pinned) },
-        excludedNames = dto.excluded,
-        history = dto.history.map { MealPlanTurn(it.instruction, it.photo, it.note) },
+        scannedProducts = scanned.map { PlannedBarcodeProduct(it.barcode, it.item.toModel(), it.pinned) },
+        excludedNames = excluded,
+        history = history.map { MealPlanTurn(it.instruction, it.photo, it.note) },
         proposal =
-            dto.proposal?.let { proposal ->
-                MealPlanProposal(proposal.title, proposal.items.map { PlannedIngredient(it.item.toModel(), it.pinned) }, proposal.note)
+            proposal?.let { p ->
+                MealPlanProposal(p.title, p.items.map { PlannedIngredient(it.item.toModel(), it.pinned) }, p.note)
             },
-        plannedTarget = dto.plannedTarget?.toModel(),
+        plannedTarget = plannedTarget?.toModel(),
     )
 }
+
+private fun parseDraftMap(json: String): Map<String, MealPlanDraftJson>? =
+    try {
+        StorageJson.decodeFromString<Map<String, MealPlanDraftJson>>(json)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
 private fun parseDraft(json: String): MealPlanDraftJson? =
     try {

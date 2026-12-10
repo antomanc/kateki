@@ -11,10 +11,6 @@ import java.util.Locale
 @Composable
 fun AppMessage.text(): String =
     when (this) {
-        is AppMessage.GramsRemembered -> {
-            stringResource(R.string.toast_grams, grams, itemName.lowercaseFirst())
-        }
-
         is AppMessage.ItemRemoved -> {
             stringResource(R.string.toast_removed, itemName.lowercaseFirst())
         }
@@ -79,8 +75,8 @@ fun AppMessage.text(): String =
             stringResource(R.string.toast_camera_denied)
         }
 
-        AppMessage.Repeated -> {
-            stringResource(R.string.toast_repeated)
+        is AppMessage.Repeated -> {
+            stringResource(if (onToday) R.string.toast_repeated else R.string.toast_repeated_day)
         }
 
         is AppMessage.Split -> {

@@ -337,7 +337,7 @@ internal class MealPlannerFlow(
         show(DayOverlay.None(selectedMealId = meal.id))
         scope.launch {
             repos.diary.upsert(day.date, meal)
-            repos.planDrafts.clear()
+            repos.planDrafts.clear(day.date.toString())
             toaster.show(AppMessage.PresetAdded(proposal.title), ToastAction.UNDO, Undoable.PlanLogged(day.date, meal.id, draft))
         }
     }
@@ -350,7 +350,7 @@ internal class MealPlannerFlow(
         dock.stopDictation()
         open.photoUri?.let(::deletePhoto)
         transient.update { ui -> ui.withPlanner { freshPlanner(day.date.toString(), day.summary) } }
-        scope.launch { repos.planDrafts.clear() }
+        scope.launch { repos.planDrafts.clear(day.date.toString()) }
     }
 
     private companion object {

@@ -25,6 +25,7 @@ import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
@@ -150,7 +151,7 @@ class BackupService(
                         dao.insertMeals(meals.map { it.first })
                         dao.insertItems(meals.flatMap { it.second })
                         dao.insertPresets(presets)
-                        dao.insertMemories(backup.foodMemory.map { it.toEntity() })
+                        dao.insertMemories(backup.foodMemory.filter { FoodMemory.isScannedKey(it.canonicalKey) }.map { it.toEntity() })
                         dao.insertPlanBudgets(backup.budgets().map { it.toEntity() })
                         dao.insertDayKinds(backup.kinds().map { (date, kind) -> DayKindEntity(date, kind) })
                         dao.insertWeightLogs(backup.weightLogs.map { it.toEntity() })

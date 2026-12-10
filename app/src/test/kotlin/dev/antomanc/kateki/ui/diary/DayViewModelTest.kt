@@ -273,7 +273,8 @@ class DayViewModelTest {
 
             viewModel.onGramsSettle(mealId, tofu.id)
             advanceUntilIdle()
-            assertThat(state.toast?.message).isEqualTo(AppMessage.GramsRemembered(200, tofu.name))
+            assertThat(state.toast).isNull()
+            assertThat(memory.byKey.value).isEmpty()
         }
 
     @Test
@@ -354,17 +355,25 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `cannot navigate past today`() =
+    fun `navigates up to 7 days into the future and back to the past`() =
         runTest(dispatcher) {
             subscribe()
-            viewModel.onNextDay()
+            repeat(10) { viewModel.onNextDay() }
+            advanceUntilIdle()
+            assertThat(state.date).isEqualTo(today.plusDays(DayUiState.MAX_FUTURE_DAYS))
+            assertThat(state.isFuture).isTrue()
+            assertThat(state.canGoForward).isFalse()
+
+            viewModel.onJumpToToday()
             advanceUntilIdle()
             assertThat(state.date).isEqualTo(today)
+            assertThat(state.canGoForward).isTrue()
 
             viewModel.onPreviousDay()
             advanceUntilIdle()
             assertThat(state.date).isEqualTo(today.minusDays(1))
             assertThat(state.isToday).isFalse()
+            assertThat(state.isFuture).isFalse()
         }
 
     @Test
@@ -417,7 +426,7 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `the ruler saves once it settles and teaches the portion`() =
+    fun `the ruler saves once it settles without writing to saved products`() =
         runTest(dispatcher) {
             subscribe()
             val mealId = logTofu()
@@ -460,59 +469,26 @@ class DayViewModelTest {
                     .first()
                     .grams,
             ).isEqualTo(190.0)
-            assertThat(
-                memory.byKey.value
-                    .getValue(tofu.foodKey)
-                    .typicalGrams,
-            ).isEqualTo(190.0)
+            assertThat(memory.byKey.value).isEmpty()
         }
 
     @Test
-    fun `a removal teaches the portion only once it can no longer be undone`() =
+    fun `removing an item or answering a clarification does not write to saved products`() =
         runTest(dispatcher) {
             subscribe()
             val mealId = logTofu()
-            viewModel.onMealClick(mealId)
-            advanceUntilIdle()
-            val oil = state.openMeal!!.items.first { it.isAddedFat }
-
-            viewModel.onRemoveItem(oil.id)
-            advanceUntilIdle()
-            viewModel.onToastAction(
-                viewModel.state.value.toast!!
-                    .id,
-            )
-            advanceUntilIdle()
-            assertThat(memory.byKey.value).isEmpty()
-
-            viewModel.onRemoveItem(oil.id)
-            advanceUntilIdle()
-            assertThat(memory.byKey.value).isEmpty()
-            viewModel.onToastTimeout(state.toast!!.id)
-            advanceUntilIdle()
-
-            assertThat(
-                memory.byKey.value
-                    .getValue(oil.foodKey)
-                    .typicalGrams,
-            ).isEqualTo(0.0)
-        }
-
-    @Test
-    fun `answering a clarification teaches the chosen items`() =
-        runTest(dispatcher) {
-            subscribe()
-            val mealId = logTofu()
-            val option =
-                state.meals
-                    .single()
-                    .clarification!!
-                    .options[0]
-
             viewModel.onClarificationAnswer(mealId, optionIndex = 0)
             advanceUntilIdle()
+            assertThat(memory.byKey.value).isEmpty()
 
-            assertThat(memory.byKey.value.keys).containsExactlyElementsIn(option.items.map { it.foodKey })
+            viewModel.onMealClick(mealId)
+            advanceUntilIdle()
+            val first = state.openMeal!!.items.first()
+            viewModel.onRemoveItem(first.id)
+            advanceUntilIdle()
+            viewModel.onToastTimeout(state.toast!!.id)
+            advanceUntilIdle()
+            assertThat(memory.byKey.value).isEmpty()
         }
 
     @Test
@@ -536,7 +512,7 @@ class DayViewModelTest {
             assertThat(copy.items.map { it.id }).containsNoneIn(original.items.map { it.id })
             assertThat(copy.clarification).isNull()
             assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
-            assertThat(state.toast?.message).isEqualTo(AppMessage.Repeated)
+            assertThat(state.toast?.message).isEqualTo(AppMessage.Repeated(onToday = true))
 
             viewModel.onToastAction(
                 viewModel.state.value.toast!!

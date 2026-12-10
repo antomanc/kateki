@@ -291,7 +291,7 @@ class MacroCloserViewModelTest {
         }
 
     @Test
-    fun `the closer is for today only`() =
+    fun `the closer works on today and future days, not past days`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.onPreviousDay()
@@ -302,6 +302,20 @@ class MacroCloserViewModelTest {
 
             assertThat(state.overlay).isEqualTo(DayOverlay.None())
             assertThat(asked).isEmpty()
+
+            val tomorrow = today.plusDays(1)
+            viewModel.onJumpToToday()
+            viewModel.onNextDay()
+            advanceUntilIdle()
+
+            viewModel.onOpenMacroCloser()
+            advanceUntilIdle()
+            assertThat(ready).isNotEmpty()
+
+            viewModel.onLogCloserSuggestion(0)
+            advanceUntilIdle()
+            assertThat(diary.meals(tomorrow).first()).hasSize(1)
+            assertThat(diary.meals(today).first()).isEmpty()
         }
 
     @Test

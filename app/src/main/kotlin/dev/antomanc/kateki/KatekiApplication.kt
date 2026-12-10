@@ -90,9 +90,9 @@ class AppGraph(
         DataStoreSettingsRepository.create(File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"))
     val settings: SettingsRepository = preferences
 
-    /** Today's meal plan, in its own preferences file: on this device only, outside backups. */
+    /** Today's and future days' meal plans, in their own preferences file: on this device only, outside backups. */
     val mealPlanDrafts: MealPlanDraftRepository =
-        DataStoreMealPlanDraftRepository.create(File(context.filesDir, "datastore/${DataStoreMealPlanDraftRepository.FILE_NAME}"))
+        DataStoreMealPlanDraftRepository.create(File(context.filesDir, "datastore/${DataStoreMealPlanDraftRepository.FILE_NAME}"), clock)
 
     /** Upgrading from schema 2 turns the targets kept in the preferences into the first plan. */
     private val database = KatekiDatabase.open(context, preferences::legacyTargets)
@@ -113,6 +113,7 @@ class AppGraph(
             settings = settings,
             scope = appScope,
             pending = pendingHealth,
+            clock = clock,
         )
     val diary: DiaryRepository = mirroredDiary
     val plan: PlanRepository = RoomPlanRepository(database)

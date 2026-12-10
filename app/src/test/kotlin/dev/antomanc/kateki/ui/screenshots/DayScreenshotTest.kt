@@ -271,20 +271,48 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun gramsToastWashi() =
+    fun sheetToastWashi() =
         capture(
-            "toast_grams_sheet_360",
+            "toast_sheet_360",
             dark = false,
-            sheetState().copy(toast = Toast(id = 1, message = AppMessage.GramsRemembered(200, pasta.items.first().name))),
+            sheetState().copy(toast = Toast(id = 1, message = AppMessage.TimeUpdated(LocalTime.of(13, 30)))),
         )
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun gramsToast720Washi() =
+    fun sheetToast720Washi() =
         capture(
-            "toast_grams_sheet_720",
+            "toast_sheet_720",
             dark = false,
-            sheetState().copy(toast = Toast(id = 1, message = AppMessage.GramsRemembered(200, pasta.items.first().name))),
+            sheetState().copy(toast = Toast(id = 1, message = AppMessage.TimeUpdated(LocalTime.of(13, 30)))),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun tomorrowEmptyWashi() =
+        capture(
+            "day_tomorrow_360",
+            dark = false,
+            state().copy(
+                date = state().today.plusDays(1),
+                meals = persistentListOf(),
+                summary = NutritionCalculator.summary(emptyList(), state().summary.targets),
+                hasPreviousDayMeals = true,
+            ),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun tomorrowEmptySumi() =
+        capture(
+            "day_tomorrow_360",
+            dark = true,
+            state().copy(
+                date = state().today.plusDays(1),
+                meals = persistentListOf(),
+                summary = NutritionCalculator.summary(emptyList(), state().summary.targets),
+                hasPreviousDayMeals = true,
+            ),
         )
 
     @Test
@@ -830,11 +858,6 @@ internal object NoSettingsActions : SettingsActions {
     ) = Unit
 
     override fun onDeletePreset(presetId: Long) = Unit
-
-    override fun onUpdateMemoryGrams(
-        canonicalKey: String,
-        grams: Int,
-    ) = Unit
 
     override fun onDeleteMemory(canonicalKey: String) = Unit
 

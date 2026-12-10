@@ -12,7 +12,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.DayOfWeek
 
-/** What the settings tab shows: the preferences, the usuals and learned portions to manage, and its toast. */
+/** What the settings tab shows: the preferences, the usuals and saved products to manage, and its toast. */
 @Immutable
 data class SettingsUiState(
     val settings: UserSettings,
@@ -51,13 +51,7 @@ interface SettingsActions {
     /** Deletes a usual, undoable from the toast. */
     fun onDeletePreset(presetId: Long)
 
-    /** Sets the portion learned for a food by hand (1–3000 g). */
-    fun onUpdateMemoryGrams(
-        canonicalKey: String,
-        grams: Int,
-    )
-
-    /** Forgets a learned portion, undoable from the toast. */
+    /** Forgets a saved product, undoable from the toast. */
     fun onDeleteMemory(canonicalKey: String)
 
     /** The undo of toast [toastId]; nothing if another toast has replaced it. */
@@ -96,23 +90,4 @@ sealed interface UsualEditState {
         val presetId: Long,
         val draft: String,
     ) : UsualEditState
-}
-
-/** The learned portions in settings: none edited, or one with the grams being typed. */
-@Immutable
-sealed interface FoodMemoryEditState {
-    data object Idle : FoodMemoryEditState
-
-    /** [draftText] is the field as typed, empty or out of range included; [grams] is what Save would save. */
-    data class Editing(
-        val canonicalKey: String,
-        val draftText: String,
-    ) : FoodMemoryEditState {
-        val grams: Int? get() = draftText.toIntOrNull()?.takeIf { it in GRAMS }
-    }
-
-    companion object {
-        /** A portion set by hand: at least a gram, at most a big pot. */
-        val GRAMS = 1..3000
-    }
 }

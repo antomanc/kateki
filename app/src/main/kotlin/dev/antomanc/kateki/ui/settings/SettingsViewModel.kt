@@ -6,7 +6,6 @@ import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.DietaryProfile
-import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.SupplementHistory
 import dev.antomanc.kateki.core.model.ThemePreference
@@ -104,21 +103,7 @@ class SettingsViewModel(
         }
     }
 
-    /** Sets a learned portion by hand; a value outside 1–3000 g is not saved. */
-    override fun onUpdateMemoryGrams(
-        canonicalKey: String,
-        grams: Int,
-    ) {
-        if (grams !in FoodMemoryEditState.GRAMS) return
-        viewModelScope.launch {
-            val memory = findMemory(canonicalKey) ?: return@launch
-            // Forgotten meanwhile: nothing was saved, so nothing is confirmed.
-            if (!foodMemory.updateGrams(canonicalKey, grams.toDouble())) return@launch
-            show(ActiveToast(Toast(ids.next(), AppMessage.GramsRemembered(grams, memory.preferredName))))
-        }
-    }
-
-    /** Forgets a learned portion, undoable from the toast with the row as it was removed, counts and time intact. */
+    /** Forgets a saved product, undoable from the toast. */
     override fun onDeleteMemory(canonicalKey: String) {
         viewModelScope.launch {
             val memory = foodMemory.remove(canonicalKey) ?: return@launch
@@ -126,9 +111,6 @@ class SettingsViewModel(
             show(ActiveToast(toast) { foodMemory.restore(memory) })
         }
     }
-
-    private suspend fun findMemory(canonicalKey: String): FoodMemory? =
-        foodMemory.memories.first().firstOrNull { it.canonicalKey == canonicalKey }
 
     override fun onToastAction(toastId: Long) {
         val pressed = active.getAndUpdate { if (it?.toast?.id == toastId) null else it }?.takeIf { it.toast.id == toastId }

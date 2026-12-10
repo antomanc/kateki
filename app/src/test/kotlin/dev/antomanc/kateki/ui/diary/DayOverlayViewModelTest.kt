@@ -290,7 +290,7 @@ class DayOverlayViewModelTest {
                     .first()
                     .grams,
             ).isEqualTo(230.0)
-            assertThat(state.toast?.message).isNotInstanceOf(AppMessage.GramsRemembered::class.java)
+            assertThat(state.toast).isNull()
         }
 
     @Test

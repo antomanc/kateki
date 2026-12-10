@@ -225,7 +225,7 @@ internal class SittingEdits(
         val sitting = uiState().openSitting ?: return
         val ready = sitting.readyMeals
         if (ready.isEmpty()) return
-        val targetDay = today.value
+        val targetDay = if (date.value.isAfter(today.value)) date.value else today.value
         val time = now()
         scope.launch {
             val newGroupId = if (ready.size > 1) "g-${ids.next()}" else null

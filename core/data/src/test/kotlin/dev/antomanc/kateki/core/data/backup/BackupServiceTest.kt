@@ -264,7 +264,8 @@ class BackupServiceTest {
             )
             diary.upsert(today, Meal(2, LocalTime.of(20, 0), "Zuppa", MealState.Pending(MealInput("zuppa"))))
             presets.add(Preset(3, "Colazione", listOf(pasta)))
-            memory.recordPortion(pasta, 250.0)
+            val pack = pasta.copy(id = 4, foodKey = "off_8001234567890", name = "Pasta integrale", source = NutritionSource.OFF)
+            memory.rememberProduct(pack)
             budgets.forEach { plan.put(it) }
             plan.setDayKind(today, DayKind.TRAINING)
             weights.log(today, 74.6)
@@ -405,7 +406,8 @@ class BackupServiceTest {
             val photos = temp.newFolder("meal_photos")
             diary.upsert(today, Meal(1, LocalTime.of(13, 10), "Pasta", MealState.Ready(listOf(pasta, oil))))
             presets.add(Preset(3, "Colazione", listOf(pasta)))
-            memory.recordPortion(pasta, 250.0)
+            val pack = pasta.copy(id = 4, foodKey = "off_8001234567890", name = "Pasta integrale", source = NutritionSource.OFF)
+            memory.rememberProduct(pack)
             val backup = legacyBackup(photos, version = 3, oldSettings = emptyMap(), keepPlan = true)
             val onThisPhone = listOf(Supplement(9, "Iron", mapOf(Nutrient.IRON to 14.0), since = today))
             settings.update { it.copy(supplements = onThisPhone) }
@@ -642,5 +644,22 @@ class BackupServiceTest {
             assertThat(error).isInstanceOf(InvalidBackupException::class.java)
             assertThat(diary.meals(today).first().map { it.id }).containsExactly(1L, 2L)
             assertThat(settings.settings.first().supplements).isEqualTo(mine.supplements)
+        }
+
+    @Test
+    fun `restore drops legacy non-scanned memories while keeping scanned products`() =
+        runTest {
+            val photos = temp.newFolder("meal_photos")
+            val pack = pasta.copy(id = 4, foodKey = "off_8001234567890", name = "Pasta integrale", source = NutritionSource.OFF)
+            memory.rememberProduct(pack)
+            // Seed a legacy non-off_ row directly as an older backup would contain.
+            memory.rememberProduct(oil)
+            val out = ByteArrayOutputStream()
+            service(photos).export(out)
+
+            database.backup().clearMemories()
+            service(photos).restore(ByteArrayInputStream(out.toByteArray()))
+
+            assertThat(memory.top(10).map { it.canonicalKey }).containsExactly("off_8001234567890")
         }
 }

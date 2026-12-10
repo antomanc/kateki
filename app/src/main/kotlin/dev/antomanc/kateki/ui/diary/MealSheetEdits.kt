@@ -106,7 +106,7 @@ internal class MealSheetEdits(
         }
     }
 
-    /** The ruler came to rest: its grams are saved, confirmed, and remembered for the food. */
+    /** The ruler came to rest: its grams are saved quietly without noisy toasts or implicit portion learning. */
     fun gramsSettle(
         mealId: Long,
         itemId: Long,
@@ -122,15 +122,7 @@ internal class MealSheetEdits(
                     ui.withMealDetail { if (it.expandedItem == draft) it.copy(expandedItem = ExpandedItem(itemId)) else it }
                 }
             }
-            val item =
-                repos.diary
-                    .find(detail.mealId)
-                    ?.meal
-                    ?.items
-                    ?.firstOrNull { it.id == itemId } ?: return@launch
-            toaster.show(AppMessage.GramsRemembered(item.grams.toInt(), item.name), null, null)
             learnGestures()
-            repos.foodMemory.recordPortion(item)
         }
     }
 

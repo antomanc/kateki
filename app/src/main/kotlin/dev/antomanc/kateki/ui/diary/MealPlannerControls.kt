@@ -105,6 +105,7 @@ internal fun PlannerTarget(
     planner: DayOverlay.MealPlanner,
     actions: PlannerActions,
     modifier: Modifier = Modifier,
+    isToday: Boolean = true,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -154,7 +155,8 @@ internal fun PlannerTarget(
                 }
 
                 mode == MealPlanTargetMode.FREE -> {
-                    buildAnnotatedString { append(stringResource(R.string.planner_free_line, formats.integer(left))) }
+                    val lineRes = if (isToday) R.string.planner_free_line else R.string.planner_free_line_day
+                    buildAnnotatedString { append(stringResource(lineRes, formats.integer(left))) }
                 }
 
                 else -> {

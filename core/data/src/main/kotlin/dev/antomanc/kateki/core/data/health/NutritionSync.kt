@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Clock
 import java.time.LocalDate
 
 /** Where logged meals are mirrored. One record per meal, replaced on every change. */
@@ -51,6 +52,7 @@ class MirroredDiaryRepository(
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
     private val pending: PendingHealthChanges = InMemoryPendingHealthChanges(),
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : DiaryRepository {
     /** One mirror at a time, each reading the meal as it is now, so the last write always wins. */
     private val mutex = Mutex()
@@ -126,11 +128,19 @@ class MirroredDiaryRepository(
         }
     }
 
-    /** Writes or deletes the meal's record to match the saved meal; false when Health Connect is unavailable. */
+    /**
+     * Writes or deletes the meal's record to match the saved meal; false when Health Connect is
+     * unavailable. Pre-logged future meals (`date > today`) wait in [pending] until their day
+     * arrives so Health Connect never receives future-dated nutrition records.
+     */
     private suspend fun sync(mealId: Long): Boolean {
         val saved = diary.find(mealId)
         return try {
             if (saved != null && saved.meal.status == MealStatus.READY) {
+                if (saved.date.isAfter(LocalDate.now(clock))) {
+                    pending.add(HealthRecordKind.MEAL, mealId.toString())
+                    return true
+                }
                 sink.write(saved.date, saved.meal)
             } else {
                 sink.delete(mealId)

@@ -201,6 +201,12 @@ data class DayUiState(
 
     val isToday: Boolean get() = date == today
 
+    val isFuture: Boolean get() = date.isAfter(today)
+
+    val isTodayOrFuture: Boolean get() = !date.isBefore(today)
+
+    val canGoForward: Boolean get() = date.isBefore(today.plusDays(MAX_FUTURE_DAYS))
+
     val isDictating: Boolean get() = composer is ComposerState.Dictating
 
     /** A scanned barcode is being looked up; the camera shows it and ignores further codes. */
@@ -261,6 +267,9 @@ data class DayUiState(
         get() = isLoaded && !settings.onboardingDone && overlay is DayOverlay.None && meals.isEmpty() && settings.ai == null
 
     companion object {
+        /** Forward navigation horizon for pre-logging future days. */
+        const val MAX_FUTURE_DAYS = 7L
+
         fun empty(
             date: LocalDate,
             settings: UserSettings,

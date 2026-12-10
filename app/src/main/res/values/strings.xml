@@ -3,6 +3,7 @@
     <string name="app_name" translatable="false">Kateki</string>
     <string name="day_today">Today</string>
     <string name="day_yesterday">Yesterday</string>
+    <string name="day_tomorrow">Tomorrow</string>
     <string name="day_previous">Previous day</string>
     <string name="day_next">Next day</string>
     <string name="kcal_left">kcal left</string>
@@ -19,6 +20,7 @@
     <string name="usual_add">Add %1$s</string>
     <string name="empty_today">Nothing yet today.</string>
     <string name="empty_day">Nothing logged this day.</string>
+    <string name="empty_future">Nothing planned yet.</string>
     <string name="meal_estimating">estimating…</string>
     <string name="meal_failed">tap to retry</string>
     <string name="dock_placeholder">What did you eat?</string>
@@ -42,7 +44,6 @@
     <string name="source_curated">curated</string>
     <string name="source_off">OFF</string>
     <string name="source_estimate">est</string>
-    <string name="toast_grams">I’ll remember %1$d g for %2$s</string>
     <string name="toast_removed">Removed: %1$s</string>
     <string name="toast_answer">Updated: %1$s</string>
     <string name="toast_preset_added">Added: %1$s</string>
@@ -172,7 +173,9 @@
     <string name="sheet_action_repeat">Repeat</string>
     <string name="sheet_action_split">Split</string>
     <string name="sheet_repeat">Log again today</string>
+    <string name="sheet_repeat_day">Log again</string>
     <string name="toast_repeated">Logged again today</string>
+    <string name="toast_repeated_day">Logged again</string>
     <string name="toast_split">One portion: %d kcal · added to usuals</string>
     <string name="split_title">Split a batch</string>
     <string name="split_body">This meal was the whole pot or tray: it becomes your portion, added to your usuals for the next servings.</string>
@@ -202,7 +205,10 @@
     <!-- Fase 1: day logging, offline ingredient search, meal editing, presets, onboarding. -->
     <string name="day_jump_today">Back to today</string>
     <string name="dock_placeholder_day">What did you eat? · %1$s</string>
+    <string name="dock_placeholder_future">What are you planning? · %1$s</string>
     <string name="empty_copy_yesterday">Copy yesterday</string>
+    <string name="empty_copy_today">Copy today</string>
+    <string name="empty_copy_previous_day">Copy previous day</string>
     <string name="toast_day_copied">Copied yesterday’s meals</string>
     <string name="item_grams_input">Exact grams for %1$s</string>
     <string name="meal_time_edit">Edit meal time</string>
@@ -473,13 +479,12 @@
     <string name="closer_empty_met">%1$s: target already reached.</string>
     <string name="closer_empty_none">Nothing fits what is left. Try another macro.</string>
     <string name="camera_gallery">Choose from gallery</string>
-    <string name="settings_memory">Learned portions</string>
-    <string name="settings_memory_body">Portions Kateki remembers from your edits and the products you scan, and uses in estimates.</string>
-    <string name="memory_edit">Change the portion of %1$s</string>
+    <string name="settings_memory">Saved products</string>
+    <string name="settings_memory_body">Products you scan from a barcode or label: Kateki uses their nutrition values when you name them or plan a meal.</string>
+    <string name="settings_memory_expand">Show %1$d saved products</string>
+    <string name="settings_memory_collapse">Hide %1$d saved products</string>
     <string name="memory_remove">Forget %1$s</string>
-    <string name="memory_save">Save portion</string>
-    <string name="memory_grams_field">Portion of %1$s, in grams (1 to 3000)</string>
-    <string name="toast_memory_deleted">Forgot the portion of %1$s</string>
+    <string name="toast_memory_deleted">Forgot %1$s</string>
     <string name="planner_title">Plan a meal</string>
     <string name="planner_entry_new">Plan a meal</string>
     <string name="planner_entry_draft">Meal draft</string>
@@ -489,6 +494,7 @@
     <string name="planner_mode_remaining">Rest</string>
     <string name="planner_mode_custom">Target</string>
     <string name="planner_free_line">No number to hit · %1$s kcal left today</string>
+    <string name="planner_free_line_day">No number to hit · %1$s kcal left</string>
     <string name="planner_remaining_line">Closes the day: %1$s kcal</string>
     <string name="planner_day_full">Today’s target is met: no number to hit</string>
     <string name="planner_custom_kcal">Meal kcal</string>
@@ -504,6 +510,7 @@
     <string name="planner_after_left">After this meal: %1$s kcal left</string>
     <string name="planner_after_over">After this meal: %1$s kcal over</string>
     <string name="planner_empty">Say what you have, how much you want and what to avoid, or photograph the fridge and scan a pack: the meal is planned on today\'s numbers.</string>
+    <string name="planner_empty_day">Say what you have, how much you want and what to avoid, or photograph the fridge and scan a pack: the meal is planned on this day\'s numbers.</string>
     <string name="planner_no_items">No ingredients left: say what to add.</string>
     <string name="planner_remove_product">Remove %1$s</string>
     <string name="planner_pin">Lock %1$s at these grams</string>

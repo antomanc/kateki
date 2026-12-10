@@ -2,6 +2,7 @@
 <resources>
     <string name="day_today">Hoy</string>
     <string name="day_yesterday">Ayer</string>
+    <string name="day_tomorrow">Mañana</string>
     <string name="day_previous">Día anterior</string>
     <string name="day_next">Día siguiente</string>
     <string name="kcal_left">kcal restantes</string>
@@ -18,6 +19,7 @@
     <string name="usual_add">Añadir %1$s</string>
     <string name="empty_today">Aún no hay nada hoy.</string>
     <string name="empty_day">No hay nada registrado este día.</string>
+    <string name="empty_future">Nada planeado todavía.</string>
     <string name="meal_estimating">estimando…</string>
     <string name="meal_failed">toca para reintentar</string>
     <string name="dock_placeholder">¿Qué has comido?</string>
@@ -41,7 +43,6 @@
     <string name="source_curated">curado</string>
     <string name="source_off">OFF</string>
     <string name="source_estimate">est.</string>
-    <string name="toast_grams">Recordaré %1$d g para %2$s</string>
     <string name="toast_removed">Quitado: %1$s</string>
     <string name="toast_answer">Actualizado: %1$s</string>
     <string name="toast_preset_added">Añadido: %1$s</string>
@@ -171,7 +172,9 @@
     <string name="sheet_action_repeat">Repetir</string>
     <string name="sheet_action_split">Dividir</string>
     <string name="sheet_repeat">Registrar de nuevo hoy</string>
+    <string name="sheet_repeat_day">Registrar de nuevo</string>
     <string name="toast_repeated">Registrada de nuevo hoy</string>
+    <string name="toast_repeated_day">Registrada de nuevo</string>
     <string name="toast_split">Una ración: %d kcal · añadida a habituales</string>
     <string name="split_title">Dividir una tanda</string>
     <string name="split_body">Esta comida era toda la olla o la bandeja: pasa a ser tu ración y se añade a tus habituales para las próximas veces.</string>
@@ -201,7 +204,10 @@
     <!-- Fase 1: day logging, offline ingredient search, meal editing, presets, onboarding. -->
     <string name="day_jump_today">Volver a hoy</string>
     <string name="dock_placeholder_day">¿Qué has comido? · %1$s</string>
+    <string name="dock_placeholder_future">¿Qué planeas comer? · %1$s</string>
     <string name="empty_copy_yesterday">Copiar ayer</string>
+    <string name="empty_copy_today">Copiar hoy</string>
+    <string name="empty_copy_previous_day">Copiar día anterior</string>
     <string name="toast_day_copied">Comidas de ayer copiadas</string>
     <string name="item_grams_input">Gramos exactos de %1$s</string>
     <string name="meal_time_edit">Editar la hora de la comida</string>
@@ -469,13 +475,12 @@
     <string name="closer_empty_met">%1$s: objetivo ya alcanzado.</string>
     <string name="closer_empty_none">Nada cabe en lo que queda. Prueba otro macro.</string>
     <string name="camera_gallery">Elegir de la galería</string>
-    <string name="settings_memory">Porciones aprendidas</string>
-    <string name="settings_memory_body">Las porciones que Kateki recuerda de tus correcciones y de los productos que escaneas, y usa en las estimaciones.</string>
-    <string name="memory_edit">Cambiar la porción de %1$s</string>
+    <string name="settings_memory">Productos guardados</string>
+    <string name="settings_memory_body">Productos que escaneas por código de barras o etiqueta: Kateki usa sus valores nutricionales cuando los nombras o planificas una comida.</string>
+    <string name="settings_memory_expand">Mostrar %1$d productos guardados</string>
+    <string name="settings_memory_collapse">Ocultar %1$d productos guardados</string>
     <string name="memory_remove">Olvidar %1$s</string>
-    <string name="memory_save">Guardar porción</string>
-    <string name="memory_grams_field">Porción de %1$s, en gramos (de 1 a 3000)</string>
-    <string name="toast_memory_deleted">Porción olvidada: %1$s</string>
+    <string name="toast_memory_deleted">Producto olvidado: %1$s</string>
     <string name="planner_title">Planificar comida</string>
     <string name="planner_entry_new">Planificar comida</string>
     <string name="planner_entry_draft">Borrador de comida</string>
@@ -485,6 +490,7 @@
     <string name="planner_mode_remaining">Resto</string>
     <string name="planner_mode_custom">Objetivo</string>
     <string name="planner_free_line">Sin número que cumplir · hoy quedan %1$s kcal</string>
+    <string name="planner_free_line_day">Sin número que cumplir · quedan %1$s kcal</string>
     <string name="planner_remaining_line">Cierra el día: %1$s kcal</string>
     <string name="planner_day_full">El día ya está completo: sin número que cumplir</string>
     <string name="planner_custom_kcal">Kcal de la comida</string>
@@ -500,6 +506,7 @@
     <string name="planner_after_left">Después de esta comida: quedan %1$s kcal</string>
     <string name="planner_after_over">Después de esta comida: %1$s kcal de más</string>
     <string name="planner_empty">Escribe qué tienes, cuánto quieres y qué evitar, o fotografía la nevera y escanea un producto: la comida se planifica con los números de hoy.</string>
+    <string name="planner_empty_day">Escribe qué tienes, cuánto quieres y qué evitar, o fotografía la nevera y escanea un producto: la comida se planifica con los números de este día.</string>
     <string name="planner_no_items">Sin ingredientes: escribe qué añadir.</string>
     <string name="planner_remove_product">Quitar %1$s</string>
     <string name="planner_pin">Fijar %1$s en estos gramos</string>

@@ -13,8 +13,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MirroredDiaryRepositoryTest {
@@ -41,7 +43,17 @@ class MirroredDiaryRepositoryTest {
         }
     private val pending = InMemoryPendingHealthChanges()
 
-    private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope, pending)
+    private var currentDay = day
+    private val clock: Clock =
+        object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+
+            override fun withZone(zone: java.time.ZoneId) = this
+
+            override fun instant() = currentDay.atStartOfDay(ZoneOffset.UTC).toInstant()
+        }
+
+    private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope, pending, clock)
 
     private fun meal(
         state: MealState,
@@ -169,6 +181,43 @@ class MirroredDiaryRepositoryTest {
             diary.retryPending()
 
             assertThat(written).isEmpty()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+        }
+
+    @Test
+    fun `pre-logged future meals wait in pending and sync once their day arrives`() =
+        runTest {
+            val diary = diary()
+            val tomorrow = day.plusDays(1)
+            diary.upsert(tomorrow, meal(MealState.Ready(emptyList()), title = "Colazione"))
+            runCurrent()
+
+            assertThat(written).isEmpty()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).containsExactly("1")
+
+            // Still future on the same day: retry keeps it waiting without touching Health Connect.
+            diary.retryPending()
+            assertThat(written).isEmpty()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).containsExactly("1")
+
+            // Once tomorrow arrives, foreground retry mirrors it and clears pending.
+            currentDay = tomorrow
+            diary.retryPending()
+            assertThat(written).containsExactly("write 1 Colazione")
+            assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+        }
+
+    @Test
+    fun `a pre-logged future meal deleted before its day arrives is never written`() =
+        runTest {
+            val diary = diary()
+            val tomorrow = day.plusDays(1)
+            diary.upsert(tomorrow, meal(MealState.Ready(emptyList()), title = "Colazione"))
+            runCurrent()
+            diary.delete(tomorrow, 1)
+            runCurrent()
+
+            assertThat(written).containsExactly("delete 1")
             assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
         }
 }

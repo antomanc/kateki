@@ -67,6 +67,7 @@ fun MealPlannerSheetContent(
     actions: DayActions,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    isToday: Boolean = true,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -77,7 +78,7 @@ fun MealPlannerSheetContent(
     Column(modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             PlannerHeader(onClose = actions::onDismissSheet)
-            PlannerTarget(summary, planner, plan, Modifier.padding(horizontal = PlannerGutter))
+            PlannerTarget(summary, planner, plan, isToday = isToday, modifier = Modifier.padding(horizontal = PlannerGutter))
             if (planner.draft.isStale && !planning) {
                 StaleTarget(plan::onPlannerRecalculate, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 8.dp))
             }
@@ -86,7 +87,7 @@ fun MealPlannerSheetContent(
                 Proposal(summary, planner, proposal, plan)
             } else if (!planning) {
                 Text(
-                    stringResource(R.string.planner_empty),
+                    stringResource(if (isToday) R.string.planner_empty else R.string.planner_empty_day),
                     style = type.small,
                     color = colors.inkSecondary,
                     modifier = Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 16.dp),

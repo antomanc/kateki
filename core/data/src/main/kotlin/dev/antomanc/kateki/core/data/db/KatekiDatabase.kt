@@ -26,7 +26,7 @@ import kotlinx.coroutines.Dispatchers
         PhaseEntity::class,
         CheckInLogEntity::class,
     ],
-    version = 7,
+    version = 8,
 )
 abstract class KatekiDatabase : RoomDatabase() {
     abstract fun meals(): MealDao
@@ -265,6 +265,14 @@ abstract class KatekiDatabase : RoomDatabase() {
                 }
             }
 
+        /** Version 8 drops legacy ruler/removal portion rows, keeping only scanned/labeled products (`off_*`). */
+        val MIGRATION_7_8: Migration =
+            object : Migration(7, 8) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL("DELETE FROM `user_food_memory` WHERE `canonical_key` NOT LIKE 'off_%'")
+                }
+            }
+
         /** The app's database, on the bundled SQLite so every device runs the same engine. */
         fun open(
             context: Context,
@@ -272,8 +280,15 @@ abstract class KatekiDatabase : RoomDatabase() {
         ): KatekiDatabase =
             Room
                 .databaseBuilder<KatekiDatabase>(context, context.getDatabasePath(FILE_NAME).absolutePath)
-                .addMigrations(MIGRATION_1_2, migration2To3(legacy), MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
-                .setDriver(BundledSQLiteDriver())
+                .addMigrations(
+                    MIGRATION_1_2,
+                    migration2To3(legacy),
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                ).setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
 

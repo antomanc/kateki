@@ -36,6 +36,7 @@ fun dayTitle(
     when (date) {
         today -> stringResource(R.string.day_today)
         today.minusDays(1) -> stringResource(R.string.day_yesterday)
+        today.plusDays(1) -> stringResource(R.string.day_tomorrow)
         else -> formats.weekday(date)
     }
 
