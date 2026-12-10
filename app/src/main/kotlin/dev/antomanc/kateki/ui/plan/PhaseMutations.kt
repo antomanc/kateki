@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.plan
 
 import dev.antomanc.kateki.core.data.plan.PhaseClosure
 import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInAlternative
 import dev.antomanc.kateki.core.model.DietBreak
 import dev.antomanc.kateki.core.model.EnergyMath
 import dev.antomanc.kateki.core.model.MacroPlanner
@@ -167,6 +168,30 @@ internal class PhaseMutations(
         val ended = phase.copy(dietBreaks = phase.dietBreaks.map { if (it == running) it.copy(endDate = now.day) else it })
         val budget = core.budget(targets ?: now.phaseTargets(ended), now.budget.training, BudgetOrigin.DIET_BREAK)
         return PhaseChange(ended, budget)
+    }
+
+    /** Records an unplanned maintenance week as a completed break, resetting the cut timer and arming the grace window. */
+    suspend fun recordedInformalBreak(
+        now: PlanNow,
+        recorded: CheckInAlternative.RecordInformalBreak,
+    ): PhaseChange? {
+        val phase = now.phase?.takeIf { it.kind == PhaseKind.CUT && !it.isOnDietBreak(now.day) } ?: return null
+        val entry =
+            DietBreak(
+                startDate = recorded.startDate,
+                plannedDays = recorded.days,
+                endDate = recorded.endDate,
+                preBreakKcal = now.budget.average.kcal,
+                reason = DietBreak.REASON_INFORMAL,
+            )
+        val updated = phase.copy(dietBreaks = (phase.dietBreaks + entry).sortedBy { it.startDate })
+        val budget =
+            if (recorded.targets == now.budget.average) {
+                null
+            } else {
+                core.budget(recorded.targets, now.budget.training, BudgetOrigin.CHECK_IN)
+            }
+        return PhaseChange(updated, budget)
     }
 
     /** The bulk at [ratePct] from today, with its budget. */

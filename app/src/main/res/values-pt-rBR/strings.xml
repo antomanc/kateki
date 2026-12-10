@@ -631,12 +631,18 @@
     <string name="checkin_ledger_adherence">Adesão 7 dias</string>
     <string name="checkin_ledger_total">Nova meta</string>
     <string name="checkin_ledger_capped">Ajustes semanais de rotina ficam limitados a ±250 kcal para manter estabilidade.</string>
+    <string name="checkin_ledger_held_high_intake">Semana acima da meta: calorias mantidas sem cortes compensatórios. Volte ao plano e reavaliamos na próxima semana.</string>
+    <string name="checkin_ledger_held_incomplete">Apenas %1$d de 7 dias completos registrados: calorias mantidas para não cortar com dados parciais.</string>
+    <string name="checkin_ledger_high_intake_note">Dias acima da meta só estendem a data estimada: sem compensações, o ritmo do cut continua igual.</string>
     <string name="checkin_proposal_title">Proposta da semana</string>
     <string name="checkin_or">Ou considere</string>
     <string name="checkin_apply_kcal">Aplicar %1$s kcal</string>
     <string name="checkin_to_maintenance">Ir para manutenção</string>
     <string name="checkin_slow_bulk">Reduzir ritmo do bulk</string>
+    <string name="checkin_record_break">Registrar pausa</string>
     <string name="checkin_alt_break">Pausa da dieta de %1$s · %2$s kcal</string>
+    <string name="checkin_alt_informal_break">Contar estes %1$s como pausa · %2$s kcal</string>
+    <string name="checkin_alt_informal_break_body">Você comeu perto da manutenção esta semana: zera o contador de pausas e protege o gasto estimado enquanto a retenção baixa.</string>
     <string name="checkin_alt_extend">Estender pausa em %1$s</string>
     <string name="checkin_alt_resume">Retomar cut a %1$s kcal</string>
     <string name="checkin_alt_maintenance">Encerrar cut e manter · %1$s kcal</string>
@@ -721,6 +727,7 @@
     <string name="toast_diet_break_started">Pausa da dieta iniciada</string>
     <string name="toast_diet_break_extended">Pausa estendida em 1 semana</string>
     <string name="toast_diet_break_ended">Pausa encerrada · cut retomado</string>
+    <string name="toast_informal_break_recorded">Pausa registrada · contador do cut zerado</string>
     <string name="toast_check_in_kept">Check-in salvo · metas mantidas</string>
     <string name="toast_phase_completed">Fase arquivada</string>
     <string name="unit_weeks_short">%1$s sem.</string>

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Biofeedback
 import dev.antomanc.kateki.core.model.CheckInAlternative
+import dev.antomanc.kateki.core.model.CheckInHoldReason
 import dev.antomanc.kateki.core.model.CheckInLedger
 import dev.antomanc.kateki.core.model.CycleStatus
 import dev.antomanc.kateki.core.model.Guardrail
@@ -36,6 +37,7 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
 
 private const val CHECK_IN_STEPS = 3
+private const val DAYS_IN_WEEK = 7
 
 /**
  * The weekly check-in ritual in three calm steps (~30 s):
@@ -165,13 +167,37 @@ private fun LedgerStep(
                     delta = signedKcal(ledger.deltaKcal, formats),
                 ),
         )
-        if (ledger.isCapped) {
-            Hint(stringResource(R.string.checkin_ledger_capped), Modifier.padding(top = 10.dp))
+        ledgerNote(ledger)?.let { note ->
+            Hint(note, Modifier.padding(top = 10.dp))
         }
         Spacer(Modifier.height(24.dp))
         WideInkButton(stringResource(R.string.onboarding_next), "checkin_ledger_next", flows::onCheckInNext)
     }
 }
+
+@Composable
+private fun ledgerNote(ledger: CheckInLedger): String? =
+    when {
+        ledger.holdReason == CheckInHoldReason.HIGH_INTAKE_WEEK -> {
+            stringResource(R.string.checkin_ledger_held_high_intake)
+        }
+
+        ledger.holdReason == CheckInHoldReason.INCOMPLETE_WEEK -> {
+            stringResource(R.string.checkin_ledger_held_incomplete, ledger.completeDays)
+        }
+
+        ledger.isCapped -> {
+            stringResource(R.string.checkin_ledger_capped)
+        }
+
+        ledger.isHighIntakeWeek -> {
+            stringResource(R.string.checkin_ledger_high_intake_note)
+        }
+
+        else -> {
+            null
+        }
+    }
 
 @Composable
 private fun ledgerRows(ledger: CheckInLedger): List<LedgerRow> {
@@ -208,10 +234,11 @@ private fun ledgerRows(ledger: CheckInLedger): List<LedgerRow> {
             )
     }
     ledger.adherencePct?.let { pct ->
+        val value = if (ledger.completeDays in 1 until DAYS_IN_WEEK) "$pct% · ${ledger.completeDays}/$DAYS_IN_WEEK" else "$pct%"
         rows +=
             LedgerRow(
                 label = stringResource(R.string.checkin_ledger_adherence),
-                value = "$pct%",
+                value = value,
                 muted = true,
             )
     }
@@ -261,6 +288,11 @@ private fun ProposalStep(
             color = colors.inkSecondary,
             modifier = Modifier.padding(top = 6.dp),
         )
+        if (state.selectedChoice == CheckInChoice.Apply && state.plan.ledger.holdReason != null) {
+            ledgerNote(state.plan.ledger)?.let { note ->
+                Hint(note, Modifier.padding(top = 8.dp))
+            }
+        }
         if (state.plan.alternatives.isNotEmpty()) {
             Spacer(Modifier.height(18.dp))
             Hairline()
@@ -277,9 +309,15 @@ private fun ProposalStep(
                     Hairline()
                     val guardrail = matchingGuardrail(alternative, state.plan.guardrails.active)
                     val selected = state.selectedChoice == CheckInChoice.Alternative(alternative)
+                    val body =
+                        if (alternative is CheckInAlternative.RecordInformalBreak) {
+                            stringResource(R.string.checkin_alt_informal_break_body)
+                        } else {
+                            guardrail?.let { guardrailBody(it) }
+                        }
                     RadioRow(
                         title = alternativeLine(alternative, formats),
-                        body = guardrail?.let { guardrailBody(it) },
+                        body = body,
                         selected = selected,
                         tag = "checkin_choice_alt_$idx",
                         onSelect = { flows.onCheckInChoice(CheckInChoice.Alternative(alternative)) },
@@ -325,6 +363,7 @@ private fun selectedTargets(
         is CheckInChoice.Alternative -> {
             when (val alt = choice.alternative) {
                 is CheckInAlternative.StartDietBreak -> alt.targets
+                is CheckInAlternative.RecordInformalBreak -> alt.targets
                 is CheckInAlternative.TransitionToMaintenance -> alt.targets
                 is CheckInAlternative.ResumeCut -> alt.targets
                 is CheckInAlternative.SlowBulk -> alt.targets
@@ -340,9 +379,15 @@ private fun matchingGuardrail(
     val action =
         when (alternative) {
             is CheckInAlternative.StartDietBreak -> GuardrailAction.START_DIET_BREAK
+
             is CheckInAlternative.TransitionToMaintenance -> GuardrailAction.TRANSITION_MAINTENANCE
+
             is CheckInAlternative.SlowBulk -> GuardrailAction.SLOW_BULK_RATE
-            is CheckInAlternative.ExtendDietBreak, is CheckInAlternative.ResumeCut -> return null
+
+            is CheckInAlternative.ExtendDietBreak,
+            is CheckInAlternative.ResumeCut,
+            is CheckInAlternative.RecordInformalBreak,
+            -> return null
         }
     return active.firstOrNull { it.primaryAction == action }
 }

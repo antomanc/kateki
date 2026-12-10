@@ -99,6 +99,8 @@ sealed interface AppMessage {
 
     data object DietBreakEnded : AppMessage
 
+    data object InformalBreakRecorded : AppMessage
+
     /** The weekly check-in kept the plan as it was. */
     data object CheckInKept : AppMessage
 

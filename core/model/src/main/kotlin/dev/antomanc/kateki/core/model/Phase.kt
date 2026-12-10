@@ -64,6 +64,11 @@ data class DietBreak(
             .toInt()
             .coerceAtLeast(0)
     }
+
+    companion object {
+        /** Stored in [reason] when the user records an unplanned maintenance week as a break. */
+        const val REASON_INFORMAL = "informal"
+    }
 }
 
 /**

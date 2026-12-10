@@ -638,12 +638,18 @@
     <string name="checkin_ledger_adherence">Adhérence 7 jours</string>
     <string name="checkin_ledger_total">Nouvel objectif</string>
     <string name="checkin_ledger_capped">Les ajustements hebdomadaires sont plafonnés à ±250 kcal pour rester progressifs.</string>
+    <string name="checkin_ledger_held_high_intake">Semaine au-dessus de l\'objectif : calories maintenues, sans compensation. Reprends le plan et on réévalue la semaine prochaine.</string>
+    <string name="checkin_ledger_held_incomplete">Seulement %1$d jours complets sur 7 : calories maintenues pour ne pas baisser sur des données partielles.</string>
+    <string name="checkin_ledger_high_intake_note">Quelques jours au-dessus décalent seulement la date estimée : sans compensation, le rythme de la sèche reste intact.</string>
     <string name="checkin_proposal_title">Proposition de la semaine</string>
     <string name="checkin_or">Ou bien</string>
     <string name="checkin_apply_kcal">Appliquer %1$s kcal</string>
     <string name="checkin_to_maintenance">Passer au maintien</string>
     <string name="checkin_slow_bulk">Ralentir la prise</string>
+    <string name="checkin_record_break">Enregistrer la pause</string>
     <string name="checkin_alt_break">Pause de %1$s · %2$s kcal</string>
+    <string name="checkin_alt_informal_break">Compter ces %1$s en pause · %2$s kcal</string>
+    <string name="checkin_alt_informal_break_body">Tu as mangé proche du maintien cette semaine : remet à zéro le compteur de pauses et protège la dépense estimée pendant le rééquilibrage.</string>
     <string name="checkin_alt_extend">Prolonger la pause de %1$s</string>
     <string name="checkin_alt_resume">Reprendre la sèche à %1$s kcal</string>
     <string name="checkin_alt_maintenance">Arrêter la sèche et maintenir · %1$s kcal</string>
@@ -728,6 +734,7 @@
     <string name="toast_diet_break_started">Pause diététique démarrée</string>
     <string name="toast_diet_break_extended">Pause prolongée d\'1 semaine</string>
     <string name="toast_diet_break_ended">Pause terminée · sèche reprise</string>
+    <string name="toast_informal_break_recorded">Pause enregistrée · compteur de sèche réinitialisé</string>
     <string name="toast_check_in_kept">Bilan enregistré · objectifs inchangés</string>
     <string name="toast_phase_completed">Phase archivée</string>
     <string name="unit_weeks_short">%1$s sem.</string>

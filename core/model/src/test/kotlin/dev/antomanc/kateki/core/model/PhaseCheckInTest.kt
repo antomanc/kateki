@@ -17,6 +17,7 @@ class PhaseCheckInTest {
         tdee: Int? = 2800,
         points: List<WeightTrendPoint> =
             listOf(WeightTrendPoint(today.minusDays(14), 88.6, 88.6), WeightTrendPoint(today, trendKg, trendKg)),
+        weeklySummary: WeeklyIntakeSummary = WeeklyIntakeSummary(7, 2000, 180, 180, 60, 98, emptyList()),
     ) = MetabolicSnapshot(
         trendPoints = points,
         latestRawKg = trendKg,
@@ -27,7 +28,7 @@ class PhaseCheckInTest {
         validIntakeDays = 14,
         weighInCount = 20,
         weighInSpanDays = 27,
-        weeklySummary = WeeklyIntakeSummary(7, 2000, 180, 180, 60, 98, emptyList()),
+        weeklySummary = weeklySummary,
     )
 
     private fun evaluate(
@@ -157,5 +158,88 @@ class PhaseCheckInTest {
         val context = PhaseCheckInContext(today, plan, cut, current, snapshot(tdee = null))
 
         assertThat(CheckIns.evaluatePhase(context)).isNull()
+    }
+
+    @Test
+    fun `a high-intake week on a cut holds downward cuts steady without blocking a taper raise`() {
+        val highWeek = WeeklyIntakeSummary(7, 2320, 180, 250, 66, adherencePct = 116, emptyList())
+        // Lower TDEE (2500) would normally cut from 2000 → 1800, but high intake holds at 2000.
+        val held = evaluate(snapshot = snapshot(tdee = 2500, weeklySummary = highWeek))
+        assertThat(held.ledger.holdReason).isEqualTo(CheckInHoldReason.HIGH_INTAKE_WEEK)
+        assertThat(held.ledger.isHighIntakeWeek).isTrue()
+        assertThat(held.ledger.isCapped).isFalse()
+        assertThat(held.primaryProposal.targets).isEqualTo(current)
+        assertThat(held.primaryProposal.deltaKcal).isEqualTo(0)
+
+        // When TDEE + taper wants to raise kcal (2000 → 2100), the raise is never blocked.
+        val raised = evaluate(snapshot = snapshot(tdee = 2800, weeklySummary = highWeek))
+        assertThat(raised.ledger.holdReason).isNull()
+        assertThat(raised.ledger.isHighIntakeWeek).isTrue()
+        assertThat(raised.primaryProposal.targets.kcal).isEqualTo(2100)
+    }
+
+    @Test
+    fun `two recent over-target days before check-in also hold a downward cut`() {
+        val bars =
+            (7 downTo 1).map { offset ->
+                val kcal = if (offset <= 2) 2400 else 1900
+                DayIntake(today.minusDays(offset.toLong()), RoundedNutrients(kcal, 170, 210, 65), targetKcal = 2000, complete = true)
+            }
+        val summary = WeeklyIntakeSummary(7, 2043, 170, 210, 65, adherencePct = 102, dailyBars = bars)
+
+        val held = evaluate(snapshot = snapshot(tdee = 2500, weeklySummary = summary))
+        assertThat(held.ledger.holdReason).isEqualTo(CheckInHoldReason.HIGH_INTAKE_WEEK)
+        assertThat(held.primaryProposal.targets).isEqualTo(current)
+        assertThat(held.alternatives.filterIsInstance<CheckInAlternative.RecordInformalBreak>()).isEmpty()
+    }
+
+    @Test
+    fun `an incomplete logging week holds downward cuts steady`() {
+        val sparse = WeeklyIntakeSummary(daysLogged = 4, avgKcal = 1950, 175, 175, 60, adherencePct = 98, emptyList())
+
+        val held = evaluate(snapshot = snapshot(tdee = 2500, weeklySummary = sparse))
+        assertThat(held.ledger.holdReason).isEqualTo(CheckInHoldReason.INCOMPLETE_WEEK)
+        assertThat(held.ledger.completeDays).isEqualTo(4)
+        assertThat(held.primaryProposal.targets).isEqualTo(current)
+    }
+
+    @Test
+    fun `five or more maintenance days on a cut offer recording an informal diet break`() {
+        // Mon cut, Tue–Sat maintenance (5 days), Sun back on cut: detected break is Tue..Sun (5 days).
+        val bars =
+            (7 downTo 1).map { offset ->
+                val date = today.minusDays(offset.toLong())
+                val kcal = if (offset in 2..6) 2700 else 1950
+                DayIntake(date, RoundedNutrients(kcal, 170, 300, 75), targetKcal = 2000, complete = true)
+            }
+        val summary = WeeklyIntakeSummary(7, 2486, 170, 270, 72, adherencePct = 124, dailyBars = bars)
+
+        val result = evaluate(snapshot = snapshot(tdee = 2600, weeklySummary = summary))
+        assertThat(result.ledger.holdReason).isEqualTo(CheckInHoldReason.HIGH_INTAKE_WEEK)
+        val informal = result.alternatives.filterIsInstance<CheckInAlternative.RecordInformalBreak>().single()
+        assertThat(informal.startDate).isEqualTo(today.minusDays(6))
+        assertThat(informal.endDate).isEqualTo(today.minusDays(1))
+        assertThat(informal.days).isEqualTo(5)
+        assertThat(informal.targets).isEqualTo(current)
+    }
+
+    @Test
+    fun `a gentle late-stage cut slightly above target does not falsely trigger an informal break`() {
+        // Late inverse cut at 0.35 %/wk on 80 kg ≈ 308 kcal deficit: target 2490 vs TDEE 2800.
+        // Eating 2600 (+4.4 % over target) is still not an informal maintenance break.
+        val lateCut = cut.copy(maxProgressRatio = 0.95)
+        val bars =
+            (7 downTo 1).map { offset ->
+                DayIntake(today.minusDays(offset.toLong()), RoundedNutrients(2600, 175, 290, 75), targetKcal = 2490, complete = true)
+            }
+        val summary = WeeklyIntakeSummary(7, 2600, 175, 290, 75, adherencePct = 104, dailyBars = bars)
+
+        val result =
+            evaluate(
+                phase = lateCut,
+                current = current.copy(kcal = 2490),
+                snapshot = snapshot(trendKg = 80.5, tdee = 2800, weeklySummary = summary),
+            )
+        assertThat(result.alternatives.filterIsInstance<CheckInAlternative.RecordInformalBreak>()).isEmpty()
     }
 }

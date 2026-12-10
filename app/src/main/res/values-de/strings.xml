@@ -631,12 +631,18 @@
     <string name="checkin_ledger_adherence">7-Tage-Treue</string>
     <string name="checkin_ledger_total">Neues Ziel</string>
     <string name="checkin_ledger_capped">Routinemäßige Anpassungen sind auf ±250 kcal pro Woche begrenzt.</string>
+    <string name="checkin_ledger_held_high_intake">Woche über dem Ziel: Kalorien bleiben unverändert, ohne Ausgleichskürzung. Zurück zum Plan und nächste Woche neu bewerten.</string>
+    <string name="checkin_ledger_held_incomplete">Nur %1$d von 7 vollständigen Tagen erfasst: Kalorien bleiben stabil statt auf Teilwerten zu kürzen.</string>
+    <string name="checkin_ledger_high_intake_note">Einzelne Tage über dem Ziel verschieben nur das geschätzte Datum: kein Ausgleich, das Cut-Tempo bleibt gleich.</string>
     <string name="checkin_proposal_title">Vorschlag für diese Woche</string>
     <string name="checkin_or">Oder alternativ</string>
     <string name="checkin_apply_kcal">%1$s kcal anwenden</string>
     <string name="checkin_to_maintenance">Zur Erhaltung wechseln</string>
     <string name="checkin_slow_bulk">Aufbau verlangsamen</string>
+    <string name="checkin_record_break">Pause erfassen</string>
     <string name="checkin_alt_break">%1$s Diätpause · %2$s kcal</string>
+    <string name="checkin_alt_informal_break">Letzte %1$s als Diätpause zählen · %2$s kcal</string>
+    <string name="checkin_alt_informal_break_body">Du hast diese Woche nahe Erhaltung gegessen: setzt den Pausenzähler zurück und schützt den geschätzten Verbrauch während sich das Gewicht einpendelt.</string>
     <string name="checkin_alt_extend">Pause um %1$s verlängern</string>
     <string name="checkin_alt_resume">Cut bei %1$s kcal fortsetzen</string>
     <string name="checkin_alt_maintenance">Cut beenden und halten · %1$s kcal</string>
@@ -721,6 +727,7 @@
     <string name="toast_diet_break_started">Diätpause gestartet</string>
     <string name="toast_diet_break_extended">Diätpause um 1 Woche verlängert</string>
     <string name="toast_diet_break_ended">Diätpause beendet · Cut läuft weiter</string>
+    <string name="toast_informal_break_recorded">Pause erfasst · Cut-Zähler zurückgesetzt</string>
     <string name="toast_check_in_kept">Check-in gespeichert · Ziele unverändert</string>
     <string name="toast_phase_completed">Phase archiviert</string>
     <string name="unit_weeks_short">%1$s Wo.</string>

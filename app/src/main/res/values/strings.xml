@@ -635,12 +635,18 @@
     <string name="checkin_ledger_adherence">7-day adherence</string>
     <string name="checkin_ledger_total">Proposed target</string>
     <string name="checkin_ledger_capped">Routine weekly shifts are capped at ±250 kcal to keep changes smooth.</string>
+    <string name="checkin_ledger_held_high_intake">Week above target: calories held steady with no make-up cuts. Back to the plan and we\'ll reassess next week.</string>
+    <string name="checkin_ledger_held_incomplete">Only %1$d of 7 complete days logged: calories held steady rather than cutting on partial data.</string>
+    <string name="checkin_ledger_high_intake_note">Days above target only shift the estimated date: no make-up cuts, and the cut\'s pace stays intact.</string>
     <string name="checkin_proposal_title">Next week\'s target</string>
     <string name="checkin_or">Or consider</string>
     <string name="checkin_apply_kcal">Apply %1$s kcal</string>
     <string name="checkin_to_maintenance">Move to maintenance</string>
     <string name="checkin_slow_bulk">Ease bulk pace</string>
+    <string name="checkin_record_break">Record break</string>
     <string name="checkin_alt_break">%1$s diet break · %2$s kcal</string>
+    <string name="checkin_alt_informal_break">Count past %1$s as a diet break · %2$s kcal</string>
+    <string name="checkin_alt_informal_break_body">You ate near maintenance this week: resets the break timer and shields expenditure while water weight settles.</string>
     <string name="checkin_alt_extend">Extend break by %1$s</string>
     <string name="checkin_alt_resume">Resume cut at %1$s kcal</string>
     <string name="checkin_alt_maintenance">End cut and maintain · %1$s kcal</string>
@@ -725,6 +731,7 @@
     <string name="toast_diet_break_started">Diet break started</string>
     <string name="toast_diet_break_extended">Diet break extended by 1 week</string>
     <string name="toast_diet_break_ended">Diet break ended · cut resumed</string>
+    <string name="toast_informal_break_recorded">Break recorded · cut timer reset</string>
     <string name="toast_check_in_kept">Check-in saved · targets unchanged</string>
     <string name="toast_phase_completed">Phase archived</string>
     <string name="unit_weeks_short">%1$s wks</string>

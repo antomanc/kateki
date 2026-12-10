@@ -75,6 +75,7 @@ internal class CheckInMutations(
         val change =
             when (alternative) {
                 is CheckInAlternative.StartDietBreak -> phases.dietBreak(now, alternative.weeks, alternative.targets)
+                is CheckInAlternative.RecordInformalBreak -> phases.recordedInformalBreak(now, alternative)
                 is CheckInAlternative.ExtendDietBreak -> phases.extendedBreak(now, alternative.weeks)
                 is CheckInAlternative.ResumeCut -> phases.endedBreak(now, alternative.targets)
                 is CheckInAlternative.SlowBulk -> phases.slowerBulk(now, alternative.newRatePct, alternative.targets)
@@ -82,8 +83,13 @@ internal class CheckInMutations(
             } ?: return null
         val decision =
             when (alternative) {
-                is CheckInAlternative.StartDietBreak, is CheckInAlternative.ExtendDietBreak -> CheckInDecision.DIET_BREAK
+                is CheckInAlternative.StartDietBreak,
+                is CheckInAlternative.RecordInformalBreak,
+                is CheckInAlternative.ExtendDietBreak,
+                -> CheckInDecision.DIET_BREAK
+
                 is CheckInAlternative.TransitionToMaintenance -> CheckInDecision.PHASE_CHANGE
+
                 else -> CheckInDecision.APPLIED
             }
         return decision to change
@@ -170,6 +176,7 @@ internal class CheckInMutations(
     ): AppMessage? =
         when (alternative) {
             is CheckInAlternative.StartDietBreak -> AppMessage.DietBreakStarted
+            is CheckInAlternative.RecordInformalBreak -> AppMessage.InformalBreakRecorded
             is CheckInAlternative.ExtendDietBreak -> AppMessage.DietBreakExtended
             else -> change.budget?.let { AppMessage.AdaptiveTargetsApplied(it.average.kcal) }
         }

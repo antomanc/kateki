@@ -1,9 +1,22 @@
 package dev.antomanc.kateki.core.model
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/**
+ * Why a routine check-in held the current kcal steady instead of lowering it.
+ * Never blocks a raise (e.g. an inverse cut's taper), a milestone, or a phase/break transition.
+ */
+enum class CheckInHoldReason {
+    /** Week averaged notably above target or ended with high-intake days: no make-up cuts or cuts on water weight. */
+    HIGH_INTAKE_WEEK,
+
+    /** Fewer than 5 of the last 7 days were completely logged: avoid cutting on partial data. */
+    INCOMPLETE_WEEK,
+}
 
 /** What the phase check-in reads: the plan, its active phase, today's average day and the snapshot. */
 data class PhaseCheckInContext(
@@ -19,7 +32,7 @@ data class PhaseCheckInContext(
  * Step 2 of the check-in, `Il conto`: how the proposal is built. Rates are % of body weight per
  * week; [previousRatePct] and [taperDeltaKcal] show the inverse cut's taper since the last
  * check-in; [rawTargetKcal] is the phase's number and [targetKcal] the one proposed, after the
- * weekly cap ([isCapped]) and the floor.
+ * weekly cap ([isCapped]), any adherence/logging hold ([holdReason]) and the floor.
  */
 data class CheckInLedger(
     val estimatedTdeeKcal: Int,
@@ -36,12 +49,23 @@ data class CheckInLedger(
     val floorKcal: Int,
     val isCapped: Boolean,
     val progress: Double,
+    val completeDays: Int = 7,
+    val holdReason: CheckInHoldReason? = null,
+    val isHighIntakeWeek: Boolean = false,
 )
 
 /** Another way out of the check-in, offered next to the proposal. */
 sealed interface CheckInAlternative {
     data class StartDietBreak(
         val weeks: Int,
+        val targets: Targets,
+    ) : CheckInAlternative
+
+    /** The past week was spent at maintenance or above: record it as a completed break and reset the cut timer. */
+    data class RecordInformalBreak(
+        val startDate: LocalDate,
+        val endDate: LocalDate,
+        val days: Int,
         val targets: Targets,
     ) : CheckInAlternative
 
@@ -79,11 +103,20 @@ data class PhaseCheckInPlan(
 /**
  * The weekly check-in of a phase (SPEC §3.4): routine adjustments move at most
  * [CheckIns.MAX_STEP_KCAL]; a milestone, a diet break ending, or a phase or break change since
- * the last check-in applies the full step at once.
+ * the last check-in applies the full step at once. On an off-plan or partially logged week,
+ * routine downward cuts are held steady instead of punishing or cutting on water weight.
  */
 internal object PhaseCheckIns {
     /** A break with this few planned days left ends at this check-in rather than the next. */
     const val BREAK_ENDING_DAYS = 3
+    const val MIN_COMPLETE_DAYS_FOR_CUT = 5
+    const val HIGH_INTAKE_ADHERENCE_PCT = 110
+    const val RECENT_SURGE_DAYS = 2
+    const val RECENT_SURGE_WINDOW = 3
+    const val RECENT_SURGE_RATIO = 1.15
+    const val INFORMAL_BREAK_MIN_DAYS = 5
+    const val INFORMAL_BREAK_TDEE_RATIO = 0.92
+    const val INFORMAL_BREAK_OVER_TARGET_RATIO = 1.08
     private const val KCAL_STEP = 10
     private const val SLOW_BULK_STEP_PCT = 0.1
 
@@ -104,24 +137,21 @@ internal object PhaseCheckIns {
         val milestone = PhaseEngine.isMilestoneReached(phase, context.snapshot.trendPoints, today)
         val dietBreak = phase.activeDietBreakOn(today)
         val ending = dietBreak != null && dietBreak.remainingDays(today) <= BREAK_ENDING_DAYS
-        val lastCheckIn = context.plan.lastCheckIn
-        val transition = lastCheckIn == null || phase.lastTransitionDate(today).isAfter(lastCheckIn)
-        val resumeRate = PhaseEngine.currentRatePct(phase, target.progress)
-        val step =
-            when {
-                milestone -> Step(tdee, 0.0, uncapped = true) { math.macros(it, PhaseKind.MAINTAIN) }
-                ending -> Step(math.activeKcal(resumeRate), resumeRate, uncapped = true) { math.macros(it, phase.kind) }
-                dietBreak != null -> Step(target.rawKcal, 0.0, uncapped = false) { math.breakMacros(it, dietBreak.preBreakKcal) }
-                else -> Step(target.rawKcal, target.ratePct, uncapped = transition) { math.macros(it, phase.kind) }
-            }
-        val kcal = math.stepped(step)
+        val transition = context.plan.lastCheckIn?.let { phase.lastTransitionDate(today).isAfter(it) } ?: true
+        val step = stepFor(math, target, milestone, dietBreak, ending, transition)
+        val unheldKcal = math.stepped(step)
+        val routine = !milestone && dietBreak == null && !transition
+        val highIntake = phase.kind == PhaseKind.CUT && dietBreak == null && !milestone && isHighIntakeWeek(context.snapshot.weeklySummary)
+        val hold = holdReason(context, routine, highIntake, unheldKcal)
+        val kcal = if (hold != null) context.current.kcal else unheldKcal
+        val targets = if (hold != null) context.current else step.macros(kcal)
         val guardrails = Guardrails.evaluate(math.guardrailInputs())
-        val ledger = math.ledger(step, kcal, target)
+        val ledger = math.ledger(step, kcal, target, hold, highIntake)
         val alternatives =
-            alternatives(math, guardrails, AlternativeCase(milestone, dietBreak, ending, step.rawKcal))
+            alternatives(math, guardrails, AlternativeCase(milestone, dietBreak, ending, step.rawKcal, targets))
         return PhaseCheckInPlan(
             ledger = ledger,
-            primaryProposal = TargetProposal(step.macros(kcal), kcal - context.current.kcal, tdee),
+            primaryProposal = TargetProposal(targets, kcal - context.current.kcal, tdee),
             alternatives = alternatives,
             guardrails = guardrails,
             isMilestone = milestone,
@@ -129,11 +159,55 @@ internal object PhaseCheckIns {
         )
     }
 
+    private fun stepFor(
+        math: Numbers,
+        target: PhaseTarget,
+        milestone: Boolean,
+        dietBreak: DietBreak?,
+        ending: Boolean,
+        transition: Boolean,
+    ): Step {
+        val phase = math.context.phase
+        val resumeRate = PhaseEngine.currentRatePct(phase, target.progress)
+        return when {
+            milestone -> Step(math.tdee, 0.0, uncapped = true) { math.macros(it, PhaseKind.MAINTAIN) }
+            ending -> Step(math.activeKcal(resumeRate), resumeRate, uncapped = true) { math.macros(it, phase.kind) }
+            dietBreak != null -> Step(target.rawKcal, 0.0, uncapped = false) { math.breakMacros(it, dietBreak.preBreakKcal) }
+            else -> Step(target.rawKcal, target.ratePct, uncapped = transition) { math.macros(it, phase.kind) }
+        }
+    }
+
+    private fun isHighIntakeWeek(summary: WeeklyIntakeSummary): Boolean {
+        if (summary.daysLogged < MIN_COMPLETE_DAYS_FOR_CUT) return false
+        if (summary.adherencePct >= HIGH_INTAKE_ADHERENCE_PCT) return true
+        val recentSurges =
+            summary.dailyBars
+                .takeLast(RECENT_SURGE_WINDOW)
+                .count { it.complete && it.targetKcal > 0 && it.nutrients.kcal >= (it.targetKcal * RECENT_SURGE_RATIO).roundToInt() }
+        return recentSurges >= RECENT_SURGE_DAYS
+    }
+
+    private fun holdReason(
+        context: PhaseCheckInContext,
+        routine: Boolean,
+        highIntake: Boolean,
+        proposedKcal: Int,
+    ): CheckInHoldReason? {
+        if (!routine || proposedKcal >= context.current.kcal) return null
+        val summary = context.snapshot.weeklySummary
+        return when {
+            summary.daysLogged < MIN_COMPLETE_DAYS_FOR_CUT -> CheckInHoldReason.INCOMPLETE_WEEK
+            highIntake -> CheckInHoldReason.HIGH_INTAKE_WEEK
+            else -> null
+        }
+    }
+
     private data class AlternativeCase(
         val milestone: Boolean,
         val dietBreak: DietBreak?,
         val ending: Boolean,
         val cutKcal: Int,
+        val resumeTargets: Targets,
     )
 
     private fun alternatives(
@@ -145,6 +219,7 @@ internal object PhaseCheckIns {
         val actions = guardrails.active.mapNotNull { it.primaryAction }.toSet()
         val signals = guardrails.active.any { it.kind == GuardrailKind.CYCLE_SIGNAL || it.kind == GuardrailKind.BIOFEEDBACK_FATIGUE }
         return buildList {
+            informalBreak(math, case)?.let(::add)
             breakAlternative(math, actions, case)?.let(::add)
             val exit = GuardrailAction.TRANSITION_MAINTENANCE in actions || (phase.kind == PhaseKind.CUT && signals)
             if (!case.milestone && phase.kind != PhaseKind.MAINTAIN && exit) {
@@ -156,6 +231,32 @@ internal object PhaseCheckIns {
                 add(CheckInAlternative.SlowBulk(rate, math.macros(math.activeKcal(rate), PhaseKind.BULK)))
             }
         }
+    }
+
+    /** Detects a past week spent near maintenance or above on a cut, so the user can record it as a break. */
+    private fun informalBreak(
+        math: Numbers,
+        case: AlternativeCase,
+    ): CheckInAlternative.RecordInformalBreak? {
+        val phase = math.context.phase
+        if (phase.kind != PhaseKind.CUT || case.milestone || case.dietBreak != null) return null
+        val summary = math.context.snapshot.weeklySummary
+        val tdeeFloor = (math.tdee * INFORMAL_BREAK_TDEE_RATIO).roundToInt()
+        if (summary.daysLogged < INFORMAL_BREAK_MIN_DAYS || summary.avgKcal < tdeeFloor) return null
+        val qualifying =
+            summary.dailyBars.filter { day ->
+                day.complete &&
+                    !day.date.isBefore(phase.startDate) &&
+                    !phase.isOnDietBreak(day.date) &&
+                    day.targetKcal > 0 &&
+                    day.nutrients.kcal >= tdeeFloor &&
+                    day.nutrients.kcal >= (day.targetKcal * INFORMAL_BREAK_OVER_TARGET_RATIO).roundToInt()
+            }
+        if (qualifying.size < INFORMAL_BREAK_MIN_DAYS) return null
+        val startDate = qualifying.minOf { it.date }
+        val endDate = qualifying.maxOf { it.date }.plusDays(1)
+        val days = ChronoUnit.DAYS.between(startDate, endDate).toInt()
+        return CheckInAlternative.RecordInformalBreak(startDate, endDate, days, case.resumeTargets)
     }
 
     /** Extend or end a running break, or start one when a guardrail asks for it on a cut. */
@@ -258,6 +359,8 @@ internal object PhaseCheckIns {
             step: Step,
             kcal: Int,
             target: PhaseTarget,
+            hold: CheckInHoldReason?,
+            highIntake: Boolean,
         ): CheckInLedger {
             val phase = context.phase
             val previousRate =
@@ -267,6 +370,7 @@ internal object PhaseCheckIns {
                     PhaseEngine.dailyEnergyKcal(phase.kind, step.ratePct, weightKg) - PhaseEngine.dailyEnergyKcal(phase.kind, it, weightKg)
                 } ?: 0.0
             val summary = context.snapshot.weeklySummary
+            val capped = hold == null && !step.uncapped && abs(max(floor, step.rawKcal) - context.current.kcal) > CheckIns.MAX_STEP_KCAL
             return CheckInLedger(
                 estimatedTdeeKcal = tdee,
                 ratePct = step.ratePct,
@@ -280,8 +384,11 @@ internal object PhaseCheckIns {
                 targetKcal = kcal,
                 deltaKcal = kcal - context.current.kcal,
                 floorKcal = floor,
-                isCapped = !step.uncapped && abs(max(floor, step.rawKcal) - context.current.kcal) > CheckIns.MAX_STEP_KCAL,
+                isCapped = capped,
                 progress = target.progress,
+                completeDays = summary.daysLogged,
+                holdReason = hold,
+                isHighIntakeWeek = highIntake,
             )
         }
     }

@@ -9,7 +9,9 @@ import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.Biofeedback
 import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInAlternative
 import dev.antomanc.kateki.core.model.CheckInDecision
+import dev.antomanc.kateki.core.model.DietBreak
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GuardrailKind
@@ -25,9 +27,11 @@ import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.SignalLevel
+import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TrainingExperience
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeeklyCheckInLog
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.ui.shared.AppMessage
 import kotlinx.coroutines.Dispatchers
@@ -279,4 +283,117 @@ class PlanViewModelPhaseTest {
                     .none { it.kind == GuardrailKind.CUT_DURATION },
             ).isTrue()
         }
+
+    private suspend fun seedInformalBreakFortnight() {
+        for (d in 14 downTo 1) {
+            val date = today.minusDays(d.toLong())
+            val kcal = if (d <= 6) 2550.0 else 1900.0
+            val weight = if (d <= 6) 77.2 else 76.2
+            val item =
+                MealItem(
+                    ids.next(),
+                    "base",
+                    "Meal",
+                    100.0,
+                    Nutrients(kcal, 160.0, 260.0, 70.0),
+                    WeightState.COOKED,
+                    NutritionSource.CREA,
+                )
+            diary.upsert(date, Meal(ids.next(), LocalTime.of(13, 0), "Meal", MealState.Ready(listOf(item))))
+            weights.log(date, weight)
+        }
+    }
+
+    @Test
+    fun `recording an informal break in check-in saves a completed break and resets cut timer`() =
+        runTest(dispatcher) {
+            subscribe()
+            seedInformalBreakFortnight()
+            val cutTargets = Targets(1900, 168, 172, 60)
+            val cut = PhaseSetupDraft.defaults(PhaseStrategy.INVERSE_CUT, 78.0, profile).copy(targetWeightKg = 72.0)
+            plan.startPhase(
+                cut.toPhase("cut-1", today.minusWeeks(6), 2500),
+                initialBudget = PlanBudget(today.minusWeeks(6), cutTargets),
+            )
+            advanceUntilIdle()
+
+            viewModel.phases.onOpenCheckIn()
+            advanceUntilIdle()
+            viewModel.phases.onSkipSignals()
+            advanceUntilIdle()
+            viewModel.phases.onCheckInNext()
+            advanceUntilIdle()
+
+            val proposal = (viewModel.state.value.flow as PlanFlowOverlay.CheckIn).state as CheckInRitualState.Proposal
+            val informal =
+                proposal.plan.alternatives
+                    .filterIsInstance<CheckInAlternative.RecordInformalBreak>()
+                    .single()
+            assertThat(informal.days).isEqualTo(6)
+            assertThat(informal.startDate).isEqualTo(today.minusDays(6))
+            assertThat(informal.endDate).isEqualTo(today)
+
+            viewModel.phases.onCheckInChoice(CheckInChoice.Alternative(informal))
+            viewModel.phases.onConfirmCheckIn()
+            advanceUntilIdle()
+
+            val active = plan.observeActivePhase().first()!!
+            assertThat(active.dietBreaks).hasSize(1)
+            val savedBreak = active.dietBreaks.single()
+            assertThat(savedBreak.reason).isEqualTo(DietBreak.REASON_INFORMAL)
+            assertThat(savedBreak.endDate).isEqualTo(today)
+            assertThat(active.continuousCutDaysSinceLastBreak(today)).isEqualTo(0)
+            assertThat(
+                plan
+                    .observeCheckInLogs()
+                    .first()
+                    .single()
+                    .decision,
+            ).isEqualTo(CheckInDecision.DIET_BREAK)
+            assertThat(
+                viewModel.state.value.toast
+                    ?.message,
+            ).isEqualTo(AppMessage.InformalBreakRecorded)
+        }
+
+    @Test
+    fun `graceAnchor after a short informal break prefers pre-break check-in expenditure`() {
+        val breakStart = today.minusDays(6)
+        val phase =
+            PhaseSetupDraft
+                .defaults(PhaseStrategy.INVERSE_CUT, 78.0, profile)
+                .toPhase("cut-1", today.minusWeeks(6), 2550)
+                .copy(
+                    dietBreaks =
+                        listOf(
+                            DietBreak(
+                                startDate = breakStart,
+                                plannedDays = 6,
+                                endDate = today,
+                                preBreakKcal = 1950,
+                                reason = DietBreak.REASON_INFORMAL,
+                            ),
+                        ),
+                )
+        val preBreakLog =
+            WeeklyCheckInLog(
+                id = "log-pre",
+                date = breakStart.minusDays(1),
+                phaseId = phase.id,
+                trendWeightKg = 76.2,
+                estimatedTdeeKcal = 2510,
+                previousKcal = 1950,
+                proposedKcal = 1950,
+                appliedKcal = 1950,
+                appliedProteinG = 168,
+                appliedCarbsG = 176,
+                appliedFatG = 64,
+                decision = CheckInDecision.APPLIED,
+            )
+        val noisyEndLog = preBreakLog.copy(id = "log-end", date = today, estimatedTdeeKcal = 2280, decision = CheckInDecision.DIET_BREAK)
+
+        val anchor = graceAnchor(phase, listOf(noisyEndLog, preBreakLog), today.plusDays(1))
+
+        assertThat(anchor).isEqualTo(GraceAnchor(today, 2510))
+    }
 }

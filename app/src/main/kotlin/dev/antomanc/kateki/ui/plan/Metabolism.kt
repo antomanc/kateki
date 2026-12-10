@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.model.WeeklyCheckInLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** How far back the trend and the expenditure estimate look. */
 private const val WINDOW_DAYS = 28L
@@ -59,7 +60,10 @@ internal data class GraceAnchor(
 
 /**
  * The phase's last transition on or before [day] and the expenditure before it: the phase's own
- * starting expenditure for its start, else the latest check-in's estimate up to that day.
+ * starting expenditure for its start, else the latest check-in's estimate up to that day. When a
+ * short break (at most [MetabolicEngine.GRACE_WINDOW_DAYS] days, including an informal week)
+ * just ended, prefer the expenditure logged before the break started so its water bump does not
+ * pollute the anchor.
  */
 internal fun graceAnchor(
     phase: Phase,
@@ -67,11 +71,22 @@ internal fun graceAnchor(
     day: LocalDate,
 ): GraceAnchor? {
     val date = phase.lastTransitionDate(day).takeUnless { it.isAfter(day) } ?: return null
+    val endedBreak = phase.dietBreaks.firstOrNull { it.endDate == date }
+    val shortBreak =
+        endedBreak != null && ChronoUnit.DAYS.between(endedBreak.startDate, date) <= MetabolicEngine.GRACE_WINDOW_DAYS
     val before =
         if (date == phase.startDate) {
             phase.startTdeeKcal
         } else {
-            logs.filter { !it.date.isAfter(date) }.maxByOrNull { it.date }?.estimatedTdeeKcal ?: phase.startTdeeKcal
+            val preBreak =
+                if (shortBreak) {
+                    logs.filter { !it.date.isAfter(endedBreak.startDate) }.maxByOrNull { it.date }?.estimatedTdeeKcal
+                } else {
+                    null
+                }
+            preBreak
+                ?: logs.filter { !it.date.isAfter(date) }.maxByOrNull { it.date }?.estimatedTdeeKcal
+                ?: phase.startTdeeKcal
         }
     return GraceAnchor(date, before)
 }

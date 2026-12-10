@@ -123,6 +123,10 @@ fun AppMessage.text(): String =
             stringResource(R.string.toast_diet_break_ended)
         }
 
+        AppMessage.InformalBreakRecorded -> {
+            stringResource(R.string.toast_informal_break_recorded)
+        }
+
         AppMessage.CheckInKept -> {
             stringResource(R.string.toast_check_in_kept)
         }

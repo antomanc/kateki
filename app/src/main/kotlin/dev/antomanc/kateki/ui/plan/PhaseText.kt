@@ -106,6 +106,7 @@ internal fun choiceAction(choice: CheckInChoice): String =
             stringResource(
                 when (choice.alternative) {
                     is CheckInAlternative.StartDietBreak -> R.string.diet_break_start
+                    is CheckInAlternative.RecordInformalBreak -> R.string.checkin_record_break
                     is CheckInAlternative.ExtendDietBreak -> R.string.diet_break_extend
                     is CheckInAlternative.ResumeCut -> R.string.diet_break_resume
                     is CheckInAlternative.TransitionToMaintenance -> R.string.checkin_to_maintenance
@@ -126,6 +127,14 @@ internal fun alternativeLine(
             stringResource(
                 R.string.checkin_alt_break,
                 pluralStringResource(R.plurals.weeks, alternative.weeks, alternative.weeks),
+                formats.integer(alternative.targets.kcal),
+            )
+        }
+
+        is CheckInAlternative.RecordInformalBreak -> {
+            stringResource(
+                R.string.checkin_alt_informal_break,
+                pluralStringResource(R.plurals.days, alternative.days, alternative.days),
                 formats.integer(alternative.targets.kcal),
             )
         }
