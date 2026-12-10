@@ -75,6 +75,19 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `the on-device assistant switch persists`() =
+        runTest(dispatcher) {
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+            assertThat(viewModel.state.value.settings.appFunctions).isFalse()
+            viewModel.onAppFunctionsChange(true)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.settings.appFunctions).isTrue()
+            viewModel.onAppFunctionsChange(false)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.settings.appFunctions).isFalse()
+        }
+
+    @Test
     fun `a supplement is added from today, edited in place, and removed`() =
         runTest(dispatcher) {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }

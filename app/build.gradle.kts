@@ -1,6 +1,7 @@
 plugins {
     id("kateki.android.application")
     id("kateki.android.compose")
+    alias(libs.plugins.ksp)
     alias(libs.plugins.roborazzi)
 }
 
@@ -78,6 +79,8 @@ dependencies {
     implementation(libs.mlkit.barcode)
     implementation(libs.work.runtime)
     implementation(libs.glance.appwidget)
+    implementation(libs.appfunctions)
+    ksp(libs.appfunctions.compiler)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
@@ -87,5 +90,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.turbine)
     testImplementation(libs.glance.appwidget.testing)
+    testImplementation(libs.appfunctions.testing)
+    kspTest(libs.appfunctions.compiler)
     debugImplementation(libs.compose.ui.test.manifest)
 }

@@ -33,6 +33,7 @@ glance = "1.2.0"
 camera = "1.7.0"
 mlkitBarcode = "17.3.0"
 healthConnect = "1.1.0"
+appfunctions = "1.0.0"
 
 [libraries]
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
@@ -79,6 +80,9 @@ camera-compose = { module = "androidx.camera:camera-compose", version.ref = "cam
 camera-mlkit-vision = { module = "androidx.camera:camera-mlkit-vision", version.ref = "camera" }
 mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
 health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
+appfunctions = { module = "androidx.appfunctions:appfunctions", version.ref = "appfunctions" }
+appfunctions-compiler = { module = "androidx.appfunctions:appfunctions-compiler", version.ref = "appfunctions" }
+appfunctions-testing = { module = "androidx.appfunctions:appfunctions-testing", version.ref = "appfunctions" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 compose-rules-ktlint = { module = "io.nlopez.compose.rules:ktlint", version.ref = "composeRules" }

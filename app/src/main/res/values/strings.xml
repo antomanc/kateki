@@ -805,4 +805,6 @@
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>
     </plurals>
+    <string name="settings_assistant">On-device assistant</string>
+    <string name="settings_assistant_body">Lets system assistants such as Gemini check today\'s macros and log meals locally through Android AppFunctions.</string>
 </resources>

@@ -801,4 +801,6 @@
         <item quantity="one">%1$d Eintrag</item>
         <item quantity="other">%1$d Einträge</item>
     </plurals>
+    <string name="settings_assistant">Assistent auf dem Gerät</string>
+    <string name="settings_assistant_body">Erlaubt Systemassistenten wie Gemini, die heutigen Makros abzufragen und Mahlzeiten lokal über Android AppFunctions zu erfassen.</string>
 </resources>

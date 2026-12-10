@@ -53,6 +53,7 @@ class DataStoreSettingsRepository(
             prefs[KNOWS_MACRO_CLOSER] = next.knowsMacroCloser
             prefs[HEALTH_CONNECT] = next.healthConnect
             prefs[HEALTH_WEIGHT] = next.healthWeight
+            prefs[APP_FUNCTIONS] = next.appFunctions
             prefs[ONBOARDING_DONE] = next.onboardingDone
             writePlan(prefs, next.plan)
             // Untouched supplements keep their stored text, even one this version cannot read.
@@ -86,6 +87,7 @@ class DataStoreSettingsRepository(
             knowsMacroCloser = this[KNOWS_MACRO_CLOSER] ?: defaults.knowsMacroCloser,
             healthConnect = this[HEALTH_CONNECT] ?: defaults.healthConnect,
             healthWeight = this[HEALTH_WEIGHT] ?: defaults.healthWeight,
+            appFunctions = this[APP_FUNCTIONS] ?: defaults.appFunctions,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
             plan = toPlan(),
             supplements = decodeSupplements(this[SUPPLEMENTS]),
@@ -221,6 +223,7 @@ class DataStoreSettingsRepository(
         private val KNOWS_MACRO_CLOSER = booleanPreferencesKey("knows_macro_closer")
         private val HEALTH_CONNECT = booleanPreferencesKey("health_connect")
         private val HEALTH_WEIGHT = booleanPreferencesKey("health_weight")
+        private val APP_FUNCTIONS = booleanPreferencesKey("app_functions")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         private val TRAINING_ENABLED = booleanPreferencesKey("training_enabled")
         private val TRAINING_KCAL = intPreferencesKey("training_kcal")

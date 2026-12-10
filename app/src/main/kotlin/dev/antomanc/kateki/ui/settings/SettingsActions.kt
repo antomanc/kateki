@@ -35,6 +35,9 @@ interface SettingsActions {
     /** Turns weight sync with Health Connect (read and write) on (permissions granted) or off. */
     fun onHealthWeightChange(enabled: Boolean)
 
+    /** Turns on-device Android AppFunctions exposure on or off. */
+    fun onAppFunctionsChange(enabled: Boolean)
+
     /** Adds a supplement ([SupplementDraft.id] null) or replaces the one with that id. */
     fun onSaveSupplement(draft: SupplementDraft)
 

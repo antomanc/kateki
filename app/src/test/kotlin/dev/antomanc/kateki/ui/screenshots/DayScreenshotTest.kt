@@ -818,6 +818,8 @@ internal object NoSettingsActions : SettingsActions {
 
     override fun onHealthWeightChange(enabled: Boolean) = Unit
 
+    override fun onAppFunctionsChange(enabled: Boolean) = Unit
+
     override fun onSaveSupplement(draft: SupplementDraft) = Unit
 
     override fun onDeleteSupplement(id: Long) = Unit

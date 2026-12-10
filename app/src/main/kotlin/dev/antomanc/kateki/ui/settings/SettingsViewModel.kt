@@ -64,6 +64,8 @@ class SettingsViewModel(
 
     override fun onHealthWeightChange(enabled: Boolean) = update { it.copy(healthWeight = enabled) }
 
+    override fun onAppFunctionsChange(enabled: Boolean) = update { it.copy(appFunctions = enabled) }
+
     /**
      * Saves a supplement; a new dose or schedule counts from today and leaves the past as it was
      * (SupplementHistory). Nameless or empty ones are not saved.

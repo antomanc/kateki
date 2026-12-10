@@ -801,4 +801,6 @@
         <item quantity="one">%1$d voce</item>
         <item quantity="other">%1$d voci</item>
     </plurals>
+    <string name="settings_assistant">Assistente sul dispositivo</string>
+    <string name="settings_assistant_body">Permette agli assistenti di sistema come Gemini di leggere i macro di oggi e registrare pasti in locale tramite Android AppFunctions.</string>
 </resources>

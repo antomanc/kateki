@@ -16,6 +16,8 @@ data class UserSettings(
     val healthConnect: Boolean = false,
     /** Weight is read from Health Connect, and weigh-ins logged in Kateki are written there. */
     val healthWeight: Boolean = false,
+    /** Exposes local Android AppFunctions so on-device assistants can read today and log meals. */
+    val appFunctions: Boolean = false,
     /** First-launch setup has been completed or skipped. */
     val onboardingDone: Boolean = true,
     /** The choices behind the calorie plan; its numbers are the dated [PlanBudget]s. */

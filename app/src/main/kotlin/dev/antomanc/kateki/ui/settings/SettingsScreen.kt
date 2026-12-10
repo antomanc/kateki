@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.ui.settings
 
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -171,6 +172,10 @@ private fun SettingsSections(
 
         HealthSection(settings, actions)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            AssistantSection(settings.appFunctions, actions::onAppFunctionsChange)
+        }
+
         if (state.presets.isNotEmpty()) {
             UsualsManagementSection(state.presets, actions::onRenamePreset, actions::onDeletePreset)
         }
@@ -316,6 +321,29 @@ private fun HealthSection(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
+    }
+}
+
+/** Opt-in switch for Android AppFunctions (Android 16+), letting on-device assistants query and log locally. */
+@Composable
+private fun AssistantSection(
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Column {
+        SectionTitle(stringResource(R.string.settings_assistant))
+        Text(
+            stringResource(R.string.settings_assistant_body),
+            style = KatekiTheme.type.small,
+            color = KatekiTheme.colors.inkSecondary,
+        )
+        Spacer(Modifier.height(12.dp))
+        SegmentedSwitch(
+            segments = persistentListOf(Segment(stringResource(R.string.health_off)), Segment(stringResource(R.string.health_on))),
+            selectedIndex = if (enabled) 1 else 0,
+            onSelect = { index -> onChange(index == 1) },
+            showCheck = false,
+        )
     }
 }
 

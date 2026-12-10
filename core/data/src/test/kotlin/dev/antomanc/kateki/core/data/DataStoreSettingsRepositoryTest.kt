@@ -50,7 +50,7 @@ class DataStoreSettingsRepositoryTest {
             val repo = DataStoreSettingsRepository.create(folder.root.resolve("b.preferences_pb"))
 
             repo.update { it.copy(theme = ThemePreference.SUMI, diet = it.diet.copy(DietaryProfile.VEGAN, "olio EVO")) }
-            repo.update { it.copy(knowsItemGestures = true, healthConnect = true) }
+            repo.update { it.copy(knowsItemGestures = true, healthConnect = true, appFunctions = true) }
 
             val settings = repo.settings.first()
             assertThat(settings.theme).isEqualTo(ThemePreference.SUMI)
@@ -58,6 +58,7 @@ class DataStoreSettingsRepositoryTest {
             assertThat(settings.diet.notes).isEqualTo("olio EVO")
             assertThat(settings.knowsItemGestures).isTrue()
             assertThat(settings.healthConnect).isTrue()
+            assertThat(settings.appFunctions).isTrue()
         }
 
     @Test

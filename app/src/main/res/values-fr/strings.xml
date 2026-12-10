@@ -809,4 +809,6 @@
         <item quantity="many">%1$d entrées</item>
         <item quantity="other">%1$d entrées</item>
     </plurals>
+    <string name="settings_assistant">Assistant sur l\'appareil</string>
+    <string name="settings_assistant_body">Permet aux assistants système comme Gemini de consulter vos macros du jour et d\'enregistrer des repas en local via Android AppFunctions.</string>
 </resources>

@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import androidx.health.connect.client.HealthConnectClient
+import dev.antomanc.kateki.appfunctions.AppFunctionsSync
+import dev.antomanc.kateki.appfunctions.KatekiAppFunctions
 import dev.antomanc.kateki.core.ai.AiSetup
 import dev.antomanc.kateki.core.ai.ConfiguredEstimationEngine
 import dev.antomanc.kateki.core.ai.ConfiguredLabelExtractor
@@ -65,8 +67,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Clock
@@ -219,6 +223,9 @@ class AppGraph(
     /** Estimates for the day screen and the offline queue; one instance knows what is in flight. */
     val estimator = MealEstimator(diary, settings, engine, WorkManagerQueueScheduler(context))
 
+    /** Local Android AppFunctions handler for on-device assistants (Android 16+, opt-in). */
+    val appFunctions = KatekiAppFunctions(diary, plan, settings, estimator, ids, clock, appScope)
+
     /** Today's numbers for the home screen widget, live. */
     val widgetStates = todayWidgetStates(diary, settings, plan, clock)
 
@@ -233,6 +240,12 @@ class AppGraph(
         appScope.launch { photoSweeper.sweep() }
         appScope.launch { widgetStates.drop(1).collectLatest { TodayWidget().updateAll(context) } }
         appScope.launch { publishWidgetPreview(context, versionCode(context)) }
+        appScope.launch {
+            settings.settings
+                .map { it.appFunctions }
+                .distinctUntilChanged()
+                .collectLatest { enabled -> AppFunctionsSync.sync(context, enabled) }
+        }
     }
 
     companion object {
