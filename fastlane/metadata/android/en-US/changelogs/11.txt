@@ -1,0 +1,3 @@
+- Adherence-neutral cut check-ins: weeks over target (≥ 110% or 2+ recent high days) or with fewer than 5 complete days hold calories steady instead of cutting on water weight or partial data, without blocking inverse-cut taper raises
+- Informal diet breaks: eating near maintenance for 5+ days in a cut offers recording that week as a completed break, resetting the cut timer and arming the grace window
+- Short and informal breaks anchor the 10-day grace window to pre-break expenditure
