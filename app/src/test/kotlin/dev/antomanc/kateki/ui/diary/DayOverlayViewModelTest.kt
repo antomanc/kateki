@@ -282,17 +282,24 @@ class DayOverlayViewModelTest {
             val meal = state.meals.single()
             val item = meal.items.single()
 
+            fun displayedItem() =
+                state.meals
+                    .single()
+                    .items
+                    .single()
+
             diaryObservationDelay = 200
             viewModel.onGramsChange(meal.id, item.id, 125)
             runCurrent()
-            assertThat(state.meals.single().items.single().grams).isEqualTo(125.0)
+            assertThat(displayedItem().grams).isEqualTo(125.0)
             viewModel.onGramsSettle(meal.id, item.id)
             runCurrent()
 
-            assertThat(diary.meals(today).first().single().items.single().grams).isEqualTo(125.0)
-            assertThat(state.meals.single().items.single().grams).isEqualTo(125.0)
+            val savedMeal = checkNotNull(diary.find(meal.id)).meal
+            assertThat(savedMeal.items.single().grams).isEqualTo(125.0)
+            assertThat(displayedItem().grams).isEqualTo(125.0)
             advanceUntilIdle()
-            assertThat(state.meals.single().items.single().grams).isEqualTo(125.0)
+            assertThat(displayedItem().grams).isEqualTo(125.0)
         }
 
     @Test

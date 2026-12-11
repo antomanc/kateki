@@ -170,10 +170,11 @@ class PrimitivesTest {
         ruler.performTouchInput { swipeLeft(startX = right - 8f, endX = centerX, durationMillis = 80) }
         compose.mainClock.advanceTimeBy(64)
         ruler.performTouchInput { down(center) }
-        val grabbed = compose.runOnIdle {
-            assertThat(settles).isEqualTo(0)
-            grams
-        }
+        val grabbed =
+            compose.runOnIdle {
+                assertThat(settles).isEqualTo(0)
+                grams
+            }
 
         compose.mainClock.advanceTimeBy(1000)
         compose.runOnIdle { assertThat(grams).isEqualTo(grabbed) }
