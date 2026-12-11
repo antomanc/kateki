@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kateki (糧記) — Calm, Local-First Open-Source Nutrition Notebook for Android</title>
+  <meta name="description" content="Local-first, open-source Android nutrition tracker with natural-language and photo meal logging, grounded USDA/Open Food Facts math, barcode scanning, and adaptive TDEE coaching. Bring your own AI key, zero accounts, zero subscriptions.">
+  <link rel="canonical" href="https://kateki.antomanc.com/">
+  <meta name="theme-color" content="#F6F3EC" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16191F" media="(prefers-color-scheme: dark)">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://kateki.antomanc.com/">
+  <meta property="og:title" content="Kateki — Calm, Local-First Nutrition Notebook for Android">
+  <meta property="og:description" content="Log meals by text, voice, photo, or barcode. Grounded in USDA &amp; Open Food Facts tables, with adaptive TDEE coaching. Open source (GPL-3.0), BYOK, zero accounts.">
+  <meta property="og:image" content="https://kateki.antomanc.com/images/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Kateki — Calm, Local-First Nutrition Notebook for Android">
+  <meta name="twitter:description" content="Natural-language &amp; photo meal logging grounded in USDA tables, plus adaptive TDEE coaching. Open source, BYOK, Android 14+.">
+  <meta name="twitter:image" content="https://kateki.antomanc.com/images/social-preview.png">
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%23F6F3EC'/%3E%3Ccircle cx='54' cy='31' r='7.2' fill='%23A4452C'/%3E%3Cpath d='M25,45 H83 C83,65 70,76.5 54,76.5 C38,76.5 25,65 25,45 Z' fill='%231C1B18'/%3E%3Cpath d='M43.3,79.5 H64.7 A2.3,2.3 0,0 1,67 81.8 A2.3,2.3 0,0 1,64.7 84.1 H43.3 A2.3,2.3 0,0 1,41 81.8 A2.3,2.3 0,0 1,43.3 79.5 Z' fill='%231C1B18'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Kateki",
+    "alternateName": "糧記",
+    "operatingSystem": "Android 14+",
+    "applicationCategory": "HealthApplication",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
+    "url": "https://kateki.antomanc.com/",
+    "downloadUrl": "https://github.com/antomanc/kateki/releases/latest",
+    "codeRepository": "https://github.com/antomanc/kateki",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "description": "Local-first, open-source Android nutrition notebook with natural-language and photo meal logging grounded in USDA and Open Food Facts tables, barcode scanning, and adaptive TDEE phase coaching."
+  }
+  </script>
+
+  <style>
+    :root {
+      --canvas: #F6F3EC;
+      --field: #EFECE4;
+      --sheet: #FFFFFF;
+      --ink: #1C1B18;
+      --ink-secondary: #6E695F;
+      --stone: #7A756B;
+      --hairline: rgba(28, 27, 24, 0.11);
+      --rule: rgba(28, 27, 24, 0.18);
+      --fill: #E8E2D5;
+      --accent: #A4452C;
+      --protein: #3F5C7E;
+      --carbs: #8C6A1F;
+      --fat: #9C4A34;
+      --btn-bg: #1C1B18;
+      --btn-fg: #F6F3EC;
+      --phone-border: rgba(28, 27, 24, 0.16);
+      --phone-shadow: 0 24px 60px rgba(28, 27, 24, 0.10), 0 4px 14px rgba(28, 27, 24, 0.06);
+      color-scheme: light;
+    }
+
+    html[data-theme="sumi"] {
+      --canvas: #16191F;
+      --field: #262B35;
+      --sheet: #1F232B;
+      --ink: #EFECE4;
+      --ink-secondary: #9BA3B2;
+      --stone: #848D9E;
+      --hairline: rgba(218, 225, 240, 0.12);
+      --rule: rgba(218, 225, 240, 0.22);
+      --fill: #333A47;
+      --accent: #E57F5C;
+      --protein: #8EB8E5;
+      --carbs: #DFBE72;
+      --fat: #E28E74;
+      --btn-bg: #EAE4D7;
+      --btn-fg: #16191F;
+      --phone-border: rgba(218, 225, 240, 0.16);
+      --phone-shadow: 0 28px 64px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.30);
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+      color: var(--ink);
+    }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 15.5px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 220ms ease, color 220ms ease;
+    }
+
+    a { color: inherit; }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Top bar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: color-mix(in srgb, var(--canvas) 92%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: 'Newsreader', Georgia, serif;
+      font-style: italic;
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-kanji {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      letter-spacing: 0.06em;
+      margin-left: 2px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      transition: color 160ms ease;
+    }
+
+    .nav-links a:hover { color: var(--ink); }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--rule);
+      border-radius: 999px;
+      padding: 2px;
+      background: transparent;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      color: var(--ink-secondary);
+    }
+
+    .theme-toggle span {
+      padding: 4px 10px;
+      border-radius: 999px;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    html:not([data-theme="sumi"]) .theme-toggle .opt-washi,
+    html[data-theme="sumi"] .theme-toggle .opt-sumi {
+      background: var(--fill);
+      color: var(--ink);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 72px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 56px;
+      align-items: center;
+    }
+
+    .kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .kicker-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    h1 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(38px, 5vw, 56px);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin: 0 0 22px;
+    }
+
+    .lead {
+      font-size: 17px;
+      line-height: 1.62;
+      color: var(--ink-secondary);
+      max-width: 50ch;
+      margin: 0 0 30px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: transform 140ms ease, opacity 140ms ease, background-color 160ms ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--btn-bg);
+      color: var(--btn-fg);
+    }
+
+    .btn-primary:hover { opacity: 0.9; }
+
+    .btn-secondary {
+      border: 1px solid var(--rule);
+      color: var(--ink);
+      background: transparent;
+    }
+
+    .btn-secondary:hover { background: var(--field); }
+
+    .proof-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--stone);
+      padding-top: 18px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    /* Interactive Phone Showcase */
+    .showcase {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .phone-frame {
+      width: min(312px, 84vw);
+      aspect-ratio: 360 / 800;
+      border-radius: 30px;
+      overflow: hidden;
+      border: 1px solid var(--phone-border);
+      background: var(--canvas);
+      box-shadow: var(--phone-shadow);
+      position: relative;
+    }
+
+    .phone-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .screen-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--rule);
+      border-radius: 999px;
+      background: var(--canvas);
+    }
+
+    .screen-tab {
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .screen-tab[aria-selected="true"] {
+      background: var(--fill);
+      color: var(--ink);
+    }
+
+    .screen-caption {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      text-align: center;
+      min-height: 22px;
+      margin: 0;
+    }
+
+    /* Sections */
+    section {
+      padding: 68px 0;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px 24px;
+      margin-bottom: 36px;
+    }
+
+    h2 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(28px, 3.4vw, 38px);
+      line-height: 1.15;
+      margin: 0;
+    }
+
+    .section-note {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--stone);
+      margin: 0;
+    }
+
+    /* Feature ledger */
+    .ledger {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 48px;
+    }
+
+    .ledger-item {
+      padding: 26px 0;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .ledger-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .ledger-item h3 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-weight: 400;
+      font-size: 22px;
+      line-height: 1.25;
+      margin: 0 0 8px;
+    }
+
+    .ledger-item p {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 14.5px;
+    }
+
+    /* Pipeline strip */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+    }
+
+    .step {
+      border-left: 2px solid var(--rule);
+      padding-left: 18px;
+    }
+
+    .step.accent-rule { border-left-color: var(--accent); }
+
+    .step-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--stone);
+      margin-bottom: 6px;
+    }
+
+    .step h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 0 6px;
+    }
+
+    .step p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+    }
+
+    .macro-dots {
+      display: inline-flex;
+      gap: 14px;
+      margin-top: 18px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: 1px;
+    }
+
+    /* Wide visual */
+    .banner-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 18px;
+      border: 1px solid var(--hairline);
+    }
+
+    .banner-caption {
+      margin-top: 14px;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    /* FAQ */
+    .faq {
+      max-width: 760px;
+    }
+
+    details {
+      border-top: 1px solid var(--hairline);
+      padding: 18px 0;
+    }
+
+    details:last-child { border-bottom: 1px solid var(--hairline); }
+
+    summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-weight: 500;
+      font-size: 15.5px;
+    }
+
+    summary::-webkit-details-marker { display: none; }
+
+    summary::after {
+      content: "+";
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--ink-secondary);
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    details[open] summary::after { content: "−"; }
+
+    details p {
+      margin: 12px 0 0;
+      color: var(--ink-secondary);
+      font-size: 14.5px;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--hairline);
+      padding: 40px 0 56px;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+    }
+
+    .footer-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 22px;
+    }
+
+    .footer-links a {
+      text-decoration: none;
+      border-bottom: 1px solid transparent;
+    }
+
+    .footer-links a:hover {
+      color: var(--ink);
+      border-bottom-color: var(--rule);
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--stone);
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 44px;
+        padding: 40px 0 56px;
+      }
+      .ledger, .pipeline {
+        grid-template-columns: 1fr;
+      }
+      .nav-links .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#">
+        <svg class="brand-mark" viewBox="0 0 108 108" aria-hidden="true">
+          <circle cx="54" cy="31" r="7.2" fill="var(--accent)"/>
+          <path d="M25,45 H83 C83,65 70,76.5 54,76.5 C38,76.5 25,65 25,45 Z" fill="var(--ink)"/>
+          <path d="M43.3,79.5 H64.7 A2.3,2.3 0,0 1,67 81.8 A2.3,2.3 0,0 1,64.7 84.1 H43.3 A2.3,2.3 0,0 1,41 81.8 A2.3,2.3 0,0 1,43.3 79.5 Z" fill="var(--ink)"/>
+        </svg>
+        <span class="brand-name">Kateki</span>
+        <span class="brand-kanji">糧記</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#how-it-works">How it works</a>
+        <a class="hide-sm" href="#faq">FAQ</a>
+        <a href="https://github.com/antomanc/kateki">GitHub</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch between Washi light and Sumi dark theme">
+          <span class="opt-washi">Washi</span>
+          <span class="opt-sumi">Sumi</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <div class="kicker"><span class="kicker-dot"></span>Open-source Android nutrition notebook</div>
+        <h1>Log a meal in three seconds. Keep the math grounded.</h1>
+        <p class="lead">
+          Write, speak, snap a photo, or scan a barcode. Kateki grounds AI estimates in an embedded USDA &amp; Open Food Facts database, tracks adaptive TDEE and nutrition phases, and stores everything locally on your phone.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/antomanc/kateki/releases/latest">Download APK</a>
+          <a class="btn btn-secondary" href="https://github.com/antomanc/kateki">Source on GitHub</a>
+        </div>
+        <div class="proof-strip">
+          <span>GPL-3.0 · 100% FOSS</span>
+          <span>Zero accounts or ads</span>
+          <span>Bring your own AI key</span>
+          <span>Android 14+</span>
+        </div>
+      </div>
+
+      <div class="showcase">
+        <div class="phone-frame">
+          <img id="heroScreen" src="screenshots/day_washi.png" alt="Kateki Diary screen showing remaining calories, macros, and meal log">
+        </div>
+        <div class="screen-tabs" role="tablist" aria-label="App screens">
+          <button class="screen-tab" role="tab" aria-selected="true" data-screen="day" data-caption="Daily diary with remaining calories, macros, Usuals, and +7-day pre-logging.">Diary</button>
+          <button class="screen-tab" role="tab" aria-selected="false" data-screen="meal" data-caption="Tactile gram ruler adjusts every ingredient live — zero AI calls.">Portions</button>
+          <button class="screen-tab" role="tab" aria-selected="false" data-screen="trend" data-caption="EMA weight trend, adaptive TDEE, active phase, and weekly check-ins.">Trend</button>
+          <button class="screen-tab" role="tab" aria-selected="false" data-screen="planner" data-caption="Plan your next meal against remaining macros with one-tap logging.">Planner</button>
+        </div>
+        <p class="screen-caption" id="screenCaption">Daily diary with remaining calories, macros, Usuals, and +7-day pre-logging.</p>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Built like paper, engineered for accuracy</h2>
+          <p class="section-note">NO ACCOUNTS · NO PAYWALLS · NO PROPRIETARY BLOBS</p>
+        </div>
+        <div class="ledger">
+          <div class="ledger-item">
+            <div class="ledger-num">01 · FAST LOGGING</div>
+            <h3>Text, voice, photo, or barcode</h3>
+            <p>Type a note, dictate, snap a plate, share a photo from any app, pre-log meals up to 7 days ahead, or repeat saved Usuals in one tap. On-device ZXing barcode scanning resolves against Open Food Facts with zero LLM tokens.</p>
+          </div>
+          <div class="ledger-item">
+            <div class="ledger-num">02 · GROUNDED MATH</div>
+            <h3>Real food tables, not guesses</h3>
+            <p>Your AI model decomposes the meal into ingredients; Kateki looks each one up locally in an embedded USDA FTS5 table plus Open Food Facts, validates Atwater consistency, and computes every total deterministically in Kotlin.</p>
+          </div>
+          <div class="ledger-item">
+            <div class="ledger-num">03 · ADAPTIVE COACHING</div>
+            <h3>Phases, TDEE &amp; weekly check-ins</h3>
+            <p>Smooths scale noise with an exponential moving average, derives adaptive TDEE from real intake and weight trend, and supports Inverse/Linear/Mini-cuts, Dynamic Maintenance, Lean/Moderate Bulks, diet breaks, and three-level guardrails.</p>
+          </div>
+          <div class="ledger-item">
+            <div class="ledger-num">04 · ZERO-TOKEN TOOLS</div>
+            <h3>Macro closer, ruler &amp; micronutrients</h3>
+            <p>Tap remaining macros for instant whole-food suggestions without calling AI, slide the gram ruler to dial portions in real time, track 11 micronutrients from food tables and supplements, and export a coach summary.</p>
+          </div>
+          <div class="ledger-item">
+            <div class="ledger-num">05 · LOCAL-FIRST PRIVACY</div>
+            <h3>Your data never leaves your phone</h3>
+            <p>Everything lives in on-device SQLite with JSON backup and restore. API keys stay encrypted in Android Keystore. Zero Google Play Services, zero analytics, and zero cloud servers in the middle.</p>
+          </div>
+          <div class="ledger-item">
+            <div class="ledger-num">06 · NATIVE ANDROID</div>
+            <h3>Health Connect, foldables &amp; widgets</h3>
+            <p>Optional two-way Health Connect weight sync and meal writing (holding pre-logged future meals until their day arrives), Glance home-screen widget, 2-pane foldable layout, and opt-in Android AppFunctions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-it-works">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Bring your own key, pay pennies (or nothing)</h2>
+          <p class="section-note">GEMINI · CLAUDE · OPENAI · OPENROUTER · LOCAL</p>
+        </div>
+        <div class="pipeline">
+          <div class="step accent-rule">
+            <div class="step-label">Step 1 · Provider</div>
+            <h3>Connect any model you prefer</h3>
+            <p>Use Google Gemini (free tier available in Google AI Studio), Claude, OpenAI, OpenRouter, or any OpenAI-compatible local server like Ollama or LM Studio.</p>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 2 · Grounding</div>
+            <h3>Two-call grounded pipeline</h3>
+            <p>Call 1 parses ingredients and added fats; Kateki searches its embedded USDA FTS5 database in parallel; Call 2 picks the exact match. Kotlin calculates every gram and calorie.</p>
+          </div>
+          <div class="step">
+            <div class="step-label">Step 3 · Cost</div>
+            <h3>~$0.002/meal paid — $0 for barcodes</h3>
+            <p>No $12/month subscription. Barcodes, saved Usuals, portion ruler edits, and the Macro Closer never touch an LLM at all.</p>
+          </div>
+        </div>
+        <div class="macro-dots">
+          <span><span class="dot" style="background: var(--protein)"></span>Protein</span>
+          <span><span class="dot" style="background: var(--carbs)"></span>Carbs</span>
+          <span><span class="dot" style="background: var(--fat)"></span>Fat</span>
+          <span>· Evaluated on NutriBench &amp; Nutrition5k</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="section-head">
+          <h2>At home on phones, foldables, and your home screen</h2>
+          <p class="section-note">WASHI (LIGHT) &amp; SUMI (DARK)</p>
+        </div>
+        <img id="moreBanner" class="banner-img" src="images/more-washi.png" alt="Kateki two-pane foldable layout and Android Glance home-screen widget">
+        <p class="banner-caption">
+          Adaptive two-pane layout on unfolded screens and tablets, plus a quiet Glance widget showing remaining calories and macros at a glance.
+        </p>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Questions</h2>
+          <p class="section-note">ENGLISH · IT · ES · FR · DE · PT-BR</p>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>How much does an AI API key cost?</summary>
+            <p>Google Gemini offers a free tier via Google AI Studio. With paid flash-class models (such as Gemini Flash or Claude Haiku), estimating a meal typically costs around $0.001–$0.003 — roughly a few cents a month. Barcodes, Usuals, gram ruler adjustments, and the Macro Closer cost zero tokens.</p>
+          </details>
+          <details>
+            <summary>Does Kateki work without Google Play Services?</summary>
+            <p>Yes. Kateki is 100% FOSS with zero Google Play Services or proprietary binary blobs. Barcode scanning uses pure open-source ZXing directly on-device, and voice dictation uses whichever speech engine you configure in Android.</p>
+          </details>
+          <details>
+            <summary>How is it different from MacroFactor, MyFitnessPal, or Cronometer?</summary>
+            <p>Kateki brings together natural-language/photo logging, grounded food-table nutrition math, and adaptive TDEE phase coaching without accounts, subscriptions, ads, or social clutter — and lets you inspect or fork every line of code.</p>
+          </details>
+          <details>
+            <summary>Does it sync with Health Connect?</summary>
+            <p>Optionally. You can mirror logged meals to Health Connect and sync body weight both ways so smart scales automatically feed your weight trend and adaptive TDEE. Kateki reads nothing else.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-grid">
+      <div>
+        <div style="font-family: 'Newsreader', Georgia, serif; font-style: italic; font-size: 19px; color: var(--ink); margin-bottom: 4px;">Kateki · 糧記</div>
+        <div class="mono">kate (nourishment) + ki (record) · GPL-3.0</div>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/antomanc/kateki/releases/latest">Releases</a>
+        <a href="https://github.com/antomanc/kateki">GitHub</a>
+        <a href="https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md">Estimation pipeline</a>
+        <a href="https://github.com/antomanc/ameki">Ameki</a>
+        <a href="https://github.com/antomanc/tameki">Tameki</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const heroScreen = document.getElementById('heroScreen');
+      const screenCaption = document.getElementById('screenCaption');
+      const moreBanner = document.getElementById('moreBanner');
+      const tabs = Array.from(document.querySelectorAll('.screen-tab'));
+      const toggle = document.getElementById('themeToggle');
+
+      let activeScreen = 'day';
+      const stored = localStorage.getItem('kateki-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      let theme = stored === 'sumi' || stored === 'washi' ? stored : (prefersDark ? 'sumi' : 'washi');
+
+      function apply() {
+        root.setAttribute('data-theme', theme);
+        heroScreen.src = 'screenshots/' + activeScreen + '_' + theme + '.png';
+        moreBanner.src = 'images/more-' + theme + '.png';
+      }
+
+      toggle.addEventListener('click', function () {
+        theme = theme === 'sumi' ? 'washi' : 'sumi';
+        localStorage.setItem('kateki-theme', theme);
+        apply();
+      });
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          activeScreen = tab.dataset.screen;
+          tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t === tab)); });
+          screenCaption.textContent = tab.dataset.caption;
+          apply();
+        });
+      });
+
+      apply();
+    })();
+  </script>
+</body>
+</html>
