@@ -1,0 +1,2 @@
+- The portion ruler follows your finger and settles to the gram on a deliberate drag, so a scanned product can stay at exactly 125 g.
+- Quick flicks still glide, and touching the ruler stops the glide. The diary keeps your selected weight visible while it saves.
