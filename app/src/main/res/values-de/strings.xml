@@ -93,6 +93,8 @@
     <string name="ai_title">KI-Modell</string>
     <string name="ai_change">Ändern</string>
     <string name="ai_body">Bring deinen eigenen Schlüssel mit: Text und Fotos deiner Mahlzeiten gehen nur an den Anbieter, den du wählst.</string>
+    <string name="ai_start_hint">Noch kein Schlüssel? Gemini bietet einen kostenlosen Schlüssel in Google AI Studio (~0,002 $/Mahlzeit bezahlt). Barcodes funktionieren auch ohne.</string>
+    <string name="ai_get_gemini_key">Kostenlosen Gemini-Schlüssel holen</string>
     <string name="provider_anthropic">Claude · Anthropic</string>
     <string name="provider_gemini">Gemini · Google</string>
     <string name="provider_openai">OpenAI</string>

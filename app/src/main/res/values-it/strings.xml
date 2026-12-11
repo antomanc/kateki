@@ -93,6 +93,8 @@
     <string name="ai_title">Modello AI</string>
     <string name="ai_change">Cambia</string>
     <string name="ai_body">Usi la tua chiave: testo e foto dei pasti vanno solo al provider che scegli.</string>
+    <string name="ai_start_hint">Non hai una chiave? Gemini offre una chiave gratuita su Google AI Studio (~0,002 €/pasto a pagamento). I codici a barre funzionano senza chiave.</string>
+    <string name="ai_get_gemini_key">Ottieni una chiave Gemini gratuita</string>
     <string name="provider_anthropic">Claude · Anthropic</string>
     <string name="provider_gemini">Gemini · Google</string>
     <string name="provider_openai">OpenAI</string>

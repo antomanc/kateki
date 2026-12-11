@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,15 +32,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.AiProvider
@@ -52,6 +60,8 @@ import dev.antomanc.kateki.ui.shared.SectionTitle
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
 private const val MAX_SUGGESTIONS = 5
+private const val GEMINI_KEY_TAG = "gemini_key"
+private const val GEMINI_API_KEY_URL = "https://aistudio.google.com/apikey"
 
 /** Identifiers, not words: no autocorrect, no capitals. */
 private val IdentifierKeyboard =
@@ -80,6 +90,9 @@ fun AiSection(
         if (!expanded && configured != null) {
             AiSummary(providerName(configured), state.model) { expanded = true }
             return@Column
+        }
+        if (!state.isConfigured) {
+            AiStartHint(Modifier.padding(top = 8.dp))
         }
         Column(Modifier.padding(top = 6.dp).selectableGroup()) {
             AiProvider.entries.forEachIndexed { index, provider ->
@@ -120,6 +133,30 @@ fun AiSection(
             )
             CheckLine(state, provider, actions::onCheck)
         }
+    }
+}
+
+@Composable
+private fun AiStartHint(modifier: Modifier = Modifier) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val uriHandler = LocalUriHandler.current
+    val hint = stringResource(R.string.ai_start_hint)
+    val linkLabel = stringResource(R.string.ai_get_gemini_key)
+    val linkStyle = TextLinkStyles(SpanStyle(color = colors.ink, textDecoration = TextDecoration.Underline))
+    val text =
+        remember(hint, linkLabel, linkStyle, uriHandler) {
+            buildAnnotatedString {
+                append(hint)
+                append("  ")
+                withLink(LinkAnnotation.Clickable(GEMINI_KEY_TAG, linkStyle) { uriHandler.openUri(GEMINI_API_KEY_URL) }) {
+                    append(linkLabel)
+                }
+            }
+        }
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("·", style = type.label, color = colors.inkSecondary)
+        Text(text, style = type.small, color = colors.inkSecondary)
     }
 }
 

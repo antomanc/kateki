@@ -94,6 +94,8 @@
     <string name="ai_title">AI model</string>
     <string name="ai_change">Change</string>
     <string name="ai_body">Bring your own key: meal text and photos go only to the provider you choose.</string>
+    <string name="ai_start_hint">No key yet? Gemini offers a free key in Google AI Studio (~$0.002/meal paid). Barcodes work with no key.</string>
+    <string name="ai_get_gemini_key">Get a free Gemini key</string>
     <string name="provider_anthropic">Claude · Anthropic</string>
     <string name="provider_gemini">Gemini · Google</string>
     <string name="provider_openai">OpenAI</string>
