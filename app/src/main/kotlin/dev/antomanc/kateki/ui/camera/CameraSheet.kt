@@ -22,7 +22,6 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
-import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,9 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.platform.MealPhotoStore
 import dev.antomanc.kateki.ui.components.InkIcons
@@ -85,10 +82,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resumeWithException
 
 private val Gutter = 22.dp
 private const val VIEWFINDER_RATIO = 3f / 4f
+private const val ANALYSIS_WIDTH = 1280
+private const val ANALYSIS_HEIGHT = 720
 
 /** The camera's lifecycle in the sheet: binding, ready, taking a photo, or not available at all. */
 sealed interface CameraState {
@@ -444,7 +445,19 @@ private class MealCamera {
                     ).build(),
             ).build()
     val analysis: ImageAnalysis =
-        ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+        ImageAnalysis
+            .Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .setResolutionSelector(
+                ResolutionSelector
+                    .Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            Size(ANALYSIS_WIDTH, ANALYSIS_HEIGHT),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                        ),
+                    ).build(),
+            ).build()
 
     suspend fun capture(photos: MealPhotoStore): String {
         val image =
@@ -475,18 +488,11 @@ private fun rememberMealCamera(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnBarcode by rememberUpdatedState(onBarcode)
-    val reading by rememberUpdatedState(readsBarcodes)
+    val readsBarcodesFlag = remember { AtomicBoolean(readsBarcodes) }
+    SideEffect { readsBarcodesFlag.set(readsBarcodes) }
     val camera = remember { MealCamera() }
-    val scanner =
-        remember {
-            BarcodeScanning.getClient(
-                BarcodeScannerOptions
-                    .Builder()
-                    .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E)
-                    .build(),
-            )
-        }
-    DisposableEffect(scanner) { onDispose { scanner.close() } }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(analysisExecutor) { onDispose { analysisExecutor.shutdown() } }
     LaunchedEffect(lifecycleOwner, allowed) {
         if (!allowed) {
             // No permission: nothing is bound, and the shutter stays off.
@@ -494,11 +500,13 @@ private fun rememberMealCamera(
             return@LaunchedEffect
         }
         camera.state = CameraState.Initializing
-        val executor = ContextCompat.getMainExecutor(context)
+        val mainExecutor = ContextCompat.getMainExecutor(context)
         camera.analysis.setAnalyzer(
-            executor,
-            MlKitAnalyzer(listOf(scanner), ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL, executor) { result ->
-                if (reading) result.getValue(scanner)?.firstNotNullOfOrNull { it.rawValue }?.let { currentOnBarcode(it) }
+            analysisExecutor,
+            BarcodeAnalyzer(readsBarcodes = readsBarcodesFlag::get) { code ->
+                mainExecutor.execute {
+                    if (readsBarcodesFlag.get()) currentOnBarcode(code)
+                }
             },
         )
         val provider = ProcessCameraProvider.awaitInstance(context)

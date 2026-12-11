@@ -1,7 +1,7 @@
 # Kateki — Technical & Product Specification (v0.2)
 
 **Package:** `dev.antomanc.kateki` (debug suffix `.debug`)
-**License:** GPL-3.0 with a linking exception for Google Play services, ML Kit and AndroidX (`LICENSE-EXCEPTION.md`). Open source, BYOK, local-first.
+**License:** GPL-3.0 with a linking exception for AndroidX and Kotlin libraries (`LICENSE-EXCEPTION.md`). Open source, BYOK, local-first, zero proprietary blobs.
 **Philosophy:** Calm, on-device Android nutrition notebook (sibling to *Ameki* and *Tameki*). Sub-3-second meal logging, zero accounts, zero paywalls, zero bloat.
 
 Name: 糧記 — *kate* (nourishment, fuel) + *ki* (record, diary).
@@ -10,7 +10,7 @@ Name: 糧記 — *kate* (nourishment, fuel) + *ki* (record, diary).
 
 ## 1. Platform & Technical Baseline
 
-- **Stack:** Kotlin, Jetpack Compose, Coroutines/Flow, Room (SQLite), Ktor Client, CameraX, ML Kit Barcode Scanning, Health Connect (Android 14+ system API).
+- **Stack:** Kotlin, Jetpack Compose, Coroutines/Flow, Room (SQLite), Ktor Client, CameraX, ZXing Barcode Scanning (pure FOSS, on-device), Health Connect (Android 14+ system API).
 - **SDK:** `minSdk = 34` (Android 14+), `compileSdk = 37`, `targetSdk = 37` (same toolchain as Ameki and Tameki: AGP 9.x, Kotlin 2.x).
 - **Localization:** six locales with the same keys: English (`values/`, default), Italian (`values-it`), Spanish (`values-es`), French (`values-fr`), German (`values-de`) and Brazilian Portuguese (`values-pt-rBR`). Zero hardcoded UI strings; `scripts/check_strings.py` checks the keys and format arguments agree. AI responses follow the language of user input.
 - **UI packages and state:** `ui/app/` (the shell: tabs, `AppOverlay`), `ui/diary/`, `ui/trend/`, `ui/settings/`, `ui/plan/` (plan sheet, phase setup, weekly check-in ritual, diet break, milestone, onboarding), `ui/camera/`, `ui/shared/` (`AppMessage`, `Toast`, `ToastHost`, form fields), `ui/components/` (§2.3). What can be in one of several states is a sealed type with one value at a time: `MealState` for a meal's lifecycle, `DayOverlay` (nothing, the camera with its `BarcodeScanState`, or one meal's sheet with at most one `MealPanel`), `ComposerState`, `AppOverlay`, `CameraState`, `OnboardingState`, `BackupState`, `SupplementEditorState`, `PhaseSetupState`, `CheckInRitualState`, `PhaseHeroState`.
@@ -109,7 +109,7 @@ No default Material 3 chrome (`TopAppBar`, `FloatingActionButton`, `ElevatedCard
 
 ### 3.3 Unified Camera & Barcode Sheet
 
-- Single CameraX sheet running live ML Kit barcode detection alongside photo capture.
+- Single CameraX sheet running live on-device ZXing barcode detection alongside photo capture.
 - Barcode detected → immediate Open Food Facts lookup (0 LLM tokens, editable serving size).
 - Photo captured → attaches compressed WebP to `InputDock` so user can either hit Send immediately or add a 3–5 word note/voice dictation (*"deep bowl, 1 tbsp olive oil"*).
 - Barcode unknown to Open Food Facts → the sheet offers to photograph its nutrition label: one multimodal call reads it, the product is kept in `off_cache` so the next scan resolves offline, and it is logged at its serving.

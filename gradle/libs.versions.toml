@@ -31,7 +31,7 @@ slf4j = "2.0.20"
 work = "2.12.0"
 glance = "1.2.0"
 camera = "1.7.0"
-mlkitBarcode = "17.3.0"
+zxing = "3.5.4"
 healthConnect = "1.1.0"
 appfunctions = "1.0.0"
 
@@ -77,8 +77,7 @@ slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
 camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camera" }
-camera-mlkit-vision = { module = "androidx.camera:camera-mlkit-vision", version.ref = "camera" }
-mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
 appfunctions = { module = "androidx.appfunctions:appfunctions", version.ref = "appfunctions" }
 appfunctions-compiler = { module = "androidx.appfunctions:appfunctions-compiler", version.ref = "appfunctions" }

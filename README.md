@@ -188,7 +188,7 @@ Kateki combines fast natural-language/photo logging with grounded food-table mat
 <details>
 <summary><b>Does it work without Google Play Services?</b></summary>
 
-Kateki does not call Google Play Services. Barcode scanning uses ML Kit's bundled on-device model shipped inside the APK. Dictation uses whichever speech recognition service is configured in Android settings.
+Kateki is 100% free and open-source software with zero Google Play Services or proprietary binary blobs. Barcode scanning uses pure open-source ZXing on-device. Dictation uses whichever speech recognition service is configured in Android settings.
 </details>
 
 <details>
@@ -233,4 +233,4 @@ Two other local-first, GPL-3.0 Android apps by the same author (no accounts, no 
 
 ## License
 
-GNU General Public License, version 3: see [LICENSE](LICENSE). [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) adds the permission needed to link Kateki with Google Play services, ML Kit, and AndroidX.
+GNU General Public License, version 3: see [LICENSE](LICENSE). [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) adds the permission needed to link Kateki with AndroidX and Kotlin libraries.

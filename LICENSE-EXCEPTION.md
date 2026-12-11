@@ -8,8 +8,6 @@ copyright holders of Kateki grant you permission to link or combine Kateki with 
 listed below and to distribute the resulting work, including the corresponding source code,
 under the terms of the GNU General Public License version 3:
 
-- Google Play services and Google ML Kit libraries (`com.google.android.gms:play-services-*`,
-  `com.google.mlkit:*`), including the machine-learning models they bundle;
 - Android Jetpack / AndroidX libraries (including Health Connect), the Kotlin standard library
   and the Kotlin coroutines and serialization libraries.
 
