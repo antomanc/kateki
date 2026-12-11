@@ -1,0 +1,2 @@
+- Replaced ML Kit barcode scanning with pure open-source ZXing on-device: zero proprietary blobs, zero Google Play Services, and a ~60% smaller APK (~14 MB)
+- Added a subtle free-tier Gemini API key & typical cost hint in Settings while no AI key is configured
