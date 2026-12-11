@@ -295,8 +295,8 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Footer:** "Aggiungi agli abituali" (a star that fills in the accent) and the "Correggi a parole…" pill field.
 
 ### GramRuler (Signature)
-- **Behaviour:** tapping an ingredient unfolds a horizontal canvas ruler. Ticks mark every 1g, 5g and 10g, labels every 10g, and a haptic fires every 10g. The edges fade out with a mask and the marker is Seal Vermilion. It responds to drag with inertia, the wheel, and the arrow keys (Shift for 10g).
-- **Live updates:** the ingredient kcal, the meal total, the hero numeral and the bar all recompute while dragging. On release, a toast confirms "Ricorderò N g per …".
+- **Behaviour:** tapping an ingredient unfolds a horizontal canvas ruler. Ticks mark every 1g, 5g and 10g, with labels every 10g. The edges fade out and the marker is Seal Vermilion. A deliberate drag rests on the nearest gram. A quick flick glides with haptic ticks at adaptive steps, and touching the moving ruler stops the glide. The arrow keys move 1g or 10g with Shift. The grams chip opens the exact input.
+- **Live updates:** the ingredient kcal, the meal total, the hero numeral and the bar all follow the portion while dragging. The diary saves the selected grams quietly when the ruler settles.
 
 ### Navigation Bar and Rail
 - **Character:** part of the page, not a toolbar over it. Material 3's bar and rail for their behaviour, none of their chrome.

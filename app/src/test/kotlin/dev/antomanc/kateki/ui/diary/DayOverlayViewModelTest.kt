@@ -3,6 +3,7 @@ package dev.antomanc.kateki.ui.diary
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
+import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
@@ -32,9 +33,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -42,6 +45,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -63,6 +67,11 @@ class DayOverlayViewModelTest {
     private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
     private val ids = SequentialIds(start = 1_000)
     private val diary = InMemoryDiaryRepository()
+    private var diaryObservationDelay = 0L
+    private val observedDiary =
+        object : DiaryRepository by diary {
+            override fun meals(date: LocalDate): Flow<List<Meal>> = diary.meals(date).onEach { delay(diaryObservationDelay) }
+        }
     private val engine = FakeMealEstimationEngine(Language.IT, ids)
     private lateinit var viewModel: DayViewModel
 
@@ -96,7 +105,7 @@ class DayOverlayViewModelTest {
         val settingsRepository = InMemorySettingsRepository(settings)
         viewModel =
             DayViewModel(
-                repos = DayRepositories(diary, InMemoryPresetRepository(), settingsRepository, InMemoryFoodMemoryRepository()),
+                repos = DayRepositories(observedDiary, InMemoryPresetRepository(), settingsRepository, InMemoryFoodMemoryRepository()),
                 services =
                     DayServices(
                         engine = engine,
@@ -260,6 +269,37 @@ class DayOverlayViewModelTest {
                     .first()
                     .grams,
             ).isEqualTo(230.0)
+        }
+
+    @Test
+    fun `a scanned portion stays at 125 g while the diary observes the save`() =
+        runTest(dispatcher) {
+            subscribe()
+            answer = CompletableDeferred(ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)))
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("8000000000017")
+            advanceUntilIdle()
+            val meal = state.meals.single()
+            val item = meal.items.single()
+
+            fun displayedItem() =
+                state.meals
+                    .single()
+                    .items
+                    .single()
+
+            diaryObservationDelay = 200
+            viewModel.onGramsChange(meal.id, item.id, 125)
+            runCurrent()
+            assertThat(displayedItem().grams).isEqualTo(125.0)
+            viewModel.onGramsSettle(meal.id, item.id)
+            runCurrent()
+
+            val savedMeal = checkNotNull(diary.find(meal.id)).meal
+            assertThat(savedMeal.items.single().grams).isEqualTo(125.0)
+            assertThat(displayedItem().grams).isEqualTo(125.0)
+            advanceUntilIdle()
+            assertThat(displayedItem().grams).isEqualTo(125.0)
         }
 
     @Test
