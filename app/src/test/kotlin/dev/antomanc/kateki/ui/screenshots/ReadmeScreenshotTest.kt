@@ -23,23 +23,56 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.DemoDay
+import dev.antomanc.kateki.core.ai.fake.FakeFoods
+import dev.antomanc.kateki.core.model.ActivityLevel
+import dev.antomanc.kateki.core.model.Biofeedback
+import dev.antomanc.kateki.core.model.BodyProfile
+import dev.antomanc.kateki.core.model.BudgetOrigin
+import dev.antomanc.kateki.core.model.CheckInDecision
+import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.GoalDirection
+import dev.antomanc.kateki.core.model.MealPlanDraft
+import dev.antomanc.kateki.core.model.MealPlanProposal
+import dev.antomanc.kateki.core.model.MealPlanTarget
+import dev.antomanc.kateki.core.model.MealPlanTurn
+import dev.antomanc.kateki.core.model.MetabolicSnapshot
+import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.Phase
+import dev.antomanc.kateki.core.model.PhaseKind
+import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.core.model.PlanBudget
+import dev.antomanc.kateki.core.model.PlanGoal
+import dev.antomanc.kateki.core.model.PlanMode
+import dev.antomanc.kateki.core.model.PlanSettings
+import dev.antomanc.kateki.core.model.PlannedIngredient
+import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.Sex
+import dev.antomanc.kateki.core.model.SignalLevel
 import dev.antomanc.kateki.core.model.Targets
+import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeeklyCheckInLog
+import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
+import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.core.model.WeightTrendPoint
 import dev.antomanc.kateki.ui.app.KatekiApp
 import dev.antomanc.kateki.ui.app.KatekiTab
 import dev.antomanc.kateki.ui.app.PlanTab
 import dev.antomanc.kateki.ui.app.SettingsTab
+import dev.antomanc.kateki.ui.components.KcalTargetStep
 import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.diary.ExpandedItem
 import dev.antomanc.kateki.ui.diary.MealPanel
+import dev.antomanc.kateki.ui.plan.PhaseData
 import dev.antomanc.kateki.ui.plan.PlanUiState
+import dev.antomanc.kateki.ui.plan.buildState
 import dev.antomanc.kateki.ui.settings.AiSection
 import dev.antomanc.kateki.ui.settings.AiSettingsState
 import dev.antomanc.kateki.ui.settings.BackupSection
@@ -51,6 +84,7 @@ import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.trend.TrendUiState
 import dev.antomanc.kateki.widget.TodayWidgetContent
 import dev.antomanc.kateki.widget.TodayWidgetState
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -60,6 +94,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
+import dev.antomanc.kateki.ui.components.DayIntake as ChartDayIntake
 
 private const val PHONE = "en-w360dp-h780dp-xhdpi"
 private const val UNFOLDED = "en-w720dp-h840dp-xhdpi"
@@ -102,6 +137,14 @@ class ReadmeScreenshotTest {
         name: String,
         dark: Boolean,
         state: DayUiState,
+        tab: KatekiTab = KatekiTab.DIARY,
+        trend: TrendUiState = TrendUiState(state.today),
+        planState: PlanUiState =
+            PlanUiState(
+                state.today,
+                budget = PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2300, 140, 260, 75)),
+                isLoaded = true,
+            ),
         openComposer: Boolean = false,
         click: String? = null,
         scrollTo: String? = null,
@@ -110,21 +153,13 @@ class ReadmeScreenshotTest {
             CompositionLocalProvider(LocalReducedMotion provides true) {
                 KatekiTheme(dark = dark) {
                     KatekiApp(
-                        tab = KatekiTab.DIARY,
+                        tab = tab,
                         onTabSelect = {},
                         day = state,
                         dayActions = NoActions,
-                        trend = TrendUiState(state.today),
+                        trend = trend,
                         trendActions = NoTrendActions,
-                        plan =
-                            PlanTab(
-                                PlanUiState(
-                                    state.today,
-                                    budget = PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2300, 140, 260, 75)),
-                                    isLoaded = true,
-                                ),
-                                NoPlanActions,
-                            ),
+                        plan = PlanTab(planState, NoPlanActions),
                         settings =
                             SettingsTab(
                                 SettingsUiState(state.settings, state.presets),
@@ -157,6 +192,158 @@ class ReadmeScreenshotTest {
     ) = state(dark) { copy(overlay = DayOverlay.MealDetail(pasta.id, ExpandedItem(pasta.items.first().id), activePanel = panel)) }
 
     private fun typing(dark: Boolean) = state(dark) { copy(draft = "chickpea curry with rice, one bowl") }
+
+    private fun plannerSheet(dark: Boolean): DayUiState {
+        val food = { key: String, grams: Double -> FakeFoods.item(key, grams, ids, Language.EN) }
+        val proposal =
+            MealPlanProposal(
+                title = "Tofu, rice & zucchini bowl",
+                items =
+                    listOf(
+                        PlannedIngredient(food("tofu", 150.0).copy(source = NutritionSource.CURATED), pinned = true),
+                        PlannedIngredient(
+                            food("rice", 55.0).copy(weightState = WeightState.RAW, per100g = Nutrients(356.0, 7.5, 78.0, 0.9)),
+                        ),
+                        PlannedIngredient(food("zucchini", 200.0)),
+                        PlannedIngredient(food("olive_oil", 8.0)),
+                    ),
+                note = "Kept tofu pinned at 150 g; dosed rice and olive oil to hit your remaining protein and calories.",
+            )
+        val draft =
+            MealPlanDraft(
+                dateKey = today.toString(),
+                target = MealPlanTarget.RemainingToday,
+                history = listOf(MealPlanTurn("tofu and rice, 150 g tofu", assistantNote = proposal.note)),
+                proposal = proposal,
+            )
+        return state(dark) { copy(overlay = DayOverlay.MealPlanner(draft)) }
+    }
+
+    private fun readmeSnapshot(): MetabolicSnapshot =
+        MetabolicSnapshot(
+            trendPoints =
+                listOf(
+                    WeightTrendPoint(today.minusDays(13), 75.8, 75.8),
+                    WeightTrendPoint(today.minusDays(11), 76.2, 75.9),
+                    WeightTrendPoint(today.minusDays(9), 75.4, 75.7),
+                    WeightTrendPoint(today.minusDays(7), 75.6, 75.6),
+                    WeightTrendPoint(today.minusDays(5), 75.1, 75.4),
+                    WeightTrendPoint(today.minusDays(3), 75.3, 75.3),
+                    WeightTrendPoint(today.minusDays(1), 74.9, 75.1),
+                    WeightTrendPoint(today, 74.8, 75.0),
+                ),
+            latestRawKg = 74.8,
+            latestEwmaKg = 75.0,
+            weeklyWeightDeltaKg = -0.35,
+            estimatedTdee = 2480,
+            confidence = TdeeConfidence.CONFIDENT,
+            weighInCount = 8,
+            validIntakeDays = 14,
+            weighInSpanDays = 13,
+            weeklySummary =
+                WeeklyIntakeSummary(
+                    avgKcal = 2050,
+                    avgProtein = 148,
+                    avgCarbs = 235,
+                    avgFat = 58,
+                    daysLogged = 7,
+                    adherencePct = 91,
+                    dailyBars =
+                        listOf(
+                            DayIntake(today.minusDays(7), RoundedNutrients(2120, 150, 240, 60), targetKcal = 2200),
+                            DayIntake(today.minusDays(6), RoundedNutrients(1980, 145, 225, 55), targetKcal = 2050),
+                            DayIntake(today.minusDays(5), RoundedNutrients(2150, 155, 250, 60), targetKcal = 2200),
+                            DayIntake(today.minusDays(4), RoundedNutrients(1940, 142, 218, 54), targetKcal = 2050),
+                            DayIntake(today.minusDays(3), RoundedNutrients(2080, 148, 240, 58), targetKcal = 2200),
+                            DayIntake(today.minusDays(2), RoundedNutrients(2020, 146, 230, 57), targetKcal = 2050),
+                            DayIntake(today.minusDays(1), RoundedNutrients(2000, 150, 232, 58), targetKcal = 2050),
+                        ),
+                ),
+        )
+
+    private fun readmeLog(phaseId: String): WeeklyCheckInLog =
+        WeeklyCheckInLog(
+            id = "log-1",
+            date = today.minusWeeks(1),
+            phaseId = phaseId,
+            trendWeightKg = 75.4,
+            estimatedTdeeKcal = 2490,
+            previousKcal = 1960,
+            proposedKcal = 2010,
+            appliedKcal = 2010,
+            appliedProteinG = 165,
+            appliedCarbsG = 200,
+            appliedFatG = 61,
+            decision = CheckInDecision.APPLIED,
+            biofeedback = Biofeedback(SignalLevel.GOOD, SignalLevel.MODERATE, SignalLevel.MODERATE, SignalLevel.GOOD),
+        )
+
+    private fun trendPair(dark: Boolean): Pair<TrendUiState, PlanUiState> {
+        val phase =
+            Phase(
+                id = "cut-1",
+                kind = PhaseKind.CUT,
+                strategy = PhaseStrategy.INVERSE_CUT,
+                startDate = today.minusWeeks(5),
+                startWeightKg = 78.4,
+                targetWeightKg = 71.4,
+                startRatePct = 0.90,
+                endRatePct = 0.35,
+                startTdeeKcal = 2560,
+                maxProgressRatio = 0.45,
+            )
+        val snapshot = readmeSnapshot()
+        val trend =
+            TrendUiState(
+                today = today,
+                snapshot = snapshot,
+                allTrendPoints = snapshot.trendPoints.toImmutableList(),
+                allPhases = persistentListOf(phase),
+                dailyIntakes =
+                    snapshot.weeklySummary.dailyBars
+                        .map { ChartDayIntake(it.date, it.nutrients.kcal) }
+                        .toImmutableList(),
+                kcalSteps = persistentListOf(KcalTargetStep(today.minusWeeks(5), 2050)),
+            )
+        val budget = PlanBudget(PlanBudget.SINCE_ALWAYS, Targets(2050, 165, 210, 61), origin = BudgetOrigin.CHECK_IN)
+        val userSettings =
+            UserSettings(
+                theme = if (dark) ThemePreference.SUMI else ThemePreference.WASHI,
+                diet = DietPreferences(DietaryProfile.VEGAN),
+                plan =
+                    PlanSettings(
+                        mode = PlanMode.COLLABORATIVE,
+                        profile = BodyProfile(Sex.MALE, 1992, 178, ActivityLevel.MODERATE),
+                        goal = PlanGoal(GoalDirection.LOSE, weeklyRatePct = 0.5, targetWeightKg = 71.4),
+                        lastCheckIn = today.minusDays(4),
+                    ),
+            )
+        val phaseData = PhaseData(active = phase, history = emptyList(), logs = listOf(readmeLog(phase.id)))
+        val plan = buildState(today, snapshot, budget, userSettings, phaseData).copy(todayTargets = budget.on(today, null))
+        return trend to plan
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun plannerWashi() = shoot("planner", dark = false, plannerSheet(dark = false))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun plannerSumi() = shoot("planner", dark = true, plannerSheet(dark = true))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun trendWashi() {
+        val (trend, plan) = trendPair(dark = false)
+        shoot("trend", dark = false, state(dark = false), tab = KatekiTab.TREND, trend = trend, planState = plan)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun trendSumi() {
+        val (trend, plan) = trendPair(dark = true)
+        shoot("trend", dark = true, state(dark = true), tab = KatekiTab.TREND, trend = trend, planState = plan)
+    }
 
     @Test
     @Config(qualifiers = PHONE)

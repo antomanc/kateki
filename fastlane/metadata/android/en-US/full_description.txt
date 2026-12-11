@@ -1,18 +1,17 @@
-Kateki is a calm nutrition notebook: log a meal in about three seconds by typing, speaking, photographing the plate or scanning a barcode, and see what is left of your calories, protein, carbs and fat for the day.
+Kateki is a calm, local-first nutrition notebook and adaptive TDEE coach for Android: log a meal in about three seconds by typing, speaking, photographing the plate, or scanning a barcode, and see what is left of your calories, protein, carbs, and fat for the day.
 
-An AI model on your own API key (Anthropic, Gemini, OpenAI, OpenRouter or any OpenAI-compatible server) splits the meal into foods and portions. The values come from food tables (USDA, curated plant-based staples, Open Food Facts) and are computed on the phone, so the numbers always add up, and every ingredient stays editable to the gram.
+An AI model on your own API key (Gemini, Anthropic, OpenAI, OpenRouter, or any OpenAI-compatible server) splits the meal into foods and portions. Calories, macros, and 34 micronutrients come from real food tables (USDA, curated plant-based staples, Open Food Facts) and are computed on your phone, so the numbers always add up and every ingredient stays editable to the gram.
 
 <b>Features</b>
 <ul>
-<li>Text, voice, photo and barcode logging; usual meals one tap away</li>
-<li>Gram ruler, raw or cooked state and source for every ingredient</li>
-<li>One-tap questions when an item is ambiguous, at no AI cost</li>
-<li>Learns your portions; splits batch cooking into servings</li>
-<li>Offline queue: meals logged without a network are estimated later</li>
-<li>Home screen widget and launcher shortcuts</li>
-<li>Diet profiles: omnivore, vegetarian, vegan, pescatarian</li>
-<li>Optional Health Connect sync (write-only) and zip backup</li>
-<li>Light and dark themes, English, Italian, Spanish, French, German and Brazilian Portuguese, foldable layouts</li>
+<li>Text, voice, photo, gallery, and barcode logging (with nutrition-label scan fallback); usual meals, batch portions, and peer meal sittings</li>
+<li>Gram ruler, raw or cooked state, and source badge for every ingredient, plus one-tap clarifications at zero AI cost</li>
+<li>Pre-log meals up to 7 days ahead, open Plan a meal (with per-day drafts), or tap the macros for the zero-token Macro Closer</li>
+<li>Weight trend (EWMA), adaptive TDEE, science-based diet phases (Inverse/Linear/Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk), Diet Breaks, guardrails, and a 30-second weekly check-in</li>
+<li>34 micronutrients against EFSA references, scheduled supplements, and one-tap 14-day Markdown coach export</li>
+<li>Offline estimation queue, home screen widget, launcher shortcuts, and opt-in Android 16 AppFunctions</li>
+<li>Optional Health Connect sync (meals written, weight read and written) and full zip backup</li>
+<li>Washi (light) and Sumi (dark) themes, six languages, and foldable 2-pane layouts</li>
 </ul>
 
-No account, no subscription, no ads, no analytics. Your diary stays on the device; only the meal you log goes to the AI provider you chose, and barcode searches to Open Food Facts.
+No account, no subscription, no ads, no analytics. Your diary stays on your phone; only the meal you log or plan goes to the AI provider you chose, and barcode lookups to Open Food Facts.

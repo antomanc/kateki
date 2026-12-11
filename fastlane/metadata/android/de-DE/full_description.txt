@@ -1,18 +1,17 @@
-Kateki ist ein ruhiges Ernährungstagebuch: Trage eine Mahlzeit in etwa drei Sekunden ein, indem du tippst, sprichst, den Teller fotografierst oder einen Barcode scannst, und sieh, was dir an Kalorien, Eiweiß, Kohlenhydraten und Fett für den Tag bleibt.
+Kateki ist ein ruhiges, lokales Ernährungstagebuch mit adaptivem TDEE-Coach für Android: Trage eine Mahlzeit in etwa drei Sekunden per Text, Sprache, Foto oder Barcode ein und sieh sofort, wie viele Kalorien, Eiweiß, Kohlenhydrate und Fett dir für den Tag bleiben.
 
-Ein KI-Modell mit deinem eigenen API-Schlüssel (Anthropic, Gemini, OpenAI, OpenRouter oder jeder OpenAI-kompatible Server) zerlegt die Mahlzeit in Lebensmittel und Portionen. Die Werte stammen aus Nährwerttabellen (USDA, kuratierte pflanzliche Grundnahrungsmittel, Open Food Facts) und werden auf dem Handy berechnet, sodass die Zahlen immer aufgehen, und jede Zutat bleibt grammgenau bearbeitbar.
+Ein KI-Modell mit deinem eigenen API-Schlüssel (Gemini, Anthropic, OpenAI, OpenRouter oder jeder OpenAI-kompatible Server) zerlegt die Mahlzeit in Lebensmittel und Portionen. Kalorien, Makros und 34 Mikronährstoffe stammen aus echten Nährwerttabellen (USDA, kuratierte pflanzliche Grundnahrungsmittel, Open Food Facts) und werden lokal berechnet — jede Zutat bleibt grammgenau bearbeitbar.
 
 <b>Funktionen</b>
 <ul>
-<li>Eintragen per Text, Sprache, Foto und Barcode; deine häufigen Mahlzeiten mit einem Tipp</li>
-<li>Gramm-Lineal, roher oder gekochter Zustand und Quelle für jede Zutat</li>
-<li>Fragen mit einem Tipp, wenn ein Lebensmittel unklar ist, ohne KI-Kosten</li>
-<li>Lernt deine Portionen; teilt Vorgekochtes in Portionen auf</li>
-<li>Offline-Warteschlange: Ohne Netz eingetragene Mahlzeiten werden später geschätzt</li>
-<li>Startbildschirm-Widget und Verknüpfungen am App-Symbol</li>
-<li>Ernährungsprofile: Allesesser, vegetarisch, vegan, pescetarisch</li>
-<li>Optionales Health Connect (nur Schreiben) und Zip-Backup</li>
-<li>Helles und dunkles Design, Englisch, Italienisch, Spanisch, Französisch, Deutsch und brasilianisches Portugiesisch, Layouts für Foldables</li>
+<li>Eintragen per Text, Sprache, Foto, Galerie und Barcode (inkl. Nährwertetikett-Scan); häufige Mahlzeiten, Chargen-Portionen und gruppierte Mahlzeiten</li>
+<li>Gramm-Lineal, roh/gekocht-Status und Quelle je Zutat sowie Ein-Tipp-Rückfragen ohne KI-Kosten</li>
+<li>Vorausplanen bis zu 7 Tage im Voraus, Mahlzeit planen (Entwürfe pro Tag) und Makros schließen ohne Tokens</li>
+<li>Gewichtstrend (EWMA), adaptiver TDEE, wissenschaftliche Phasen (Inverser/Linearer/Mini-Cut, Dynamische Erhaltung, Aufbau), Diätpausen, Schutzmechanismen und 30-Sekunden-Wochen-Check-in</li>
+<li>34 Mikronährstoffe nach EFSA-Referenzen, geplante Supplemente und 14-Tage-Markdown-Export für deinen KI-Coach</li>
+<li>Offline-Warteschlange, Startbildschirm-Widget, App-Verknüpfungen und optionale Android-16-AppFunctions</li>
+<li>Optionales Health Connect (Mahlzeiten schreiben, Gewicht lesen & schreiben) und komplettes Zip-Backup</li>
+<li>Washi- (hell) und Sumi-Design (dunkel), sechs Sprachen und Zweispalten-Layout für Foldables</li>
 </ul>
 
-Kein Konto, kein Abo, keine Werbung, keine Analyse. Dein Tagebuch bleibt auf dem Gerät; nur die Mahlzeit, die du einträgst, geht an den gewählten KI-Anbieter, und Barcode-Suchen gehen an Open Food Facts.
+Kein Konto, kein Abo, keine Werbung, kein Tracking. Dein Tagebuch bleibt auf dem Gerät; nur die eingetragene oder geplante Mahlzeit geht an deinen gewählten KI-Anbieter, Barcode-Suchen an Open Food Facts.

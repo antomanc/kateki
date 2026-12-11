@@ -1,18 +1,17 @@
-Kateki est un carnet de nutrition tranquille : enregistre un repas en trois secondes environ en écrivant, en parlant, en photographiant l'assiette ou en scannant un code-barres, et vois ce qu'il te reste de calories, de protéines, de glucides et de lipides pour la journée.
+Kateki est un carnet de nutrition local et un coach TDEE adaptatif pour Android : enregistre un repas en trois secondes en écrivant, en parlant, en photographiant l'assiette ou en scannant un code-barres, et vois ce qu'il te reste de calories, protéines, glucides et lipides pour la journée.
 
-Un modèle d'IA avec ta propre clé API (Anthropic, Gemini, OpenAI, OpenRouter ou tout serveur compatible OpenAI) découpe le repas en aliments et en portions. Les valeurs viennent de tables nutritionnelles (USDA, aliments végétaux sélectionnés, Open Food Facts) et sont calculées sur le téléphone : les comptes tombent toujours juste, et chaque ingrédient reste modifiable au gramme près.
+Un modèle d'IA avec ta propre clé API (Gemini, Anthropic, OpenAI, OpenRouter ou tout serveur compatible OpenAI) découpe le repas en aliments et portions. Calories, macros et 34 micronutriments proviennent de vraies tables (USDA, bases végétales vérifiées, Open Food Facts) et sont calculés sur le téléphone : les comptes tombent toujours juste et chaque ingrédient reste modifiable au gramme près.
 
 <b>Fonctions</b>
 <ul>
-<li>Enregistrement par texte, voix, photo et code-barres ; tes repas habituels à un geste</li>
-<li>Règle des grammes, état cru ou cuit et source pour chaque ingrédient</li>
-<li>Questions d'un geste quand un aliment est ambigu, sans coût d'IA</li>
-<li>Apprend tes portions ; découpe en portions ce que tu cuisines en grande quantité</li>
-<li>File hors ligne : les repas enregistrés sans réseau sont estimés plus tard</li>
-<li>Widget pour l'écran d'accueil et raccourcis depuis l'icône</li>
-<li>Profils alimentaires : omnivore, végétarien, végan, pescétarien</li>
-<li>Health Connect facultatif (écriture seule) et sauvegarde dans un zip</li>
-<li>Thèmes clair et sombre, anglais, italien, espagnol, français, allemand et portugais brésilien, dispositions pour pliables</li>
+<li>Saisie par texte, voix, photo, galerie et code-barres (avec lecture d'étiquette en secours) ; repas habituels, découpe en portions et repas groupés</li>
+<li>Règle des grammes, état cru/cuit et source de chaque ingrédient, plus clarifications en un geste sans coût d'IA</li>
+<li>Pré-enregistrement jusqu'à 7 jours d'avance, Planifier un repas (brouillons par date) et Boucler les macros sans jetons</li>
+<li>Tendance de poids (EWMA), TDEE adaptatif, phases scientifiques (Sèche inversée/linéaire/mini-cut, Maintien dynamique, Prise de masse), pauses diététiques, garde-fous et bilan hebdomadaire de 30 s</li>
+<li>34 micronutriments selon les références EFSA, compléments planifiés et export Markdown sur 14 jours pour ton coach IA</li>
+<li>File hors ligne, widget d'écran d'accueil, raccourcis et Android 16 AppFunctions en option</li>
+<li>Synchronisation Health Connect facultative (repas écrits, poids lu et écrit) et sauvegarde zip complète</li>
+<li>Thèmes Washi (clair) et Sumi (sombre), six langues et mise en page à deux panneaux pour pliables</li>
 </ul>
 
-Pas de compte, pas d'abonnement, pas de publicité, pas d'analyse d'usage. Ton journal reste sur l'appareil ; seul le repas que tu enregistres part vers le fournisseur d'IA que tu as choisi, et les recherches de codes-barres vers Open Food Facts.
+Sans compte, sans abonnement, sans pub ni suivi. Ton journal reste sur ton appareil ; seul le repas enregistré ou planifié part vers le fournisseur d'IA choisi, et les codes-barres vers Open Food Facts.

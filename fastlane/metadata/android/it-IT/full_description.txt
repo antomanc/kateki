@@ -1,18 +1,17 @@
-Kateki è un taccuino alimentare tranquillo: registri un pasto in circa tre secondi scrivendo, parlando, fotografando il piatto o scansionando un codice a barre, e vedi quante calorie, proteine, carboidrati e grassi ti restano per la giornata.
+Kateki è un taccuino alimentare locale e un coach TDEE adattivo per Android: registri un pasto in circa tre secondi scrivendo, parlando, fotografando il piatto o scansionando un codice a barre, e vedi quante calorie, proteine, carboidrati e grassi ti restano per la giornata.
 
-Un modello di intelligenza artificiale con la tua chiave API (Anthropic, Gemini, OpenAI, OpenRouter o qualsiasi server compatibile con OpenAI) scompone il pasto in alimenti e porzioni. I valori vengono dalle tabelle nutrizionali (USDA, alimenti vegetali verificati, Open Food Facts) e sono calcolati sul telefono, quindi i conti tornano sempre, e ogni ingrediente resta modificabile al grammo.
+Un modello AI con la tua chiave API (Gemini, Anthropic, OpenAI, OpenRouter o qualsiasi server compatibile con OpenAI) scompone il pasto in alimenti e porzioni. Calorie, macro e 34 micronutrienti vengono da tabelle nutrizionali reali (USDA, alimenti vegetali verificati, Open Food Facts) e sono calcolati sul telefono: i conti tornano sempre e ogni ingrediente resta modificabile al grammo.
 
 <b>Funzioni</b>
 <ul>
-<li>Pasti a testo, voce, foto e codice a barre; i pasti abituali a un tocco</li>
-<li>Righello dei grammi, stato crudo o cotto e fonte per ogni ingrediente</li>
-<li>Domande a un tocco quando un alimento è ambiguo, senza costi di AI</li>
-<li>Impara le tue porzioni; divide in porzioni ciò che cucini in quantità</li>
-<li>Coda offline: i pasti registrati senza rete vengono stimati dopo</li>
-<li>Widget per la schermata Home e scorciatoie dall'icona</li>
-<li>Profili alimentari: onnivoro, vegetariano, vegano, pescetariano</li>
-<li>Health Connect opzionale (solo scrittura) e backup in un file zip</li>
-<li>Tema chiaro e scuro, italiano, inglese, spagnolo, francese, tedesco e portoghese brasiliano, layout per pieghevoli</li>
+<li>Pasti a testo, voce, foto, galleria e codice a barre (con lettura etichetta di riserva); abituali, porzioni in batch e pasti raggruppati</li>
+<li>Righello dei grammi, stato crudo/cotto e fonte per ogni ingrediente, più chiarificazioni a un tocco a 0 token</li>
+<li>Prelogging fino a 7 giorni avanti, Programma pasto (con bozze per data) e Chiudi i macro a 0 token</li>
+<li>Curva del peso (EWMA), TDEE adattivo, fasi scientifiche (Cut inverso/lineare/mini-cut, Mantenimento dinamico, Bulk), Pause dalla dieta, salvaguardie e check-in settimanale da 30 secondi</li>
+<li>34 micronutrienti su riferimenti EFSA, integratori programmati ed export Markdown di 14 giorni per il tuo coach AI</li>
+<li>Coda offline, widget Home, scorciatoie dall'icona e Android 16 AppFunctions opzionali</li>
+<li>Sincronizzazione Health Connect opzionale (pasti scritti, peso letto e scritto) e backup completo in zip</li>
+<li>Temi Washi (chiaro) e Sumi (scuro), sei lingue e layout a due colonne per pieghevoli</li>
 </ul>
 
-Nessun account, abbonamento, pubblicità o analytics. Il diario resta sul dispositivo; solo il pasto che registri va al provider di AI che hai scelto, e le ricerche dei codici a barre a Open Food Facts.
+Nessun account, abbonamento, pubblicità o analytics. Il diario resta sul telefono; solo il pasto che registri o programmi va al provider AI scelto, e le ricerche barcode a Open Food Facts.
