@@ -6,17 +6,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getAlignmentLinePosition
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import org.junit.Rule
@@ -89,12 +98,90 @@ class PrimitivesTest {
     }
 
     @Test
+    fun `slow drag keeps a scanned portion at 125 g when the displayed grams update`() {
+        var grams by mutableIntStateOf(115)
+        var savedGrams = 0
+        var tenGramsPx = 0f
+        var touchSlop = 0f
+        val changes = mutableListOf<Int>()
+        compose.setContent {
+            tenGramsPx = with(LocalDensity.current) { 60.dp.toPx() }
+            touchSlop = LocalViewConfiguration.current.touchSlop
+            KatekiTheme(dark = false) {
+                GramRuler(
+                    grams = grams,
+                    onGramsChange = {
+                        grams = it
+                        changes += it
+                    },
+                    onSettle = { savedGrams = grams },
+                    accessibilityLabel = "Grams",
+                    modifier = Modifier.testTag("ruler"),
+                )
+            }
+        }
+
+        val ruler = compose.onNodeWithTag("ruler")
+        ruler.performTouchInput {
+            down(center)
+            moveBy(Offset(-touchSlop - tenGramsPx / 2, 0f), delayMillis = 200)
+        }
+        compose.runOnIdle { assertThat(grams).isEqualTo(120) }
+        ruler.performTouchInput {
+            moveBy(Offset(-tenGramsPx / 2, 0f), delayMillis = 200)
+            advanceEventTime(200)
+            up()
+        }
+
+        compose.runOnIdle {
+            assertThat(grams).isEqualTo(125)
+            assertThat(savedGrams).isEqualTo(125)
+            assertThat(changes).isInOrder()
+        }
+    }
+
+    @Test
     fun `gram ruler snaps adaptively for fine mode, medium weights and large weights`() {
         assertThat(adaptiveSnap(12.4f, fineMode = true)).isEqualTo(12f)
         assertThat(adaptiveSnap(87.6f, fineMode = true)).isEqualTo(88f)
         assertThat(adaptiveSnap(14.3f, fineMode = false)).isEqualTo(14f)
         assertThat(adaptiveSnap(63.0f, fineMode = false)).isEqualTo(65f)
         assertThat(adaptiveSnap(194.0f, fineMode = false)).isEqualTo(190f)
+    }
+
+    @Test
+    fun `touching a gliding ruler stops it until the next drag`() {
+        var grams by mutableIntStateOf(195)
+        var settles = 0
+        compose.setContent {
+            KatekiTheme(dark = false) {
+                GramRuler(
+                    grams = grams,
+                    onGramsChange = { grams = it },
+                    onSettle = { settles++ },
+                    accessibilityLabel = "Grams",
+                    modifier = Modifier.testTag("ruler"),
+                )
+            }
+        }
+
+        compose.mainClock.autoAdvance = false
+        val ruler = compose.onNodeWithTag("ruler")
+        ruler.performTouchInput { swipeLeft(startX = right - 8f, endX = centerX, durationMillis = 80) }
+        compose.mainClock.advanceTimeBy(64)
+        ruler.performTouchInput { down(center) }
+        val grabbed = compose.runOnIdle {
+            assertThat(settles).isEqualTo(0)
+            grams
+        }
+
+        compose.mainClock.advanceTimeBy(1000)
+        compose.runOnIdle { assertThat(grams).isEqualTo(grabbed) }
+        ruler.performTouchInput { up() }
+        compose.runOnIdle {
+            assertThat(grams).isEqualTo(grabbed)
+            assertThat(settles).isEqualTo(1)
+        }
     }
 
     @Test
@@ -112,7 +199,27 @@ class PrimitivesTest {
             }
         }
         grams = 157
-        compose.waitForIdle()
-        assertThat(grams).isEqualTo(157)
+        compose.onNodeWithTag("ruler").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "157 g"))
+    }
+
+    @Test
+    fun `accessibility adjustment saves the selected gram`() {
+        var grams by mutableIntStateOf(120)
+        var savedGrams = 0
+        compose.setContent {
+            KatekiTheme(dark = false) {
+                GramRuler(
+                    grams = grams,
+                    onGramsChange = { grams = it },
+                    onSettle = { savedGrams = grams },
+                    accessibilityLabel = "Grams",
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Grams").performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
+            assertThat(setProgress(125f)).isTrue()
+        }
+        compose.runOnIdle { assertThat(savedGrams).isEqualTo(125) }
     }
 }

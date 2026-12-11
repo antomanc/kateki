@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -45,6 +47,7 @@ internal class MealSheetEdits(
     private val toaster: Toaster,
 ) {
     private var refineJob: Job? = null
+    private val gramWrites = Mutex()
 
     /** The open meal's sheet, unless a correction is running: then the meal takes no edits. */
     fun editableDetail(): DayOverlay.MealDetail? = transient.value.mealDetail?.takeUnless { it.isRefining }
@@ -60,9 +63,11 @@ internal class MealSheetEdits(
         mealId: Long,
         itemId: Long,
         grams: Int,
-    ) {
-        val day = repos.diary.find(mealId)?.date ?: return
-        repos.diary.updateMeal(day, mealId) { meal ->
+    ) = gramWrites.withLock {
+        val saved = repos.diary.find(mealId) ?: return@withLock
+        val item = saved.meal.items.firstOrNull { it.id == itemId } ?: return@withLock
+        if (item.grams == grams.toDouble()) return@withLock
+        repos.diary.updateMeal(saved.date, mealId) { meal ->
             meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
         }
     }
@@ -113,15 +118,10 @@ internal class MealSheetEdits(
         learnGestures: suspend () -> Unit,
     ) {
         val detail = editableDetail()?.takeIf { it.isActiveRuler(mealId, itemId) } ?: return
-        val draft = detail.expandedItem
-        val grams = draft?.draftGrams
+        val grams = detail.expandedItem?.draftGrams
         scope.launch {
-            if (grams != null) {
-                saveGrams(detail.mealId, itemId, grams)
-                transient.update { ui ->
-                    ui.withMealDetail { if (it.expandedItem == draft) it.copy(expandedItem = ExpandedItem(itemId)) else it }
-                }
-            }
+            // Keep the ruler's preview until it closes. Room can still be publishing the previous portion.
+            if (grams != null) saveGrams(detail.mealId, itemId, grams)
             learnGestures()
         }
     }
