@@ -34,6 +34,8 @@
 
 ## A quick tour
 
+https://github.com/user-attachments/assets/daa45567-bb28-41d3-a963-e4d370474186
+
 <table>
   <tr>
     <td width="33%" valign="top">
