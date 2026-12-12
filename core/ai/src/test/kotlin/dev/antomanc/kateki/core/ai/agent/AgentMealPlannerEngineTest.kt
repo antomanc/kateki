@@ -562,4 +562,22 @@ class AgentMealPlannerEngineTest {
 
             assertThat(proposal.items).containsExactly(current.items[0])
         }
+
+    @Test
+    fun matchingAReachableMacroTargetDoesNotSpendARecalibrationCall() =
+        runTest {
+            val main = ScriptedLlm(plan(riceItem, oilItem))
+            val fast = ScriptedLlm(matches(0, 0))
+            val proposal = engine(main, fast).plan(request(target = MealPlanTarget.Custom(kcal = 600, carbs = 110, fat = 11)))
+            assertThat(fast.requests).hasSize(1)
+            assertThat(proposal.totals.kcal).isIn(558..642)
+            assertThat(proposal.totals.carbs).isIn(104..116)
+            assertThat(proposal.totals.fat).isIn(5..17)
+            assertThat(proposal.note).isEmpty()
+            assertThat(
+                proposal.items
+                    .first()
+                    .item.per100g,
+            ).isEqualTo(rice.per100g)
+        }
 }

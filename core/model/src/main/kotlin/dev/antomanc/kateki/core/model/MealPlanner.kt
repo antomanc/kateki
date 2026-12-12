@@ -47,10 +47,14 @@ data class MealPlanNumbers(
     /** How far [totals] land from these numbers, in tolerances: at most 1 means within all of them. */
     fun drift(totals: RoundedNutrients): Double {
         val kcalDrift = kcal?.takeIf { it > 0 }?.let { abs(totals.kcal - it) / (it * KCAL_TOLERANCE) } ?: 0.0
-        val macroDrift =
-            listOf(protein to totals.protein, carbs to totals.carbs, fat to totals.fat)
-                .maxOf { (target, total) -> target?.let { abs(total - it) / MACRO_TOLERANCE_G } ?: 0.0 }
-        return maxOf(kcalDrift, macroDrift)
+        // A fit tests many portions per frame. Don't allocate a list and three pairs per candidate.
+        val grams =
+            maxOf(
+                protein?.let { abs(totals.protein - it) } ?: 0,
+                carbs?.let { abs(totals.carbs - it) } ?: 0,
+                fat?.let { abs(totals.fat - it) } ?: 0,
+            )
+        return maxOf(kcalDrift, grams / MACRO_TOLERANCE_G)
     }
 
     fun isMetBy(totals: RoundedNutrients): Boolean = drift(totals) <= 1.0

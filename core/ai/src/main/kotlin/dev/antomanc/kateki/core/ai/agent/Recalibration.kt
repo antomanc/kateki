@@ -6,9 +6,11 @@ import dev.antomanc.kateki.core.ai.llm.LlmClient
 import dev.antomanc.kateki.core.ai.llm.LlmMessage
 import dev.antomanc.kateki.core.ai.llm.LlmRequest
 import dev.antomanc.kateki.core.model.MealPlanNumbers
+import dev.antomanc.kateki.core.model.MealPlanProposal
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.PlannedIngredient
 import dev.antomanc.kateki.core.model.RoundedNutrients
+import dev.antomanc.kateki.core.model.fitPortions
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -41,6 +43,12 @@ internal class Recalibration(
     ): NotedPlan {
         val before = totals(plan.items)
         if (target.isEmpty || target.isMetBy(before) || plan.items.none { !it.pinned }) return plan
+        // For coupled targets, prefer a bounded joint fit to another round trip. Only take an
+        // actual hit; an infeasible target still gets the existing conversational fallback.
+        if (target.protein != null || target.carbs != null || target.fat != null) {
+            val fit = MealPlanProposal("", plan.items, "").fitPortions(target)
+            if (fit != null && target.isMetBy(fit.totals)) return NotedPlan(fit.items, "")
+        }
         val request =
             LlmRequest(
                 system = Prompts.recalibrate(),
@@ -50,8 +58,11 @@ internal class Recalibration(
             )
         val answer = answer(request) ?: return plan
         val adjusted = adjusted(plan.items, answer)
-        if (target.drift(totals(adjusted)) >= target.drift(before)) return plan
-        return NotedPlan(adjusted, answer.text("note").ifBlank { plan.note })
+        return if (target.drift(totals(adjusted)) >= target.drift(before)) {
+            plan
+        } else {
+            NotedPlan(adjusted, answer.text("note").ifBlank { plan.note })
+        }
     }
 
     /** Fine-tuning is optional: a call that fails leaves the grounded plan as it was. */

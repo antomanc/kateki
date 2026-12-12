@@ -61,4 +61,31 @@ class PortionFitTest {
         val gap = "${beforeError.toDouble() / count} -> ${afterError.toDouble() / count}"
         println("Synthetic fit n=$count in tolerance $before -> $after, mean kcal gap $gap")
     }
+
+    @Test
+    fun simultaneousMacroTargetsWithFractionalPortionsAndIdenticalRowsStayBounded() {
+        val initial = recipe(4)
+        val protein = initial.items[1].item
+        val duplicated = initial.copy(items = initial.items + PlannedIngredient(protein.copy(id = 10, grams = 46.5)))
+        val request = MealPlanNumbers(protein = 49, fat = 12)
+        val result = checkNotNull(duplicated.fitPortions(request))
+        assertThat(request.drift(result.totals)).isLessThan(request.drift(duplicated.totals))
+        result.items.zip(duplicated.items).forEach { (after, before) ->
+            assertThat(after.item.grams in before.item.grams * 0.5..before.item.grams * 2.0).isTrue()
+            assertThat(after.item.copy(grams = before.item.grams)).isEqualTo(before.item)
+        }
+    }
+
+    @Test
+    fun seededReachableJointTargetsPreserveEveryLockAndHitAtLeastNinetyNinePercent() {
+        val hits =
+            (0 until 500).count { index ->
+                val base = recipe(index)
+                val target = reachable(base)
+                val fit = base.fitPortions(target) ?: base
+                assertThat(fit.items.filter { it.pinned }).isEqualTo(base.items.filter { it.pinned })
+                target.isMetBy(fit.totals)
+            }
+        assertThat(hits).isAtLeast(495)
+    }
 }
