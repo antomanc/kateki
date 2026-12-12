@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.ui.trend
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.google.common.truth.Truth.assertThat
@@ -28,6 +29,19 @@ class WeeklySummaryTest : ScreenshotHarness() {
         compose.onNodeWithTag("week_${today.minusDays(3)}").performClick()
         compose.onNodeWithTag("week_open").performClick()
         assertThat(opened).isEqualTo(today.minusDays(3))
+    }
+
+    @Test
+    fun partialOnlyWeekKeepsEveryRecordedDayAndNoFalseAverage() {
+        val week = demoSnapshot.weeklySummary
+        val partial = week.copy(daysLogged = 0, dailyBars = week.dailyBars.map { it.copy(complete = false) })
+        var opened: LocalDate? = null
+        compose.setContent { KatekiTheme(dark = false) { WeeklySummaryBlock(partial) { opened = it } } }
+        compose.onNodeWithTag("week_axis_PROTEIN").performClick().assertIsSelected()
+        compose.onNodeWithTag("week_${today.minusDays(1)}").performClick()
+        compose.onNodeWithTag("week_axis_CARBS").performClick().assertIsSelected()
+        compose.onNodeWithTag("week_open").performClick()
+        assertThat(opened).isEqualTo(today.minusDays(1))
     }
 
     @Test

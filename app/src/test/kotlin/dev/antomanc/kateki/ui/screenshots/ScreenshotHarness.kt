@@ -3,7 +3,9 @@ package dev.antomanc.kateki.ui.screenshots
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -158,7 +160,14 @@ abstract class ScreenshotHarness {
             compose.onNodeWithTag("trend_chart").performTouchInput { swipeRight(startX = left + 8f, endX = width * 0.4f) }
             compose.onNodeWithTag("trend_readout_date").assertTextEquals(scrubbedDate)
         }
-        compose.onRoot().captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
+        // A non-empty focused editor adds a second window for the insertion handle.
+        val root =
+            if (openComposer && state.draft.isNotBlank()) {
+                compose.onNode(isRoot() and hasAnyDescendant(hasSetTextAction()))
+            } else {
+                compose.onRoot()
+            }
+        root.captureRoboImage("src/test/screenshots/${name}_${if (dark) "sumi" else "washi"}.png")
     }
 
     protected fun slots(
@@ -228,13 +237,13 @@ abstract class ScreenshotHarness {
                     adherencePct = 91,
                     dailyBars =
                         listOf(
-                            DayIntake(today.minusDays(7), RoundedNutrients(2120, 150, 240, 60), targetKcal = 2650),
-                            DayIntake(today.minusDays(6), RoundedNutrients(1980, 145, 225, 55), targetKcal = 2300),
-                            DayIntake(today.minusDays(5), RoundedNutrients(2210, 155, 260, 62), targetKcal = 2650),
-                            DayIntake(today.minusDays(4), RoundedNutrients(1940, 142, 218, 54), targetKcal = 2300),
-                            DayIntake(today.minusDays(3), RoundedNutrients(2080, 148, 240, 58), targetKcal = 2650),
-                            DayIntake(today.minusDays(2), RoundedNutrients(2020, 146, 230, 57), targetKcal = 2300),
-                            DayIntake(today.minusDays(1), RoundedNutrients(2000, 150, 232, 58), targetKcal = 2300),
+                            DayIntake(today.minusDays(7), RoundedNutrients(2120, 150, 240, 60), targetKcal = 2650, complete = true),
+                            DayIntake(today.minusDays(6), RoundedNutrients(1980, 145, 225, 55), targetKcal = 2300, complete = true),
+                            DayIntake(today.minusDays(5), RoundedNutrients(2210, 155, 260, 62), targetKcal = 2650, complete = true),
+                            DayIntake(today.minusDays(4), RoundedNutrients(1940, 142, 218, 54), targetKcal = 2300, complete = true),
+                            DayIntake(today.minusDays(3), RoundedNutrients(2080, 148, 240, 58), targetKcal = 2650, complete = true),
+                            DayIntake(today.minusDays(2), RoundedNutrients(2020, 146, 230, 57), targetKcal = 2300, complete = true),
+                            DayIntake(today.minusDays(1), RoundedNutrients(2000, 150, 232, 58), targetKcal = 2300, complete = true),
                         ),
                 ),
         )

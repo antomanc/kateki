@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.trend
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -461,40 +462,31 @@ private fun TdeeBlock(
 @Composable
 internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalDate) -> Unit) {
     var selectedDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var metric by rememberSaveable { mutableStateOf(WeekMetric.ENERGY) }
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     Column {
         Text(stringResource(R.string.trend_weekly_section), style = type.sectionItalic, color = colors.ink)
         Spacer(Modifier.height(8.dp))
-        if (summary.daysLogged == 0) {
+        if (summary.daysLogged == 0 && summary.dailyBars.none { it.nutrients.kcal > 0 }) {
             Text(stringResource(R.string.trend_weekly_empty), style = type.small, color = colors.inkSecondary)
             return@Column
         }
-        Row(Modifier.fillMaxWidth()) {
-            Text(
-                "${formats.integer(summary.avgKcal)} ${stringResource(R.string.kcal_unit)}",
-                style = type.macro,
-                color = colors.ink,
-                modifier = Modifier.alignByBaseline(),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                stringResource(R.string.trend_adherence, summary.adherencePct),
-                style = type.label,
-                color = colors.inkSecondary,
-                modifier = Modifier.padding(start = 12.dp).alignByBaseline(),
-            )
-        }
-        Text(
-            pigmentMacroLetters(stringResource(R.string.plan_macros, summary.avgProtein, summary.avgCarbs, summary.avgFat)),
-            style = type.label,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        Text(stringResource(R.string.week_coverage, summary.daysLogged), style = type.small, color = colors.inkSecondary)
         Spacer(Modifier.height(12.dp))
-        val maxKcal = maxOf(summary.dailyBars.maxOfOrNull { maxOf(it.nutrients.kcal, it.targetKcal) } ?: 0, 1)
-        val barsLabel = stringResource(R.string.trend_bars_cd)
+        WeekMetricPicker(summary, metric, onSelect = { metric = it })
+        val macro = metric != WeekMetric.ENERGY
+        val legend =
+            when {
+                summary.daysLogged == 0 -> stringResource(R.string.week_partial)
+                macro -> stringResource(metric.nameRes) + " · " + stringResource(R.string.week_avg, formats.integer(metric.mean(summary)))
+                else -> stringResource(R.string.trend_adherence, summary.adherencePct)
+            }
+        Text(legend, style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(vertical = 8.dp))
+        val peak = maxOf(summary.dailyBars.maxOfOrNull { maxOf(metric.value(it), metric.guide(it, summary)) } ?: 0, 1)
+        val barsLabel = if (macro) legend else stringResource(R.string.trend_bars_cd)
+        val pigment = metric.ink()
         Row(
             Modifier
                 .fillMaxWidth()
@@ -508,14 +500,23 @@ internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalD
                 val target =
                     when {
                         active -> colors.accent
-                        day.nutrients.kcal > 0 -> colors.ink
+                        !day.complete -> colors.rule
+                        metric.value(day) > 0 -> pigment
                         else -> colors.hairline
                     }
                 val ink by animateColorAsState(target, Motion.settle(), label = "dayBar")
-                val label = formats.barLabel(day)
-                val ratio = (day.nutrients.kcal.toFloat() / maxKcal.toFloat()).coerceIn(0f, 1f)
-                val targetRatio = (day.targetKcal.toFloat() / maxKcal.toFloat()).coerceAtLeast(0f).coerceAtMost(1f)
-                val barHeight = (ratio * BAR_MAX_HEIGHT_DP).dp.coerceAtLeast(if (day.nutrients.kcal > 0) 4.dp else 1.dp)
+                val amount = metric.value(day)
+                val guide = metric.guide(day, summary)
+                val label =
+                    if (macro) {
+                        "${formats.dayMonth(day.date)} · ${stringResource(metric.nameRes)} ${formats.integer(amount)} g"
+                    } else {
+                        formats.barLabel(day)
+                    }
+                val ratio = (amount.toFloat() / peak).coerceIn(0f, 1f)
+                val targetRatio = (guide.toFloat() / peak).coerceIn(0f, 1f)
+                val height = (ratio * BAR_MAX_HEIGHT_DP).dp.coerceAtLeast(if (amount > 0) 4.dp else 1.dp)
+                val barHeight = if (LocalReducedMotion.current) height else animateDpAsState(height, Motion.settle(), label = "week").value
                 Column(
                     Modifier
                         .weight(1f)
@@ -535,7 +536,7 @@ internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalD
                                 .clip(RoundedCornerShape(topStart = 1.dp, topEnd = 1.dp))
                                 .background(if (LocalReducedMotion.current) target else ink),
                         )
-                        if (day.targetKcal > 0) {
+                        if (guide > 0) {
                             val rule = colors.inkSecondary
                             Canvas(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp)) {
                                 val y = size.height * (1f - targetRatio)
