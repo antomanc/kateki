@@ -23,6 +23,9 @@ interface MealDao {
         toKey: String,
     ): Flow<List<MealWithItems>>
 
+    @Query("SELECT DISTINCT date_key FROM meals WHERE date_key BETWEEN :fromKey AND :toKey AND status = 'READY'")
+    fun observeLoggedDates(fromKey: String, toKey: String): Flow<List<String>>
+
     @Transaction
     @Query("SELECT * FROM meals WHERE id = :id")
     suspend fun find(id: Long): MealWithItems?

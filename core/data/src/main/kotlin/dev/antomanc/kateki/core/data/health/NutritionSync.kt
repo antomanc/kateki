@@ -59,6 +59,8 @@ class MirroredDiaryRepository(
 
     override fun meals(date: LocalDate): Flow<List<Meal>> = diary.meals(date)
 
+    override fun loggedDates(from: LocalDate, to: LocalDate) = diary.loggedDates(from, to)
+
     override fun mealsInRange(
         from: LocalDate,
         to: LocalDate,

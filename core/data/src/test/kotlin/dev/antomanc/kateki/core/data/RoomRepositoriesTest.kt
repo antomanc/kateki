@@ -61,6 +61,23 @@ class RoomRepositoriesTest {
     ) = Meal(id, LocalTime.of(hour, 30), "m$id", MealState.Ready(items, clarification, MealInput("text $id")))
 
     @Test
+    fun `logged dates include only ready meals once and follow status changes`() =
+        runTest {
+            val yesterday = today.minusDays(1)
+            diary.upsert(today, meal(1, 8))
+            diary.upsert(today, meal(2, 12))
+            diary.upsert(yesterday, meal(3, 10).markPending(MealInput("test")))
+            diary.upsert(today.plusDays(1), meal(4, 8))
+            diary.loggedDates(yesterday, today).test {
+                assertThat(awaitItem()).containsExactly(today)
+                diary.upsert(yesterday, meal(3, 10))
+                assertThat(awaitItem()).containsExactly(yesterday, today)
+                diary.delete(yesterday, 3)
+                assertThat(awaitItem()).containsExactly(today)
+            }
+        }
+
+    @Test
     fun `a meal round-trips with its items in order, its clarification and its input`() =
         runTest {
             val question =

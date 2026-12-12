@@ -31,6 +31,12 @@ class RoomDiaryRepository(
             .map { rows -> rows.map { it.toModel(clock.zone) } }
             .distinctUntilChanged()
 
+    override fun loggedDates(from: LocalDate, to: LocalDate): Flow<Set<LocalDate>> =
+        dao
+            .observeLoggedDates(from.toKey(), to.toKey())
+            .map { keys -> keys.mapTo(mutableSetOf(), LocalDate::parse) }
+            .distinctUntilChanged()
+
     override fun mealsInRange(
         from: LocalDate,
         to: LocalDate,

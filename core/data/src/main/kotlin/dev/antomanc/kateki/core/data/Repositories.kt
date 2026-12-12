@@ -9,6 +9,7 @@ import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /** A meal and the day it belongs to. */
@@ -26,6 +27,12 @@ interface DiaryRepository {
         from: LocalDate,
         to: LocalDate,
     ): Flow<Map<LocalDate, List<Meal>>>
+
+    /** Dates with at least one ready entry, without loading the week's ingredients from Room. */
+    fun loggedDates(from: LocalDate, to: LocalDate): Flow<Set<LocalDate>> =
+        mealsInRange(from, to).map { days ->
+            days.filterValues { meals -> meals.any { it.status == MealStatus.READY } }.keys
+        }
 
     /** Inserts the meal, or replaces the one with the same id. Meals stay sorted by time. */
     suspend fun upsert(
