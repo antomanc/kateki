@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.diary
 
 import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
@@ -69,6 +70,27 @@ internal class MealSheetEdits(
         if (item.grams == grams.toDouble()) return@withLock
         repos.diary.updateMeal(saved.date, mealId) { meal ->
             meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
+        }
+    }
+
+    /** Snapshot the displayed portion before repeating or saving, even mid-gesture. */
+    suspend fun savedMeal(detail: DayOverlay.MealDetail): Meal? {
+        val expanded = detail.expandedItem
+        expanded?.draftGrams?.let { saveGrams(detail.mealId, expanded.itemId, it) }
+        return gramWrites.withLock { repos.diary.find(detail.mealId)?.meal }
+    }
+
+    /** Consume the panel before writing. Each date gets its own fresh, ungrouped copy at the original time. */
+    fun schedule(days: Set<LocalDate>, viewed: LocalDate, today: LocalDate) {
+        val detail = editableDetail()?.takeIf { it.activePanel == MealPanel.Scheduling } ?: return
+        val allowed = today..today.plusDays(DayUiState.MAX_FUTURE_DAYS)
+        val dates = days.filter { it in allowed && it != viewed }.sorted()
+        if (dates.isEmpty()) return
+        togglePanel(MealPanel.Scheduling)
+        scope.launch {
+            val meal = savedMeal(detail) ?: return@launch
+            val copies = edits.schedule(meal, dates)
+            toaster.show(AppMessage.Scheduled(copies.size), ToastAction.UNDO, Undoable.Repeat(copies))
         }
     }
 
@@ -178,8 +200,10 @@ internal class MealSheetEdits(
                             .diet
                     try {
                         val refined = services.engine.refine(meal, text, diet)
-                        repos.diary.updateMeal(day, meal.id) { it.withItems(refined.items).withoutClarification() }
-                        toaster.show(AppMessage.Refined, null, null)
+                        val corrected = meal.withItems(refined.items).withoutClarification()
+                        repos.diary.updateMeal(day, meal.id) { it.copy(state = corrected.state) }
+                        transient.update { ui -> ui.withMealDetail { it.copy(correctionRevision = it.correctionRevision + 1) } }
+                        toaster.show(AppMessage.Refined, ToastAction.UNDO, Undoable.Correction(day, meal, corrected.state))
                     } catch (e: EstimationException) {
                         onFailed(e.reason)
                     }

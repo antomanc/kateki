@@ -61,6 +61,23 @@ class RoomRepositoriesTest {
     ) = Meal(id, LocalTime.of(hour, 30), "m$id", MealState.Ready(items, clarification, MealInput("text $id")))
 
     @Test
+    fun `a scheduled batch appears and disappears as one change without replacing other meals`() =
+        runTest {
+            val end = today.plusDays(7)
+            val a = meal(1, 8, listOf(item(11, "a", 30.0)))
+            val b = meal(2, 8, listOf(item(12, "a", 30.0)))
+            val saved = meal(3, 10)
+            diary.upsert(end, saved)
+            diary.mealsInRange(today, end).test {
+                val before = awaitItem()
+                diary.schedule(mapOf(today to a, end to b))
+                assertThat(awaitItem()).containsExactly(today, listOf(a), end, listOf(b, saved))
+                diary.undoSchedule(mapOf(today to a.id, end to b.id))
+                assertThat(awaitItem()).isEqualTo(before)
+            }
+        }
+
+    @Test
     fun `chart totals match the diary after rounding each meal and isolate dates and pending items`() =
         runTest {
             val yesterday = today.minusDays(1)

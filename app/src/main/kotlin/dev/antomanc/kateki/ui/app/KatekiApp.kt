@@ -177,6 +177,10 @@ fun KatekiApp(
                             plan.actions,
                             onOpen = { overlay = AppOverlay.Plan },
                             onOpenNutrients = { overlay = AppOverlay.Nutrients },
+                            onOpenDay = { date ->
+                                dayActions.onOpenDiaryDate(date)
+                                onTabSelect(KatekiTab.DIARY)
+                            },
                         ),
                     )
                 }

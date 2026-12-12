@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -60,6 +59,7 @@ import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
+import java.time.LocalDate
 import java.time.LocalTime
 
 private val Gutter = 22.dp
@@ -74,6 +74,8 @@ private const val TIME_STEP_MINUTES = 15L
 @Composable
 fun MealSheetContent(
     meal: Meal,
+    today: LocalDate,
+    viewed: LocalDate,
     detail: DayOverlay.MealDetail,
     showHint: Boolean,
     isSaved: Boolean,
@@ -95,6 +97,7 @@ fun MealSheetContent(
     val isRefining = detail.isRefining
     val expandedItemId = detail.expandedItem?.itemId
     val editingTime = detail.activePanel == MealPanel.EditingTime
+    val scheduling = detail.activePanel == MealPanel.Scheduling
 
     // The correction field is the sheet's footer: it stays put under the scrolling body instead of
     // being cut in half by the sheet's edge.
@@ -128,7 +131,11 @@ fun MealSheetContent(
                             " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
                             style = type.label,
                             color = colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        ScheduleLink(scheduling, !isRefining) { actions.onTogglePanel(MealPanel.Scheduling) }
                     }
                 }
                 val close = stringResource(R.string.sheet_close)
@@ -142,6 +149,9 @@ fun MealSheetContent(
                 ) {
                     Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
                 }
+            }
+            if (scheduling) {
+                ScheduleDays(today, viewed, meal.time, actions::onScheduleMeal, Modifier.padding(horizontal = Gutter))
             }
             AnimatedVisibility(
                 visible = editingTime,
@@ -263,12 +273,14 @@ fun MealSheetContent(
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
-        RefineField(
-            refining = isRefining,
-            inSitting = parentSitting != null,
-            onRefine = actions::onRefine,
-            modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp, bottom = 14.dp),
-        )
+        key(meal.id, detail.correctionRevision) {
+            RefineField(
+                refining = isRefining,
+                inSitting = parentSitting != null,
+                onRefine = actions::onRefine,
+                modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp, bottom = 14.dp),
+            )
+        }
     }
 }
 
@@ -516,7 +528,6 @@ private fun RefineField(
     fun submit() {
         if (text.isNotBlank() && !refining) {
             onRefine(text)
-            field.clearText()
         }
     }
     Row(
@@ -545,7 +556,7 @@ private fun RefineField(
                 }
             },
         )
-        AnimatedVisibility(text.isNotBlank(), enter = fadeIn(Motion.settle()), exit = fadeOut(Motion.settle())) {
+        AnimatedVisibility(text.isNotBlank() && !refining, enter = fadeIn(Motion.settle()), exit = fadeOut(Motion.settle())) {
             Box(
                 Modifier
                     .size(36.dp)

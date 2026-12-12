@@ -1,5 +1,10 @@
 package dev.antomanc.kateki.ui.trend
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,11 +46,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
@@ -63,6 +70,9 @@ import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.shared.ToastHost
 import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.theme.Motion
+import java.time.LocalDate
 import kotlin.math.abs
 
 private val TrendGutter = 22.dp
@@ -82,6 +92,7 @@ class TrendPlan(
     val actions: PlanActions,
     val onOpen: () -> Unit,
     val onOpenNutrients: () -> Unit = {},
+    val onOpenDay: (LocalDate) -> Unit = {},
 )
 
 /**
@@ -173,7 +184,7 @@ private fun CompactTrend(
         TdeeBlock(snapshot, plan.state)
 
         Hairline()
-        WeeklySummaryBlock(snapshot.weeklySummary)
+        WeeklySummaryBlock(snapshot.weeklySummary, plan.onOpenDay)
 
         state.nutrients?.let { report ->
             Hairline()
@@ -257,7 +268,7 @@ private fun WideTrend(
             TdeeBlock(snapshot, plan.state)
 
             Hairline()
-            WeeklySummaryBlock(snapshot.weeklySummary)
+            WeeklySummaryBlock(snapshot.weeklySummary, plan.onOpenDay)
 
             state.nutrients?.let { report ->
                 Hairline()
@@ -448,7 +459,8 @@ private fun TdeeBlock(
 
 /** The week's averages, how close they came to the plan, and one bar per day against its target. */
 @Composable
-private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
+internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalDate) -> Unit) {
+    var selectedDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
@@ -492,17 +504,36 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
             verticalAlignment = Alignment.Bottom,
         ) {
             summary.dailyBars.forEach { day ->
+                val active = day.date == selectedDate
+                val target =
+                    when {
+                        active -> colors.accent
+                        day.nutrients.kcal > 0 -> colors.ink
+                        else -> colors.hairline
+                    }
+                val ink by animateColorAsState(target, Motion.settle(), label = "dayBar")
+                val label = formats.barLabel(day)
                 val ratio = (day.nutrients.kcal.toFloat() / maxKcal.toFloat()).coerceIn(0f, 1f)
                 val targetRatio = (day.targetKcal.toFloat() / maxKcal.toFloat()).coerceAtLeast(0f).coerceAtMost(1f)
                 val barHeight = (ratio * BAR_MAX_HEIGHT_DP).dp.coerceAtLeast(if (day.nutrients.kcal > 0) 4.dp else 1.dp)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .pressScale { selectedDate = if (active) null else day.date }
+                        .testTag("week_${day.date}")
+                        .semantics {
+                            contentDescription = label
+                            selected = active
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Box(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(
                             Modifier
                                 .width(6.dp)
                                 .height(barHeight)
                                 .clip(RoundedCornerShape(topStart = 1.dp, topEnd = 1.dp))
-                                .background(if (day.nutrients.kcal > 0) colors.ink else colors.hairline),
+                                .background(if (LocalReducedMotion.current) target else ink),
                         )
                         if (day.targetKcal > 0) {
                             val rule = colors.inkSecondary
@@ -519,9 +550,61 @@ private fun WeeklySummaryBlock(summary: WeeklyIntakeSummary) {
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(day.date.dayOfMonth.toString(), style = type.rulerLabel, color = colors.inkSecondary)
+                    Text(
+                        day.date.dayOfMonth.toString(),
+                        style = type.rulerLabel,
+                        color = if (active) colors.accent else colors.inkSecondary,
+                    )
                 }
             }
         }
+        val selection = summary.dailyBars.firstOrNull { it.date == selectedDate }
+        if (LocalReducedMotion.current) {
+            selection?.let { DayReading(it, onOpenDay) }
+        } else {
+            AnimatedContent(selection, transitionSpec = {
+                (fadeIn(Motion.ease(160)) togetherWith fadeOut(Motion.ease(90))).using(null)
+            }, label = "dayReading") {
+                it?.let { day -> DayReading(day, onOpenDay) }
+            }
+        }
+    }
+}
+
+private fun Formats.barLabel(day: DayIntake): String =
+    "${dayMonth(day.date)} · ${integer(day.nutrients.kcal)} / ${integer(day.targetKcal)} kcal"
+
+@Composable
+private fun DayReading(day: DayIntake, onOpenDay: (LocalDate) -> Unit) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val date = formats.dayMonth(day.date)
+    val label = stringResource(R.string.trend_open_day, date)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .pressScale(onClickLabel = label) { onOpenDay(day.date) }
+            .testTag("week_open")
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                formats.barLabel(day),
+                style = type.labelMedium,
+                color = colors.ink,
+            )
+            val n = day.nutrients
+            Text(
+                pigmentMacroLetters(stringResource(R.string.plan_macros, n.protein, n.carbs, n.fat)),
+                style = type.label,
+                color = colors.inkSecondary,
+            )
+            if (!day.complete) Text(stringResource(R.string.trend_partial), style = type.small, color = colors.inkSecondary)
+        }
+        Text(stringResource(R.string.tab_diary), style = type.small, color = colors.accent)
+        Icon(InkIcons.ChevronRight, null, Modifier.size(16.dp), tint = colors.accent)
     }
 }

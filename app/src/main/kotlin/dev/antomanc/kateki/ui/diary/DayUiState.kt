@@ -39,6 +39,8 @@ sealed interface DayOverlay {
         val expandedItem: ExpandedItem? = null,
         /** A correction is with the AI: the meal takes no edits until it lands. */
         val isRefining: Boolean = false,
+        /** Only a successful correction resets the input. */
+        val correctionRevision: Int = 0,
         val activePanel: MealPanel = MealPanel.None,
     ) : DayOverlay
 
@@ -91,7 +93,7 @@ data class ExpandedItem(
 )
 
 /** The one panel open under the meal's header: the time editor, the nutrients or the batch split. */
-enum class MealPanel { None, EditingTime, Nutrients, Splitting }
+enum class MealPanel { None, EditingTime, Nutrients, Splitting, Scheduling }
 
 /**
  * The camera's barcode reading. It reads codes until one is looked up; a code Open Food Facts
@@ -290,6 +292,8 @@ interface MealActions {
     /** Logs the open meal again, today at the current time (yesterday's lunch, a second coffee). */
     fun onRepeatMeal()
 
+    fun onScheduleMeal(days: Set<LocalDate>)
+
     /**
      * Batch cooking: the open meal was a whole pot or tray. It becomes one portion ([share] of
      * it), and that portion is saved as a usual for the next servings.
@@ -351,6 +355,8 @@ interface DayNavigationActions {
     fun onPreviousDay()
 
     fun onNextDay()
+
+    fun onOpenDiaryDate(date: LocalDate)
 
     fun onJumpToToday()
 

@@ -5,11 +5,14 @@ import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealPlanDraft
+import dev.antomanc.kateki.core.model.MealPlanProposal
 import dev.antomanc.kateki.core.model.MealPlanRequest
 import dev.antomanc.kateki.core.model.MealPlanTurn
 import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.PlannedBarcodeProduct
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.aim
+import dev.antomanc.kateki.core.model.fitPortions
 import dev.antomanc.kateki.core.model.plannerContext
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.ui.shared.AppMessage
@@ -171,6 +174,16 @@ internal class MealPlannerFlow(
         }
 
     override fun onPlannerSubmit() = plan(recalculate = false)
+
+    override fun onPlannerFit(preview: MealPlanProposal) {
+        val day = today() ?: return
+        val draft = editable()?.withRulerCommitted()?.draft ?: return
+        if (!draft.isStale || draft.dateKey != day.date.toString()) return
+        val fit = draft.proposal?.fitPortions(draft.target.aim(day.summary).required) ?: return
+        if (fit == preview) {
+            edit { it.copy(draft = draft.afterRecalculate(fit), expandedItem = null, status = MealPlannerStatus.Idle) }
+        }
+    }
 
     override fun onPlannerRecalculate() = plan(recalculate = true)
 

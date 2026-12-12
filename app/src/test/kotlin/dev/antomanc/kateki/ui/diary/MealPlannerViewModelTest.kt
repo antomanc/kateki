@@ -29,6 +29,8 @@ import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.core.model.aim
+import dev.antomanc.kateki.core.model.fitPortions
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.estimation.MealEstimator
@@ -318,6 +320,34 @@ class MealPlannerViewModelTest {
             assertThat(open.instruction).isEqualTo("senza olio")
             assertThat(open.photoUri).isEqualTo("file:///fridge.webp")
             assertThat(deleted).isEmpty()
+        }
+
+    @Test
+    fun `offline fit applies only a current preview and persists it without calling the planner`() =
+        runTest(dispatcher) {
+            subscribe()
+            openPlanned()
+            val old = proposal
+            val calls = requests.size
+            plan.onPlannerTargetModeChange(MealPlanTargetMode.CUSTOM)
+            plan.onPlannerCustomFieldChange(PlannerTargetField.KCAL, (old.totals.kcal + 100).toString())
+            advanceUntilIdle()
+            val preview =
+                checkNotNull(
+                    proposal.fitPortions(
+                        open.draft.target
+                            .aim(state.summary)
+                            .required,
+                    ),
+                )
+            plan.onPlannerFit(old)
+            advanceUntilIdle()
+            assertThat(open.draft.isStale).isTrue()
+            plan.onPlannerFit(preview)
+            advanceUntilIdle()
+            assertThat(open.draft.isStale).isFalse()
+            assertThat(saved()?.proposal).isEqualTo(preview)
+            assertThat(requests).hasSize(calls)
         }
 
     @Test

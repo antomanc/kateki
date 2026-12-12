@@ -35,6 +35,10 @@ fun AppMessage.text(): String =
             stringResource(R.string.toast_memory_deleted, name.lowercaseFirst())
         }
 
+        is AppMessage.Scheduled -> {
+            stringResource(R.string.toast_scheduled, count)
+        }
+
         AppMessage.DayCopied -> {
             stringResource(R.string.toast_day_copied)
         }

@@ -697,6 +697,8 @@ private fun Sheets(
         open?.let {
             MealSheetContent(
                 meal = it.meal,
+                today = state.today,
+                viewed = state.date,
                 detail = it.detail,
                 showHint = !state.settings.knowsItemGestures,
                 isSaved = state.isOpenMealSaved,

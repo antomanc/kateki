@@ -819,4 +819,16 @@
     </plurals>
     <string name="settings_assistant">On-device assistant</string>
     <string name="settings_assistant_body">Lets system assistants such as Gemini check today\'s macros and log meals locally through Android AppFunctions.</string>
+    <string name="trend_open_day">Open diary for %1$s</string>
+    <string name="trend_partial">Outside the average</string>
+    <string name="planner_fit">Adjust portions offline</string>
+    <string name="planner_fit_use">Use these portions</string>
+    <string name="planner_fit_note">Only unlocked amounts change.</string>
+    <string name="planner_fit_ai">Replan with AI</string>
+    <string name="ai_server_invalid">Enter an HTTP or HTTPS address without credentials, query or fragment.</string>
+    <string name="ai_check_timeout">No model list received in 15 seconds.</string>
+    <string name="schedule_copy">Copy</string>
+    <string name="schedule_days">Copy to other days</string>
+    <string name="schedule_confirm">Copy at %1$s · %2$d×</string>
+    <string name="toast_scheduled">Copies added · %1$d</string>
 </resources>

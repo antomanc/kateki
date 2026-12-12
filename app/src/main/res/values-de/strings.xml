@@ -815,4 +815,16 @@
     </plurals>
     <string name="settings_assistant">Assistent auf dem Gerät</string>
     <string name="settings_assistant_body">Erlaubt Systemassistenten wie Gemini, die heutigen Makros abzufragen und Mahlzeiten lokal über Android AppFunctions zu erfassen.</string>
+    <string name="trend_open_day">Tagebuch für %1$s öffnen</string>
+    <string name="trend_partial">Nicht im Durchschnitt</string>
+    <string name="planner_fit">Portionen offline anpassen</string>
+    <string name="planner_fit_use">Portionen übernehmen</string>
+    <string name="planner_fit_note">Nur freie Mengen ändern sich.</string>
+    <string name="planner_fit_ai">Mit KI neu planen</string>
+    <string name="ai_server_invalid">Gib eine HTTP- oder HTTPS-Adresse ohne Zugangsdaten, Parameter oder Fragment ein.</string>
+    <string name="ai_check_timeout">Keine Modellliste nach 15 Sekunden.</string>
+    <string name="schedule_copy">Kopieren</string>
+    <string name="schedule_days">Auf andere Tage kopieren</string>
+    <string name="schedule_confirm">Um %1$s kopieren · %2$d×</string>
+    <string name="toast_scheduled">Kopien hinzugefügt · %1$d</string>
 </resources>

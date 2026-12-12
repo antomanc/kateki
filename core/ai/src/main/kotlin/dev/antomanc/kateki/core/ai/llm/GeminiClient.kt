@@ -33,14 +33,8 @@ class GeminiClient(
 
     override suspend fun models(): List<String> =
         http
-            .getJson("${baseUrl.trimEnd('/')}/v1beta/models?pageSize=$MODELS_PAGE", authHeaders())["models"]
-            ?.jsonArray
-            ?.mapNotNull {
-                it.jsonObject["name"]
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                    ?.removePrefix("models/")
-            }.orEmpty()
+            .getJson("${baseUrl.trimEnd('/')}/v1beta/models?pageSize=$MODELS_PAGE", authHeaders())
+            .modelIds("models", "name", "models/")
 
     private fun authHeaders() = mapOf("x-goog-api-key" to apiKey)
 

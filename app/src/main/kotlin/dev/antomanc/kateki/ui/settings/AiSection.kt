@@ -111,6 +111,9 @@ fun AiSection(
                     stringResource(R.string.ai_server_hint),
                     keyboardOptions = IdentifierKeyboard,
                 )
+                if (state.baseUrl.isNotEmpty() && !state.serverValid) {
+                    Text(stringResource(R.string.ai_server_invalid), style = KatekiTheme.type.small, color = colors.error)
+                }
             }
             FieldLabel(stringResource(if (provider.needsKey) R.string.ai_key else R.string.ai_key_optional))
             if (state.hasKey) SavedKey(actions::onApiKeyClear) else KeyField(actions::onApiKeySave)
@@ -320,7 +323,7 @@ private fun CheckLine(
     provider: AiProvider,
     onCheck: () -> Unit,
 ) {
-    val canCheck = (state.hasKey || !provider.needsKey) && state.baseUrl.isNotBlank()
+    val canCheck = (state.hasKey || !provider.needsKey) && state.serverValid && state.baseUrl.isNotBlank()
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -341,7 +344,9 @@ private fun CheckLine(
                     pluralStringResource(R.plurals.ai_check_ok, check.models.size, check.models.size),
                     style = type.small,
                     color = colors.inkSecondary,
+                    modifier = Modifier.weight(1f),
                 )
+                if (canCheck) TextAction(stringResource(R.string.ai_check), onCheck)
             }
 
             is KeyCheck.Failed -> {
@@ -365,8 +370,9 @@ private fun checkProblem(reason: EstimationErrorReason): Int =
 
         EstimationErrorReason.OFFLINE -> R.string.ai_check_offline
 
+        EstimationErrorReason.TIMEOUT -> R.string.ai_check_timeout
+
         EstimationErrorReason.NOT_CONFIGURED,
-        EstimationErrorReason.TIMEOUT,
         EstimationErrorReason.PROVIDER,
         EstimationErrorReason.UNREADABLE,
         -> R.string.ai_check_provider

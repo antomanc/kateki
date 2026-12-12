@@ -120,6 +120,44 @@ class AiSettingsViewModelTest {
         }
 
     @Test
+    fun `a custom model cannot be used or checked until its server address is valid`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onProviderSelect(AiProvider.CUSTOM)
+            viewModel.onModelChange("local")
+            advanceUntilIdle()
+            for (bad in listOf("", "missing-scheme/v1", "http://host:99999/v1", "https://host/v1?x=1")) {
+                viewModel.onBaseUrlChange(bad)
+                advanceUntilIdle()
+                viewModel.onCheck()
+                advanceUntilIdle()
+                assertThat(state.isConfigured).isFalse()
+                assertThat(asked).isEmpty()
+            }
+            viewModel.onBaseUrlChange("http://localhost:8080/v1")
+            advanceUntilIdle()
+            assertThat(state.isConfigured).isTrue()
+        }
+
+    @Test
+    fun `catalogue timeout is independent of the longer meal timeout`() =
+        runTest(dispatcher) {
+            viewModel =
+                AiSettingsViewModel(settings, keys) {
+                    object : LlmClient {
+                        override suspend fun complete(request: LlmRequest): LlmTurn = error("No inference during a check")
+
+                        override suspend fun models(): List<String> = kotlinx.coroutines.awaitCancellation()
+                    }
+                }
+            subscribe()
+            viewModel.onProviderSelect(AiProvider.GEMINI)
+            viewModel.onApiKeySave(validKey)
+            advanceUntilIdle()
+            assertThat(state.check).isEqualTo(KeyCheck.Failed(EstimationErrorReason.TIMEOUT))
+        }
+
+    @Test
     fun `fast model persists trimmed and clears when blank`() =
         runTest(dispatcher) {
             subscribe()

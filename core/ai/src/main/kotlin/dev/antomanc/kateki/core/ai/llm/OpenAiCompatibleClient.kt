@@ -38,10 +38,8 @@ class OpenAiCompatibleClient(
 
     override suspend fun models(): List<String> =
         http
-            .getJson("${baseUrl.trimEnd('/')}/models", authHeaders())["data"]
-            ?.jsonArray
-            ?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull }
-            .orEmpty()
+            .getJson("${baseUrl.trimEnd('/')}/models", authHeaders())
+            .modelIds("data", "id")
 
     private fun authHeaders(): Map<String, String> =
         apiKey

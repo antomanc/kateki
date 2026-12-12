@@ -1,5 +1,8 @@
 package dev.antomanc.kateki.core.model
 
+import java.net.URI
+import java.net.URISyntaxException
+
 /**
  * The AI providers a user can bring a key for (SPEC §3.4). [defaultBaseUrl] is null only for a
  * custom endpoint, which the user types; [suggestedModel] pre-fills the model field and is null
@@ -30,5 +33,22 @@ data class AiConfig(
     val baseUrl: String = provider.defaultBaseUrl.orEmpty(),
     val fastModel: String? = null,
 ) {
-    val isComplete: Boolean get() = model.isNotBlank() && baseUrl.isNotBlank()
+    val isComplete: Boolean get() = model.isNotBlank() && validServer(baseUrl)
+
+    companion object {
+        /** A base for appending /models and /chat/completions, including a keyless LAN host. */
+        fun validServer(value: String): Boolean {
+            val uri =
+                try {
+                    URI(value)
+                } catch (_: URISyntaxException) {
+                    return false
+                }
+            return uri.scheme?.lowercase() in setOf("http", "https") && !uri.host.isNullOrBlank() &&
+                uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
+                (uri.port == -1 || uri.port in 1..MAX_PORT)
+        }
+
+        private const val MAX_PORT = 65535
+    }
 }

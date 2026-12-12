@@ -16,6 +16,28 @@ class MealPlannerTest {
     ) = MealItem(id, "food$id", "Food $id", grams, per100g, WeightState.AS_SERVED, NutritionSource.USDA)
 
     @Test
+    fun `fitting portions preserves locks and verified values while closing the exact calorie gap`() {
+        val fixed = PlannedIngredient(item(1, 50.0, Nutrients(200.0, 20.0, 30.0, 0.0)), true)
+        val free = PlannedIngredient(item(2, 100.0, Nutrients(200.0, 20.0, 30.0, 0.0)))
+        val plan = MealPlanProposal("Lunch", listOf(fixed, free), "100 g")
+        val fit = checkNotNull(plan.fitPortions(MealPlanNumbers(kcal = 400)))
+        assertThat(fit.items).containsExactly(fixed, free.copy(item = free.item.copy(grams = 150.0))).inOrder()
+        assertThat(fit.totals.kcal).isEqualTo(400)
+        assertThat(fit.note).isEmpty()
+        assertThat(plan.fitPortions(MealPlanNumbers.NONE)).isNull()
+        assertThat(plan.fitPortions(MealPlanNumbers(kcal = 300))).isNull()
+        assertThat(plan.copy(items = listOf(fixed)).fitPortions(MealPlanNumbers(kcal = 400))).isNull()
+    }
+
+    @Test
+    fun `a macro target can be fitted without calories and extreme requests stay bounded`() {
+        val plan = MealPlanProposal("Test", listOf(PlannedIngredient(item(1, 100.0, Nutrients(100.0, 20.0, 5.0, 0.0)))), "")
+        assertThat(plan.fitPortions(MealPlanNumbers(protein = 30))?.totals?.protein).isEqualTo(30)
+        assertThat(plan.fitPortions(MealPlanNumbers(kcal = 99999))?.totals?.kcal).isEqualTo(200)
+        assertThat(plan.fitPortions(MealPlanNumbers(kcal = 1))?.totals?.kcal).isEqualTo(50)
+    }
+
+    @Test
     fun `the remaining day becomes the target once it fits in one meal`() {
         // 900 of 2000 kcal left is exactly 45 %: close the day.
         assertThat(MealPlanTarget.defaultFor(summary(RoundedNutrients(1100, 70, 120, 40)))).isEqualTo(MealPlanTarget.RemainingToday)

@@ -74,6 +74,24 @@ private const val UNFOLDED = "it-w720dp-h840dp-xhdpi"
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DayScreenshotTest : ScreenshotHarness() {
+    private fun scheduleState() = state { copy(overlay = DayOverlay.MealDetail(pasta.id, activePanel = MealPanel.Scheduling)) }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun scheduleWashi() = capture("schedule_360", dark = false, scheduleState(), clickTag = "schedule_day_1")
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun scheduleSumi() = capture("schedule_360", dark = true, scheduleState(), clickTag = "schedule_day_1")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun schedule720Washi() = capture("schedule_720", dark = false, scheduleState(), clickTag = "schedule_day_1")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun schedule720Sumi() = capture("schedule_720", dark = true, scheduleState(), clickTag = "schedule_day_1")
+
     @Test
     @Config(qualifiers = COMPACT)
     fun day360Washi() = capture("day_360", dark = false, state())
@@ -709,6 +727,8 @@ internal object NoActions : DayActions {
 
     override fun onRepeatMeal() = Unit
 
+    override fun onScheduleMeal(days: Set<LocalDate>) = Unit
+
     override fun onSplitMeal(share: Double) = Unit
 
     override fun onUpdateMealTime(time: LocalTime) = Unit
@@ -788,6 +808,8 @@ internal object NoActions : DayActions {
 
     override fun onNextDay() = Unit
 
+    override fun onOpenDiaryDate(date: LocalDate) = Unit
+
     override fun onJumpToToday() = Unit
 
     override fun onCopyPreviousDay() = Unit
@@ -830,6 +852,8 @@ internal object NoPlannerActions : PlannerActions {
     override fun onPlannerSubmit() = Unit
 
     override fun onPlannerRecalculate() = Unit
+
+    override fun onPlannerFit(preview: dev.antomanc.kateki.core.model.MealPlanProposal) = Unit
 
     override fun onPlannerItemClick(itemId: Long) = Unit
 

@@ -34,6 +34,8 @@ sealed interface AppMessage {
         val name: String,
     ) : AppMessage
 
+    data class Scheduled(val count: Int) : AppMessage
+
     data object DayCopied : AppMessage
 
     data class TimeUpdated(

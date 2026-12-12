@@ -158,6 +158,74 @@ class DayEditingViewModelTest {
     }
 
     @Test
+    fun `saving a preset captures the last ruler movement before it settles`() =
+        runTest(dispatcher) {
+            subscribe()
+            val id = logTofu()
+            val item =
+                state.meals
+                    .single()
+                    .items
+                    .first()
+            viewModel.onMealClick(id, item.id)
+            viewModel.onGramsChange(id, item.id, 173)
+            viewModel.onSaveAsPreset()
+            advanceUntilIdle()
+            val saved = state.presets.single { it.id != 7L }
+            assertThat(saved.items.first().grams).isEqualTo(173.0)
+        }
+
+    @Test
+    fun `copy to multiple days keeps time and portions, consumes once and undoes only new entries`() =
+        runTest(dispatcher) {
+            subscribe()
+            val id = logTofu()
+            val first = today.plusDays(1)
+            val last = today.plusDays(7)
+            viewModel.onMealClick(id)
+            advanceUntilIdle()
+            val original = checkNotNull(state.openMeal)
+            viewModel.onTogglePanel(MealPanel.Scheduling)
+            viewModel.onScheduleMeal(setOf(first, last, today, today.minusDays(1), today.plusDays(8)))
+            viewModel.onScheduleMeal(setOf(first))
+            advanceUntilIdle()
+            val copies = diary.mealsInRange(today.minusDays(1), today.plusDays(8)).first()
+            assertThat(copies.keys).containsExactly(today, first, last)
+            val meals = copies.values.map { it.single() }
+            assertThat(meals.map { it.id }.distinct()).hasSize(3)
+            assertThat(meals.map { it.items.first().id }.distinct()).hasSize(3)
+            assertThat(meals.all { it.time == original.time && it.totals == original.totals && it.groupId == null }).isTrue()
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            assertThat(diary.meals(first).first()).isEmpty()
+            assertThat(diary.meals(last).first()).isEmpty()
+            assertThat(diary.meals(today).first()).containsExactly(original)
+        }
+
+    @Test
+    fun `a failed correction keeps the input and a successful retry can be undone`() =
+        runTest(dispatcher) {
+            subscribe()
+            val id = logTofu()
+            viewModel.onMealClick(id)
+            advanceUntilIdle()
+            val original = checkNotNull(state.openMeal)
+            failure = EstimationException("offline", EstimationErrorReason.OFFLINE)
+            viewModel.onRefine("senza olio")
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.correctionRevision).isEqualTo(0)
+            assertThat(state.openMeal).isEqualTo(original)
+            failure = null
+            viewModel.onRefine("senza olio")
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.correctionRevision).isEqualTo(1)
+            assertThat(state.openMeal?.items).isNotEqualTo(original.items)
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            assertThat(state.openMeal).isEqualTo(original)
+        }
+
+    @Test
     fun `submit and barcode log on a past day without jumping to today`() =
         runTest(dispatcher) {
             subscribe()

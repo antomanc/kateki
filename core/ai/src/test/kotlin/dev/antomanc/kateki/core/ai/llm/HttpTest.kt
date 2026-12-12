@@ -67,6 +67,22 @@ class HttpTest {
     }
 
     @Test
+    fun `model discovery filters malformed rows and rejects a bogus catalogue`() {
+        val provider =
+            MockProvider(
+                """{"data":[{},null,{"id":" a "},{"id":"a"},{"id":7},{"id":"b"}]}""",
+                """{"data":"unavailable"}""",
+                """{"models":[{"name":false}]}""",
+            )
+        val client = OpenAiCompatibleClient(provider.http, null, "model", "https://example.test")
+        assertThat(runBlocking { client.models() }).containsExactly("a", "b").inOrder()
+        for (adapter in listOf(client, GeminiClient(provider.http, "key", "model"))) {
+            val error = assertThrows(LlmException::class.java) { runBlocking { adapter.models() } }
+            assertThat(error.kind).isEqualTo(LlmException.Kind.MALFORMED)
+        }
+    }
+
+    @Test
     fun `a malformed success envelope becomes a provider failure across adapters`() {
         val body = """{"choices":{},"steps":{},"content":{}}"""
         llmHttpClient(MockEngine { respond(body) }).use { http ->

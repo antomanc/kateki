@@ -41,10 +41,8 @@ class AnthropicClient(
 
     override suspend fun models(): List<String> =
         http
-            .getJson("${baseUrl.trimEnd('/')}/v1/models?limit=$MODELS_PAGE", authHeaders())["data"]
-            ?.jsonArray
-            ?.mapNotNull { it.jsonObject["id"]?.jsonPrimitive?.contentOrNull }
-            .orEmpty()
+            .getJson("${baseUrl.trimEnd('/')}/v1/models?limit=$MODELS_PAGE", authHeaders())
+            .modelIds("data", "id")
 
     private fun authHeaders() = mapOf("x-api-key" to apiKey, "anthropic-version" to API_VERSION)
 

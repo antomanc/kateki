@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The result of asking the provider for its models, which also proves the key works. */
 @Immutable
@@ -52,9 +53,11 @@ data class AiSettingsState(
     /** False until the saved settings are read: the section waits before deciding how to open. */
     val isLoaded: Boolean = false,
 ) {
+    val serverValid: Boolean get() = provider != AiProvider.CUSTOM || AiConfig.validServer(baseUrl)
+
     /** A provider, a model, and a key when the provider needs one. */
     val isConfigured: Boolean
-        get() = provider != null && model.isNotBlank() && (hasKey || !provider.needsKey)
+        get() = provider != null && serverValid && model.isNotBlank() && (hasKey || !provider.needsKey)
 }
 
 interface AiSettingsActions {
@@ -155,14 +158,16 @@ class AiSettingsViewModel(
     /** Lists the provider's models; a newer check replaces one still running. */
     private suspend fun runCheck() {
         val config = current() ?: return
-        checkJob?.cancel()
+        resetCheck()
+        if (!AiConfig.validServer(config.baseUrl)) return
         checkJob =
             viewModelScope.launch {
                 check.value = KeyCheck.Checking
                 check.value =
                     try {
-                        val models = clientFor(AiSetup(config, keys.read(config.provider))).models()
-                        KeyCheck.Valid(models.toImmutableList())
+                        val client = clientFor(AiSetup(config, keys.read(config.provider)))
+                        withTimeoutOrNull(CATALOG_TIMEOUT_MS) { KeyCheck.Valid(client.models().toImmutableList()) }
+                            ?: KeyCheck.Failed(EstimationErrorReason.TIMEOUT)
                     } catch (e: LlmException) {
                         KeyCheck.Failed(reasonFor(e.kind))
                     }
@@ -170,6 +175,7 @@ class AiSettingsViewModel(
     }
 
     private companion object {
+        const val CATALOG_TIMEOUT_MS = 15_000L
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

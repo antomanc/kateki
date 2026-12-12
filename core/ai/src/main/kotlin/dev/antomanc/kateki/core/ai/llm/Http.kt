@@ -18,7 +18,9 @@ import kotlinx.coroutines.delay
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -62,6 +64,24 @@ internal suspend fun HttpClient.getJson(
     url: String,
     headers: Map<String, String>,
 ): JsonObject = call { get(url) { headers.forEach { (name, value) -> header(name, value) } } }
+
+/** Model lists can contain malformed entries. Keep usable ids, never report an error page as a valid catalogue. */
+internal fun JsonObject.modelIds(listKey: String, idKey: String, prefix: String = ""): List<String> {
+    val entries = this[listKey] as? JsonArray ?: throw LlmException(LlmException.Kind.MALFORMED, "Missing model list")
+    val ids =
+        entries
+            .mapNotNull { entry ->
+                val id = (entry as? JsonObject)?.get(idKey) as? JsonPrimitive
+                id
+                    ?.takeIf { it.isString }
+                    ?.content
+                    ?.trim()
+                    ?.removePrefix(prefix)
+                    ?.takeIf { it.isNotBlank() }
+            }.distinct()
+    if (entries.isNotEmpty() && ids.isEmpty()) throw LlmException(LlmException.Kind.MALFORMED, "Invalid model list")
+    return ids
+}
 
 /** A successful HTTP status can still carry fields of the wrong JSON type. */
 internal inline fun JsonObject.readTurn(parse: (JsonObject) -> LlmTurn): LlmTurn =

@@ -80,7 +80,7 @@ fun MealPlannerSheetContent(
             PlannerHeader(onClose = actions::onDismissSheet)
             PlannerTarget(summary, planner, plan, isToday = isToday, modifier = Modifier.padding(horizontal = PlannerGutter))
             if (planner.draft.isStale && !planning) {
-                StaleTarget(plan::onPlannerRecalculate, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 8.dp))
+                PlannerAdjustment(planner, summary, plan, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 8.dp))
             }
             PlannerStatusLine(planner.status, onOpenSettings, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 14.dp))
             if (proposal != null) {

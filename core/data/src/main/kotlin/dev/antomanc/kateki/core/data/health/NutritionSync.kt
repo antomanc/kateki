@@ -68,6 +68,16 @@ class MirroredDiaryRepository(
         to: LocalDate,
     ): Flow<Map<LocalDate, List<Meal>>> = diary.mealsInRange(from, to)
 
+    override suspend fun schedule(copies: Map<LocalDate, Meal>) {
+        diary.schedule(copies)
+        copies.values.forEach { mirror(it.id) }
+    }
+
+    override suspend fun undoSchedule(copies: Map<LocalDate, Long>) {
+        diary.undoSchedule(copies)
+        copies.values.forEach(::mirror)
+    }
+
     override suspend fun upsert(
         date: LocalDate,
         meal: Meal,

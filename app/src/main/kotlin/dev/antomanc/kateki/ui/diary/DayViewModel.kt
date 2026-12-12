@@ -147,12 +147,6 @@ class DayViewModel(
         return PlannerDay(ui.date, ui.summary, ui.meals, now())
     }
 
-    /** The open meal as it is saved now, wherever the day screen is. */
-    private suspend fun openMeal(): Meal? {
-        val mealId = transient.value.mealDetail?.mealId ?: return null
-        return repos.diary.find(mealId)?.meal
-    }
-
     private fun leaveOverlay(next: DayOverlay) {
         plannerFlow.beforeLeaving(next)
         scan.close()
@@ -310,26 +304,28 @@ class DayViewModel(
     override fun onToastTimeout(toastId: Long) = toaster.timeout(toastId)
 
     override fun onSaveAsPreset() {
-        sheet.editableDetail() ?: return
+        val detail = sheet.editableDetail() ?: return
         viewModelScope.launch {
-            val meal = openMeal() ?: return@launch
+            val meal = sheet.savedMeal(detail) ?: return@launch
             edits.saveAsPreset(meal)
             toast(AppMessage.SavedAsPreset)
         }
     }
 
     override fun onRepeatMeal() {
-        sheet.editableDetail() ?: return
+        val detail = sheet.editableDetail() ?: return
         viewModelScope.launch {
-            val meal = openMeal() ?: return@launch
+            val meal = sheet.savedMeal(detail) ?: return@launch
             val day = if (date.value.isAfter(today.value)) date.value else today.value
             val copy = edits.repeat(meal, day, now())
             if (date.value != day) sittingFlow.resetDockTarget()
             leaveOverlay(DayOverlay.None(selectedMealId = copy.id))
             date.value = day
-            toast(AppMessage.Repeated(onToday = day == today.value), ToastAction.UNDO, Undoable.Repeat(day, copy.id))
+            toast(AppMessage.Repeated(onToday = day == today.value), ToastAction.UNDO, Undoable.Repeat(mapOf(day to copy.id)))
         }
     }
+
+    override fun onScheduleMeal(days: Set<LocalDate>) = sheet.schedule(days, date.value, today.value)
 
     override fun onSplitMeal(share: Double) = splitter.split(share)
 
@@ -400,6 +396,8 @@ class DayViewModel(
     override fun onNextDay() {
         if (date.value.isBefore(today.value.plusDays(DayUiState.MAX_FUTURE_DAYS))) changeDay(date.value.plusDays(1))
     }
+
+    override fun onOpenDiaryDate(date: LocalDate) = changeDay(date.coerceAtMost(today.value))
 
     override fun onJumpToToday() = changeDay(today.value)
 

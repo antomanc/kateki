@@ -144,6 +144,9 @@ interface PlannerActions {
     /** Adapts the current plan to a changed target, with no new words. */
     fun onPlannerRecalculate()
 
+    /** Apply only the local adjustment the user just previewed. */
+    fun onPlannerFit(preview: dev.antomanc.kateki.core.model.MealPlanProposal)
+
     fun onPlannerItemClick(itemId: Long)
 
     fun onPlannerGramsChange(

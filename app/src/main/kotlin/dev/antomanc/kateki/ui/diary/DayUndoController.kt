@@ -15,6 +15,14 @@ import java.time.LocalDate
 
 /** What the undo toast can still reverse. */
 internal sealed interface Undoable {
+    data class Correction(
+        val date: LocalDate,
+        val before: Meal,
+        val applied: MealState,
+    ) : Undoable {
+        fun restore(current: Meal): Meal = if (current.state == applied) current.copy(state = before.state) else current
+    }
+
     data class ItemRemoval(
         val date: LocalDate,
         val mealId: Long,
@@ -28,8 +36,7 @@ internal sealed interface Undoable {
     ) : Undoable
 
     data class Repeat(
-        val date: LocalDate,
-        val mealId: Long,
+        val copies: Map<LocalDate, Long>,
     ) : Undoable
 
     /** A meal the macro closer logged. */
@@ -119,6 +126,10 @@ internal class DayUndoController(
 ) {
     suspend fun undo(undoable: Undoable) {
         when (undoable) {
+            is Undoable.Correction -> {
+                diary.updateMeal(undoable.date, undoable.before.id, undoable::restore)
+            }
+
             is Undoable.ItemRemoval -> {
                 diary.updateMeal(undoable.date, undoable.mealId) { meal ->
                     val items = meal.items.toMutableList()
@@ -132,7 +143,7 @@ internal class DayUndoController(
             }
 
             is Undoable.Repeat -> {
-                diary.delete(undoable.date, undoable.mealId)
+                diary.undoSchedule(undoable.copies)
             }
 
             is Undoable.CloserAdd -> {

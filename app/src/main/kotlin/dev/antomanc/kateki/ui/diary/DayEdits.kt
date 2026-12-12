@@ -23,6 +23,12 @@ internal class DayEdits(
     private val repos: DayRepositories,
     private val ids: IdSource,
 ) {
+    suspend fun schedule(meal: Meal, dates: List<LocalDate>): Map<LocalDate, Long> {
+        val copies = dates.associateWith { meal.freshCopy().copy(groupId = null) }
+        repos.diary.schedule(copies)
+        return copies.mapValues { it.value.id }
+    }
+
     /** Logs [meal] again on [day] at [time] as a fresh, standalone ready copy. */
     suspend fun repeat(
         meal: Meal,
