@@ -61,3 +61,5 @@ cache. All six ordered hashes matched. A separate comparison queried all 7,463 r
 order by English name and Italian name where available, rotating profiles and using the
 row’s weight state. The ordered results including nutrients had the same SHA-256 digest.
 This checks for ranking regressions. It cannot establish the accuracy of a model's choices.
+
+For the offline scale, portion-fit and provider-failure workloads, see [Scale-first measurements](scale-first.md).

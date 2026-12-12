@@ -30,3 +30,11 @@ tasks.register<JavaExec>("benchmarkLookup") {
     mainClass = "dev.antomanc.kateki.eval.LookupBenchmarkKt"
     workingDir = rootDir
 }
+
+tasks.register<JavaExec>("benchmarkWorkbench") {
+    description = "Measure local fitting, weighed pantry entries and label correction on synthetic data."
+    group = "verification"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "dev.antomanc.kateki.eval.WorkbenchBenchmark"
+    jvmArgs("-Xms256m", "-Xmx256m", "-Xbatch", "-XX:ActiveProcessorCount=2")
+}
