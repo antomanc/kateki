@@ -69,7 +69,7 @@ internal class FoodLookup(
         pool: List<FoodCandidate>,
         item: DraftItem,
     ): List<FoodCandidate> {
-        val estimate = item.per100g.kcal
+        val estimate = item.per100g?.kcal ?: return emptyList()
         if (estimate <= 0.0) return emptyList()
         return pool.filter { row ->
             val kcal = row.per100g.kcal
@@ -186,8 +186,9 @@ internal fun matchInput(
                             put("index", index)
                             put("name", item.name)
                             put("search", item.search)
+                            if (item.brand.isNotBlank()) put("brand", item.brand)
                             put("weight_state", item.weightState.name)
-                            put("estimate_per_100g", item.per100g.toJson())
+                            item.per100g?.let { put("estimate_per_100g", it.toJson()) }
                             put(
                                 "candidates",
                                 buildJsonArray {

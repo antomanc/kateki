@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.core.ai.agent
 
 import dev.antomanc.kateki.core.ai.AtwaterValidator
+import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.model.Clarification
 import dev.antomanc.kateki.core.model.ClarificationOption
 import dev.antomanc.kateki.core.model.DietClass
@@ -52,7 +53,11 @@ internal class Grounder(
     private val foods: FoodSearch,
     private val ids: IdSource,
 ) {
-    suspend fun items(draft: Draft): List<MealItem> = draft.items.map { item(it) }
+    suspend fun items(draft: Draft): List<MealItem> =
+        draft.items.map {
+            item(it)
+                ?: throw EstimationException("An item has no nutrition values")
+        }
 
     suspend fun clarification(
         draft: Draft,
@@ -62,7 +67,12 @@ internal class Grounder(
         val options =
             draft.options.mapNotNull { option ->
                 if (option.itemIndex !in items.indices) return@mapNotNull null
-                val replaced = items.toMutableList().apply { set(option.itemIndex, item(option.item)) }
+                val replacement = item(option.item)
+                if (replacement == null) {
+                    if (option.isCurrent) return null
+                    return@mapNotNull null
+                }
+                val replaced = items.toMutableList().apply { set(option.itemIndex, replacement) }
                 val checked = AtwaterValidator.validate(replaced)
                 // Without its current option the row would select and compare against another one.
                 if (checked.rejected.isNotEmpty()) {
@@ -74,32 +84,26 @@ internal class Grounder(
         return Clarification(draft.question, options)
     }
 
-    private suspend fun item(draft: DraftItem): MealItem {
+    private suspend fun item(draft: DraftItem): MealItem? {
         val known = known(draft.ref)
-        val base =
-            MealItem(
-                id = ids.next(),
-                foodKey = known?.key ?: estimateKey(draft.name),
-                name = draft.name,
-                grams = draft.grams,
-                per100g = draft.per100g,
-                weightState = draft.weightState,
-                source = NutritionSource.AI_ESTIMATE,
-                isAddedFat = draft.isAddedFat,
-            )
-        if (known == null) return base
-        // Values come from the verified row, restated for the state the grams are in. When a
-        // RAW↔COOKED pair has no yield factor and their energy density diverges sharply (e.g. dry
-        // grain matched to cooked grams), keep the model's estimate instead of applying raw kcal.
-        val factor = WeightConversion.densityFactor(known.weightState, draft.weightState, known.yieldFactor)
-        if (factor == null && isIncompatibleState(known.weightState, draft.weightState, known.per100g.kcal, draft.per100g.kcal)) {
-            return base
-        }
-        return base.copy(
-            per100g = known.per100g * (factor ?: 1.0),
-            micronutrientsPer100g = known.micronutrientsPer100g * (factor ?: 1.0),
-            weightState = if (factor != null) draft.weightState else known.weightState,
-            source = known.source,
+        val factor = known?.let { WeightConversion.densityFactor(it.weightState, draft.weightState, it.yieldFactor) }
+        // Never attach a rejected dry row's key to a cooked estimate: a later nutrient
+        // backfill would otherwise associate the two again.
+        val row =
+            known?.takeUnless {
+                factor == null && isIncompatibleState(it.weightState, draft.weightState, it.per100g.kcal, draft.per100g?.kcal)
+            }
+        val values = row?.let { it.per100g * (factor ?: 1.0) } ?: draft.per100g ?: return null
+        return MealItem(
+            id = ids.next(),
+            foodKey = row?.key ?: estimateKey(draft.name),
+            name = draft.name,
+            grams = draft.grams,
+            per100g = values,
+            weightState = if (row != null && factor == null) row.weightState else draft.weightState,
+            source = row?.source ?: NutritionSource.AI_ESTIMATE,
+            micronutrientsPer100g = row?.let { it.micronutrientsPer100g * (factor ?: 1.0) } ?: Micronutrients.UNKNOWN,
+            isAddedFat = draft.isAddedFat,
         )
     }
 
@@ -116,12 +120,14 @@ internal class Grounder(
         knownState: WeightState,
         draftState: WeightState,
         knownKcal: Double,
-        draftKcal: Double,
+        draftKcal: Double?,
     ): Boolean {
         val rawCookedSwap =
             (knownState == WeightState.RAW && draftState == WeightState.COOKED) ||
                 (knownState == WeightState.COOKED && draftState == WeightState.RAW)
-        if (!rawCookedSwap || knownKcal <= 0.0 || draftKcal <= 0.0) return false
+        if (!rawCookedSwap) return false
+        if (draftKcal == null) return true
+        if (knownKcal <= 0.0 || draftKcal <= 0.0) return false
         val ratio = maxOf(knownKcal, draftKcal) / minOf(knownKcal, draftKcal)
         return ratio > MAX_UNCONVERTED_KCAL_RATIO
     }

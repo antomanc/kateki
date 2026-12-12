@@ -117,6 +117,8 @@ class AgentMealEstimationEngine(
         val readEffort = if (message.image == null) Effort.LOW else Effort.DEFAULT
         val readRequest = LlmRequest(system, listOf(message), outputSchema = PlanSchema.schema, effort = readEffort)
         val plan = read(client, readRequest, recheck = message.text.takeIf { message.image == null && current.isEmpty() })
+        // Zero is a valid alternative (e.g. no added oil), never the weight of a logged food.
+        if (plan.items.any { it.grams <= 0.0 }) throw EstimationException("An item has no portion")
         // Matching is text only, whatever the read saw: the fast model is enough.
         val draft = matchDraft(fast, plan, lookup, registry)
         val grounder = Grounder(registry, foods, ids)

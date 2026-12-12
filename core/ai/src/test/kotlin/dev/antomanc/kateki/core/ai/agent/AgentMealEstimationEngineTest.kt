@@ -136,6 +136,67 @@ class AgentMealEstimationEngineTest {
         answer(choices.mapIndexed { index, choice -> """{"index":$index,"choice":$choice}""" }.joinToString(",", """{"matches":[""", "]}"))
 
     @Test
+    fun `the same food from different brands keeps both labels and distinct match choices`() =
+        runTest {
+            fun yogurt(brand: String) =
+                """{"name":"Yogurt","search":"yogurt","brand":"$brand","weight_state":"AS_SERVED","grams":100}"""
+            val plan = """{"items":[${yogurt("Alfa")},${yogurt("Beta")},${yogurt("Alfa")}]}"""
+            val llm = ScriptedLlm(answer(plan), matches(0, 0))
+            val estimator =
+                AgentMealEstimationEngine(
+                    llm,
+                    foods,
+                    personal,
+                    SequentialIds(),
+                    Language.IT,
+                    photos = { null },
+                    branded = { query ->
+                        val carbs = if (query.startsWith("Alfa")) 5.0 else 15.0
+                        listOf(oil.copy(id = query, source = NutritionSource.OFF, per100g = Nutrients(4 * carbs, 0.0, carbs, 0.0)))
+                    },
+                )
+            val items = estimator.estimate(MealInput("yogurt Alfa e Beta"), vegan).items
+            assertThat(items.map { it.per100g.kcal }).containsExactly(20.0, 60.0, 20.0).inOrder()
+            val prompt =
+                (
+                    llm.requests
+                        .last()
+                        .conversation
+                        .single() as LlmMessage.User
+                ).text
+            assertThat(prompt).contains(""""brand":"Beta"""")
+        }
+
+    @Test
+    fun `a guessed ref still uses the match after a lookup registers it`() =
+        runTest {
+            val guessed = pastaPlan.replaceFirst(""""ref":""""", """"ref":"db:usda_169736"""")
+            val llm = ScriptedLlm(answer(guessed), matches(0, -1))
+            val estimate = engine(llm).estimate(MealInput("pasta"), vegan)
+            assertThat(estimate.items.first().source).isEqualTo(NutritionSource.USDA)
+        }
+
+    @Test
+    fun `missing nutrition without a verified row is not a zero calorie meal`() {
+        val plan = """{"items":[{"name":"Budino","grams":150,"per_100g":{"kcal":130}}]}"""
+        val llm = ScriptedLlm(answer(plan))
+        assertThrows(EstimationException::class.java) {
+            runBlocking { engine(llm).estimate(MealInput("budino"), vegan) }
+        }
+    }
+
+    @Test
+    fun `a partial answer cannot silently drop a food or log a missing weight as zero`() {
+        for (invalid in listOf("null", """{"name":"Pane"}""", """{"name":"Pane","grams":-2}""")) {
+            val plan = """{"items":[{"name":"Pasta","grams":100},$invalid]}"""
+            val llm = ScriptedLlm(answer(plan), matches(0))
+            assertThrows(EstimationException::class.java) {
+                runBlocking { engine(llm).estimate(MealInput("pasta e pane"), vegan) }
+            }
+        }
+    }
+
+    @Test
     fun `the meal is read, every item is looked up, and the second call picks database rows`() =
         runTest {
             val llm = ScriptedLlm(answer(pastaPlan), matches(0, 0))
@@ -406,6 +467,7 @@ class AgentMealEstimationEngineTest {
             val item = est.items.single()
             assertThat(item.source).isEqualTo(NutritionSource.AI_ESTIMATE)
             assertThat(item.weightState).isEqualTo(WeightState.COOKED)
+            assertThat(item.foodKey).isEqualTo("ai:yellow_rice")
             assertThat(item.per100g.kcal).isWithin(5.0).of(136.5)
         }
 

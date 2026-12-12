@@ -21,8 +21,8 @@ class DraftParserTest {
     fun `values written for a whole portion are per 100 g before lookup and matching read them`() {
         val item = read(300, """{"kcal":480,"protein":15,"carbs":90,"fat":12}""")
 
-        assertThat(item.per100g.kcal).isWithin(1e-9).of(160.0)
-        assertThat(item.per100g.carbs).isWithin(1e-9).of(30.0)
+        assertThat(checkNotNull(item.per100g).kcal).isWithin(1e-9).of(160.0)
+        assertThat(checkNotNull(item.per100g).carbs).isWithin(1e-9).of(30.0)
     }
 
     @Test
@@ -32,6 +32,6 @@ class DraftParserTest {
 
     @Test
     fun `energy above any food on a small portion falls back to the macros' energy`() {
-        assertThat(read(100, """{"kcal":1000,"protein":0,"carbs":0,"fat":100}""").per100g.kcal).isWithin(1e-9).of(900.0)
+        assertThat(read(100, """{"kcal":1000,"protein":0,"carbs":0,"fat":100}""").per100g!!.kcal).isWithin(1e-9).of(900.0)
     }
 }
