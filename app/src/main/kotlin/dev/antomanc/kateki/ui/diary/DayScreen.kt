@@ -4,6 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -75,6 +81,8 @@ import dev.antomanc.kateki.ui.plan.dayKindLabel
 import dev.antomanc.kateki.ui.shared.ToastAction
 import dev.antomanc.kateki.ui.shared.ToastHost
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import kotlin.math.abs
@@ -154,6 +162,7 @@ private fun CompactDay(
                         closerHint = state.showCloserHint,
                         onDismissCloserHint = actions::onDismissCloserHint,
                         plannerEntry = state.plannerEntry,
+                        prelogDate = state.date.takeIf { state.isFuture },
                         onOpenPlanner = if (state.isTodayOrFuture) actions.planner::onOpenMealPlanner else null,
                         onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                         level3Notice = if (state.isToday) links.level3Notice else null,
@@ -206,6 +215,7 @@ private fun WideDay(
                     closerHint = state.showCloserHint,
                     onDismissCloserHint = actions::onDismissCloserHint,
                     plannerEntry = state.plannerEntry,
+                    prelogDate = state.date.takeIf { state.isFuture },
                     onOpenPlanner = if (state.isTodayOrFuture) actions.planner::onOpenMealPlanner else null,
                     onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                     level3Notice = if (state.isToday) links.level3Notice else null,
@@ -296,6 +306,7 @@ private fun LazyListScope.diary(
                 showDivider = index > 0,
                 onSittingClick = { actions.sittings.onSittingClick(sitting.key) },
                 onMealClick = actions::onMealClick,
+                prelogged = state.isFuture,
                 onClarificationAnswer = actions::onClarificationAnswer,
                 onDeleteMeal = actions::onDeleteMeal,
                 modifier = Modifier.animateItem(),
@@ -307,6 +318,8 @@ private fun LazyListScope.diary(
                 selected = meal.id == state.selectedMealId,
                 showDivider = index > 0,
                 onClick = { actions.onMealClick(meal.id) },
+                onEdit = { actions.onMealClick(meal.id, it) },
+                prelogged = state.isFuture,
                 onClarificationAnswer = { option -> actions.onClarificationAnswer(meal.id, option) },
                 onDelete = { actions.onDeleteMeal(meal.id) },
                 modifier = Modifier.animateItem(),
@@ -384,47 +397,61 @@ private fun DayHeader(
     gutter: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val formats = rememberFormats()
     val jumpLabel = stringResource(R.string.day_jump_today)
     Row(
         modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .weight(1f)
-                .then(
-                    if (!state.isToday) {
-                        Modifier
-                            .pressScale(onClickLabel = jumpLabel, onClick = actions::onJumpToToday)
-                            .testTag("day_title_jump_today")
-                    } else {
-                        Modifier
-                    },
-                ),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                dayTitle(state.date, state.today, formats),
-                style = type.titleItalic,
-                color = colors.ink,
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline().semantics { heading() },
+        val title =
+            Modifier.weight(1f).then(
+                if (!state.isToday) {
+                    Modifier
+                        .pressScale(onClickLabel = jumpLabel, onClick = actions::onJumpToToday)
+                        .testTag("day_title_jump_today")
+                } else {
+                    Modifier
+                },
             )
-            Text(
-                formats.dayMonth(state.date),
-                style = type.label,
-                color = colors.inkSecondary,
-                maxLines = 1,
-                modifier = Modifier.alignByBaseline(),
-            )
+        if (LocalReducedMotion.current) {
+            DateHeading(state.date, state.today, title)
+        } else {
+            AnimatedContent(
+                targetState = state.date,
+                modifier = title,
+                transitionSpec = {
+                    val sign = if (targetState > initialState) 1 else -1
+                    val enter = fadeIn(Motion.ease(220)) + slideInHorizontally(Motion.ease(260)) { sign * it / 6 }
+                    val exit = fadeOut(Motion.ease(120)) + slideOutHorizontally(Motion.ease(180)) { -sign * it / 6 }
+                    (enter togetherWith exit).using(null)
+                },
+                label = "diary_date",
+            ) { date -> DateHeading(date, state.today) }
         }
         links.phaseChip?.let { chip -> PhaseHeaderChip(chip, links.openTrend) }
         state.dayKind?.let { kind -> DayKindChip(kind, actions::onToggleDayKind) }
         HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
         HeaderButton(InkIcons.ChevronRight, stringResource(R.string.day_next), enabled = state.canGoForward, onClick = actions::onNextDay)
+    }
+}
+
+@Composable
+private fun DateHeading(date: LocalDate, today: LocalDate, modifier: Modifier = Modifier) {
+    val formats = rememberFormats()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            dayTitle(date, today, formats),
+            style = KatekiTheme.type.titleItalic,
+            color = KatekiTheme.colors.ink,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline().semantics { heading() },
+        )
+        Text(
+            formats.dayMonth(date),
+            style = KatekiTheme.type.label,
+            color = KatekiTheme.colors.inkSecondary,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline(),
+        )
     }
 }
 

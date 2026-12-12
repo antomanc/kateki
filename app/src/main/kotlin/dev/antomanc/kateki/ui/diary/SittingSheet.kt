@@ -240,7 +240,12 @@ private fun SittingEntryRow(
             }
             if (meal.state is MealState.Ready) {
                 Spacer(Modifier.width(8.dp))
-                OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
+                Column(horizontalAlignment = Alignment.End) {
+                    OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
+                    if (meal.items.isNotEmpty()) {
+                        Text("${formats.decimal(meal.items.sumOf { it.grams })} g", style = type.label, color = colors.inkSecondary)
+                    }
+                }
             }
             Spacer(Modifier.width(10.dp))
             Box(

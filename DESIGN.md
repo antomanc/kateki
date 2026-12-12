@@ -245,7 +245,7 @@ At 720dp (unfolded foldable) the rail takes the left edge and the rest splits 45
 - **`Diario`:** left pane holds header, hero (`64px`), ink bar, macros, compact pills and `Abituali`; right pane holds `Diario · N pasti`, meal list, and dock. Bottom sheets open over the right pane.
 - **`Andamento`:** left pane holds the phase hero (`64px`), `PhaseTimeline`, guardrails, weigh-in ruler, and `SignalStrip` biofeedback; right pane holds the enlarged `WeightCanvas` (300dp) + `EnergyLane`, expenditure, last 7 days, nutrients, coach export, and past phases. Multi-step `StepSheet` flows (e.g. Phase Setup) place controls and live trajectory preview side by side on 720dp.
 
-Rhythm is built from 14px vertical steps. Meal rows use the grid "text, 36px photo, 46px kcal", so the left and right edges stay straight whether or not a row has a photo.
+Rhythm is built from 14px vertical steps. Meal rows use the grid "text, optional 36px photo, kcal over grams", so the left and right edges stay straight whether or not a row has a photo.
 
 ## Elevation & Depth
 
@@ -281,7 +281,7 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Style:** the question in Muted Ink on the left. On the right, a 1px-ruled segmented switch with a 2px inset; the active segment has the Warm Stone Fill and an ink check, the other is muted with a stone delta ("Avena −5P").
 
 ### Meal Row
-- **Style:** no container. A row title and a right-aligned kcal on the first line, then a Label meta line with time and P·C·F (the macro letters in their pigments). Rows are separated by hairlines. A row whose macros are all zero shows only the time.
+- **Style:** no container. A row title and a right-aligned kcal on the first line, then a Label meta line with time and P·C·F (the macro letters in their pigments). Rows are separated by hairlines. When macros round to zero, keep the time and portion visible. Stack grams in Label under kcal on the same right edge. A chevron beside a recipe’s weight unfolds its ingredients in place. Within a sitting, center the title, thumbnail and amounts on a shared axis in each 48dp minimum row.
 - **Selected:** a faint accent wash (12px corners) on the row, and the matching bar segment turns Seal Vermilion while the other segments drop to 30% opacity.
 
 ### Ink Bar and Macro Row

@@ -440,7 +440,7 @@ interface DayActions :
         label: BarcodeScanState.ScanningLabel,
     )
 
-    fun onMealClick(mealId: Long)
+    fun onMealClick(mealId: Long, itemId: Long? = null)
 
     fun onDismissSheet()
 

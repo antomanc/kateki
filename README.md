@@ -50,7 +50,7 @@ https://github.com/user-attachments/assets/daa45567-bb28-41d3-a963-e4d370474186
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/meal_sumi.png">
         <img src="docs/screenshots/meal_washi.png" alt="A meal opened, with the gram ruler on the pasta">
       </picture>
-      <p><b>Fix it to the gram.</b> Each ingredient shows its grams, raw or cooked state, and source. Drag the ruler, swipe away the oil, or refine in plain words.</p>
+      <p><b>Fix it to the gram.</b> Tap a weight in the diary to see each ingredient or adjust a single food. Pre-logged meals show the full breakdown and let you copy quantities for the day.</p>
     </td>
     <td width="33%" valign="top">
       <picture>

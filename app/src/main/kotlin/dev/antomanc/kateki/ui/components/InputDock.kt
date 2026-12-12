@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -124,13 +125,15 @@ fun InputDock(
     Column(
         modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0f to colors.canvas.copy(alpha = 0f),
-                    0.45f to colors.canvas.copy(alpha = 0.85f * ground),
-                    0.62f to colors.canvas.copy(alpha = ground),
-                ),
-            ).padding(start = 12.dp, end = 12.dp, top = 56.dp, bottom = 14.dp),
+            .drawWithCache {
+                // Reach opaque paper at the first control, even when a target banner is present.
+                val fade =
+                    Brush.verticalGradient(
+                        colors = listOf(colors.canvas.copy(alpha = 0f), colors.canvas),
+                        endY = DockFade.toPx(),
+                    )
+                onDrawBehind { drawRect(fade, alpha = ground) }
+            }.padding(start = 12.dp, end = 12.dp, top = DockFade, bottom = 14.dp),
     ) {
         AnimatedVisibility(visible = suggestions != null && focused) {
             Box(Modifier.padding(bottom = 10.dp)) { suggestions?.invoke() }
@@ -313,3 +316,5 @@ private fun DockIcon(
         Icon(icon, contentDescription = null, tint = KatekiTheme.colors.ink, modifier = Modifier.size(22.dp))
     }
 }
+
+private val DockFade = 24.dp

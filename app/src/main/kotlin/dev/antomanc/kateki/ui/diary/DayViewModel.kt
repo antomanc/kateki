@@ -80,13 +80,12 @@ class DayViewModel(
         date.flatMapLatest { day ->
             combine(
                 repos.diary.meals(day),
-                repos.diary.meals(day.minusDays(1)).map { prev -> prev.any { it.status == MealStatus.READY } },
+                repos.diary.loggedDates(day.minusDays(RECENT_DAYS), day.minusDays(1)),
                 repos.plan.targetsOn(day),
-                repos.diary.mealsInRange(day.minusDays(RECENT_DAYS), day.minusDays(1)).map { days ->
-                    days.values.count { meals -> meals.any { it.status == MealStatus.READY } }
-                },
                 repos.planDrafts.observe(day.toString()),
-            ) { meals, hasPrev, targets, recent, plan -> DaySnapshot(day, meals, hasPrev, targets, recent, plan) }
+            ) { meals, logged, targets, plan ->
+                DaySnapshot(day, meals, day.minusDays(1) in logged, targets, logged.size, plan)
+            }
         }
 
     val state: StateFlow<DayUiState> =
@@ -153,8 +152,6 @@ class DayViewModel(
         val mealId = transient.value.mealDetail?.mealId ?: return null
         return repos.diary.find(mealId)?.meal
     }
-
-    private fun editableDetail(): DayOverlay.MealDetail? = sheet.editableDetail()
 
     private fun leaveOverlay(next: DayOverlay) {
         plannerFlow.beforeLeaving(next)
@@ -242,7 +239,7 @@ class DayViewModel(
      * Opens a ready meal's sheet. A failed or queued meal is estimated again instead; one still
      * being estimated, or a failed one with nothing to estimate from, has no sheet to open.
      */
-    override fun onMealClick(mealId: Long) {
+    override fun onMealClick(mealId: Long, itemId: Long?) {
         val meal = state.value.meals.firstOrNull { it.id == mealId } ?: return
         if (meal.status == MealStatus.PENDING) return
         when {
@@ -256,7 +253,7 @@ class DayViewModel(
             }
 
             transient.value.mealDetail?.mealId != mealId -> {
-                leaveOverlay(DayOverlay.MealDetail(mealId))
+                leaveOverlay(DayOverlay.MealDetail(mealId, itemId?.let(::ExpandedItem)))
             }
         }
     }
@@ -313,7 +310,7 @@ class DayViewModel(
     override fun onToastTimeout(toastId: Long) = toaster.timeout(toastId)
 
     override fun onSaveAsPreset() {
-        editableDetail() ?: return
+        sheet.editableDetail() ?: return
         viewModelScope.launch {
             val meal = openMeal() ?: return@launch
             edits.saveAsPreset(meal)
@@ -322,7 +319,7 @@ class DayViewModel(
     }
 
     override fun onRepeatMeal() {
-        editableDetail() ?: return
+        sheet.editableDetail() ?: return
         viewModelScope.launch {
             val meal = openMeal() ?: return@launch
             val day = if (date.value.isAfter(today.value)) date.value else today.value

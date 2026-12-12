@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,33 +27,22 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
-import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealSitting
-import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.ui.components.InkIcons
-import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.OdometerNumber
-import dev.antomanc.kateki.ui.components.Segment
-import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.ShimmerBlock
-import dev.antomanc.kateki.ui.components.SwipeToRemove
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.Formats
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
-import kotlinx.collections.immutable.toImmutableList
 
 /**
  * Two or more peer entries consumed together: mono header (`HH:MM–HH:MM › · P · C · F`) with the
@@ -67,7 +57,8 @@ fun MealSittingBlock(
     selectedMealId: Long?,
     showDivider: Boolean,
     onSittingClick: () -> Unit,
-    onMealClick: (Long) -> Unit,
+    onMealClick: (Long, Long?) -> Unit,
+    prelogged: Boolean,
     onClarificationAnswer: (Long, Int) -> Unit,
     onDeleteMeal: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -87,7 +78,7 @@ fun MealSittingBlock(
                     val inset = 10.dp.toPx()
                     drawLine(colors.hairline, Offset(inset, 0f), Offset(size.width - inset, 0f), 1.dp.toPx())
                 }
-            }.padding(vertical = 6.dp),
+            }.padding(top = 2.dp, bottom = 6.dp),
     ) {
         SittingHeaderRow(
             sitting = sitting,
@@ -108,16 +99,22 @@ fun MealSittingBlock(
                         size = Size(stroke, height),
                         cornerRadius = CornerRadius(stroke / 2f),
                     )
-                }.padding(start = 11.dp),
+                }.padding(start = 10.dp),
         ) {
             sitting.meals.forEach { meal ->
-                PeerMealRow(
-                    meal = meal,
-                    selected = meal.id == selectedMealId,
-                    onClick = { onMealClick(meal.id) },
-                    onClarificationAnswer = { option -> onClarificationAnswer(meal.id, option) },
-                    onDelete = { onDeleteMeal(meal.id) },
-                )
+                key(meal.id) {
+                    MealRow(
+                        peer = true,
+                        showDivider = false,
+                        prelogged = prelogged,
+                        onEdit = { onMealClick(meal.id, it) },
+                        meal = meal,
+                        selected = meal.id == selectedMealId,
+                        onClick = { onMealClick(meal.id, null) },
+                        onClarificationAnswer = { option -> onClarificationAnswer(meal.id, option) },
+                        onDelete = { onDeleteMeal(meal.id) },
+                    )
+                }
             }
         }
     }
@@ -201,134 +198,6 @@ private fun SittingHeaderRow(
         }
     }
 }
-
-@Composable
-private fun PeerMealRow(
-    meal: Meal,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onClarificationAnswer: (Int) -> Unit,
-    onDelete: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val pending = meal.state is MealState.Pending
-    val retryable = (meal.state is MealState.Queued || meal.state is MealState.Failed) && meal.input != null
-    val background by animateColorAsState(
-        if (selected) colors.selectedRow else colors.selectedRow.copy(alpha = 0f),
-        Motion.settle(),
-        label = "peerRow",
-    )
-    SwipeToRemove(
-        onRemove = onDelete,
-        removeLabel = stringResource(R.string.meal_delete),
-        surface = colors.canvas,
-        trashEndPadding = 10.dp,
-        revealInset = 4.dp,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(background)
-                .pressScale(
-                    enabled = !pending,
-                    onClickLabel = if (retryable) stringResource(R.string.ai_check_retry) else null,
-                    onClick = onClick,
-                ).padding(start = 2.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)
-                .semantics(mergeDescendants = true) {},
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
-                        style = type.rowTitle,
-                        color = if (pending) colors.inkSecondary else colors.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    peerStatusLine(meal)?.let { status ->
-                        Text(
-                            status,
-                            style = type.label,
-                            color = if (meal.state is MealState.Failed) colors.error else colors.inkSecondary,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.width(36.dp)) {
-                    meal.photo?.let { MealPhoto(it) }
-                }
-                Spacer(Modifier.width(12.dp))
-                PeerKcalSlot(meal, retryable)
-            }
-            meal.clarification?.let { clarification ->
-                val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
-                val proteinLetter = stringResource(R.string.macro_protein_letter)
-                QuestionAndSwitch(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(clarification.question, style = type.small, color = colors.inkSecondary)
-                    SegmentedSwitch(
-                        segments =
-                            clarification.options
-                                .map { Segment(it.label, clarificationHint(current, it, proteinLetter)) }
-                                .toImmutableList(),
-                        selectedIndex = clarification.options.indexOf(current),
-                        onSelect = onClarificationAnswer,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PeerKcalSlot(
-    meal: Meal,
-    retryable: Boolean,
-) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val formats = rememberFormats()
-    Box(Modifier.width(46.dp), contentAlignment = Alignment.CenterEnd) {
-        when (meal.state) {
-            is MealState.Pending -> {
-                ShimmerBlock(Modifier.size(width = 24.dp, height = 10.dp))
-            }
-
-            is MealState.Ready -> {
-                Text(
-                    formats.integer(meal.totalKcalRounded),
-                    style = type.label,
-                    color = colors.inkSecondary,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                )
-            }
-
-            is MealState.Queued, is MealState.Failed -> {
-                if (meal.state is MealState.Failed && retryable) {
-                    Icon(
-                        InkIcons.Retry,
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(18.dp).testTag("meal_retry_mark"),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun peerStatusLine(meal: Meal): String? =
-    when (meal.state) {
-        is MealState.Pending -> stringResource(R.string.meal_estimating)
-        is MealState.Queued -> stringResource(R.string.meal_queued)
-        is MealState.Failed -> shortErrorLabel(meal.errorReason)
-        is MealState.Ready -> null
-    }
 
 internal fun sittingTimeRange(
     sitting: MealSitting,

@@ -90,6 +90,24 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = UNFOLDED)
     fun day720Sumi() = capture("day_720", dark = true, state())
 
+    private fun prelogged() = state(listOf(pasta, demo.last())) { copy(date = today.plusDays(1)) }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun prelogged360Washi() = capture("prelogged_360", dark = false, prelogged())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun prelogged360Sumi() = capture("prelogged_360", dark = true, prelogged())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun prelogged720Washi() = capture("prelogged_720", dark = false, prelogged())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun prelogged720Sumi() = capture("prelogged_720", dark = true, prelogged())
+
     private fun groupedState(
         overlay: DayOverlay = DayOverlay.None(),
         withDockTarget: Boolean = true,
@@ -722,7 +740,7 @@ internal object NoActions : DayActions {
 
     override fun onCameraDenied() = Unit
 
-    override fun onMealClick(mealId: Long) = Unit
+    override fun onMealClick(mealId: Long, itemId: Long?) = Unit
 
     override fun onDismissSheet() = Unit
 

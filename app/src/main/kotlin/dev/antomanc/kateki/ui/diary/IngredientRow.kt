@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.diary
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -146,7 +149,7 @@ internal fun IngredientRow(
                 } else {
                     val chipText: @Composable () -> Unit = {
                         Text(
-                            "${item.grams.roundToInt()} g",
+                            "${formats.decimal(item.grams)} g",
                             style = type.macro,
                             color = if (expanded) colors.ink else colors.inkSecondary,
                             modifier =
@@ -182,7 +185,11 @@ internal fun IngredientRow(
             enter = expandVertically(Motion.settle()) + fadeIn(),
             exit = shrinkVertically(Motion.settle()) + fadeOut(),
         ) {
-            Column(Modifier.background(colors.sheet).padding(bottom = 12.dp)) {
+            val ruler = remember { BringIntoViewRequester() }
+            if (expanded && transition.currentState == EnterExitState.Visible) {
+                LaunchedEffect(item.id) { ruler.bringIntoView() }
+            }
+            Column(Modifier.bringIntoViewRequester(ruler).background(colors.sheet).padding(bottom = 12.dp)) {
                 GramRuler(
                     grams = item.grams.roundToInt(),
                     onGramsChange = onGramsChange,

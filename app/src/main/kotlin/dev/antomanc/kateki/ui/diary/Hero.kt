@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,12 +51,14 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import java.time.LocalDate
 import kotlin.math.abs
 
 /**
  * Frameless hero: what is left as one large numeral with its unit on the baseline, what was
  * eaten right-aligned above the ink bar, then the three macros.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Hero(
     summary: DaySummary,
@@ -71,6 +76,7 @@ fun Hero(
     onDismissCloserHint: () -> Unit = {},
     /** What the planner's entry says; shown only with [onOpenPlanner] (today). */
     plannerEntry: PlannerEntry = PlannerEntry.New,
+    prelogDate: LocalDate? = null,
     onOpenPlanner: (() -> Unit)? = null,
     /** Opens the weekly check-in ritual; shown as a compact pill beside the planner on check-in day. */
     onOpenCheckIn: (() -> Unit)? = null,
@@ -81,13 +87,15 @@ fun Hero(
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val target = summary.targets.kcal
-    val readySittings = sittings.filter { it.readyMeals.isNotEmpty() }
+    val readySittings = remember(sittings) { sittings.filter { it.readyMeals.isNotEmpty() } }
     val segments =
-        readySittings
-            .map { BarSegment(it.primaryId, if (target > 0) it.totalKcalRounded.toFloat() / target else 0f) }
-            .toImmutableList()
+        remember(readySittings, target) {
+            readySittings
+                .map { BarSegment(it.primaryId, if (target > 0) it.totalKcalRounded.toFloat() / target else 0f) }
+                .toImmutableList()
+        }
     val selectedSegmentId = readySittings.firstOrNull { it.key == selectedSittingKey }?.primaryId
-    Column(modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 8.dp, bottom = 12.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 8.dp, bottom = if (wide) 12.dp else 4.dp)) {
         Row {
             OdometerNumber(
                 value = abs(summary.remainingKcal),
@@ -159,13 +167,14 @@ fun Hero(
             }
         }
         if (onOpenCheckIn != null || onOpenPlanner != null) {
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onOpenCheckIn != null) CheckInEntryPill(onOpenCheckIn)
                 if (onOpenPlanner != null) PlannerEntryPill(plannerEntry, onOpenPlanner)
+                if (prelogDate != null) CopyPrepList(prelogDate, sittings)
             }
         }
         level3Notice?.invoke(Modifier.padding(top = 8.dp))

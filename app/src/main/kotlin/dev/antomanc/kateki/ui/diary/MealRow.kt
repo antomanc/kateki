@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,6 +16,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +41,6 @@ import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.MealPhoto
-import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.ShimmerBlock
@@ -50,8 +53,8 @@ import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * One meal, uncontained: title and kcal, then time and P·C·F in mono. The 36 dp photo slot is
- * always reserved so both edges of the list stay straight. A clarification is one line below.
+ * One meal, uncontained: title and kcal, then time and P·C·F in mono. A peer shares the sitting’s time and macros.
+ * The trailing column shows kcal and grams. A clarification is one line below.
  */
 @Composable
 fun MealRow(
@@ -61,23 +64,25 @@ fun MealRow(
     onClick: () -> Unit,
     onClarificationAnswer: (Int) -> Unit,
     onDelete: () -> Unit,
+    onEdit: (Long) -> Unit,
+    prelogged: Boolean,
     modifier: Modifier = Modifier,
+    peer: Boolean = false,
 ) {
     val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
     val background by animateColorAsState(
         if (selected) colors.selectedRow else colors.selectedRow.copy(alpha = 0f),
         Motion.settle(),
         label = "row",
     )
-    val pending = meal.state is MealState.Pending
+    var expanded by rememberSaveable(meal.id, prelogged) { mutableStateOf(prelogged) }
     SwipeToRemove(
         onRemove = onDelete,
         removeLabel = stringResource(R.string.meal_delete),
         surface = colors.canvas,
         modifier =
             modifier
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = if (peer) 0.dp else 12.dp)
                 .drawBehind {
                     if (showDivider) {
                         val inset = 10.dp.toPx()
@@ -87,18 +92,22 @@ fun MealRow(
         trashEndPadding = 10.dp,
         revealInset = 6.dp,
     ) {
-        MealRowContent(meal, pending, background, onClick, onClarificationAnswer)
+        MealRowContent(meal, peer, background, onClick, onClarificationAnswer, expanded, { expanded = !expanded }, onEdit)
     }
 }
 
 @Composable
 private fun MealRowContent(
     meal: Meal,
-    pending: Boolean,
+    peer: Boolean,
     background: Color,
     onClick: () -> Unit,
     onClarificationAnswer: (Int) -> Unit,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onEdit: (Long) -> Unit,
 ) {
+    val pending = meal.state is MealState.Pending
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     // A queued or failed meal with its input kept is estimated again on tap; the row says so to TalkBack.
@@ -112,50 +121,52 @@ private fun MealRowContent(
                 enabled = !pending,
                 onClickLabel = if (retryable) stringResource(R.string.ai_check_retry) else null,
                 onClick = onClick,
-            ).padding(horizontal = 10.dp, vertical = 12.dp),
+            ).padding(start = if (peer) 2.dp else 10.dp, end = 10.dp)
+            .padding(vertical = if (peer) 6.dp else 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier.heightIn(min = 36.dp),
+            verticalAlignment = if (peer) Alignment.CenterVertically else Alignment.Top,
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
                     style = type.rowTitle,
                     color = if (pending) colors.inkSecondary else colors.ink,
-                    maxLines = 3,
+                    maxLines = if (peer) 2 else 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(metaLine(meal, colors), style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+                if (peer) {
+                    peerStatusLine(meal)?.let {
+                        Text(it, style = type.label, color = if (meal.state is MealState.Failed) colors.error else colors.inkSecondary)
+                    }
+                } else {
+                    Text(metaLine(meal, colors), style = type.label, color = colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.width(36.dp).padding(top = 2.dp)) {
-                meal.photo?.let { MealPhoto(it) }
+            meal.photo?.let {
+                Spacer(Modifier.width(10.dp))
+                MealPhoto(it, modifier = Modifier.padding(top = if (peer) 0.dp else 2.dp))
             }
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.width(46.dp), contentAlignment = Alignment.TopEnd) {
-                // A meal still waiting or that failed has no kcal yet: no number rather than a 0. A
-                // queued one waits on its own; a failed one needs the user, and the retry mark says
-                // the row is the button.
-                when (meal.state) {
-                    is MealState.Pending -> {
+            Spacer(Modifier.width(10.dp))
+            if (meal.state is MealState.Ready) {
+                DiaryAmounts(meal, peer, expanded, onToggle, onEdit)
+            } else {
+                Box(Modifier.width(46.dp), contentAlignment = Alignment.TopEnd) {
+                    if (pending) {
                         ShimmerBlock(Modifier.padding(top = 5.dp).size(width = 30.dp, height = 12.dp))
-                    }
-
-                    is MealState.Ready -> {
-                        OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
-                    }
-
-                    is MealState.Queued, is MealState.Failed -> {
-                        if (meal.state is MealState.Failed && retryable) {
-                            Icon(
-                                InkIcons.Retry,
-                                contentDescription = null,
-                                tint = colors.ink,
-                                modifier = Modifier.padding(top = 3.dp).size(20.dp).testTag("meal_retry_mark"),
-                            )
-                        }
+                    } else if (meal.state is MealState.Failed && retryable) {
+                        Icon(
+                            InkIcons.Retry,
+                            contentDescription = null,
+                            tint = colors.ink,
+                            modifier = Modifier.padding(top = 3.dp).size(20.dp).testTag("meal_retry_mark"),
+                        )
                     }
                 }
             }
         }
+        DiaryPortions(meal, expanded, onEdit)
         meal.clarification?.let { clarification ->
             val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
             val proteinLetter = stringResource(R.string.macro_protein_letter)
@@ -177,6 +188,15 @@ private fun MealRowContent(
         }
     }
 }
+
+@Composable
+private fun peerStatusLine(meal: Meal): String? =
+    when (meal.state) {
+        is MealState.Pending -> stringResource(R.string.meal_estimating)
+        is MealState.Queued -> stringResource(R.string.meal_queued)
+        is MealState.Failed -> shortErrorLabel(meal.errorReason)
+        is MealState.Ready -> null
+    }
 
 @Composable
 private fun metaLine(

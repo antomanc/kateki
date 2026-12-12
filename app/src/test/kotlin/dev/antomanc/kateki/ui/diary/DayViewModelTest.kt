@@ -251,6 +251,33 @@ class DayViewModelTest {
         }
 
     @Test
+    fun `a diary portion opens the requested ingredient and saves the edit when dismissed`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            val item =
+                state.meals
+                    .single()
+                    .items
+                    .last()
+            viewModel.onMealClick(mealId, item.id)
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.expandedItem?.itemId).isEqualTo(item.id)
+
+            viewModel.onGramsChange(mealId, item.id, 17)
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+            assertThat(
+                state.meals
+                    .single()
+                    .items
+                    .last()
+                    .grams,
+            ).isEqualTo(17.0)
+            assertThat(state.summary.consumed.kcal).isEqualTo(state.meals.single().totalKcalRounded)
+        }
+
+    @Test
     fun `grams on the ruler update meal and day live`() =
         runTest(dispatcher) {
             subscribe()

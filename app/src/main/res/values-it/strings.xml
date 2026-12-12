@@ -14,6 +14,9 @@
     <string name="macro_carbs_letter">C</string>
     <string name="macro_fat_letter">F</string>
     <string name="macro_description">%1$s: %2$d su %3$d g</string>
+    <string name="diary_copy_portions">Copia dosi</string>
+    <string name="diary_show_portions">Mostra le dosi di %1$s</string>
+    <string name="diary_hide_portions">Nascondi le dosi di %1$s</string>
     <string name="diary_title">Diario</string>
     <string name="usual_title">Abituali</string>
     <string name="usual_add">Aggiungi %1$s</string>
