@@ -28,7 +28,7 @@ class GeminiClient(
 ) : LlmClient {
     override suspend fun complete(request: LlmRequest): LlmTurn {
         val headers = authHeaders() + ("Api-Revision" to API_REVISION)
-        return parse(http.postJson("${baseUrl.trimEnd('/')}/v1beta/interactions", body(request), headers))
+        return http.postJson("${baseUrl.trimEnd('/')}/v1beta/interactions", body(request), headers).readTurn(::parse)
     }
 
     override suspend fun models(): List<String> =

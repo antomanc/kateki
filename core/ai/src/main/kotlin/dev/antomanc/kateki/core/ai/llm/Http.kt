@@ -12,6 +12,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.delay
 import kotlinx.io.IOException
@@ -62,16 +63,32 @@ internal suspend fun HttpClient.getJson(
     headers: Map<String, String>,
 ): JsonObject = call { get(url) { headers.forEach { (name, value) -> header(name, value) } } }
 
+/** A successful HTTP status can still carry fields of the wrong JSON type. */
+internal inline fun JsonObject.readTurn(parse: (JsonObject) -> LlmTurn): LlmTurn =
+    try {
+        parse(this)
+    } catch (e: IllegalArgumentException) {
+        throw LlmException(LlmException.Kind.MALFORMED, "Unexpected provider response", e)
+    }
+
 private suspend fun call(request: suspend () -> HttpResponse): JsonObject {
     var response = send(request)
-    if (response.status.value in HttpTransient) {
-        delay(TRANSIENT_RETRY_MS)
+    retryDelay(response.status.value, response.headers[HttpHeaders.RetryAfter])?.let { wait ->
+        delay(wait)
         response = send(request)
     }
     val text = response.bodyAsText()
     val status = response.status.value
     if (status !in HttpOk) throw LlmException(kindOf(status), "HTTP $status: ${errorMessage(text)}")
     return decode(text)
+}
+
+/** Retry once. A quota error without an explicit short delay needs the user's attention. */
+private fun retryDelay(status: Int, retryAfter: String?): Long? {
+    if (status !in HttpTransient && status != HTTP_TOO_MANY_REQUESTS) return null
+    if (retryAfter == null) return TRANSIENT_RETRY_MS.takeIf { status in HttpTransient }
+    val seconds = retryAfter.trim().toLongOrNull() ?: return null
+    return seconds.takeIf { it in 0..MAX_RETRY_SECONDS }?.times(MILLIS_PER_SECOND)
 }
 
 /**
@@ -126,6 +143,8 @@ private fun errorMessage(body: String): String {
 private val HttpOk = 200..299
 private val HttpTransient = setOf(502, 503, 504)
 private val HttpServerError = 500..599
+private const val MAX_RETRY_SECONDS = 5L
+private const val MILLIS_PER_SECOND = 1_000L
 private const val TRANSIENT_RETRY_MS = 1_500L
 private const val HTTP_UNAUTHORIZED = 401
 private const val HTTP_FORBIDDEN = 403

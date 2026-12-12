@@ -34,7 +34,7 @@ class OpenAiCompatibleClient(
     private val structuredOutputs: Boolean = true,
 ) : LlmClient {
     override suspend fun complete(request: LlmRequest): LlmTurn =
-        parse(http.postJson("${baseUrl.trimEnd('/')}/chat/completions", body(request), authHeaders()))
+        http.postJson("${baseUrl.trimEnd('/')}/chat/completions", body(request), authHeaders()).readTurn(::parse)
 
     override suspend fun models(): List<String> =
         http

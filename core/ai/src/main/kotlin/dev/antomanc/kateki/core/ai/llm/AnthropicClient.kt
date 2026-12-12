@@ -36,7 +36,7 @@ class AnthropicClient(
                 if (supportsServerFallback(model)) put("anthropic-beta", SERVER_FALLBACK_BETA)
             }
         val response = http.postJson("${baseUrl.trimEnd('/')}/v1/messages", body(request), headers)
-        return parse(response)
+        return response.readTurn(::parse)
     }
 
     override suspend fun models(): List<String> =
