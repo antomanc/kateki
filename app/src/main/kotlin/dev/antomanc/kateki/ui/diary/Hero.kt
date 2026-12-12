@@ -23,7 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +46,8 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.ui.components.BarSegment
+import dev.antomanc.kateki.ui.components.InkButton
+import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkProgressBar
 import dev.antomanc.kateki.ui.components.MacroRow
@@ -167,6 +174,11 @@ fun Hero(
             }
         }
         if (onOpenCheckIn != null || onOpenPlanner != null) {
+            val steps =
+                remember(sittings, prelogDate) {
+                    if (prelogDate != null && sittings.all { it.readyMeals.size == it.meals.size }) sittings.scaleSteps() else null
+                }
+            var weighing by rememberSaveable(prelogDate, steps) { mutableStateOf(false) }
             FlowRow(
                 Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -174,7 +186,18 @@ fun Hero(
             ) {
                 if (onOpenCheckIn != null) CheckInEntryPill(onOpenCheckIn)
                 if (onOpenPlanner != null) PlannerEntryPill(plannerEntry, onOpenPlanner)
+                if (!steps.isNullOrEmpty()) {
+                    InkButton(
+                        stringResource(if (weighing) R.string.sheet_close else R.string.prep_weigh),
+                        { weighing = !weighing },
+                        Modifier.testTag("scale_open"),
+                        InkButtonKind.SECONDARY,
+                    )
+                }
                 if (prelogDate != null) CopyPrepList(prelogDate, sittings)
+            }
+            if (weighing && !steps.isNullOrEmpty()) {
+                key(prelogDate, steps) { ScaleWalkthrough(steps, onFinish = { weighing = false }) }
             }
         }
         level3Notice?.invoke(Modifier.padding(top = 8.dp))

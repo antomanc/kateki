@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +67,7 @@ internal fun CopyPrepList(
     Row(
         modifier
             .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp)
             .pressScale(onClickLabel = label) {
                 val list = prepList(sittings.flatMap { it.allItems }, formats, raw, cooked)
                 val clip = ClipData.newPlainText(label, "${formats.dayMonth(date)}\n$list")
@@ -73,9 +75,8 @@ internal fun CopyPrepList(
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
             }.testTag("copy_prep_list"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(InkIcons.Copy, contentDescription = null, tint = KatekiTheme.colors.inkSecondary, modifier = Modifier.size(16.dp))
-        Text(label, style = KatekiTheme.type.small, color = KatekiTheme.colors.ink)
+        Icon(InkIcons.Copy, contentDescription = label, tint = KatekiTheme.colors.inkSecondary, modifier = Modifier.size(16.dp))
     }
 }

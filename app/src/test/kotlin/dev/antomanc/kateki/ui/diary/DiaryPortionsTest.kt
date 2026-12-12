@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.diary
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +30,29 @@ class DiaryPortionsTest : ScreenshotHarness() {
         val cooked = rice.copy(grams = 120.0, weightState = WeightState.COOKED)
         val list = prepList(listOf(rice, cooked, rice), Formats(Locale.ITALY), "crudo", "cotto")
         assertThat(list).isEqualTo("50,5 g · Riso (crudo)\n120 g · Riso (cotto)")
+    }
+
+    @Test
+    fun scaleAddsToTheBowlUntilTareAndNeverChangesTheLog() {
+        val state = state(listOf(pasta)) { copy(date = today.plusDays(1)) }
+        compose.setContent {
+            KatekiTheme(dark = false) { DayScreen(state, NoActions, DayLinks({}), camera = {}) }
+        }
+        compose.onNodeWithTag("scale_open").performClick()
+        val target = compose.onNodeWithTag("scale_target", useUnmergedTree = true)
+        target.assertTextEquals("195 g")
+        compose.onNodeWithTag("scale_next").performClick()
+        target.assertTextEquals("205 g")
+        compose.onNodeWithTag("scale_back").performClick()
+        target.assertTextEquals("195 g")
+        compose.onNodeWithTag("scale_next").performClick()
+        compose.onNodeWithTag("scale_tare").performClick()
+        target.assertTextEquals("10 g")
+        compose.onNodeWithTag("scale_next").performClick()
+        target.assertTextEquals("20 g")
+        compose.onNodeWithTag("scale_next").performClick()
+        compose.onNodeWithTag("scale_session").assertDoesNotExist()
+        assertThat(pasta.items.map { it.grams }).containsExactly(195.0, 10.0, 10.0)
     }
 
     @Test
