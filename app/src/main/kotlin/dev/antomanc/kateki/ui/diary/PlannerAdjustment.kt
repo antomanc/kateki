@@ -79,6 +79,7 @@ internal fun PlannerAdjustment(
             Icon(InkIcons.ChevronRight, null, Modifier.size(14.dp).rotate(if (expanded) -90f else 90f), tint = colors.inkSecondary)
         }
         if (expanded) {
+            FitReadout(draft.target.aim(summary).required, current.totals, fit.totals)
             FitChanges(current, fit)
             InkButton(
                 stringResource(R.string.planner_fit_use),

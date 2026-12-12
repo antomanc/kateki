@@ -174,6 +174,10 @@ class MealPlannerScreenshotTest : ScreenshotHarness() {
     fun previewFit() = capture("planner_fit_360", dark = false, customState(), clickTag = "planner_fit")
 
     @Test
+    @Config(qualifiers = UNFOLDED)
+    fun previewFit720Sumi() = capture("planner_fit_720", dark = true, customState(), clickTag = "planner_fit")
+
+    @Test
     @Config(qualifiers = COMPACT)
     fun planningWashi() = capture("planner_planning_360", dark = false, planningState())
 
