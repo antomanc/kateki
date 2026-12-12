@@ -46,3 +46,18 @@ agent’s 30-row pool, a vegan profile and the bundled database. After 20 warm-u
 for 100 passes with a new connection per pass and 100 on a reused connection. Each pass checks all
 rows, their order and micronutrients against the first lookup. The operating system may cache the file
 in both modes. These timings exclude the model, Open Food Facts and the UI.
+
+Local JVM run on 2026-12-12 with the same harness on the original nutrition library
+(`a92a488`) and the bounded lookup cache. Values are medians of three JVM runs per
+version, interleaved in the order AB, BA, AB. Each cell covers the six-food batch.
+
+| Connection | Original p50 | Updated p50 | Original p95 | Updated p95 |
+| --- | ---: | ---: | ---: | ---: |
+| New | 8.407 ms | 8.871 ms | 11.797 ms | 11.943 ms |
+| Reused, same foods | 8.049 ms | 0.175 ms | 12.625 ms | 0.974 ms |
+
+Fresh lookups were slightly slower in this run. Reuse depends on traffic fitting the 48-entry
+cache. All six ordered hashes matched. A separate comparison queried all 7,463 rows in ID
+order by English name and Italian name where available, rotating profiles and using the
+row’s weight state. The ordered results including nutrients had the same SHA-256 digest.
+This checks for ranking regressions. It cannot establish the accuracy of a model's choices.

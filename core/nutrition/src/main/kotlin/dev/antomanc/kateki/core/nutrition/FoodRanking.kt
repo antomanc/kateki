@@ -154,16 +154,19 @@ internal object FoodRanking {
         val stems = queryTerms.map(::stem)
         return matches
             .map { match ->
-                val allowed = diet.allows(match.candidate.dietClass)
-                val candidate = match.candidate.copy(dietConflict = !allowed)
+                val row = match.candidate
+                val allowed = diet.allows(row.dietClass)
+                val candidate = if (row.dietConflict == !allowed) row else row.copy(dietConflict = !allowed)
                 candidate to score(candidate, allowed, weightStateHint, queryTerms, stems)
             }.sortedWith(
                 compareByDescending<Pair<FoodCandidate, Double>> { it.second }
                     .thenBy { it.first.nameEn.length }
                     .thenBy { it.first.id },
-            ).map { it.first }
+            ).asSequence()
+            .map { it.first }
             .distinctBy { it.nameEn.lowercase() }
             .take(limit)
+            .toList()
     }
 
     private fun score(
@@ -188,33 +191,48 @@ internal object FoodRanking {
         terms: List<String>,
         stems: List<String>,
     ): Double {
+        if (terms.isEmpty()) return 0.0
         val plain = name.replace(USDA_PROGRAM, "")
-        val segments = plain.split(',').map { segment -> TOKEN.findAll(segment.lowercase()).map { it.value }.toList() }
-        val words = segments.flatten()
-        if (words.isEmpty() || terms.isEmpty()) return 0.0
-        val matches = terms.mapIndexed { index, term -> bestMatch(term, stems[index], segments) }
-        val coverage = matches.sumOf { it.first } / terms.size
-        val firstSegment = matches.filter { it.first >= 1.0 }.minOfOrNull { it.second }
-        val extras =
-            words.filter { word ->
-                word !in NEUTRAL && !FtsQuery.isStopWord(word) && !word.all(Char::isDigit) && stems.none { it == stem(word) }
+        // Scan each word once. Keep the best quality per term and the earliest full match
+        // across terms, without building a nested list or re-stemming for each query word.
+        val best = DoubleArray(terms.size)
+        var firstSegment: Int? = null
+        var extras = 0
+        var processed = 0
+        val lower = plain.lowercase()
+        val matcher = TOKEN.toPattern().matcher(lower)
+        if (!matcher.find()) return 0.0
+        do {
+            val word = matcher.group()
+            val root = stem(word)
+            for (index in terms.indices) {
+                if (root == stems[index]) {
+                    best[index] = 1.0
+                    if (firstSegment == null) firstSegment = segmentAt(lower, matcher.start())
+                } else if (best[index] == 0.0 && word.startsWith(terms[index])) {
+                    best[index] = PREFIX_ONLY
+                }
             }
-        val processed = extras.count { it in PROCESSED }
+            if (root !in stems && isExtra(word)) {
+                extras++
+                if (word in PROCESSED) processed++
+            }
+        } while (matcher.find())
+        val coverage = best.sum() / terms.size
         val brand = if (BRAND.containsMatchIn(plain)) BRAND_PENALTY else 0.0
         return coverage * COVERAGE_WEIGHT + headBonus(firstSegment) -
-            EXTRA_WORD_PENALTY * minOf(extras.size, MAX_EXTRA_WORDS) - PROCESSED_PENALTY * processed - brand
+            EXTRA_WORD_PENALTY * minOf(extras, MAX_EXTRA_WORDS) - PROCESSED_PENALTY * processed - brand
     }
 
-    /** How well [term] matches the name, and the first comma segment where it matches that well. */
-    private fun bestMatch(
-        term: String,
-        termStem: String,
-        segments: List<List<String>>,
-    ): Pair<Double, Int> {
-        val bySegment = segments.map { segment -> segment.maxOfOrNull { quality(term, termStem, it) } ?: 0.0 }
-        val best = bySegment.max()
-        return best to bySegment.indexOf(best)
+    private fun segmentAt(name: String, start: Int): Int {
+        var segment = 0
+        for (index in 0 until start) {
+            if (name[index] == ',') segment++
+        }
+        return segment
     }
+
+    private fun isExtra(word: String) = word !in NEUTRAL && !FtsQuery.isStopWord(word) && !word.all(Char::isDigit)
 
     private fun headBonus(firstSegment: Int?): Double =
         when (firstSegment) {
@@ -222,18 +240,6 @@ internal object FoodRanking {
             0 -> HEAD_BONUS
             1 -> SECOND_SEGMENT_BONUS
             else -> LATER_SEGMENT_BONUS
-        }
-
-    /** 1 for the same word in any number, a little for a word it only begins ("egg" in "eggplant"). */
-    private fun quality(
-        term: String,
-        termStem: String,
-        word: String,
-    ): Double =
-        when {
-            word == term || stem(word) == termStem -> 1.0
-            word.startsWith(term) -> PREFIX_ONLY
-            else -> 0.0
         }
 
     /** A crude stem for English and Italian plurals: "apples" and "apple", "pomodori" and "pomodoro". */

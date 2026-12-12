@@ -25,6 +25,28 @@ class NutritionCoreTest {
     ) = core.search(listOf(query), diet, hint).getValue(query)
 
     @Test
+    fun `mixed cached and uncached queries keep order, portion state, diet, limits and nutrients`() =
+        runTest {
+            val cooked = search("pasta di semola", hint = WeightState.COOKED)
+            val queries = listOf("ceci lessati", "PASTA DI SEMOLA", "pasta di semola")
+            val mixed = core.search(queries, DietaryProfile.OMNIVORE, WeightState.COOKED)
+            assertThat(mixed.keys.toList()).isEqualTo(queries)
+            assertThat(mixed.getValue(queries[1])).isEqualTo(cooked)
+            assertThat(mixed.getValue(queries[2])).isEqualTo(cooked)
+            assertThat(
+                mixed
+                    .getValue(queries[0])
+                    .first()
+                    .micronutrientsPer100g
+                    .isEmpty(),
+            ).isFalse()
+            assertThat(search(queries[2], hint = WeightState.RAW).first().weightState).isEqualTo(WeightState.RAW)
+            assertThat(core.search(queries, DietaryProfile.OMNIVORE, WeightState.COOKED, 1).getValue(queries[2])).hasSize(1)
+            assertThat(search("chicken").first().dietConflict).isFalse()
+            assertThat(search("chicken", DietaryProfile.VEGAN).any { it.dietConflict }).isTrue()
+        }
+
+    @Test
     fun `Italian names find curated staples first`() =
         runTest {
             val chickpeas = search("ceci lessati", DietaryProfile.VEGAN)

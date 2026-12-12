@@ -36,6 +36,16 @@ class NutritionCore(
     private val mutex = Mutex()
     private var connection: SQLiteConnection? = null
 
+    // The asset is immutable for this connection. The same mutex protects the access order and SQLite.
+    private val recent = LinkedHashMap<SearchKey, List<FoodCandidate>>(CACHE_SIZE, 0.75f, true)
+
+    private data class SearchKey(
+        val query: String,
+        val diet: DietaryProfile,
+        val state: WeightState?,
+        val limit: Int,
+    )
+
     override suspend fun search(
         queries: List<String>,
         diet: DietaryProfile,
@@ -43,9 +53,11 @@ class NutritionCore(
         limit: Int,
     ): Map<String, List<FoodCandidate>> =
         withConnection { db ->
+            val keys = queries.associateWith { SearchKey(it.trim().lowercase(), diet, weightStateHint, limit) }
+            val hits = keys.values.associateWith { recent[it] }
             val ranked =
-                queries.associateWith { query ->
-                    val (matches, terms) = db.matches(query)
+                hits.filterValues { it == null }.keys.associateWith { key ->
+                    val (matches, terms) = db.matches(key.query)
                     FoodRanking.rank(matches, diet, weightStateHint, limit, terms)
                 }
             val micros =
@@ -55,7 +67,16 @@ class NutritionCore(
                         .map { it.id }
                         .distinct(),
                 )
-            ranked.mapValues { (_, candidates) -> candidates.map { it.withMicronutrients(micros) } }
+            val fresh =
+                ranked.mapValues { (key, candidates) ->
+                    val rows = candidates.map { it.withMicronutrients(micros) }
+                    if (rows.size <= MAX_CACHED_ROWS && key.query.length <= MAX_CACHED_CHARS) {
+                        recent[key] = rows
+                        if (recent.size > CACHE_SIZE) recent.remove(recent.keys.first())
+                    }
+                    rows
+                }
+            keys.mapValues { (_, key) -> hits[key] ?: fresh.getValue(key) }
         }
 
     override suspend fun find(id: String): FoodCandidate? =
@@ -141,6 +162,7 @@ class NutritionCore(
 
     override fun close() {
         connection?.close()
+        recent.clear()
         connection = null
     }
 
@@ -206,6 +228,9 @@ class NutritionCore(
     private companion object {
         const val SCORE_COLUMN = 12
         const val MIN_POOL = 6
+        const val CACHE_SIZE = 48
+        const val MAX_CACHED_ROWS = 30
+        const val MAX_CACHED_CHARS = 160
 
         const val COLUMNS =
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +

@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.eval
 
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.nutrition.NutritionCore
 import kotlinx.coroutines.runBlocking
@@ -34,13 +35,17 @@ fun main() =
         database().use { shared ->
             val reference = shared.lookup()
             check(reference.all { batch -> batch.values.any { it.isNotEmpty() } })
-            repeat(WARMUP) { check(shared.lookup() == reference) }
+            repeat(WARMUP) {
+                database().use { check(it.lookup() == reference) }
+                check(shared.lookup() == reference)
+            }
+            println("Ordered result hash: " + reference.flatMap { it.values.flatten() }.map { it.toString() }.hashCode())
             for (fresh in listOf(true, false)) {
                 val times =
                     List(RUNS) {
                         val core = if (fresh) database() else shared
                         try {
-                            val result: Any
+                            val result: List<Map<String, List<FoodCandidate>>>
                             val elapsed = measureTime { result = core.lookup() }
                             check(result == reference)
                             elapsed.inWholeNanoseconds / 1e6
