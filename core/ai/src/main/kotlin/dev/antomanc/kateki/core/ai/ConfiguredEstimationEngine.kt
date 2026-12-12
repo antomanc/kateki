@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.reweigh
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -20,8 +21,8 @@ data class AiSetup(
 /**
  * Follows the user's current provider: each call reads the setup and reuses the engine built
  * for it until the setup changes. Without a usable setup the meal fails as `NOT_CONFIGURED`,
- * so the user is sent to settings instead of seeing made-up numbers; only a saved meal named
- * exactly ([presets]) still logs, since it needs no model.
+ * so the user is sent to settings instead of seeing made-up numbers. Exact saved meals, explicit
+ * weights for saved foods and unambiguous corrections do not need a model.
  */
 class ConfiguredEstimationEngine(
     private val setup: suspend () -> AiSetup?,
@@ -42,7 +43,14 @@ class ConfiguredEstimationEngine(
         meal: Meal,
         instruction: String,
         diet: DietPreferences,
-    ): MealEstimate = (engines.current() ?: throw notConfigured()).refine(meal, instruction, diet)
+    ): MealEstimate {
+        meal.reweigh(instruction)?.let { items ->
+            val checked = AtwaterValidator.validate(items)
+            if (checked.rejected.isNotEmpty()) throw EstimationException("A saved food has impossible values")
+            return MealEstimate(meal.title, checked.items, photo = meal.photo)
+        }
+        return (engines.current() ?: throw notConfigured()).refine(meal, instruction, diet)
+    }
 }
 
 /** What [setup] currently asks for, built once per setup; null without a usable provider and key. */

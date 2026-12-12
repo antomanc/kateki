@@ -472,6 +472,26 @@ class AgentMealEstimationEngineTest {
         }
 
     @Test
+    fun `two weighed foods cannot silently become one and the scale beats a guess in a different order`() =
+        runTest {
+            val llm = ScriptedLlm(answer(oneItem), answer(pastaPlan), matches(0, 0))
+            val input = MealInput("6,5 g Olio EVO + Pasta di semola 175 g")
+            val estimate = engine(llm).estimate(input, vegan)
+            assertThat(llm.requests).hasSize(3)
+            assertThat(estimate.items.map { it.grams }).containsExactly(175.0, 6.5).inOrder()
+        }
+
+    @Test
+    fun `two weighed foods that twice lose one fail instead of logging a partial meal`() =
+        runTest {
+            val llm = ScriptedLlm(answer(oneItem), answer(oneItem))
+            assertThrows(EstimationException::class.java) {
+                runBlocking { engine(llm).estimate(MealInput("Vino rosso 100g + Pane 50g"), vegan) }
+            }
+            assertThat(llm.requests).hasSize(2)
+        }
+
+    @Test
     fun `a text answer completely unrelated to a long input is retried once`() =
         runTest {
             val hallucinated =

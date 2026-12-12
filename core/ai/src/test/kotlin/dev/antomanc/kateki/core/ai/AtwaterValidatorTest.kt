@@ -135,4 +135,16 @@ class AtwaterValidatorTest {
 
         assertThat(AtwaterValidator.validate(listOf(wine)).items.single()).isEqualTo(wine)
     }
+
+    @Test
+    fun repairsKilojoulesWithFibreOrAlcoholWithoutReinterpretingClippedExtras() {
+        val bar = label(Nutrients(753.12, 10.0, 20.0, 0.0), Nutrient.FIBER to 30.0)
+        val wine = label(Nutrients(43.3 * 4.184, 0.5, 3.5, 0.0), Nutrient.ALCOHOL to 3.9)
+        val corrupt = label(Nutrients(250.0 * 4.184, 0.0, 25.0, 0.0), Nutrient.FIBER to 400.0)
+        assertThat(kcalOf(bar)).isWithin(1e-6).of(180.0)
+        assertThat(kcalOf(wine)).isWithin(1e-6).of(43.3)
+        assertThat(kcalOf(corrupt)).isEqualTo(100.0)
+        assertThat(kcalOf(bar.copy(per100g = bar.per100g.copy(kcal = 180.0)))).isEqualTo(180.0)
+        assertThat(AtwaterValidator.checked(bar.per100g.copy(kcal = Double.POSITIVE_INFINITY), NutritionSource.OFF)).isNull()
+    }
 }

@@ -52,7 +52,7 @@ object AtwaterValidator {
         micronutrients: Micronutrients = Micronutrients.UNKNOWN,
     ): Nutrients? {
         val nonNegative = per100g.kcal >= 0 && per100g.protein >= 0 && per100g.carbs >= 0 && per100g.fat >= 0
-        if (!nonNegative || per100g.protein + per100g.carbs + per100g.fat > MAX_MACRO_GRAMS) return null
+        if (!per100g.kcal.isFinite() || !nonNegative || per100g.protein + per100g.carbs + per100g.fat > MAX_MACRO_GRAMS) return null
         val expected = expectedKcal(per100g.protein, per100g.carbs, per100g.fat)
         return when (source) {
             NutritionSource.AI_ESTIMATE -> {
@@ -82,15 +82,20 @@ object AtwaterValidator {
         val alcohol = (micronutrients[Nutrient.ALCOHOL] ?: 0.0).coerceIn(0.0, room - fibre)
         // Carbs may be polyols or sweeteners worth almost nothing: protein and fat set the floor.
         val low = (PROTEIN_KCAL * per100g.protein + FAT_KCAL * per100g.fat) * (1 - MAX_KCAL_DEVIATION)
-        val high = max((expected + FIBRE_KCAL * fibre + ALCOHOL_KCAL * alcohol) * (1 + MAX_KCAL_DEVIATION), low)
+        val withExtras = expected + FIBRE_KCAL * fibre + ALCOHOL_KCAL * alcohol
+        val high = max(withExtras * (1 + MAX_KCAL_DEVIATION), low)
         val kcal = per100g.kcal
         val fromKilojoules = kcal / KJ_PER_KCAL
         // Kilojoules typed as kilocalories land 4.184 times too high. Only a close fit counts as that slip, and
         // the converted value must itself be one this check keeps, so checking a label twice changes nothing.
+        // A declared fibre or alcohol contribution may be substantial. A clipped or corrupt
+        // micronutrient must not turn a nonsense number into an apparently valid kJ reading.
+        val extrasValid = (micronutrients[Nutrient.FIBER] ?: 0.0) == fibre && (micronutrients[Nutrient.ALCOHOL] ?: 0.0) == alcohol
+        val tolerance = MAX_KCAL_DEVIATION * max(fromKilojoules, 1.0)
         val kilojouleSlip =
             kcal > high &&
                 fromKilojoules in low..high &&
-                abs(fromKilojoules - expected) <= MAX_KCAL_DEVIATION * max(fromKilojoules, 1.0)
+                (abs(fromKilojoules - expected) <= tolerance || (extrasValid && abs(fromKilojoules - withExtras) <= tolerance))
         return when {
             kcal in low..high -> kcal
             kilojouleSlip -> fromKilojoules

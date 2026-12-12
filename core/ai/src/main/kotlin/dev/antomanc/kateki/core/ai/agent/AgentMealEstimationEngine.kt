@@ -21,6 +21,7 @@ import dev.antomanc.kateki.core.model.MealEstimate
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.PersonalFoods
+import dev.antomanc.kateki.core.model.WeighedFood
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -152,11 +153,20 @@ class AgentMealEstimationEngine(
     ): Draft {
         val first = DraftParser.parse(complete(client, request).text) ?: throw EstimationException("The answer was not a meal")
         val input = recheck ?: return first
-        if (!misread(input, first)) return first
+        if (!misread(input, first)) return first.withStatedGrams(input)
         val again = DraftParser.parse(complete(client, request).text)
         val plan = if (again != null && (looksUnrelated(input, first) || again.items.size > first.items.size)) again else first
         if (misread(input, plan)) throw EstimationException("The answer left out foods the text names")
-        return plan
+        return plan.withStatedGrams(input)
+    }
+
+    /** The scale wins over a model's portion guess. Never assign by position or convert a state. */
+    private fun Draft.withStatedGrams(input: String): Draft {
+        val portions = WeighedFood.parse(input) ?: return this
+        if (items.size != portions.size) return this
+        val byName = portions.associateBy { it.name.lowercase() }
+        if (byName.size != items.size || items.map { it.name.trim().lowercase() }.toSet() != byName.keys) return this
+        return copy(items = items.map { it.copy(grams = byName.getValue(it.name.trim().lowercase()).grams) })
     }
 
     /** A text read worth one retry: a meal unrelated to the text, or one that stopped early. */
@@ -174,6 +184,9 @@ class AgentMealEstimationEngine(
         input: String,
         plan: Draft,
     ): Boolean {
+        // Unlike free prose, a list of explicitly weighed distinct foods gives a firm lower bound.
+        val entries = WeighedFood.parse(input)
+        if (entries != null && entries.distinctBy { it.name.lowercase() }.size > plan.items.size) return true
         val weights = STATED_WEIGHT.findAll(input).count()
         return weights >= MIN_STATED_WEIGHTS && plan.items.size * 2 < weights
     }

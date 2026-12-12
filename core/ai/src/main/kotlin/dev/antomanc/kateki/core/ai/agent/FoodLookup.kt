@@ -97,10 +97,16 @@ internal class FoodLookup(
                 .toSet()
 
         fun matches(text: String) = text.lowercase().let { lower -> terms.any { it in lower } }
-        val remembered = memories.filter { matches(it.preferredName) }.take(MINE_RESULTS).map(::memory)
+        val remembered =
+            memories
+                .asSequence()
+                .filter { matches(it.preferredName) }
+                .take(MINE_RESULTS)
+                .map(::memory)
+                .toList()
         val saved =
-            presets.flatMap { preset ->
-                preset.items.mapIndexedNotNull { index, presetItem ->
+            presets.asSequence().flatMap { preset ->
+                preset.items.asSequence().mapIndexedNotNull { index, presetItem ->
                     if (!matches(presetItem.name)) return@mapIndexedNotNull null
                     val ref = registry.register("${Refs.PRESET}${preset.id}:$index", Refs.known(presetItem))
                     food(ref, presetItem.name, presetItem.weightState, presetItem.per100g) {
