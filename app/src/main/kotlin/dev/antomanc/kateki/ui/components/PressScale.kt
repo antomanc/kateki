@@ -14,6 +14,7 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.semantics.Role
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.coroutines.launch
 
@@ -68,7 +69,14 @@ private class PressScaleNode(
     }
 
     private fun animateTo(target: Float) {
-        coroutineScope.launch { scale.animateTo(target, Motion.settle()) { invalidateDraw() } }
+        coroutineScope.launch {
+            if (currentValueOf(LocalReducedMotion)) {
+                scale.snapTo(1f)
+                invalidateDraw()
+            } else {
+                scale.animateTo(target, Motion.settle()) { invalidateDraw() }
+            }
+        }
     }
 
     override fun ContentDrawScope.draw() {

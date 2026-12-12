@@ -831,4 +831,20 @@
     <string name="schedule_days">Copy to other days</string>
     <string name="schedule_confirm">Copy at %1$s · %2$d×</string>
     <string name="toast_scheduled">Copies added · %1$d</string>
+    <string name="local_no_ai">On device · no AI</string>
+    <string name="local_choose">Try an offline suggestion</string>
+    <string name="prep_weigh">Weigh</string>
+    <string name="prep_tare">Tare</string>
+    <string name="prep_on_scale">Scale reading</string>
+    <string name="prep_reset">Zero the scale first</string>
+    <string name="prep_next">Next</string>
+    <string name="prep_finish">Finish</string>
+    <string name="prep_back">Back</string>
+    <string name="prep_item">Add %1$s g</string>
+    <string name="fit_axes">%1$d of %2$d within range</string>
+    <string name="week_coverage">Daily averages · %1$d/7 complete days</string>
+    <string name="week_partial">Partial log</string>
+    <string name="week_avg">Mean: %1$s g</string>
+    <string name="local_results">From the device · tap to log</string>
+    <string name="local_example">Type “125 g tofu”, then tap a local result to log it. No AI key needed.</string>
 </resources>

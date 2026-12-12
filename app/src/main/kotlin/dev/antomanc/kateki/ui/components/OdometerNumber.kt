@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlin.math.roundToInt
 
@@ -55,7 +56,7 @@ fun OdometerNumber(
         text.forEachIndexed { index, char ->
             // Key by position from the right, so units stay units when the number grows.
             key(text.length - index) {
-                if (char.isDigit()) {
+                if (char.isDigit() && !LocalReducedMotion.current) {
                     Digit(char, style, color)
                 } else {
                     Text(char.toString(), style = style, color = color)

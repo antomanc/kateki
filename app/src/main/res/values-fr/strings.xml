@@ -835,4 +835,20 @@
     <string name="schedule_days">Copier sur d’autres jours</string>
     <string name="schedule_confirm">Copier à %1$s · %2$d×</string>
     <string name="toast_scheduled">Copies ajoutées · %1$d</string>
+    <string name="local_no_ai">Sur cet appareil · sans IA</string>
+    <string name="local_choose">Essayer une suggestion hors ligne</string>
+    <string name="prep_weigh">Peser</string>
+    <string name="prep_tare">Faire la tare</string>
+    <string name="prep_on_scale">Sur la balance</string>
+    <string name="prep_reset">Commencez par tarer</string>
+    <string name="prep_next">Suivant</string>
+    <string name="prep_finish">Terminer</string>
+    <string name="prep_back">Retour</string>
+    <string name="prep_item">Ajouter %1$s g</string>
+    <string name="fit_axes">%1$d sur %2$d dans la cible</string>
+    <string name="week_coverage">Moyennes · %1$d/7 jours complets</string>
+    <string name="week_partial">Jour incomplet</string>
+    <string name="week_avg">Moyenne : %1$s g</string>
+    <string name="local_results">Sur cet appareil · toucher pour ajouter</string>
+    <string name="local_example">Saisissez « 125 g tofu », puis touchez un résultat pour l’ajouter. Sans clé IA.</string>
 </resources>

@@ -827,4 +827,20 @@
     <string name="schedule_days">Copiar para outros dias</string>
     <string name="schedule_confirm">Copiar às %1$s · %2$d×</string>
     <string name="toast_scheduled">Cópias adicionadas · %1$d</string>
+    <string name="local_no_ai">No dispositivo · sem IA</string>
+    <string name="local_choose">Ver sugestões offline</string>
+    <string name="prep_weigh">Pesar</string>
+    <string name="prep_tare">Tarar</string>
+    <string name="prep_on_scale">Na balança</string>
+    <string name="prep_reset">Zere a balança primeiro</string>
+    <string name="prep_next">Próximo</string>
+    <string name="prep_finish">Concluir</string>
+    <string name="prep_back">Voltar</string>
+    <string name="prep_item">Adicione %1$s g</string>
+    <string name="fit_axes">%1$d de %2$d na faixa</string>
+    <string name="week_coverage">Médias diárias · %1$d/7 dias completos</string>
+    <string name="week_partial">Registro parcial</string>
+    <string name="week_avg">Média: %1$s g</string>
+    <string name="local_results">No dispositivo · toque para registrar</string>
+    <string name="local_example">Digite “125 g tofu” e toque no resultado para registrar. Não precisa de chave de IA.</string>
 </resources>

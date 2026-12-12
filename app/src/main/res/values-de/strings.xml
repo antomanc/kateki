@@ -827,4 +827,20 @@
     <string name="schedule_days">Auf andere Tage kopieren</string>
     <string name="schedule_confirm">Um %1$s kopieren · %2$d×</string>
     <string name="toast_scheduled">Kopien hinzugefügt · %1$d</string>
+    <string name="local_no_ai">Auf dem Gerät · ohne KI</string>
+    <string name="local_choose">Offline-Vorschlag ausprobieren</string>
+    <string name="prep_weigh">Wiegen</string>
+    <string name="prep_tare">Tara</string>
+    <string name="prep_on_scale">Auf der Waage</string>
+    <string name="prep_reset">Erst die Waage nullen</string>
+    <string name="prep_next">Weiter</string>
+    <string name="prep_finish">Fertig</string>
+    <string name="prep_back">Zurück</string>
+    <string name="prep_item">%1$s g dazugeben</string>
+    <string name="fit_axes">%1$d von %2$d im Bereich</string>
+    <string name="week_coverage">Tagesmittel · %1$d/7 volle Tage</string>
+    <string name="week_partial">Teilweise erfasst</string>
+    <string name="week_avg">Mittel: %1$s g</string>
+    <string name="local_results">Vom Gerät · zum Eintragen antippen</string>
+    <string name="local_example">Gib „125 g Tofu“ ein und tippe auf einen lokalen Treffer. Kein KI-Schlüssel erforderlich.</string>
 </resources>
