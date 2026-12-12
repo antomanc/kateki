@@ -90,6 +90,10 @@ Built for phones and foldables (bottom bar on cover screens, navigation rail and
 
 ## How an estimate works
 
+**Before any model call:** typing a weight and one food (for example *125 g tofu*) can surface on-device database matches. Tap a result to log that exact row, not the Send arrow. If you have scanned a product or saved a single verified food as a usual, you can also use its exact name, e.g. *125 g Tofu Verde + Oats 42.5 g*. An **On device · no AI** preview means Send can use local values. In an open meal, the same syntax adjusts named ingredients without re-estimating the others. If a name is ambiguous or unknown, the preview stays hidden; ordinary Send may use your provider.
+
+For descriptions or photos that need an estimate:
+
 ```mermaid
 flowchart LR
     A["Your words, voice or photo"] --> B["Call 1: Read<br/>foods, grams, USDA queries"]
@@ -99,7 +103,7 @@ flowchart LR
     E --> F["Your diary, editable"]
 ```
 
-1. Call 1 receives your meal, your diet profile (e.g. *"vegan, unsweetened soy milk"*), and any packaged products you previously scanned (strictly for exact label values per 100 g — grams are always estimated from the meal itself).
+1. Call 1 receives your meal, your diet profile (e.g. *"vegan, unsweetened soy milk"*), and any packaged products you previously scanned (for label values per 100 g; submitted grams take precedence when the food match is unambiguous).
 2. Call 1 lists each food with its grams, raw/cooked state, and a USDA-style query. No provider tool calls are used, so every OpenAI-compatible or local model works the same way.
 3. Kateki searches the on-device SQLite FTS5 food database and Open Food Facts for all items in parallel, then a cheap second call picks each item's matching candidate by index. Kateki reads the nutrition row itself, so hallucinated calories never reach your diary.
 4. Kotlin computes every total from `grams / 100 × per_100g`, checks Atwater consistency, and attaches an inline one-tap clarification only when one ambiguity moves the meal meaningfully (0 ms, 0 tokens).
@@ -107,6 +111,10 @@ flowchart LR
 Barcodes skip the LLM entirely and resolve through Open Food Facts (with an offline cache, plus nutrition-label photo fallback for unknown barcodes). For the full architecture, FTS5 ranking design, and benchmark numbers, see [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
 
 ## Features
+
+- **Cook from tomorrow’s diary:** tap *Weigh* on a pre-logged day. Add the amount shown, check the cumulative scale reading, or tap *Tare* after resetting the physical scale. Each meal starts with a fresh bowl. This view never writes to the diary.
+- **See the trade-off:** change a meal plan’s target to preview a local adjustment, compare amounts with targets, then apply or leave it alone. Pinned foods keep their weights.
+- **Explore the week:** in Trend, tap kcal, protein, carbs or fat. Calories are compared with daily targets, macros with their average for complete days. Tap a bar to open that date; partial logs never lower an average.
 
 - **Fast logging:** text, dictation, photo, gallery pick, Share to Kateki, barcode scan (with label scan fallback), usual meals, repeat, batch portions, and peer meal sittings
 - **Grounded nutrition:** on-device SQLite FTS5 database (USDA + curated plant-based staples), Open Food Facts cache, deterministic Kotlin totals, inline gram ruler and conversational refine
@@ -121,7 +129,9 @@ Barcodes skip the LLM entirely and resolve through Open Food Facts (with an offl
 | What | Where it goes |
 | --- | --- |
 | Your diary, photos, usual meals, saved scanned products, phases, settings | Stay on the phone (Room database, app-private files) |
-| The meal you log or plan (text or photo) | Only to the AI provider you chose, with your key |
+| The search-as-you-type results, weighed label shortcut and exact gram corrections | Local only; these paths do not call the AI provider |
+| Estimates and meal plans that need AI | Your chosen provider can receive text/photo, dietary context and relevant stored food details; see [How an estimate works](#how-an-estimate-works) |
+| The optional 14-day coach export | Copied to the clipboard. Only paste it where you intend to share it. |
 | Barcodes and packaged-product searches | Open Food Facts (cached locally for 30 days) |
 | Logged meals, if you turn it on | Health Connect on the phone (written once the meal's day arrives, never read) |
 | Weigh-ins, if you turn it on | Health Connect on the phone (written and read for the last 90 days) |
@@ -143,13 +153,13 @@ Kateki requires **Android 14+**.
 
 ## Get started
 
-Open **Settings → AI model**, pick a provider, paste your API key, and log your first meal:
+Try this first, without a key: type **125 g tofu** into Today, choose a local result and check its grams. You can undo that first entry. For free-form descriptions, photos and new plans, open **Settings → AI model** and configure a provider:
 
 - **Free option (~30 seconds):** create a free API key in [Google AI Studio](https://aistudio.google.com/apikey), choose **Gemini**, and pick a Flash model.
 - **Pay-as-you-go (~$0.20/month):** with Gemini Flash, Claude Haiku, GPT-4o mini, or [OpenRouter](https://openrouter.ai/), an estimated meal averages ~$0.002 — roughly 20 cents a month for 3 meals a day.
 - **Self-hosted / local:** pick **Custom OpenAI-compatible** and point it at your own server (e.g. Ollama, llama.cpp, vLLM, or a local bridge).
 
-Barcodes, usual meals, repeat, edits, and the Macro Closer use **0 tokens**.
+Local database selections, usual meals, repeat, gram edits and the Macro Closer use **0 tokens**. Barcode lookup can require the network; reading a label photo uses AI.
 
 To build from source, you need JDK 21 and the Android SDK:
 
@@ -170,7 +180,7 @@ Yes. Kateki is free and open source under the GPL-3.0. The only cost is whatever
 <details>
 <summary><b>Can I use it without an AI key?</b></summary>
 
-Partly: barcode scans, usual meals, repeat, batch portions, pre-logging, the Macro Closer, weight tracking, and manual gram edits work with no key. Estimating typed, spoken, or photographed meals and using *Plan a meal* need an AI provider (cloud or self-hosted).
+Yes for on-device food selection, exact weighed saved foods, ordinary barcode lookups, usual meals, repeat, batch portions, pre-logging, the Macro Closer, weight tracking and gram edits. Estimating unrecognised descriptions or photos and generating a new meal plan need an AI provider (cloud or self-hosted).
 </details>
 
 <details>
