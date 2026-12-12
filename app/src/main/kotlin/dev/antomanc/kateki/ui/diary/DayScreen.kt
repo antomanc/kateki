@@ -293,7 +293,16 @@ private fun LazyListScope.diary(
     actions: DayActions,
 ) {
     if (state.meals.isEmpty()) {
-        item(key = "empty") { EmptyDay(state.date, state.today, state.hasPreviousDayMeals, actions::onCopyPreviousDay) }
+        item(key = "empty") {
+            val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
+            EmptyDay(
+                state.date,
+                state.today,
+                state.hasPreviousDayMeals,
+                actions::onCopyPreviousDay,
+                if (showOffline) actions::onOpenMacroCloser else null,
+            )
+        }
         return
     }
     val sittings = state.sittings
@@ -334,6 +343,7 @@ private fun EmptyDay(
     today: LocalDate,
     hasPreviousDayMeals: Boolean,
     onCopyPreviousDay: () -> Unit,
+    onOffline: (() -> Unit)?,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -351,10 +361,18 @@ private fun EmptyDay(
         }
     Column(Modifier.padding(horizontal = CompactGutter, vertical = 18.dp)) {
         Text(
-            stringResource(emptyText),
+            stringResource(if (onOffline != null && !hasPreviousDayMeals) R.string.local_example else emptyText),
             style = type.body,
             color = colors.inkSecondary,
         )
+        if (!hasPreviousDayMeals && onOffline != null) {
+            Text(
+                stringResource(R.string.local_choose),
+                style = type.labelMedium,
+                color = colors.ink,
+                modifier = Modifier.pressScale(onClick = onOffline).padding(vertical = 16.dp).testTag("offline_first_meal"),
+            )
+        }
         if (hasPreviousDayMeals) {
             val label = stringResource(copyLabel)
             Row(
@@ -592,7 +610,11 @@ private fun BoxScope.Dock(
         }
         actions.onQuickLogHandled()
     }
-    val filteredPresets = remember(state.presets, state.draft) { filterPresets(state.presets, state.draft) }
+    val reading = rememberReading(state)
+    val filteredPresets =
+        remember(state.presets, state.draft, showUsuals, reading) {
+            if (reading == null && showUsuals) filterPresets(state.presets, state.draft) else null
+        }
     val targetSitting = state.dockTargetSitting
     val placeholder =
         when {
@@ -635,7 +657,18 @@ private fun BoxScope.Dock(
                 }
             },
         suggestions =
-            if (showUsuals && filteredPresets.isNotEmpty()) {
+            if (reading is LocalDraft.Exact) {
+                { LocalReading(reading.totals, remaining = state.summary.remainingKcal - reading.totals.kcal) }
+            } else if (reading is LocalDraft.Choices) {
+                { LocalChoices(reading, actions::onDraftChange) }
+            } else if (state.localResults.isNotEmpty()) {
+                {
+                    ScaleResults(state.localResults, onLog = {
+                        actions.onLogLocal(state.draft, it)
+                        focusManager.clearFocus()
+                    })
+                }
+            } else if (filteredPresets != null && filteredPresets.isNotEmpty()) {
                 {
                     UsualChips(
                         filteredPresets,

@@ -51,6 +51,7 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.NutrientIntake
+import dev.antomanc.kateki.core.model.reweigh
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.StarFilled
@@ -275,6 +276,7 @@ fun MealSheetContent(
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
         key(meal.id, detail.correctionRevision) {
             RefineField(
+                meal = meal,
                 refining = isRefining,
                 inSitting = parentSitting != null,
                 onRefine = actions::onRefine,
@@ -513,6 +515,7 @@ private fun SheetAction(
 
 @Composable
 private fun RefineField(
+    meal: Meal,
     refining: Boolean,
     inSitting: Boolean,
     onRefine: (String) -> Unit,
@@ -530,43 +533,47 @@ private fun RefineField(
             onRefine(text)
         }
     }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(CircleShape)
-            .background(colors.field)
-            .border(1.dp, colors.rule, CircleShape)
-            .padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicTextField(
-            state = field,
-            lineLimits = TextFieldLineLimits.SingleLine,
-            enabled = !refining,
-            textStyle = type.body.copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            onKeyboardAction = { submit() },
-            modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
-            decorator = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty()) Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1)
-                    inner()
+    val reading = remember(meal, text) { meal.reweigh(text)?.checkedReading() }
+    Column(modifier) {
+        if (reading != null && !refining) LocalReading(reading)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(CircleShape)
+                .background(colors.field)
+                .border(1.dp, colors.rule, CircleShape)
+                .padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                state = field,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                enabled = !refining,
+                textStyle = type.body.copy(color = colors.ink),
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                onKeyboardAction = { submit() },
+                modifier = Modifier.weight(1f).semantics { contentDescription = placeholder },
+                decorator = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (text.isEmpty()) Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1)
+                        inner()
+                    }
+                },
+            )
+            AnimatedVisibility(text.isNotBlank() && !refining, enter = fadeIn(Motion.settle()), exit = fadeOut(Motion.settle())) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(colors.ink)
+                        .pressScale(onClickLabel = send) { submit() }
+                        .semantics { contentDescription = send },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.ArrowUp, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(18.dp))
                 }
-            },
-        )
-        AnimatedVisibility(text.isNotBlank() && !refining, enter = fadeIn(Motion.settle()), exit = fadeOut(Motion.settle())) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(colors.ink)
-                    .pressScale(onClickLabel = send) { submit() }
-                    .semantics { contentDescription = send },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(InkIcons.ArrowUp, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(18.dp))
             }
         }
     }

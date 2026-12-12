@@ -13,6 +13,7 @@ import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.plan.InMemoryPlanRepository
 import dev.antomanc.kateki.core.data.plan.PlanRepository
+import dev.antomanc.kateki.core.model.FoodSearch
 import dev.antomanc.kateki.core.model.MacroCatalog
 import dev.antomanc.kateki.core.model.TimeSeededIds
 import dev.antomanc.kateki.core.nutrition.off.BarcodeLookup
@@ -36,6 +37,7 @@ class DayRepositories(
     val catalog: MacroCatalog = MacroCatalog { _, _ -> emptyList() },
     /** Today's meal plan, kept across closing the planner; in memory by default. */
     val planDrafts: MealPlanDraftRepository = InMemoryMealPlanDraftRepository(),
+    val search: FoodSearch? = null,
 )
 
 /** Estimation, planning, dictation, barcode, label and photo services for [DayViewModel]. */

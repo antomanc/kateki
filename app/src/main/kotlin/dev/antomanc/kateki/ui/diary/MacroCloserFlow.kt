@@ -117,7 +117,7 @@ internal class MacroCloserFlow(
         scope.launch {
             repos.diary.upsert(day, meal)
             (suggestion.source as? CloserSource.PersonalPreset)?.let { repos.presets.recordUse(it.preset.id) }
-            toaster.show(AppMessage.PresetAdded(suggestion.title), ToastAction.UNDO, Undoable.CloserAdd(day, meal.id))
+            toaster.show(AppMessage.PresetAdded(suggestion.title), ToastAction.UNDO, Undoable.DirectAdd(day, meal.id))
         }
     }
 

@@ -2,11 +2,18 @@ package dev.antomanc.kateki.ui.diary
 
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DayTargets
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealPlanDraft
+import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.TodayMealSummary
+import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.shared.Toast
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -77,7 +84,11 @@ internal data class DaySnapshot(
     val recentLoggedDays: Int,
     /** The meal plan saved for this day; only today ever has one. */
     val planDraft: MealPlanDraft?,
-)
+) {
+    // Typing, dictating and clock ticks change the UI, not the underlying meals.
+    val entries = meals.toImmutableList()
+    val summary = NutritionCalculator.summary(entries, targets.targets)
+}
 
 /** Today as the planner sees it: its numbers, its meals, and the time a logged plan takes. */
 internal class PlannerDay(
@@ -88,4 +99,39 @@ internal class PlannerDay(
 ) {
     val todayMeals: List<TodayMealSummary>
         get() = meals.filter { it.status == MealStatus.READY }.map { TodayMealSummary(it.title, it.totals) }
+}
+
+private const val CLOSER_HINT_AFTER_DAYS = 3
+
+internal fun DaySnapshot.present(
+    today: LocalDate,
+    settings: UserSettings,
+    pantry: Pair<ImmutableList<Preset>, ImmutableList<FoodMemory>>,
+    ui: Transient,
+    matches: ScaleMatches,
+    target: (List<Meal>) -> MealSitting?,
+): DayUiState {
+    val rows = entries.withDraft(ui.overlay)
+    val totals = if (rows === entries) summary else NutritionCalculator.summary(rows, targets.targets)
+    return DayUiState(
+        date = day,
+        today = today,
+        meals = rows.toImmutableList(),
+        summary = totals,
+        dayKind = targets.kind,
+        presets = pantry.first,
+        products = pantry.second,
+        localResults = matches.forDraft(ui, settings),
+        settings = settings,
+        hasPreviousDayMeals = hasPreviousDayMeals,
+        draft = ui.draft,
+        draftPhoto = ui.draftPhoto,
+        composer = ui.composer,
+        overlay = ui.overlay,
+        toast = ui.toast?.toast,
+        quickLog = ui.quickLog,
+        plannerEntry = PlannerEntry.of(planDraft),
+        showCloserHint = day == today && !settings.knowsMacroCloser && recentLoggedDays >= CLOSER_HINT_AFTER_DAYS,
+        dockTargetSitting = target(rows),
+    )
 }

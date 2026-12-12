@@ -119,9 +119,9 @@ fun InputDock(
         focusManager.clearFocus()
     }
     val fieldState = rememberSyncedTextFieldState(value, onValueChange)
-    // The paper fade behind the pill gives way to the caller's scrim while the composer is open,
-    // so the veil reads as one surface instead of a light band at the bottom.
-    val ground by animateFloatAsState(if (focused) 0f else 1f, Motion.settle(), label = "dockGround")
+    // A live label or preview must never share a baseline with diary text behind the scrim.
+    val needsPaper = !focused || (typing && suggestions != null)
+    val ground by animateFloatAsState(if (needsPaper) 1f else 0f, Motion.settle(), label = "dockGround")
     Column(
         modifier
             .fillMaxWidth()

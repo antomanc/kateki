@@ -8,6 +8,7 @@ import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Guardrail
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
@@ -107,6 +108,43 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = UNFOLDED)
     fun day720Sumi() = capture("day_720", dark = true, state())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun preloggedScale360Washi() = capture("weigh_360", dark = false, prelogged(), clickTag = "scale_open")
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun preloggedScale720Sumi() = capture("weigh_720", dark = true, prelogged(), clickTag = "scale_open")
+
+    private fun weighed() =
+        state {
+            val tofu = MealItem(23, "off_9", "Tofu", 100.0, Nutrients(135.0, 15.0, 3.0, 7.0), WeightState.AS_SERVED, NutritionSource.OFF)
+            copy(draft = "125,5 g Tofu", products = persistentListOf(FoodMemory.fromProduct(tofu, 0)))
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun weighed360Washi() = capture("weighed_360", dark = false, weighed(), openComposer = true)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun weighed720Sumi() = capture("weighed_720", dark = true, weighed(), openComposer = true)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun weighedSearch360Sumi() {
+        val tofu = MealItem(0, "core_tofu", "Tofu compatto", 125.0, Nutrients(135.0, 15.0, 3.0, 7.0), WeightState.RAW, NutritionSource.USDA)
+        val rows = persistentListOf(tofu, tofu.copy(foodKey = "core_tofu_silken", name = "Tofu vellutato"))
+        capture("local_search_360", dark = true, state { copy(draft = "125 g tofu", localResults = rows) }, openComposer = true)
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun offlineFirstMeal360Washi() {
+        val first = state(emptyList()) { copy(settings = settings.copy(ai = null, onboardingDone = true)) }
+        capture("first_local_360", dark = false, first)
+    }
 
     private fun prelogged() = state(listOf(pasta, demo.last())) { copy(date = today.plusDays(1)) }
 
@@ -734,6 +772,8 @@ internal object NoActions : DayActions {
     override fun onUpdateMealTime(time: LocalTime) = Unit
 
     override fun onSubmit() = Unit
+
+    override fun onLogLocal(text: String, item: MealItem) = Unit
 
     override fun onDictate() = Unit
 

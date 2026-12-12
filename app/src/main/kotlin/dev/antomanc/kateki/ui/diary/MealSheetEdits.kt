@@ -48,7 +48,7 @@ internal class MealSheetEdits(
     private val toaster: Toaster,
 ) {
     private var refineJob: Job? = null
-    private val gramWrites = Mutex()
+    val portions = PortionWrites(repos)
 
     /** The open meal's sheet, unless a correction is running: then the meal takes no edits. */
     fun editableDetail(): DayOverlay.MealDetail? = transient.value.mealDetail?.takeUnless { it.isRefining }
@@ -60,26 +60,6 @@ internal class MealSheetEdits(
         collapse(left)
     }
 
-    suspend fun saveGrams(
-        mealId: Long,
-        itemId: Long,
-        grams: Int,
-    ) = gramWrites.withLock {
-        val saved = repos.diary.find(mealId) ?: return@withLock
-        val item = saved.meal.items.firstOrNull { it.id == itemId } ?: return@withLock
-        if (item.grams == grams.toDouble()) return@withLock
-        repos.diary.updateMeal(saved.date, mealId) { meal ->
-            meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
-        }
-    }
-
-    /** Snapshot the displayed portion before repeating or saving, even mid-gesture. */
-    suspend fun savedMeal(detail: DayOverlay.MealDetail): Meal? {
-        val expanded = detail.expandedItem
-        expanded?.draftGrams?.let { saveGrams(detail.mealId, expanded.itemId, it) }
-        return gramWrites.withLock { repos.diary.find(detail.mealId)?.meal }
-    }
-
     /** Consume the panel before writing. Each date gets its own fresh, ungrouped copy at the original time. */
     fun schedule(days: Set<LocalDate>, viewed: LocalDate, today: LocalDate) {
         val detail = editableDetail()?.takeIf { it.activePanel == MealPanel.Scheduling } ?: return
@@ -88,7 +68,7 @@ internal class MealSheetEdits(
         if (dates.isEmpty()) return
         togglePanel(MealPanel.Scheduling)
         scope.launch {
-            val meal = savedMeal(detail) ?: return@launch
+            val meal = portions.savedMeal(detail) ?: return@launch
             val copies = edits.schedule(meal, dates)
             toaster.show(AppMessage.Scheduled(copies.size), ToastAction.UNDO, Undoable.Repeat(copies))
         }
@@ -98,7 +78,7 @@ internal class MealSheetEdits(
     private fun collapse(detail: DayOverlay.MealDetail) {
         val expanded = detail.expandedItem ?: return
         val grams = expanded.draftGrams ?: return
-        scope.launch { saveGrams(detail.mealId, expanded.itemId, grams) }
+        scope.launch { portions.saveGrams(detail.mealId, expanded.itemId, grams) }
     }
 
     /** Opens the ingredient's ruler (closing any panel), or closes it. */
@@ -143,7 +123,7 @@ internal class MealSheetEdits(
         val grams = detail.expandedItem?.draftGrams
         scope.launch {
             // Keep the ruler's preview until it closes. Room can still be publishing the previous portion.
-            if (grams != null) saveGrams(detail.mealId, itemId, grams)
+            if (grams != null) portions.saveGrams(detail.mealId, itemId, grams)
             learnGestures()
         }
     }
@@ -192,7 +172,7 @@ internal class MealSheetEdits(
         refineJob =
             scope.launch {
                 try {
-                    pending?.draftGrams?.let { saveGrams(detail.mealId, pending.itemId, it) }
+                    pending?.draftGrams?.let { portions.saveGrams(detail.mealId, pending.itemId, it) }
                     val meal = repos.diary.find(detail.mealId)?.meal ?: return@launch
                     val diet =
                         repos.settings.settings
@@ -254,5 +234,30 @@ internal class MealSplitter(
                 Undoable.Split(day, meal, preset.id),
             )
         }
+    }
+}
+
+/** One serialized writer shared by the ruler, the correction field, scheduling and teardown. */
+internal class PortionWrites(private val repos: DayRepositories) {
+    private val gramWrites = Mutex()
+
+    suspend fun saveGrams(
+        mealId: Long,
+        itemId: Long,
+        grams: Int,
+    ) = gramWrites.withLock {
+        val saved = repos.diary.find(mealId) ?: return@withLock
+        val item = saved.meal.items.firstOrNull { it.id == itemId } ?: return@withLock
+        if (item.grams == grams.toDouble()) return@withLock
+        repos.diary.updateMeal(saved.date, mealId) { meal ->
+            meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
+        }
+    }
+
+    /** Snapshot the displayed portion before repeating or saving, even mid-gesture. */
+    suspend fun savedMeal(detail: DayOverlay.MealDetail): Meal? {
+        val expanded = detail.expandedItem
+        expanded?.draftGrams?.let { saveGrams(detail.mealId, expanded.itemId, it) }
+        return gramWrites.withLock { repos.diary.find(detail.mealId)?.meal }
     }
 }

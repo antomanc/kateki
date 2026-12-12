@@ -9,9 +9,9 @@ import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
-import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.ui.shared.AppMessage
@@ -91,34 +91,17 @@ class DayViewModel(
     val state: StateFlow<DayUiState> =
         combine(
             daySnapshot,
-            repos.presets.presets,
+            combine(repos.presets.presets, repos.foodMemory.memories) { presets, products ->
+                presets.toImmutableList() to products.toImmutableList()
+            },
             repos.settings.settings,
-            transient,
+            combine(transient, scaleMatches(repos.search, transient, repos.settings.settings, language == Language.IT), ::Pair),
             combine(today, clockTick) { currentDay, _ -> currentDay },
-        ) { snapshot, presets, settings, ui, currentDay ->
-            val meals = snapshot.meals.withDraft(ui.overlay)
-            DayUiState(
-                date = snapshot.day,
-                today = currentDay,
-                meals = meals.toImmutableList(),
-                summary = NutritionCalculator.summary(meals, snapshot.targets.targets),
-                dayKind = snapshot.targets.kind,
-                presets = presets.toImmutableList(),
-                settings = settings,
-                hasPreviousDayMeals = snapshot.hasPreviousDayMeals,
-                draft = ui.draft,
-                draftPhoto = ui.draftPhoto,
-                composer = ui.composer,
-                overlay = ui.overlay,
-                toast = ui.toast?.toast,
-                quickLog = ui.quickLog,
-                plannerEntry = PlannerEntry.of(snapshot.planDraft),
-                showCloserHint =
-                    snapshot.day == currentDay &&
-                        !settings.knowsMacroCloser &&
-                        snapshot.recentLoggedDays >= CLOSER_HINT_AFTER_DAYS,
-                dockTargetSitting = sittingFlow.dockTargetSitting(meals, ui.dockTarget, snapshot.day == currentDay, now()),
-            )
+        ) { snapshot, pantry, settings, draft, currentDay ->
+            val (ui, matches) = draft
+            snapshot.present(currentDay, settings, pantry, ui, matches) { meals ->
+                sittingFlow.dockTargetSitting(meals, ui.dockTarget, snapshot.day == currentDay, now())
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today.value, initialSettings))
 
     init {
@@ -157,6 +140,27 @@ class DayViewModel(
     override fun onDraftChange(text: String) = transient.update { it.copy(draft = text) }
 
     /** Sends the draft on the currently viewed day: words, a photo, or both. */
+    override fun onLogLocal(text: String, item: MealItem) {
+        val day = date.value
+        val current = state.value
+        if (day != current.date || current.draft != text || item !in current.localResults) return
+        val ui = transient.value
+        if (ui.draft != text || ui.draftPhoto != null || ui.composer != ComposerState.Idle) return
+        if (!transient.compareAndSet(ui, ui.copy(draft = ""))) return
+        val time = now()
+        viewModelScope.launch {
+            val joined = sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
+            val ready = MealState.Ready(listOf(item.copy(id = ids.next())))
+            val meal = Meal(ids.next(), joined?.entryTime ?: time, item.name, ready, groupId = joined?.groupId)
+            repos.diary.upsert(day, meal)
+            if (joined != null) {
+                sittingFlow.notifyJoined(day, meal.id, joined)
+            } else {
+                toast(AppMessage.PresetAdded(item.name), ToastAction.UNDO, Undoable.DirectAdd(day, meal.id))
+            }
+        }
+    }
+
     override fun onSubmit() {
         val text = transient.value.draft.trim()
         val photo = transient.value.draftPhoto
@@ -306,7 +310,7 @@ class DayViewModel(
     override fun onSaveAsPreset() {
         val detail = sheet.editableDetail() ?: return
         viewModelScope.launch {
-            val meal = sheet.savedMeal(detail) ?: return@launch
+            val meal = sheet.portions.savedMeal(detail) ?: return@launch
             edits.saveAsPreset(meal)
             toast(AppMessage.SavedAsPreset)
         }
@@ -315,7 +319,7 @@ class DayViewModel(
     override fun onRepeatMeal() {
         val detail = sheet.editableDetail() ?: return
         viewModelScope.launch {
-            val meal = sheet.savedMeal(detail) ?: return@launch
+            val meal = sheet.portions.savedMeal(detail) ?: return@launch
             val day = if (date.value.isAfter(today.value)) date.value else today.value
             val copy = edits.repeat(meal, day, now())
             if (date.value != day) sittingFlow.resetDockTarget()
@@ -478,7 +482,7 @@ class DayViewModel(
         val plan = ui.planner?.let { open -> open.withRulerCommitted().draft.takeIf { it != open.draft } }
         val plannerPhoto = ui.planner?.photoUri ?: (ui.cameraTarget as? CameraTarget.Planner)?.planner?.photoUri
         services.background.launch {
-            if (mealId != null && expanded?.draftGrams != null) sheet.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
+            if (mealId != null && expanded?.draftGrams != null) sheet.portions.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
             plan?.let { repos.planDrafts.save(it) }
             plannerPhoto?.let { services.photos.delete(it) }
         }
@@ -490,7 +494,6 @@ class DayViewModel(
 
         /** The week looked back on for the closer's tip, and the logged days in it that earn the tip. */
         const val RECENT_DAYS = 7L
-        const val CLOSER_HINT_AFTER_DAYS = 3
         val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED)
     }
 }

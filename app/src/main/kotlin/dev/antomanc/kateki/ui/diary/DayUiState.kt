@@ -4,8 +4,10 @@ import androidx.compose.runtime.Immutable
 import dev.antomanc.kateki.core.model.CloserSuggestion
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DaySummary
+import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.MealSittings
@@ -198,6 +200,8 @@ data class DayUiState(
     val dockTargetSitting: MealSitting? = null,
     /** False only for the placeholder state shown before the repositories first emit. */
     val isLoaded: Boolean = true,
+    val products: ImmutableList<FoodMemory> = persistentListOf(),
+    val localResults: ImmutableList<MealItem> = persistentListOf(),
 ) {
     val sittings: List<MealSitting> by lazy { MealSittings.group(meals) }
 
@@ -407,6 +411,8 @@ interface DayActions :
     fun onDraftChange(text: String)
 
     fun onSubmit()
+
+    fun onLogLocal(text: String, item: MealItem)
 
     /** Starts dictation, or stops it while listening. The UI has the microphone permission by then. */
     fun onDictate()

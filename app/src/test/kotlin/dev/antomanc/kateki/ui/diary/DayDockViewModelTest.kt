@@ -7,11 +7,17 @@ import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
 import dev.antomanc.kateki.core.data.InMemoryPresetRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodCandidate
+import dev.antomanc.kateki.core.model.FoodSearch
+import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.SequentialIds
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.platform.Dictation
 import dev.antomanc.kateki.platform.DictationEvent
@@ -63,6 +69,33 @@ class DayDockViewModelTest {
             override fun stop() = Unit
         }
 
+    private val catalog =
+        object : FoodSearch {
+            private val tofu =
+                FoodCandidate(
+                    "local_tofu",
+                    "Firm tofu",
+                    "Tofu compatto",
+                    "Soy",
+                    WeightState.AS_SERVED,
+                    Nutrients(135.0, 15.0, 3.0, 7.0),
+                    null,
+                    DietClass.PLANT,
+                    NutritionSource.USDA,
+                )
+
+            override suspend fun search(
+                queries: List<String>,
+                diet: DietaryProfile,
+                weightStateHint: WeightState?,
+                limit: Int,
+            ) = queries.associateWith {
+                if (it == "tofu") listOf(tofu, tofu.copy(id = "dairy", dietClass = DietClass.VEGETARIAN)) else emptyList()
+            }
+
+            override suspend fun find(id: String) = tofu.takeIf { it.id == id }
+        }
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -70,7 +103,14 @@ class DayDockViewModelTest {
         val engine = FakeMealEstimationEngine(Language.IT, ids)
         viewModel =
             DayViewModel(
-                repos = DayRepositories(diary, InMemoryPresetRepository(), settingsRepository, InMemoryFoodMemoryRepository()),
+                repos =
+                    DayRepositories(
+                        diary,
+                        InMemoryPresetRepository(),
+                        settingsRepository,
+                        InMemoryFoodMemoryRepository(),
+                        search = catalog,
+                    ),
                 services =
                     DayServices(
                         engine = engine,
@@ -100,6 +140,52 @@ class DayDockViewModelTest {
     }
 
     private val state get() = viewModel.state.value
+
+    @Test
+    fun `a weighed local choice respects the diet, debounces, consumes once, and can be undone`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("100g tofu")
+            viewModel.onDraftChange("125,5g tofu")
+            advanceUntilIdle()
+            val item = state.localResults.single()
+            assertThat(item.name).isEqualTo("Tofu compatto")
+            assertThat(item.grams).isEqualTo(125.5)
+            val text = state.draft
+            viewModel.onLogLocal(text, item)
+            viewModel.onLogLocal(text, item)
+            advanceUntilIdle()
+            val logged =
+                state.meals
+                    .single()
+                    .items
+                    .single()
+            assertThat(logged).isEqualTo(item.copy(id = logged.id))
+            assertThat(logged.id).isNotEqualTo(0L)
+            assertThat(state.draft).isEmpty()
+            assertThat(state.localResults).isEmpty()
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            assertThat(state.meals).isEmpty()
+        }
+
+    @Test
+    fun `a stale catalog result never replaces a changed meal or a photo`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("100g tofu")
+            advanceUntilIdle()
+            val item = state.localResults.single()
+            viewModel.onDraftChange("100g tofu + 20g oil")
+            viewModel.onLogLocal("100g tofu", item)
+            advanceUntilIdle()
+            assertThat(state.localResults).isEmpty()
+            viewModel.onDraftChange("100g tofu")
+            viewModel.onPhotoTaken("camera.webp")
+            advanceUntilIdle()
+            assertThat(state.localResults).isEmpty()
+            assertThat(state.meals).isEmpty()
+        }
 
     @Test
     fun `a photo waits in the dock and is sent with its note`() =

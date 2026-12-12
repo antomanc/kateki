@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                             foodMemory = graph.foodMemory,
                             plan = graph.plan,
                             catalog = graph.nutrition,
+                            search = graph.nutrition,
                             planDrafts = graph.mealPlanDrafts,
                         ),
                     services =

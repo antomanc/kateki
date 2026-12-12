@@ -24,7 +24,7 @@ internal class DayEdits(
     private val ids: IdSource,
 ) {
     suspend fun schedule(meal: Meal, dates: List<LocalDate>): Map<LocalDate, Long> {
-        val copies = dates.associateWith { meal.freshCopy().copy(groupId = null) }
+        val copies = dates.associateWith { meal.freshCopy(ids).copy(groupId = null) }
         repos.diary.schedule(copies)
         return copies.mapValues { it.value.id }
     }
@@ -35,7 +35,7 @@ internal class DayEdits(
         day: LocalDate,
         time: LocalTime,
     ): Meal {
-        val copy = meal.freshCopy().copy(time = time, groupId = null)
+        val copy = meal.freshCopy(ids).copy(time = time, groupId = null)
         repos.diary.upsert(day, copy)
         return copy
     }
@@ -89,7 +89,7 @@ internal class DayEdits(
         val groupMap = mutableMapOf<String, String>()
         return source.map { meal ->
             val remappedGroup = meal.groupId?.let { old -> groupMap.getOrPut(old) { "g-${ids.next()}" } }
-            val copy = meal.freshCopy().copy(groupId = remappedGroup)
+            val copy = meal.freshCopy(ids).copy(groupId = remappedGroup)
             repos.diary.upsert(day, copy)
             copy.id
         }
@@ -185,13 +185,13 @@ internal class DayEdits(
     suspend fun saveAsPreset(meal: Meal) =
         repos.presets.add(Preset(ids.next(), meal.title, meal.items.map { it.copy(id = ids.next()) }, meal.photo))
 
-    private fun Meal.freshCopy() =
-        copy(
-            id = ids.next(),
-            state = MealState.Ready(items.map { it.copy(id = ids.next()) }, input = input),
-        )
-
     private companion object {
         const val DEFAULT_SERVING_GRAMS = 100.0
     }
 }
+
+private fun Meal.freshCopy(ids: IdSource) =
+    copy(
+        id = ids.next(),
+        state = MealState.Ready(items.map { it.copy(id = ids.next()) }, input = input),
+    )

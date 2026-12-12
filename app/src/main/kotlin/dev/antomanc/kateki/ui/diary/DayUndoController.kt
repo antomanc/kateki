@@ -39,8 +39,8 @@ internal sealed interface Undoable {
         val copies: Map<LocalDate, Long>,
     ) : Undoable
 
-    /** A meal the macro closer logged. */
-    data class CloserAdd(
+    /** A ready meal from the macro closer or an explicit offline selection. */
+    data class DirectAdd(
         val date: LocalDate,
         val mealId: Long,
     ) : Undoable
@@ -146,7 +146,7 @@ internal class DayUndoController(
                 diary.undoSchedule(undoable.copies)
             }
 
-            is Undoable.CloserAdd -> {
+            is Undoable.DirectAdd -> {
                 diary.delete(undoable.date, undoable.mealId)
             }
 
