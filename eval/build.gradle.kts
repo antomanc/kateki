@@ -22,3 +22,11 @@ dependencies {
     // Ktor logs through SLF4J; the CLI prints its own progress and nothing else.
     runtimeOnly(libs.slf4j.nop)
 }
+
+tasks.register<JavaExec>("benchmarkLookup") {
+    description = "Measure local food search on the bundled database, without a provider."
+    group = "verification"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "dev.antomanc.kateki.eval.LookupBenchmarkKt"
+    workingDir = rootDir
+}

@@ -38,3 +38,11 @@ For a person or a coding agent tuning prompts (`core/ai/src/main/resources/promp
 - **One change per run.** Record each attempt (change, command, metrics) in the commit message or a notes file, keep what wins, revert what does not. See [`docs/estimation-pipeline.md`](../docs/estimation-pipeline.md) for the recorded pipeline architecture, optimization log, and benchmark progression on NutriBench and Nutrition5k.
 - **Budget:** every run spends the key owner's money (meals × repeats × about 2 calls). Agree on a cap before starting.
 - `scripts/verify.sh` still passes after every kept change.
+
+### Offline lookup benchmark
+
+Run `./gradlew :eval:benchmarkLookup` on an idle machine. It uses six English/Italian query pairs, the
+agent’s 30-row pool, a vegan profile and the bundled database. After 20 warm-ups, it reports p50/p95
+for 100 passes with a new connection per pass and 100 on a reused connection. Each pass checks all
+rows, their order and micronutrients against the first lookup. The operating system may cache the file
+in both modes. These timings exclude the model, Open Food Facts and the UI.
