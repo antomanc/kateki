@@ -10,7 +10,6 @@ import dev.antomanc.kateki.core.model.MetabolicEngine
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutrientPanel
 import dev.antomanc.kateki.core.model.NutrientReport
-import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.Phase
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.WeeklyCheckInLog
@@ -39,12 +38,11 @@ fun metabolicSnapshots(
     val anchor = combine(plan.observeActivePhase(), plan.observeCheckInLogs()) { phase, logs -> phase?.let { graceAnchor(it, logs, day) } }
     return combine(
         weights.weights,
-        diary.mealsInRange(from, day),
+        diary.dailyTotals(from, day),
         plan.targetKcalIn(from, day),
         plan.budgets,
         combine(settings.settings, anchor, ::Pair),
-    ) { entries, meals, targetKcalOn, budgets, (current, grace) ->
-        val intakes = meals.mapValues { (_, dayMeals) -> NutritionCalculator.consumed(dayMeals) }
+    ) { entries, intakes, targetKcalOn, budgets, (current, grace) ->
         val reference =
             EnergyMath.estimatedTdee(current.plan.profile, entries.lastOrNull()?.weightKg, day.year)
                 ?: PlanBudget.on(budgets, day).average.kcal

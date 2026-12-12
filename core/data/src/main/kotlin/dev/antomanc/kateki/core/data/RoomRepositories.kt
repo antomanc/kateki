@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.data
 
 import androidx.room3.immediateTransaction
 import androidx.room3.useWriterConnection
+import dev.antomanc.kateki.core.data.db.IntakeRow
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.db.WeightLogEntity
 import dev.antomanc.kateki.core.data.db.toEntity
@@ -11,13 +12,37 @@ import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.WeightEntry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.time.LocalDate
+
+/** Same order and rounding as NutritionCalculator, keeping only the current meal in flight. */
+private fun dailyIntakes(rows: List<IntakeRow>): Map<LocalDate, RoundedNutrients> {
+    val result = mutableMapOf<LocalDate, RoundedNutrients>()
+    var dateKey: String? = null
+    var date = LocalDate.MIN
+    var total = Nutrients.ZERO
+    rows.forEachIndexed { index, row ->
+        if (row.dateKey != dateKey) {
+            dateKey = row.dateKey
+            date = LocalDate.parse(dateKey)
+        }
+        total += Nutrients(row.kcal, row.protein, row.carbs, row.fat).forGrams(row.grams)
+        if (rows.getOrNull(index + 1)?.mealId != row.mealId) {
+            result[date] = (result[date] ?: RoundedNutrients.ZERO) + total.rounded()
+            total = Nutrients.ZERO
+        }
+    }
+    return result
+}
 
 class RoomDiaryRepository(
     private val database: KatekiDatabase,
@@ -30,6 +55,13 @@ class RoomDiaryRepository(
             .observeDay(date.toKey())
             .map { rows -> rows.map { it.toModel(clock.zone) } }
             .distinctUntilChanged()
+
+    override fun dailyTotals(from: LocalDate, to: LocalDate): Flow<Map<LocalDate, RoundedNutrients>> =
+        dao
+            .observeIntakes(from.toKey(), to.toKey())
+            .map(::dailyIntakes)
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
 
     override fun loggedDates(from: LocalDate, to: LocalDate): Flow<Set<LocalDate>> =
         dao

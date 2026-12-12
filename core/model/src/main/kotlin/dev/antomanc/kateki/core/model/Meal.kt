@@ -23,7 +23,7 @@ data class MealItem(
     val isAddedFat: Boolean = false,
     val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
 ) {
-    val nutrients: Nutrients get() = per100g * (grams / 100.0)
+    val nutrients: Nutrients get() = per100g.forGrams(grams)
 
     val micronutrients: Micronutrients get() = micronutrientsPer100g * (grams / 100.0)
 }

@@ -12,7 +12,6 @@ import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MetabolicEngine
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutrientReport
-import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.Phase
 import dev.antomanc.kateki.core.model.PhaseEngine
 import dev.antomanc.kateki.core.model.PlanBudget
@@ -104,14 +103,14 @@ class TrendViewModel(
                 repos.weights.weights,
                 repos.plan.observeAllPhases(),
                 repos.plan.budgets,
-                repos.diary.mealsInRange(from, day),
+                repos.diary.dailyTotals(from, day),
             ) { weights, phases, budgets, mealsByDay ->
                 val trend = MetabolicEngine.computeEwma(weights).filter { !it.date.isAfter(day) }.toImmutableList()
                 val intakes =
                     mealsByDay.entries
                         .sortedBy { it.key }
-                        .mapNotNull { (date, meals) ->
-                            val kcal = NutritionCalculator.consumed(meals).kcal
+                        .mapNotNull { (date, totals) ->
+                            val kcal = totals.kcal
                             if (kcal > 0) ChartDayIntake(date, kcal) else null
                         }.toImmutableList()
                 val steps =

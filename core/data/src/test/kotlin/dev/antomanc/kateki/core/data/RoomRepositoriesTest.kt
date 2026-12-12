@@ -61,6 +61,28 @@ class RoomRepositoriesTest {
     ) = Meal(id, LocalTime.of(hour, 30), "m$id", MealState.Ready(items, clarification, MealInput("text $id")))
 
     @Test
+    fun `chart totals match the diary after rounding each meal and isolate dates and pending items`() =
+        runTest {
+            val yesterday = today.minusDays(1)
+            val a = meal(1, 8, listOf(item(12, "one", 50.3), item(11, "two", 50.3)))
+            val b = meal(2, 9, listOf(item(13, "other", 100.6)))
+            diary.upsert(today, a)
+            diary.upsert(today, b)
+            diary.upsert(yesterday, meal(3, 10, listOf(item(14, "tea", 200.0, 0.0))))
+            diary.upsert(today, meal(4, 10).markPending(MealInput("test")))
+            diary.upsert(today.plusDays(1), meal(5, 10, listOf(item(15, "future", 150.0))))
+            diary.dailyTotals(yesterday, today).test {
+                val totals = awaitItem()
+                assertThat(totals.keys).containsExactly(yesterday, today)
+                assertThat(totals[today]).isEqualTo(a.totals + b.totals)
+                assertThat(totals[today]?.kcal).isEqualTo(202)
+                assertThat(totals[yesterday]?.kcal).isEqualTo(0)
+                diary.delete(today, a.id)
+                assertThat(awaitItem()[today]).isEqualTo(b.totals)
+            }
+        }
+
+    @Test
     fun `logged dates include only ready meals once and follow status changes`() =
         runTest {
             val yesterday = today.minusDays(1)

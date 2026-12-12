@@ -14,10 +14,14 @@ data class Nutrients(
 
     operator fun times(factor: Double) = Nutrients(kcal * factor, protein * factor, carbs * factor, fat * factor)
 
+    /** Convert a per-100 g row to the portion, before any rounding. */
+    fun forGrams(grams: Double): Nutrients = this * (grams / REFERENCE_GRAMS)
+
     /** Rounds each value half up, the way every figure on screen is shown. */
     fun rounded() = RoundedNutrients(kcal.roundToInt(), protein.roundToInt(), carbs.roundToInt(), fat.roundToInt())
 
     companion object {
+        private const val REFERENCE_GRAMS = 100.0
         val ZERO = Nutrients(0.0, 0.0, 0.0, 0.0)
     }
 }

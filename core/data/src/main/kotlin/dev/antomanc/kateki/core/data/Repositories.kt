@@ -5,7 +5,9 @@ import dev.antomanc.kateki.core.model.GuardrailKind
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeightEntry
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +29,14 @@ interface DiaryRepository {
         from: LocalDate,
         to: LocalDate,
     ): Flow<Map<LocalDate, List<Meal>>>
+
+    /** Daily rounded totals for dates with at least one ready ingredient. */
+    fun dailyTotals(from: LocalDate, to: LocalDate): Flow<Map<LocalDate, RoundedNutrients>> =
+        mealsInRange(from, to).map { days ->
+            days
+                .filterValues { meals -> meals.any { it.items.isNotEmpty() } }
+                .mapValues { (_, meals) -> NutritionCalculator.consumed(meals) }
+        }
 
     /** Dates with at least one ready entry, without loading the week's ingredients from Room. */
     fun loggedDates(from: LocalDate, to: LocalDate): Flow<Set<LocalDate>> =

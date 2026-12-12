@@ -10,8 +10,28 @@ import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.flow.Flow
 
+/** A numeric projection for the charts. No photos, free text, clarification or nutrient JSON. */
+data class IntakeRow(
+    val dateKey: String,
+    val mealId: Long,
+    val grams: Double,
+    val kcal: Double,
+    val protein: Double,
+    val carbs: Double,
+    val fat: Double,
+)
+
 @Dao
 interface MealDao {
+    @Query(
+        """SELECT m.date_key AS dateKey, m.id AS mealId, i.grams, i.kcal_per_100g AS kcal,
+                  i.protein_per_100g AS protein, i.carbs_per_100g AS carbs, i.fat_per_100g AS fat
+           FROM meals m JOIN meal_items i ON i.meal_id = m.id
+           WHERE m.date_key BETWEEN :fromKey AND :toKey AND m.status = 'READY'
+           ORDER BY m.date_key, m.id, i.position""",
+    )
+    fun observeIntakes(fromKey: String, toKey: String): Flow<List<IntakeRow>>
+
     @Transaction
     @Query("SELECT * FROM meals WHERE date_key = :dateKey ORDER BY timestamp_ms, id")
     fun observeDay(dateKey: String): Flow<List<MealWithItems>>
