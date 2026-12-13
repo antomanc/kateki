@@ -65,6 +65,9 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+/** Show the day heading (10dp inset + 48dp controls), never half of the budget below it. */
+internal val HeadingPeek = 58.dp
+
 private val DismissDistance = 96.dp
 private val PredictiveBackTravel = 72.dp
 
@@ -241,5 +244,5 @@ fun InkSheet(
 /** The IME inset itself is consumed by imePadding. Sacrifice the decorative gap, not the form. */
 internal fun sheetHeadroom(height: Dp, keyboard: Dp, requested: Dp, safeTop: Dp): Dp {
     val available = (height - keyboard).coerceAtLeast(0.dp)
-    return (available - 400.dp).coerceIn(safeTop, maxOf(safeTop, requested)).coerceAtMost(available)
+    return (available - 400.dp).coerceIn(safeTop, safeTop + requested.coerceAtLeast(0.dp)).coerceAtMost(available)
 }

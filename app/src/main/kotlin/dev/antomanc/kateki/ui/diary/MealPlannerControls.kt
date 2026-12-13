@@ -4,11 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +45,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DaySummary
@@ -66,12 +60,12 @@ import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.ShimmerBlock
 import dev.antomanc.kateki.ui.components.StarFilled
+import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.shared.DigitsField
 import dev.antomanc.kateki.ui.theme.KatekiTheme
-import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.roundToInt
 
@@ -470,6 +464,7 @@ internal fun PlannerComposer(
             cameraPermission.launch(Manifest.permission.CAMERA)
         }
     }
+    val canSend = planner.canSubmit && !listening
     val send = {
         plan.onPlannerSubmit()
         focusManager.clearFocus()
@@ -520,7 +515,7 @@ internal fun PlannerComposer(
             }
         }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             BasicTextField(
@@ -530,10 +525,10 @@ internal fun PlannerComposer(
                 textStyle = type.body.copy(color = colors.ink),
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                onKeyboardAction = { if (planner.canSubmit) send() },
+                onKeyboardAction = { if (canSend) send() },
                 modifier = Modifier.weight(1f).semantics { contentDescription = placeholder }.testTag("planner_field"),
                 decorator = { field ->
-                    Box(Modifier.heightIn(min = 44.dp).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.heightIn(min = 48.dp).padding(vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
                         if (planner.instruction.isEmpty()) {
                             Text(placeholder, style = type.body, color = colors.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -541,31 +536,34 @@ internal fun PlannerComposer(
                     }
                 },
             )
-            if (listening) {
-                ListeningButton(stringResource(R.string.dock_stop_dictation), dictate, Modifier.size(44.dp))
-            } else {
-                IconAction(InkIcons.Mic, stringResource(R.string.dock_dictate), dictate, size = 44.dp, enabled = !planning)
-                IconAction(InkIcons.Camera, stringResource(R.string.dock_camera), openCamera, size = 44.dp, enabled = !planning)
-            }
-            AnimatedVisibility(
-                visible = planner.canSubmit && !listening,
-                enter = fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f),
-                exit = fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f),
-            ) {
-                val sendLabel = stringResource(R.string.planner_send)
-                Box(
-                    Modifier
-                        .padding(start = 2.dp, top = 1.dp, bottom = 1.dp)
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(colors.ink)
-                        .pressScale(onClickLabel = sendLabel, onClick = send)
-                        .semantics { contentDescription = sendLabel }
-                        .testTag("planner_send"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(InkIcons.ArrowUp, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(18.dp))
+            // Keep each tool and the edit cursor in place through a reply or dictation.
+            Box(Modifier.liftInk(listening)) {
+                if (listening) {
+                    ListeningButton(stringResource(R.string.dock_stop_dictation), dictate, Modifier.size(48.dp))
+                } else {
+                    IconAction(InkIcons.Mic, stringResource(R.string.dock_dictate), dictate, enabled = !planning)
                 }
+            }
+            IconAction(InkIcons.Camera, stringResource(R.string.dock_camera), openCamera, enabled = !planning && !listening)
+            val sendLabel = stringResource(R.string.planner_send)
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .pressScale(enabled = canSend, onClickLabel = sendLabel, onClick = send)
+                    .semantics { contentDescription = sendLabel }
+                    .testTag("planner_send")
+                    .liftInk(canSend)
+                    .padding(3.dp)
+                    .background(if (canSend) colors.primaryButton else colors.fill, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    InkIcons.ArrowUp,
+                    contentDescription = null,
+                    tint = if (canSend) colors.canvas else colors.stone,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -581,12 +579,11 @@ private fun IconAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = KatekiTheme.colors.ink,
-    size: Dp = 48.dp,
     enabled: Boolean = true,
 ) {
     Box(
         modifier
-            .size(size)
+            .size(48.dp)
             .clip(CircleShape)
             .pressScale(enabled = enabled, onClickLabel = description, onClick = onClick)
             .semantics { contentDescription = description },

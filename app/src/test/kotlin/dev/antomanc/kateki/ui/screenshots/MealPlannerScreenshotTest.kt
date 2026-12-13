@@ -1,5 +1,15 @@
 package dev.antomanc.kateki.ui.screenshots
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.ai.Language
 import dev.antomanc.kateki.core.ai.fake.FakeFoods
 import dev.antomanc.kateki.core.model.EstimationErrorReason
@@ -13,9 +23,15 @@ import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.PlannedBarcodeProduct
 import dev.antomanc.kateki.core.model.PlannedIngredient
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.ui.diary.ComposerState
+import dev.antomanc.kateki.ui.diary.DayActions
+import dev.antomanc.kateki.ui.diary.DayLinks
 import dev.antomanc.kateki.ui.diary.DayOverlay
+import dev.antomanc.kateki.ui.diary.DayScreen
 import dev.antomanc.kateki.ui.diary.MealPlannerStatus
+import dev.antomanc.kateki.ui.diary.PlannerActions
 import dev.antomanc.kateki.ui.diary.PlannerEntry
+import dev.antomanc.kateki.ui.theme.KatekiTheme
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -120,6 +136,55 @@ class MealPlannerScreenshotTest : ScreenshotHarness() {
         }
 
     private fun draftEntryState() = state { copy(plannerEntry = PlannerEntry.Draft(proposal.totals.kcal)) }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun `planner anchors survive slow replies and IME send respects dictation`() {
+        var sent = 0
+        val plannerActions =
+            object : PlannerActions by NoActions.planner {
+                override fun onPlannerSubmit() {
+                    sent++
+                }
+            }
+        val actions =
+            object : DayActions by NoActions {
+                override val planner = plannerActions
+            }
+        var day by mutableStateOf(errorState())
+        compose.setContent {
+            KatekiTheme(dark = false) {
+                DayScreen(day, actions, DayLinks(openSettings = {}), camera = {})
+            }
+        }
+        val field = compose.onNodeWithTag("planner_field")
+        val send = compose.onNodeWithTag("planner_send")
+        val target = compose.onNodeWithTag("planner_target")
+        val initial = target.getBoundsInRoot()
+        val trailing = send.getBoundsInRoot()
+        val width = field.getBoundsInRoot().right
+        compose.mainClock.autoAdvance = false
+        field.performClick()
+        day = day.copy(composer = ComposerState.Dictating("cena leggera"))
+        compose.mainClock.advanceTimeBy(48)
+        send.assertIsNotEnabled()
+        field.performImeAction()
+        compose.runOnIdle { assertThat(sent).isEqualTo(0) }
+        val error = errorState()
+        for (next in listOf(planningState(), error, readyState())) {
+            day = next
+            compose.mainClock.advanceTimeBy(64)
+            assertThat(target.getBoundsInRoot()).isEqualTo(initial)
+            assertThat(send.getBoundsInRoot()).isEqualTo(trailing)
+            assertThat(field.getBoundsInRoot().right).isEqualTo(width)
+            if (next == error) {
+                send.assertIsEnabled().performClick()
+            } else {
+                send.assertIsNotEnabled()
+            }
+        }
+        compose.runOnIdle { assertThat(sent).isEqualTo(1) }
+    }
 
     @Test
     @Config(qualifiers = COMPACT)

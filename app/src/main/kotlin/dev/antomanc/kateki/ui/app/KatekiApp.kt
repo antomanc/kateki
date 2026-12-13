@@ -22,6 +22,7 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.GuardrailLevel
+import dev.antomanc.kateki.ui.components.HeadingPeek
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.MarginNote
 import dev.antomanc.kateki.ui.components.turnPage
@@ -235,7 +236,7 @@ private fun PlanSheets(
     onFinishOnboarding: (openSettings: Boolean) -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
-    InkSheet(visible = planOpen, onDismiss = onPlanDismiss, dismissLabel = dismiss, topInset = 72.dp) {
+    InkSheet(visible = planOpen, onDismiss = onPlanDismiss, dismissLabel = dismiss, topInset = HeadingPeek) {
         PlanSheetContent(plan.state, plan.actions)
     }
     PlanFlowHost(plan.state, plan.actions)
@@ -243,7 +244,7 @@ private fun PlanSheets(
         visible = showOnboarding,
         onDismiss = { onFinishOnboarding(false) },
         dismissLabel = dismiss,
-        topInset = 56.dp,
+        topInset = HeadingPeek,
     ) {
         OnboardingContent(
             state = plan.state,

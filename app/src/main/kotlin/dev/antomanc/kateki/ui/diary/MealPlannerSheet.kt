@@ -77,7 +77,8 @@ fun MealPlannerSheetContent(
     val planning = planner.isPlanning
 
     Column(modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+        // A pending request, an error and a full proposal share the same writing surface.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             PlannerHeader(onClose = actions::onDismissSheet)
             PlannerTarget(summary, planner, plan, isToday = isToday, modifier = Modifier.padding(horizontal = PlannerGutter))
             if (planner.draft.isStale && !planning) {

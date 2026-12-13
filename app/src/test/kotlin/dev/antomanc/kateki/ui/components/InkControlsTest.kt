@@ -132,7 +132,8 @@ class InkControlsTest {
 
     @Test
     fun `sheets trade decorative space for usable keyboard height and respect safety insets`() {
-        assertThat(sheetHeadroom(800.dp, 0.dp, 150.dp, 24.dp)).isEqualTo(150.dp)
+        assertThat(sheetHeadroom(800.dp, 0.dp, 150.dp, 24.dp)).isEqualTo(174.dp)
+        assertThat(sheetHeadroom(800.dp, 0.dp, HeadingPeek, 32.dp)).isEqualTo(90.dp)
         assertThat(sheetHeadroom(800.dp, 310.dp, 150.dp, 24.dp)).isEqualTo(90.dp)
         assertThat(sheetHeadroom(360.dp, 190.dp, 150.dp, 24.dp)).isEqualTo(24.dp)
         assertThat(sheetHeadroom(80.dp, 110.dp, 150.dp, 24.dp)).isEqualTo(0.dp)

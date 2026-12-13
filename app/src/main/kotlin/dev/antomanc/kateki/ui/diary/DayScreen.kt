@@ -79,6 +79,7 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealSitting
+import dev.antomanc.kateki.ui.components.HeadingPeek
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkScrim
 import dev.antomanc.kateki.ui.components.InkSheet
@@ -820,7 +821,7 @@ private fun Sheets(
         visible = state.overlay is DayOverlay.MealPlanner,
         onDismiss = actions::onDismissSheet,
         dismissLabel = dismiss,
-        topInset = 96.dp,
+        topInset = HeadingPeek,
     ) {
         planner?.let {
             MealPlannerSheetContent(
