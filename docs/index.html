@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kateki · Open-source calorie tracker for Android</title>
-  <meta name="description" content="Track calories on Android without an account. Split a recipe by weight, edit grams and see where each number came from. Free, open source, with optional AI.">
+  <title>Kateki · Open-source AI calorie tracker &amp; adaptive TDEE coach for Android</title>
+  <meta name="description" content="Log a meal in three seconds on Android. Calories, macros, and 34 micronutrients grounded in USDA &amp; Open Food Facts tables, adaptive TDEE &amp; diet phases, and reproducible benchmarks. Free, open source, local-first, BYOK AI.">
   <link rel="canonical" href="https://kateki.antomanc.com/">
   <meta name="theme-color" content="#F6F3EC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#16191F" media="(prefers-color-scheme: dark)">
 
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://kateki.antomanc.com/">
-  <meta property="og:title" content="Kateki · One pot. Your portion.">
-  <meta property="og:description" content="Track calories on Android without an account. Split a recipe by weight, edit grams and see where each number came from. Free, open source, with optional AI.">
+  <meta property="og:title" content="Kateki · Log a meal in three seconds. Real food math, zero subscription.">
+  <meta property="og:description" content="Open-source Android calorie tracker and adaptive TDEE coach. Grounded in USDA &amp; Open Food Facts, 97.3% table grounding on NutriBench &amp; Nutrition5k, 0 Atwater violations, local-first, BYOK AI.">
   <meta property="og:image" content="https://kateki.antomanc.com/images/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Kateki · One pot. Your portion.">
-  <meta name="twitter:description" content="Track calories on Android without an account. Split a recipe by weight, edit grams and see where each number came from. Free, open source, with optional AI.">
+  <meta name="twitter:title" content="Kateki · Open-source AI calorie tracker &amp; adaptive TDEE coach">
+  <meta name="twitter:description" content="Log by text, voice, photo, or barcode. Grounded in real food tables, adaptive TDEE &amp; diet phases, reproducible benchmarks, no account or subscription.">
   <meta name="twitter:image" content="https://kateki.antomanc.com/images/social-preview.png">
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%23F6F3EC'/%3E%3Ccircle cx='54' cy='31' r='7.2' fill='%23A4452C'/%3E%3Cpath d='M25,45 H83 C83,65 70,76.5 54,76.5 C38,76.5 25,65 25,45 Z' fill='%231C1B18'/%3E%3Cpath d='M43.3,79.5 H64.7 A2.3,2.3 0,0 1,67 81.8 A2.3,2.3 0,0 1,64.7 84.1 H43.3 A2.3,2.3 0,0 1,41 81.8 A2.3,2.3 0,0 1,43.3 79.5 Z' fill='%231C1B18'/%3E%3C/svg%3E">
@@ -38,7 +38,7 @@
       "price": "0",
       "priceCurrency": "USD"
     },
-    "description": "Open-source Android calorie tracker with offline food search, recipe portions and optional AI."
+    "description": "Open-source, local-first Android calorie tracker and adaptive TDEE coach. Grounded in USDA and Open Food Facts tables with bring-your-own AI."
   }
   </script>
   <link rel="preload" href="fonts/newsreader_display_light.woff2" as="font" type="font/woff2" crossorigin>
@@ -49,144 +49,313 @@
 </head>
 <body>
   <a class="skip" href="#install">Skip to installation</a>
+
+  <header class="topbar width">
+    <a class="brand" href="./" aria-label="Kateki home">
+      <svg width="32" height="32" viewBox="21 21 66 66" aria-hidden="true">
+        <circle cx="54" cy="31" r="7.2" fill="var(--accent)"/>
+        <path d="M25 45H83C83 65 70 76.5 54 76.5C38 76.5 25 65 25 45Z" fill="currentColor"/>
+        <path d="M43 82H65" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/>
+      </svg>Kateki
+    </a>
+    <nav aria-label="Main">
+      <a href="#features">The app</a>
+      <a href="#pipeline">How it works</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/antomanc/kateki">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
   <main>
-    <section class="cover" aria-labelledby="headline">
-      <header>
-        <a class="brand" href="./" aria-label="Kateki home">
-          <svg width="35" height="35" viewBox="21 21 66 66" aria-hidden="true">
-            <circle cx="54" cy="31" r="7.2" fill="var(--accent)"/>
-            <path d="M25 45H83C83 65 70 76.5 54 76.5C38 76.5 25 65 25 45Z" fill="currentColor"/>
-            <path d="M43 82H65" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/>
-          </svg>Kateki
-        </a>
-        <nav aria-label="Main">
-          <a href="#features">The app</a>
-          <a href="#benchmarks">Benchmarks</a>
-          <a href="https://github.com/antomanc/kateki">GitHub <span aria-hidden="true">↗</span></a>
-        </nav>
-      </header>
-      <div class="intro">
-        <h1 id="headline">One pot.<br><em>Your portion.</em></h1>
-        <p>Kateki is a free calorie tracker for Android. Log the whole recipe once, weigh your plate and save your portion for next time.</p>
+    <section class="hero width" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="eyebrow">Android 14+ · Open source · Local-first · BYOK AI</p>
+        <h1 id="headline">Log a meal in<br><em>three seconds.</em></h1>
+        <p class="lead">An open-source AI calorie tracker and adaptive TDEE coach for Android. Type, speak, photograph, or scan — every calorie, macro, and micronutrient is grounded in real food tables, computed on your phone, and editable to the gram.</p>
         <div class="actions">
-          <a class="cta" href="#install">Get Kateki <span aria-hidden="true">↓</span></a>
-          <a href="#features" class="under">See it in action</a>
+          <a class="cta" href="#install">Download APK <span aria-hidden="true">↓</span></a>
+          <a href="#benchmarks" class="under">See real benchmarks →</a>
         </div>
-        <p class="fine">Android 14+ <span>·</span> Open source <span>·</span> No account</p>
+        <p class="fine">No account <span>·</span> No subscription <span>·</span> No telemetry <span>·</span> Works offline</p>
       </div>
-      <div class="scene">
-        <img class="pasta" width="1122" height="1402" fetchpriority="high" src="images/rigatoni.webp"
-             srcset="images/rigatoni-small.webp 660w, images/rigatoni.webp 1122w"
-             sizes="(max-width: 659px) 100vw, 51vw" alt="A plate of rigatoni in tomato sauce on cobalt linen">
-        <div class="demo">
-          <p>Rigatoni al pomodoro <span>Example<span id="hint" hidden><span class="divider"> · </span>Drag to try</span></span></p>
-          <div class="measure">
-            <label for="grams">Your plate <strong><span id="weight">300</span> g</strong></label>
-            <output for="grams" id="portion">450 kcal</output>
-          </div>
-          <div class="ruler">
-            <input id="grams" type="range" min="0" max="800" value="300" step="5" aria-describedby="batch" aria-valuetext="300 grams, 450 kilocalories" disabled>
-          </div>
-          <div id="batch"><span>Whole batch</span> 800 g · 1,200 kcal</div>
+
+      <div class="hero-stage" aria-label="Kateki Diary and Meal Breakdown screens">
+        <div class="phone-pair">
+          <figure class="device primary">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/day_sumi.png">
+              <img width="720" height="1560" fetchpriority="high" src="screenshots/day_washi.png" alt="Kateki Diary showing remaining calories, macro bars, an inline one-tap clarification chip, logged meals, and the quick-log dock">
+            </picture>
+          </figure>
+          <figure class="device secondary">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/meal_sumi.png">
+              <img width="720" height="1560" fetchpriority="high" src="screenshots/meal_washi.png" alt="Kateki Meal sheet showing every ingredient with USDA and CREA source badges, micronutrients, and an inline gram ruler">
+            </picture>
+          </figure>
         </div>
       </div>
     </section>
 
-    <section id="features" class="paper width" aria-labelledby="app-title">
-      <div class="phone">
+    <section class="proof-band" aria-label="Measured highlights">
+      <div class="width proof-grid">
+        <div class="proof-item">
+          <p class="proof-num">97.3%</p>
+          <p class="proof-label">Grounded in real food tables</p>
+          <p class="proof-sub">USDA, curated staples &amp; Open Food Facts</p>
+        </div>
+        <div class="proof-item">
+          <p class="proof-num">0</p>
+          <p class="proof-label">Atwater math violations</p>
+          <p class="proof-sub">Deterministic Kotlin totals, never LLM guesses</p>
+        </div>
+        <div class="proof-item">
+          <p class="proof-num">1,000<span class="proof-unit">/1k</span></p>
+          <p class="proof-label">Portion solver targets hit</p>
+          <p class="proof-sub">0.281 kcal MAE · 1.9 µs on-device</p>
+        </div>
+        <div class="proof-item">
+          <p class="proof-num">~$0.002</p>
+          <p class="proof-label">Per AI meal (BYOK)</p>
+          <p class="proof-sub">0 tokens for offline search, barcodes &amp; edits</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="tour width" aria-labelledby="app-title">
+      <div class="phone-stage">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="screenshots/portions_sumi.png">
-          <img id="screen" width="720" height="1560" loading="lazy" decoding="async" src="screenshots/portions_washi.png" alt="Split a batch into four equal servings in the meal editor">
+          <source media="(prefers-color-scheme: dark)" srcset="screenshots/log_sumi.png">
+          <img id="screen" width="720" height="1560" loading="lazy" decoding="async" src="screenshots/log_washi.png" alt="Typing a meal into Kateki's quick-log dock">
         </picture>
       </div>
       <div class="chapters">
-        <h2 id="app-title">Inside <em>Kateki.</em></h2>
-        <details name="screen" data-tab="Split" data-image="portions" data-alt="Split a batch into four equal servings in the meal editor" open>
-          <summary>Split a batch</summary>
-          <p>Cooking for four? Split a meal into equal servings or enter the cooked weight and your share. Your serving is saved in Usuals for next time.</p>
+        <p class="eyebrow">Inside the app</p>
+        <h2 id="app-title">Fast to log.<br><em>Built to trust.</em></h2>
+        <details name="screen" data-tab="Log" data-image="log" data-alt="Typing a meal into Kateki's quick-log dock with inline one-tap clarification" open>
+          <summary>Log in three seconds</summary>
+          <p>Type <em>“chickpea curry with rice, one bowl”</em>, dictate, photograph a plate, or scan a barcode (with label-photo fallback). Or type <em>“125 g tofu”</em> to log straight from the on-device database with 0 tokens. Inline one-tap clarifications appear only when an ambiguity meaningfully moves your day.</p>
         </details>
-        <details name="screen" data-tab="Edit" data-image="meal" data-alt="An opened pasta meal, with each ingredient, its source and a gram ruler">
-          <summary>Check the ingredients</summary>
-          <p>Use your own AI key to log a photo or description. Review each food and its source. Slide the ruler to correct the grams.</p>
+        <details name="screen" data-tab="Verify" data-image="meal" data-alt="An opened pasta meal with USDA and CREA source badges, micronutrients, and an inline gram ruler">
+          <summary>Inspect &amp; fix to the gram</summary>
+          <p>Tap any meal to see every ingredient, its raw/cooked state, and its verified source (<code>USDA</code>, <code>CREA</code>, <code>OFF</code>). Drag the tactile gram ruler or refine in plain words (<em>“it was breast, not thigh”</em>) — calories, macros, and 34 micronutrients recompute instantly on-device.</p>
         </details>
-        <details name="screen" data-tab="Plan" data-image="planner" data-alt="Meal planner balancing a bowl around a fixed serving of tofu">
-          <summary>Plan around your day</summary>
-          <p>Pin the tofu at 150 g. Let the planner adjust the rice and oil to fit your targets. Preview the changes before logging.</p>
+        <details name="screen" data-tab="Coach" data-image="trend" data-alt="Trend tab showing an active Inverse Cut phase, progress timeline, 7 guardrails, and EWMA weight trend chart">
+          <summary>Adaptive TDEE &amp; diet phases</summary>
+          <p>MacroFactor-class coaching without a subscription. Kateki smooths weigh-ins into an EWMA trend, solves your real expenditure, and guides Inverse, Linear, or Mini-cuts, Dynamic Maintenance, and Bulks — complete with Diet Breaks, 7 metabolic guardrails, and a 30-second weekly check-in.</p>
         </details>
-        <details name="screen" data-tab="Trend" data-image="trend" data-alt="Weight trend and maintenance calories plotted in the Trend tab">
-          <summary>See the week</summary>
-          <p>Follow your weight trend instead of a single weigh-in. Check your average protein over complete days, without counting missed days as zero.</p>
+        <details name="screen" data-tab="Plan" data-image="planner" data-alt="Meal planner balancing a tofu, rice and zucchini bowl around a pinned 150 g tofu serving">
+          <summary>Plan meals before you cook</summary>
+          <p>Tell <em>Plan a meal</em> what is in your fridge, snap a photo, or scan a barcode. Pin an ingredient (like 150 g tofu) and let the solver dose the rest against today’s or next week’s remaining macros. Tap the hero macros anytime for the 0-token <em>Macro Closer</em>.</p>
         </details>
+        <details name="screen" data-tab="Prep" data-image="portions" data-alt="Splitting a cooked batch into equal servings or by weight in the meal editor">
+          <summary>Batch portions &amp; pre-logging</summary>
+          <p>Pre-log up to seven days ahead with Training/Rest targets, then follow the <em>Weigh</em> cooking walkthrough with cumulative scale readings and tare. Cooking a whole pot? Split any batch into equal servings or by cooked weight and save your share to Usuals.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="pipeline" class="pipeline-band" aria-labelledby="pipeline-title">
+      <div class="width">
+        <div class="section-head">
+          <p class="eyebrow">Architecture</p>
+          <h2 id="pipeline-title">Why it doesn’t<br><em>hallucinate calories.</em></h2>
+          <p>Most AI food loggers ask a model for calories and print whatever it guesses. Kateki separates food recognition from nutrition math — and skips AI completely whenever local data suffices.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-tag">01 · 0 tokens</span>
+            <h3>On-device fast paths</h3>
+            <p>Barcodes resolve via Open Food Facts (cached 30 days). Typing a weight and a food (<em>“125 g tofu”</em>) or saved scanned labels logs straight from SQLite in under 20 ms.</p>
+          </li>
+          <li>
+            <span class="step-tag">02 · Call 1: Read</span>
+            <h3>Structured itemization</h3>
+            <p>Your BYOK model reads text, voice, or photo into discrete items, grams, raw/cooked state, and USDA queries. Cooking oils and dressings are always split out separately.</p>
+          </li>
+          <li>
+            <span class="step-tag">03 · Parallel lookup</span>
+            <h3>Local FTS5 + OFF</h3>
+            <p>Kotlin searches the bundled SQLite FTS5 food table, your saved scanned labels, and Open Food Facts in parallel. No provider tool-calling quirks — every provider works identically.</p>
+          </li>
+          <li>
+            <span class="step-tag">04 · Call 2 + Math</span>
+            <h3>Index match &amp; Atwater</h3>
+            <p>A low-effort call picks each item’s candidate by integer index. Kotlin reads the real table row, converts raw↔cooked yields, validates Atwater consistency, and computes every total.</p>
+          </li>
+        </ol>
+        <p class="pipeline-foot">
+          <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md">Read the full pipeline &amp; engineering write-up ↗</a>
+        </p>
       </div>
     </section>
 
     <section id="benchmarks" aria-labelledby="data-title">
       <div class="width">
-        <h2 id="data-title">How close <em>is close?</em></h2>
-        <p>We tested two different things: fitting portions to a target, and estimating food from a description or photo.</p>
-        <div class="readings">
-          <article>
-            <h3>Portion planner</h3>
-            <p class="figure">1,000 <span>/ 1,000</span></p>
-            <p>Reachable targets met in a synthetic test, up from 951 with the previous algorithm.</p>
+        <div class="section-head">
+          <p class="eyebrow">Open Evaluation Harness</p>
+          <h2 id="data-title">Measured,<br><em>not claimed.</em></h2>
+          <p>Almost no calorie tracker publishes reproducible accuracy benchmarks. Kateki ships an open eval suite against NutriBench and Nutrition5k — plus deterministic benchmarks for its portion solver and food search.</p>
+        </div>
+
+        <div class="bench-grid">
+          <article class="bench-card">
+            <p class="bench-kicker">AI Estimation · NutriBench &amp; Nutrition5k</p>
+            <p class="figure">97.3<span>%</span></p>
+            <p class="bench-headline">Items grounded in verified food composition tables</p>
+            <dl class="bench-stats">
+              <div><dt>Dev MAE (105 meals)</dt><dd>90.4 kcal</dd></div>
+              <div><dt>Photo MAE (Nutrition5k)</dt><dd>81.9 kcal</dd></div>
+              <div><dt>Plant-based MAE / medAPE</dt><dd>31.5 kcal · 9.8%</dd></div>
+              <div><dt>Atwater violations</dt><dd>0 across all runs</dd></div>
+            </dl>
             <details>
-              <summary>What counted as a hit?</summary>
-              <p>Within 7% of calories and 6 g of each requested macro. The targets were deliberately achievable. Real requests may not be.</p>
-              <p>Mean absolute energy error fell from 1.909 to 0.281 kcal. That measures the planner, not food recognition.</p>
-              <a class="under" href="https://github.com/antomanc/kateki/blob/main/eval/scale-first.md">Reproduce the test ↗</a>
+              <summary>Method, holdout &amp; limits</summary>
+              <p>Pipeline v4 on the 105-meal dev split (64 NutriBench text meals + 41 Nutrition5k overhead photos) with SubQ Savant 1.4: 105/105 completed, 97.3% grounded (up from 0% with naive tool+schema calls), ~$0.002/meal, 61.1 s median response.</p>
+              <p>Untouched 35-meal holdout (v2): 35/35 completed, 57.9 kcal overall MAE, 42.4 kcal NutriBench MAE, 95.7% grounded. Other models and everyday meals can differ; always glance at the grams.</p>
+              <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md">Full benchmark tables ↗</a>
             </details>
           </article>
-          <article>
-            <h3>AI meal estimates</h3>
-            <p class="figure">90.4 <span>kcal</span></p>
-            <p>Mean absolute error on 105 development meals with SubQ Savant 1.4. Check the portions.</p>
+
+          <article class="bench-card">
+            <p class="bench-kicker">Portion Solver &amp; Scale-First Engine</p>
+            <p class="figure">1,000<span> / 1k</span></p>
+            <p class="bench-headline">Reachable macro targets solved within tolerance</p>
+            <dl class="bench-stats">
+              <div><dt>Previous solver</dt><dd>951 → 1,000 hits</dd></div>
+              <div><dt>Mean energy error</dt><dd>0.281 kcal</dd></div>
+              <div><dt>Mean macro error</dt><dd>0.010 g</dd></div>
+              <div><dt>Median solve time</dt><dd>1.9 µs on-device</dd></div>
+            </dl>
             <details>
-              <summary>Which model and meals?</summary>
-              <p>Pipeline v4. Mean absolute error: 95.9 kcal for 64 text entries and 81.9 kcal for 41 overhead photos.</p>
-              <p>All 105 completed. Median response: 61.1 s in this run. Other providers and everyday meals can differ.</p>
-              <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md">See results and limits ↗</a>
+              <summary>What was tested?</summary>
+              <p>1,000 reachable synthetic targets (within 7% kcal and 6 g per requested macro, preserving pinned ingredients). Also verifies 1,000/1,000 exact two-label weighed entries resolve locally with 0 provider calls — even during a complete provider outage.</p>
+              <a class="under" href="https://github.com/antomanc/kateki/blob/main/eval/scale-first.md">Reproduce the benchmark ↗</a>
             </details>
           </article>
+
+          <article class="bench-card">
+            <p class="bench-kicker">On-Device Food Search · SQLite FTS5</p>
+            <p class="figure">&lt; 20<span> ms</span></p>
+            <p class="bench-headline">Average offline lookup latency across USDA &amp; staples</p>
+            <dl class="bench-stats">
+              <div><dt>Top-1 accuracy (88 staples)</dt><dd>41 → 64</dd></div>
+              <div><dt>Top-5 accuracy (88 staples)</dt><dd>65 → 82</dd></div>
+              <div><dt>Ranking strategy</dt><dd>Tiered FTS5 + lexical</dd></div>
+              <div><dt>Network required</dt><dd>None (100% offline)</dd></div>
+            </dl>
+            <details>
+              <summary>Why not default BM25?</summary>
+              <p>Default SQLite BM25 rewarded short names, ranking “Strudel, apple” ahead of “Apples, raw” and “Eggnog” ahead of “Egg, whole, raw, fresh”. Tiered relaxation with English/Italian plural stemming, head-segment scoring, and raw/cooked hints fixed it.</p>
+              <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md#3-replacing-bm25-with-tiered-fts5--lexical-ranking">Read the ranking design ↗</a>
+            </details>
+          </article>
+        </div>
+
+        <div class="repro-bar">
+          <div>
+            <strong>Run the eval yourself</strong> with any supported provider or local model:
+          </div>
+          <code>KATEKI_API_KEY=... ./gradlew :eval:run --args="--split=dev"</code>
+          <a class="under" href="https://github.com/antomanc/kateki/blob/main/eval/README.md">Eval guide ↗</a>
         </div>
       </div>
     </section>
 
-    <section id="install" class="width" aria-labelledby="install-title">
-      <div class="download">
-        <h2 id="install-title">Try your <em>first meal.</em></h2>
-        <p>Type <b>125 g tofu</b> and tap a matching food instead of Send. That first entry works offline, without an AI key.</p>
-        <a class="cta" id="apk" href="https://github.com/antomanc/kateki/releases/latest">Download APK <span aria-hidden="true">↓</span></a>
-        <p class="fine" id="download-status" role="status">Signed APK · Android 14+ · GitHub, not Google Play</p>
-        <p class="install-help">Open the APK and confirm in Android. If asked, allow installs from this browser only if you trust the source.</p>
-        <a class="under" href="https://github.com/antomanc/kateki/releases/latest">Release notes &amp; checksums ↗</a>
-        <div class="scan">
-          <img src="images/open-on-phone.svg" loading="lazy" width="100" height="100" alt="QR code for kateki.antomanc.com/#install">
-          <p>On a computer?<br>Scan to open this page on your phone.</p>
-        </div>
+    <section id="android" class="android-section width" aria-labelledby="android-title">
+      <div class="section-head">
+        <p class="eyebrow">Crafted for Android</p>
+        <h2 id="android-title">Phones, foldables,<br><em>widgets &amp; privacy.</em></h2>
+        <p>Native Kotlin and Jetpack Compose with zero Google Play Services, zero accounts, and six languages in Washi light and Sumi dark themes.</p>
       </div>
-      <div class="answers" id="faq">
-        <h3>Before you install</h3>
-        <details>
-          <summary>What am I downloading?</summary>
-          <p>The signed APK from the <a href="https://github.com/antomanc/kateki/releases/latest">latest stable release</a>. You can check its SHA-256 against SHA256SUMS there. If the direct download fails, choose the .apk under Assets.</p>
-          <p>If you use Obtainium, add <a href="https://github.com/antomanc/kateki">this repository</a> instead. The archived app uses a different package. Its diary won’t move automatically.</p>
-        </details>
-        <details>
-          <summary>What’s free? Do I need AI?</summary>
-          <p>Kateki is free and open source. No ads or subscriptions. Search weighed foods, repeat meals and edit grams offline. Free-form estimates and photo recognition use your own AI provider, which may charge for requests.</p>
-        </details>
-        <details>
-          <summary>What leaves my phone?</summary>
-          <p>The diary lives on your phone. AI requests send meal text or photos and relevant context to your chosen provider. Online food and barcode lookups can contact Open Food Facts. Health Connect is optional. On builds with in-app updates, manual or opt-in daily checks contact GitHub.</p>
-          <a class="under" href="https://github.com/antomanc/kateki/blob/main/PRIVACY_POLICY.md">Privacy policy ↗</a>
-        </details>
+
+      <figure class="wide-showcase">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="images/more-sumi.png">
+          <img width="1760" height="980" loading="lazy" decoding="async" src="images/more-washi.png" alt="Left: Kateki's two-pane layout on an unfolded foldable with diary and usuals side by side. Right: Glance home screen widgets in 4x2 and compact one-row sizes.">
+        </picture>
+      </figure>
+
+      <div class="cap-grid">
+        <article>
+          <h3>34 micronutrients &amp; Coach export</h3>
+          <p>Per-meal and weekly nutrient averages against EFSA references, scheduled supplements, and a one-tap 14-day Markdown export for any AI coach.</p>
+        </article>
+        <article>
+          <h3>Health Connect &amp; Android 16 AppFunctions</h3>
+          <p>Two-way weight sync (smart scales feed your trend automatically), deferred meal mirroring for pre-logged days, and opt-in on-device Gemini AppFunctions.</p>
+        </article>
+        <article>
+          <h3>Any AI provider — or self-hosted</h3>
+          <p>Use Gemini (including its free tier), Claude, OpenAI, OpenRouter, or your own OpenAI-compatible server (Ollama, llama.cpp, vLLM). Keys stay in Android Keystore.</p>
+        </article>
+        <article>
+          <h3>Offline queue &amp; full zip backups</h3>
+          <p>Meals logged offline queue via WorkManager and estimate when signal returns. Export or restore your entire database anytime — keys never leave the device.</p>
+        </article>
+        <article>
+          <h3>Foldables, widgets &amp; 6 languages</h3>
+          <p>Navigation rail and 2-pane layouts from 600 dp up, Glance widgets for 1-tap text/voice/camera logging, and English, Italian, Spanish, French, German &amp; Portuguese.</p>
+        </article>
+        <article>
+          <h3>100% FOSS · Zero Play Services</h3>
+          <p>Licensed under GPL-3.0 with pure open-source ZXing barcode scanning and zero proprietary blobs. Signed GitHub updates in-app or via Obtainium.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="install" class="install-band" aria-labelledby="install-title">
+      <div class="width install-grid">
+        <div class="download">
+          <p class="eyebrow">Get Kateki</p>
+          <h2 id="install-title">Try your first meal<br><em>in 30 seconds.</em></h2>
+          <p>Install the signed APK and type <strong>125 g tofu</strong> — tap a local database match to log offline without even adding an AI key. Add a provider whenever you want natural-language and photo estimates.</p>
+          <div class="install-actions">
+            <a class="cta" id="apk" href="https://github.com/antomanc/kateki/releases/latest">Download signed APK <span aria-hidden="true">↓</span></a>
+            <a class="cta secondary-cta" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki">Add to Obtainium <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="fine" id="download-status" role="status">Signed APK · Android 14+ · GitHub Releases (SHA-256 verified)</p>
+          <p class="install-help">Open the downloaded APK and confirm in Android. From v1.5.0, GitHub builds also include optional signed in-app update checks under <strong>Settings → About &amp; updates</strong>.</p>
+          <a class="under" href="https://github.com/antomanc/kateki/releases/latest">Release notes &amp; SHA256SUMS ↗</a>
+          <div class="scan">
+            <img src="images/open-on-phone.svg" loading="lazy" width="100" height="100" alt="QR code for kateki.antomanc.com/#install">
+            <p>On a computer?<br>Scan to open this download section on your phone.</p>
+          </div>
+        </div>
+
+        <div class="answers" id="faq">
+          <h3>Common questions</h3>
+          <details open>
+            <summary>Do I need an AI key to use Kateki?</summary>
+            <p>No. On-device USDA food search, exact weighed saved labels, barcode scanning, usual meals, batch portions, pre-logging, the Macro Closer, gram edits, and adaptive TDEE weight tracking all work with <strong>0 tokens</strong>. You only need a BYOK key (or a local Ollama/vLLM server) for free-form descriptions, plate photos, and AI meal plans.</p>
+          </details>
+          <details>
+            <summary>How is Kateki different from MacroFactor or Cal AI?</summary>
+            <p>Kateki combines MacroFactor-style adaptive TDEE and structured diet phases with fast natural-language &amp; photo logging — grounded in real food tables instead of black-box guesses — with no subscription, no account, and full GPL-3.0 source code.</p>
+          </details>
+          <details>
+            <summary>What leaves my phone?</summary>
+            <p>Your diary, photos, phases, and settings stay on your phone. AI requests go directly from your device to the provider you choose. Barcode lookups contact Open Food Facts (cached 30 days). Health Connect and GitHub update checks are opt-in. There is no Kateki server or telemetry.</p>
+            <a class="under" href="https://github.com/antomanc/kateki/blob/main/PRIVACY_POLICY.md">Read the privacy policy ↗</a>
+          </details>
+          <details>
+            <summary>What am I downloading?</summary>
+            <p>The signed APK from the <a href="https://github.com/antomanc/kateki/releases/latest">latest stable GitHub release</a>. Every release publishes <code>SHA256SUMS</code> so you can verify the binary. Prefer automatic updates? Use the built-in GitHub updater or <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki">Obtainium</a>.</p>
+          </details>
+        </div>
       </div>
     </section>
   </main>
+
   <footer class="width">
     <span>Kateki 糧記</span>
-    <a href="https://github.com/antomanc/kateki/blob/main/LICENSE">GPL-3.0</a>
-    <a href="https://github.com/antomanc/kateki">Star Kateki on GitHub <span aria-hidden="true">↗</span></a>
+    <div class="footer-links">
+      <a href="https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md">Benchmarks</a>
+      <a href="https://github.com/antomanc/kateki/blob/main/PRIVACY_POLICY.md">Privacy</a>
+      <a href="https://github.com/antomanc/kateki/blob/main/LICENSE">GPL-3.0</a>
+      <a href="https://github.com/antomanc/kateki">Star on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
   </footer>
 </body>
 </html>

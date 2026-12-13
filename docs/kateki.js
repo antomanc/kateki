@@ -1,21 +1,7 @@
-// An illustrative recipe, not an estimate from the image. One position scales both totals.
-const grams = document.querySelector('#grams');
-const portion = document.querySelector('#portion');
-const weight = document.querySelector('#weight');
-grams.disabled = false;
-document.querySelector('#hint').hidden = false;
-grams.addEventListener('input', () => {
-  const g = grams.valueAsNumber;
-  const kcal = Math.round(g * 1200 / 800);
-  weight.textContent = g;
-  portion.textContent = kcal + ' kcal';
-  grams.setAttribute('aria-valuetext', g + ' grams, ' + kcal + ' kilocalories');
-});
-
-// On a phone the controls sit above the screen they change, not a long scroll beneath it.
-// Without JavaScript the same text remains available as native disclosures.
-const book = document.querySelector('#features');
-const chapters = Array.from(book.querySelectorAll('[data-image]'));
+// Interactive app tour: keeps native <details> accessible without JS,
+// and adds a compact tab strip above the phone on narrow screens.
+const tour = document.querySelector('#features');
+const chapters = Array.from(tour.querySelectorAll('[data-image]'));
 const screenShot = document.querySelector('#screen');
 const picker = document.createElement('div');
 picker.className = 'picker';
@@ -30,7 +16,7 @@ function show(chapter) {
   screenShot.parentNode.querySelector('source').srcset = prefix + '_sumi.png';
   screenShot.src = prefix + '_washi.png';
   screenShot.alt = chapter.dataset.alt;
-  caption.textContent = chapter.querySelector('p').textContent;
+  caption.innerHTML = chapter.querySelector('p').innerHTML;
   for (const [i, button] of Array.from(picker.children).entries()) {
     button.setAttribute('aria-pressed', String(chapter === chapters[i]));
   }
@@ -48,13 +34,13 @@ for (const chapter of chapters) {
   picker.append(button);
   chapter.addEventListener('toggle', () => { if (chapter.open) show(chapter); });
 }
-book.prepend(picker);
-book.append(caption);
+tour.prepend(picker);
+tour.append(caption);
 show(chapters[0]);
-book.classList.add('interactive');
+tour.classList.add('interactive');
 
-// With JS off, unsupported CORS, or unavailable metadata, GitHub's latest stable release is the fallback.
-// Do not contact a third party before the user explicitly asks for a download. Never open an arbitrary URL.
+// Direct verified APK download on explicit click; falls back cleanly to GitHub Releases.
+// No third-party request is made on page load.
 const apk = document.querySelector('#apk');
 const statusText = document.querySelector('#download-status');
 apk.addEventListener('click', async event => {

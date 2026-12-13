@@ -38,11 +38,11 @@ Match foods to USDA, curated staples and Open Food Facts where possible. Optiona
 
 ## Evidence on Hand
 
-Use the actual app screenshots in `docs/screenshots` with fictional meals. The landing page’s pasta image is illustrative; its ruler scales a sample 800 g, 1,200 kcal recipe, not a nutritional assessment of the photograph. For algorithm and meal evaluation, see `eval/scale-first.md` and `docs/estimation-pipeline.md`. Don’t present release-asset downloads as unique users.
+Use the actual app screenshots in `docs/screenshots` with fictional meals. For algorithm and meal evaluation, see `eval/scale-first.md` and `docs/estimation-pipeline.md`. Don’t present release-asset downloads as unique users.
 
 ## Discovery decisions
 
-- **Try before installing.** A plate and an adjustable weight explain the batch workflow without an APK, account or key. Follow with real screens and scope each benchmark; keep methods one interaction away. No claims of improved conversion without measurement.
+- **Show the real app and real numbers.** Lead with real screenshots (Diary, Meal breakdown, Adaptive TDEE, Meal Planner, Foldables & Widgets), explain the grounded Read → Lookup → Match pipeline, and highlight reproducible NutriBench, Nutrition5k, FTS5, and portion-solver benchmarks with methods one click away.
 - **Hand off to the right device.** A desktop QR opens the same installation instructions on a phone. An explicit APK request checks the public stable release, with a direct GitHub release page for inspection or fallback. No third-party requests on page load.
 - **Invite, never interrupt.** A permanent project link in About lets people choose to star the repository. No prompt over a meal, usage counters, incentives or inference from a click.
 - **Respect the installer.** GitHub builds can check daily if invited to. WorkManager survives process death without polling on every app launch. Download and installation remain separate decisions. Other distributions keep their own update channel.
