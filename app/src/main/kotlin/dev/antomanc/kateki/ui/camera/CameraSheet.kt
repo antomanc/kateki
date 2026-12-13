@@ -23,20 +23,24 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -60,8 +64,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,9 +79,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.platform.MealPhotoStore
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.diary.BarcodeScanState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -226,27 +235,18 @@ internal fun CameraSheetLayout(
         modifier.navigationBarsPadding().padding(horizontal = Gutter).padding(top = 6.dp, bottom = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            stringResource(if (label) R.string.camera_label_title else R.string.camera_title),
-            style = type.titleItalic,
-            color = colors.ink,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            stringResource(if (label) R.string.camera_label_body else R.string.camera_body),
-            style = type.small,
-            color = colors.inkSecondary,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
-        )
+        CameraGuide(label)
         Box(
             Modifier
                 .weight(1f, fill = false)
                 .aspectRatio(VIEWFINDER_RATIO, matchHeightConstraintsFirst = true)
+                .testTag("camera_frame")
                 .clip(RoundedCornerShape(16.dp))
                 .background(colors.viewfinder),
             contentAlignment = Alignment.BottomCenter,
         ) {
             viewfinder()
+            if (cameraState == CameraState.Ready) LabelCorners(label, Modifier.matchParentSize())
             val unavailable =
                 when (cameraState) {
                     CameraState.Denied -> R.string.camera_denied
@@ -279,7 +279,7 @@ internal fun CameraSheetLayout(
     }
 }
 
-/** What the camera is doing with a code, over the bottom of the viewfinder; it fades out when there is nothing to say. */
+/** What the camera is doing with a code, over the bottom of the viewfinder; absent when idle. */
 @Composable
 private fun StatusPill(scanState: BarcodeScanState) {
     val colors = KatekiTheme.colors
@@ -290,22 +290,27 @@ private fun StatusPill(scanState: BarcodeScanState) {
             is BarcodeScanState.ExtractingLabel -> R.string.camera_reading_label
             BarcodeScanState.Scanning, is BarcodeScanState.ScanningLabel, is BarcodeScanState.Cooldown -> null
         }
-    // The last thing said stays while the pill fades out.
-    var shown by remember { mutableIntStateOf(R.string.camera_looking_up) }
-    if (status != null) shown = status
-    val visible by animateFloatAsState(if (status != null) 1f else 0f, Motion.settle(), label = "status")
-    Text(
-        stringResource(shown),
-        style = KatekiTheme.type.small,
-        color = colors.onViewfinder,
-        modifier =
-            Modifier
-                .padding(bottom = 14.dp)
-                .graphicsLayer { alpha = visible }
-                .clip(CircleShape)
-                .background(colors.viewfinder)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+    Box(
+        Modifier
+            .padding(bottom = 14.dp)
+            .liftInk(status)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        // An alpha-zero message still speaks to accessibility services.
+        if (status != null) {
+            Text(
+                stringResource(status),
+                style = KatekiTheme.type.small,
+                color = colors.onViewfinder,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.viewfinder)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
 }
 
 /**
@@ -323,30 +328,33 @@ private fun LabelActions(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
-    Row(
-        modifier.fillMaxWidth().height(40.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (cameraState == CameraState.Denied) {
-            TextAction(stringResource(R.string.camera_open_settings), colors.ink, filled = true, onClick = onOpenSettings)
-        } else if (scanState is BarcodeScanState.NotFound) {
-            TextAction(
-                stringResource(R.string.camera_scan_label),
-                colors.ink,
-                filled = true,
-                onClick = onScanLabel,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            TextAction(
-                stringResource(R.string.camera_keep_scanning),
-                colors.inkSecondary,
-                filled = false,
-                onClick = onKeepScanning,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        } else if (scanState is BarcodeScanState.ScanningLabel) {
-            TextAction(stringResource(R.string.camera_back_to_scanning), colors.inkSecondary, filled = false, onClick = onKeepScanning)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val height = cameraActionHeight(constraints.maxWidth)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = height).liftInk(scanState::class),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (cameraState == CameraState.Denied) {
+                TextAction(stringResource(R.string.camera_open_settings), colors.ink, filled = true, onClick = onOpenSettings)
+            } else if (scanState is BarcodeScanState.NotFound) {
+                TextAction(
+                    stringResource(R.string.camera_scan_label),
+                    colors.ink,
+                    filled = true,
+                    onClick = onScanLabel,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TextAction(
+                    stringResource(R.string.camera_keep_scanning),
+                    colors.inkSecondary,
+                    filled = false,
+                    onClick = onKeepScanning,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            } else if (scanState is BarcodeScanState.ScanningLabel) {
+                TextAction(stringResource(R.string.camera_back_to_scanning), colors.inkSecondary, filled = false, onClick = onKeepScanning)
+            }
         }
     }
 }
@@ -365,13 +373,14 @@ private fun TextAction(
         text,
         style = KatekiTheme.type.small,
         color = color,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
         modifier =
             modifier
+                .heightIn(min = 48.dp)
+                .pressScale(onClickLabel = text, onClick = onClick)
+                .wrapContentHeight()
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (filled) colors.fill else Color.Transparent)
-                .pressScale(onClickLabel = text, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 9.dp),
     )
 }
@@ -414,7 +423,20 @@ private fun Shutter(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(54.dp).clip(CircleShape).background(if (enabled) colors.ink else colors.rule))
+        val radius by animateFloatAsState(
+            if (enabled) 1f else .78f,
+            if (LocalReducedMotion.current) snap() else Motion.ease(200),
+            label = "shutter",
+        )
+        Box(
+            Modifier
+                .size(54.dp)
+                .graphicsLayer {
+                    scaleX = radius
+                    scaleY = radius
+                }.clip(CircleShape)
+                .background(if (enabled) colors.ink else colors.rule),
+        )
     }
 }
 
