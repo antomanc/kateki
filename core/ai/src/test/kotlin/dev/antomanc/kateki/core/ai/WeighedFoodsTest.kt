@@ -50,6 +50,24 @@ class WeighedFoodsTest {
         )
 
     @Test
+    fun largeCataloguesStillResolvePresetsAndDetectLateCollisions() =
+        runTest {
+            val products = Array(501) { label.copy(foodKey = "off_$it", name = "Tofu $it") }
+            val input = MealInput("100g Tofu 500 + 40g Oats")
+            assertThat(shortcut(*products).match(input)?.items).hasSize(2)
+            assertThat(shortcut(*products, label.copy(foodKey = "off_other", name = "Tofu 500")).match(input)).isNull()
+        }
+
+    @Test
+    fun weighedLabelsKeepFineControlsForCookingFats() =
+        runTest {
+            val butter = label.copy(name = "Burro", per100g = Nutrients(746.0, 1.0, 1.0, 82.0))
+            val oil = label.copy(foodKey = "off_oil", name = "Olio EVO", per100g = Nutrients(900.0, 0.0, 0.0, 100.0))
+            val result = checkNotNull(shortcut(butter, oil).match(MealInput("35g Burro + 28g Olio EVO + 45g Oats")))
+            assertThat(result.items.map { it.isAddedFat }).containsExactly(true, true, false).inOrder()
+        }
+
+    @Test
     fun exactWeighedLabelsAndSingleFoodPresetsWorkWithoutAProvider() =
         runTest {
             val offline = ConfiguredEstimationEngine({ null }, shortcut(label)) { error("no provider") }

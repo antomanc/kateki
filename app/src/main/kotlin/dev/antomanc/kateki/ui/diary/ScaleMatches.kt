@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.core.model.WeighedFood
 import dev.antomanc.kateki.core.model.allows
+import dev.antomanc.kateki.core.model.isLocalAddedFat
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -76,6 +77,7 @@ private suspend fun FoodSearch.options(
                     per100g = it.per100g,
                     weightState = it.weightState,
                     source = it.source,
+                    isAddedFat = it.category == "Fats and Oils" || it.per100g.isLocalAddedFat(it.nameEn),
                     micronutrientsPer100g = it.micronutrientsPer100g,
                 )
             }

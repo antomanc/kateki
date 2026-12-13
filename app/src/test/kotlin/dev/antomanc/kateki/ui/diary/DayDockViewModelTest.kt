@@ -90,7 +90,11 @@ class DayDockViewModelTest {
                 weightStateHint: WeightState?,
                 limit: Int,
             ) = queries.associateWith {
-                if (it == "tofu") listOf(tofu, tofu.copy(id = "dairy", dietClass = DietClass.VEGETARIAN)) else emptyList()
+                when (it) {
+                    "tofu" -> listOf(tofu, tofu.copy(id = "dairy", dietClass = DietClass.VEGETARIAN))
+                    "salsa" -> listOf(tofu.copy(id = "sauce", nameEn = "Sauce", nameIt = "Salsa", category = "Fats and Oils"))
+                    else -> emptyList()
+                }
             }
 
             override suspend fun find(id: String) = tofu.takeIf { it.id == id }
@@ -140,6 +144,18 @@ class DayDockViewModelTest {
     }
 
     private val state get() = viewModel.state.value
+
+    @Test
+    fun `a local dressing keeps the fine ruler when logged`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("37g salsa")
+            advanceUntilIdle()
+            viewModel.onLogLocal(state.draft, state.localResults.single())
+            advanceUntilIdle()
+            val meal = state.meals.single()
+            assertThat(meal.items.single().isAddedFat).isTrue()
+        }
 
     @Test
     fun `a weighed local choice respects the diet, debounces, consumes once, and can be undone`() =

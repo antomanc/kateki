@@ -1,17 +1,31 @@
 package dev.antomanc.kateki.core.model
 
+// Labels have no USDA category. Require a fat-rich profile for unnamed cooking fats so
+// a product such as peanut butter or tuna in olive oil keeps its normal portion controls.
+private const val COOKING_FAT_MIN = 70.0
+private const val OTHER_MACROS_MAX = 10.0
+private val dressing =
+    Regex(
+        """^(?:salad dressing|dressing|vinaigrette|maionese|mayonnaise|mayonesa|vinagreta|vinagrete)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+fun Nutrients.isLocalAddedFat(name: String): Boolean =
+    (fat >= COOKING_FAT_MIN && protein + carbs <= OTHER_MACROS_MAX) || dressing.containsMatchIn(name.trim())
+
 /**
  * A strict scale entry, not a natural-language parser. Match an entire line or nothing:
  * "125 g Tofu + Avena 42,5g". Only explicit grams; never infer density, brand or preparation.
  */
 data class WeighedFood(val name: String, val grams: Double) {
     companion object {
-        const val MAX_PRODUCTS = 500
         private const val MAX_GRAMS = 3_000.0
         private const val MAX_TEXT = 1_024
         private const val MAX_ENTRIES = 16
         private val separators = Regex("[+;\\n]")
-        private val quantity = Regex("""(?:^|\s)(\d{1,4}(?:[.,]\d)?)\s*g(?=\s|$)""", RegexOption.IGNORE_CASE)
+        private val quantity = Regex("""(?:^|\s)(\d{1,4}(?:[.,]\d)?)\s*g(?=\s|$)""",
+        RegexOption.IGNORE_CASE,
+    )
 
         fun parse(text: String): List<WeighedFood>? {
             if (text.length > MAX_TEXT || !text.contains('g', ignoreCase = true)) return null
@@ -33,8 +47,8 @@ data class WeighedFood(val name: String, val grams: Double) {
 }
 
 /**
- * Immutable, reused while typing. A collision, a multi-ingredient recipe, an unverified estimate
- * or a truncated product catalogue disables that shortcut rather than silently picking a row.
+ * Immutable, reused while typing. A collision, a multi-ingredient recipe or an unverified estimate
+ * disables that shortcut rather than silently picking a row.
  */
 class WeighedFoods(
     presets: List<Preset>,
@@ -52,7 +66,6 @@ class WeighedFoods(
                         old.per100g == item.per100g && old.micronutrientsPer100g == item.micronutrientsPer100g
                 if (!same) put(key, if (containsKey(key)) null else item)
             }
-            if (products.size > WeighedFood.MAX_PRODUCTS) return@buildMap
             for (product in products) {
                 if (!FoodMemory.isScannedKey(product.canonicalKey)) continue
                 val item =
@@ -64,6 +77,7 @@ class WeighedFoods(
                         per100g = product.per100g,
                         weightState = product.weightState,
                         source = NutritionSource.OFF,
+                        isAddedFat = product.per100g.isLocalAddedFat(product.preferredName),
                         micronutrientsPer100g = product.micronutrientsPer100g,
                     )
                 index(item.name, item)

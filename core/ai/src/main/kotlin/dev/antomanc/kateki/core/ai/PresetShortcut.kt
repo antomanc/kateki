@@ -26,7 +26,7 @@ class PresetShortcut(
             preset?.items ?: run {
                 if (input.audioUri != null) return null
                 val portions = WeighedFood.parse(name) ?: return null
-                val catalogue = WeighedFoods(presets, personal.memories(WeighedFood.MAX_PRODUCTS + 1))
+                val catalogue = WeighedFoods(presets, personal.memories(Int.MAX_VALUE))
                 catalogue.resolve(portions) ?: return null
             }
         val checked = AtwaterValidator.validate(items)
