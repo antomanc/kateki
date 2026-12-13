@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.ai.llm
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -146,7 +148,18 @@ class GeminiClient(
                 "failed", "cancelled" -> throw LlmException(LlmException.Kind.SERVER, "Gemini could not complete the request")
                 else -> if (calls.isNotEmpty()) StopReason.TOOL_CALLS else StopReason.DONE
             }
-        return LlmTurn(text = text, toolCalls = calls, stop = stop, native = steps)
+        return LlmTurn(text = text, toolCalls = calls, stop = stop, native = steps, usage = usage(response["usage"] as? JsonObject))
+    }
+
+    /** Google bills visible output and thinking at the same rate, but reports them separately. */
+    private fun usage(usage: JsonObject?): TokenUsage? {
+        fun count(key: String) = (usage?.get(key) as? JsonPrimitive)?.longOrNull?.takeIf { it >= 0L }
+
+        val input = count("total_input_tokens") ?: return null
+        val output = count("total_output_tokens") ?: return null
+        val thinking = count("total_thought_tokens") ?: 0L
+        val cached = count("total_cached_tokens")?.coerceAtMost(input) ?: 0L
+        return TokenUsage(input = input - cached, output = output + thinking, cachedInput = cached)
     }
 
     private fun textOf(step: JsonObject): String =

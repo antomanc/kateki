@@ -23,8 +23,8 @@ import kotlinx.serialization.json.putJsonObject
  * OpenAI, OpenRouter, and self-hosted or local runtimes. [structuredOutputs] sends a strict JSON
  * schema; turn it off for servers that do not support `response_format: json_schema`, and the
  * schema is written into the system prompt instead. [apiKey] is optional for local servers.
- * [Effort.LOW] becomes `reasoning_effort: "low"` for the reasoning models known to accept it;
- * others would reject the parameter, so it is left out.
+ * [Effort.LOW] requests less reasoning on models with that wire parameter. Luna needs effort
+ * "none" for Chat Completions with tools (the meal pipeline uses no tools).
  */
 class OpenAiCompatibleClient(
     private val http: HttpClient,
@@ -52,7 +52,8 @@ class OpenAiCompatibleClient(
         buildJsonObject {
             put("model", model)
             put("messages", messages(request))
-            if (request.effort == Effort.LOW && acceptsReasoningEffort(model)) put("reasoning_effort", "low")
+            reasoningEffort(request)?.let { put("reasoning_effort", it) }
+            if (model in BOUNDED_COMPLETION_MODELS) put("max_completion_tokens", request.maxOutputTokens)
             if (request.tools.isNotEmpty()) {
                 putJsonArray("tools") {
                     request.tools.forEach { spec ->
@@ -81,6 +82,13 @@ class OpenAiCompatibleClient(
                     }
                 }
             }
+        }
+
+    private fun reasoningEffort(request: LlmRequest): String? =
+        when {
+            request.tools.isNotEmpty() && model in LUNA_CHAT_MODELS -> "none"
+            request.effort == Effort.LOW && acceptsReasoningEffort(model) -> "low"
+            else -> null
         }
 
     private fun messages(request: LlmRequest): JsonArray =
@@ -180,9 +188,12 @@ class OpenAiCompatibleClient(
         private val SCHEMA_PROMPT =
             listOf("", "", "## Answer", "Answer with only a JSON object that follows this JSON schema, no prose:", "").joinToString("\n")
 
-        /** OpenAI's o-series and GPT-5 families, and SubQ Savant. */
-        private val REASONING_EFFORT_MODELS = Regex("^(o[1-9]|gpt-5|subq-savant)")
+        private val LUNA_CHAT_MODELS = setOf("gpt-6-luna", "openai/gpt-6-luna")
+        private val BOUNDED_COMPLETION_MODELS = LUNA_CHAT_MODELS + "gpt-6.1-terra"
+        private val REASONING_MODELS = BOUNDED_COMPLETION_MODELS + "google/gemini-4-hydrogen"
+        private val LEGACY_REASONING_MODELS = Regex("^(o[1-9]|gpt-5|subq-savant)")
 
-        fun acceptsReasoningEffort(model: String): Boolean = REASONING_EFFORT_MODELS.containsMatchIn(model)
+        private fun acceptsReasoningEffort(model: String): Boolean =
+            model in REASONING_MODELS || LEGACY_REASONING_MODELS.containsMatchIn(model)
     }
 }
