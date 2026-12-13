@@ -1,0 +1,4 @@
+- Keep meal planner targets, tools and the text field in place as replies arrive.
+- Keep the camera frame steady and announce only the current lookup.
+- Find settings by section and keep the selected date when navigating.
+- Improve touch targets, diary budget updates and transitions across setup, tabs and sheets.
