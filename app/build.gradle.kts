@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.antomanc.kateki"
-        versionCode = 17
-        versionName = "1.4.0-beta.2"
+        versionCode = 18
+        versionName = "1.4.0"
         // Open Food Facts asks apps for a contact in the User-Agent. It comes from the builder's
         // ~/.gradle/gradle.properties (kateki.offContact=...), never from the repository.
         val offContact = providers.gradleProperty("kateki.offContact").orElse("").get()

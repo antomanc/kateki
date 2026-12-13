@@ -1,0 +1,6 @@
+- Log weighed foods from local search or saved labels, preview totals and correct grams offline.
+- Schedule meals across several days and weigh ingredients step by step with tare.
+- Adjust planner portions locally and compare targets as replies arrive.
+- Explore weekly calories and macros and jump to a day in the diary.
+- Find settings by section and keep the selected date across tabs.
+- Improved camera stability, touch targets, provider checks and handling of explicit weights.
