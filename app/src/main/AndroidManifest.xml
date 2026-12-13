@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for the AI provider the user configures (BYOK); nothing else leaves the device. -->
+    <!-- Optional BYOK, barcode lookup and (GitHub distribution only) user-authorized update checks. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Dictation, asked for on the first tap of the mic. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

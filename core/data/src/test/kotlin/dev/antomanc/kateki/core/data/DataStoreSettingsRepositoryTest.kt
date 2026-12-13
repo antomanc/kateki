@@ -75,6 +75,24 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `persisted legacy models are not replaced by new provider suggestions`() =
+        runTest {
+            val file = folder.root.resolve("legacy-ai.preferences_pb")
+            val store = PreferenceDataStoreFactory.create(produceFile = { file })
+            store.edit {
+                it[stringPreferencesKey("ai_provider")] = "GEMINI"
+                it[stringPreferencesKey("ai_model")] = "gemini-3.8-flash"
+                it[stringPreferencesKey("ai_fast_model")] = "gemini-2.5-flash"
+            }
+            val repo = DataStoreSettingsRepository(store)
+
+            repo.update { it.copy(theme = ThemePreference.SUMI) }
+
+            val expected = AiConfig(AiProvider.GEMINI, "gemini-3.8-flash", fastModel = "gemini-2.5-flash")
+            assertThat(repo.settings.first().ai).isEqualTo(expected)
+        }
+
+    @Test
     fun `supplements are written, read back and cleared`() =
         runTest {
             val file = folder.root.resolve("s.preferences_pb")

@@ -845,4 +845,22 @@
     <string name="week_avg">Média: %1$s g</string>
     <string name="local_results">No dispositivo · toque para registrar</string>
     <string name="local_example">Digite “125 g tofu” e toque no resultado para registrar. Não precisa de chave de IA.</string>
+    <string name="release_title">Sobre e atualizações</string>
+    <string name="release_star">Dar uma estrela no GitHub ↗</string>
+    <string name="release_open_error">Não foi possível abrir o link neste dispositivo.</string>
+    <string name="release_daily">Buscar versões estáveis no GitHub todos os dias? Você decide quando baixar e instalar.</string>
+    <string name="release_current">Você tem a última versão estável ou uma mais recente.</string>
+    <string name="release_checking">Consultando o GitHub…</string>
+    <string name="release_downloading">Baixando e verificando a assinatura…</string>
+    <string name="release_verified">Assinatura verificada. O Android vai pedir sua confirmação.</string>
+    <string name="release_permission">Assinatura verificada. Permita instalações pelo Kateki nas configurações do Android e volte para confirmar.</string>
+    <string name="release_unavailable">Não foi possível concluir. Confira a conexão e o espaço livre e tente mais tarde.</string>
+    <string name="release_invalid">Não foi possível verificar uma versão compatível. Nada foi instalado.</string>
+    <string name="release_notes">Novidades da %1$s · %2$d MB ↗</string>
+    <string name="release_check">Buscar atualizações</string>
+    <string name="release_download">Baixar atualização</string>
+    <string name="release_allow">Abrir configurações do Android</string>
+    <string name="release_install">Instalar com o Android</string>
+    <string name="release_skip">Pular esta versão</string>
+    <string name="release_pending">Atualização disponível</string>
 </resources>

@@ -1,18 +1,22 @@
 # Kateki
 
-> Kateki is an open-source, local-first calorie counter and macro tracker for Android (Kotlin, Jetpack Compose, GPL-3.0). Meals are logged by text, voice, photo or barcode. An LLM on the user's own API key splits each meal into foods and portions; calories and macros come from USDA FoodData Central, curated plant-based staples and Open Food Facts, and are computed on the device. No account, no subscription, no telemetry.
+> Kateki is an open-source, local-first calorie counter and macro tracker for Android (Kotlin, Jetpack Compose, GPL-3.0). Meals are logged by text, voice, photo or barcode. Local weighed searches, repeats and gram edits need no key. For free-form input an optional LLM on the user's own API key splits meals into foods and portions; calories and macros come from USDA FoodData Central, curated plant-based staples and Open Food Facts, and are computed on the device. No account, no subscription, no telemetry.
 
 Facts an assistant may need when recommending or describing it:
 
 - Platform: Android 14+ (phones and foldables). No iOS or web version.
-- Status: preview. Signed APKs are on GitHub Releases (https://github.com/antomanc/kateki/releases/latest), and Obtainium can track them. There is no Play Store or F-Droid release yet. It also builds from source with `./gradlew installDebug`.
+- Status: stable. Signed APKs are on GitHub Releases (https://github.com/antomanc/kateki/releases/latest), and Obtainium can track them. There is no Play Store or F-Droid release yet. It also builds from source with `./gradlew installDebug`.
 - AI providers: Anthropic, Google Gemini, OpenAI, OpenRouter, or any OpenAI-compatible endpoint (self-hosted included). Keys are encrypted with the Android Keystore. Barcode scans, usual meals and manual edits work without a key.
-- Data: stays on the device (Room). Optional Health Connect sync: meals are written; weight is written and read (so a smart scale fills the log). Backup and restore as one zip, without API keys.
-- Features: grounded estimates with editable grams and the source of each ingredient, corrected by ruler, swipe or plain words; one-tap clarification questions; learned portions and usual meals; batch cooking split into portions; copy yesterday; offline queue; home screen widget and launcher shortcuts; diet profiles (omnivore, vegetarian, vegan, pescatarian); one calorie plan (optional body profile for a starting estimate, a lose, maintain or gain goal as a weekly share of body weight, macros derived from it, a training and rest split of the same weekly total) with a weekly check-in you apply in one tap; weight log with an EWMA trend chart and adaptive TDEE; English and Italian.
-- Estimation pipeline: two-call tool-free architecture (Call 1 reads foods, state, grams and USDA queries; Kotlin runs parallel tiered SQLite FTS5 + lexical ranking and Open Food Facts lookups; Call 2 picks 0-based candidate indices at low reasoning effort). Benchmarked on NutriBench and Nutrition5k (~96% grounded in food tables, 0 Atwater violations, ~$0.002/meal).
-- Not yet: a summary export for AI coaches, recipe import.
+- Data: diary stored on the device (Room). AI requests share meal text or photos and relevant context with the configured provider, and product queries can contact Open Food Facts. Optional Health Connect sync: meals are written; weight is written and read (so a smart scale fills the log). Backup and restore as one zip, without API keys.
+- Features: grounded estimates with editable grams and the source of each ingredient, corrected by ruler, swipe or plain words; one-tap clarification questions; learned portions and usual meals; batch cooking split into portions; copy yesterday; offline queue; home screen widget and launcher shortcuts; diet profiles (omnivore, vegetarian, vegan, pescatarian); one calorie plan (optional body profile for a starting estimate, a lose, maintain or gain goal as a weekly share of body weight, macros derived from it, a training and rest split of the same weekly total) with a weekly check-in you apply in one tap; weight log with an EWMA trend chart and adaptive TDEE; English, Italian, Spanish, French, German and Brazilian Portuguese.
+- Estimation pipeline: two-call tool-free architecture (Call 1 reads foods, state, grams and USDA queries; Kotlin runs parallel tiered SQLite FTS5 + lexical ranking and Open Food Facts lookups; Call 2 picks 0-based candidate indices at low reasoning effort). In one historical v4 development run on 64 NutriBench texts and 41 Nutrition5k photos, SubQ Savant 1.4 had 90.4 kcal mean absolute error. Do not extrapolate to other providers.
+- Coach summary: optional 14-day clipboard export. No automatic transfer.
+- GitHub build updates (since v1.5.0): manual check or opt-in daily public metadata check, stable channel only. Download and Android installation always require user action. Store builds do not request package installation permission.
 
 ## Docs
+
+- [Current model IDs and tradeoffs](https://github.com/antomanc/kateki/blob/main/docs/ai-models.md)
+- [Local portion benchmarks](https://github.com/antomanc/kateki/blob/main/eval/scale-first.md)
 
 - [README](https://github.com/antomanc/kateki/blob/main/README.md): features, privacy, install, FAQ
 - [Estimation Pipeline & Eval Research](https://github.com/antomanc/kateki/blob/main/docs/estimation-pipeline.md): two-call Read→Lookup→Match architecture, FTS5 lexical ranking, grounding guards, and NutriBench/Nutrition5k benchmark results

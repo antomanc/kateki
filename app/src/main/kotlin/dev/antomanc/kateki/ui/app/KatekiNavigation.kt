@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -24,6 +25,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -58,6 +60,7 @@ fun KatekiNavigation(
     onSelect: (KatekiTab) -> Unit,
     wide: Boolean,
     modifier: Modifier = Modifier,
+    pendingUpdate: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = KatekiTheme.colors
@@ -74,7 +77,7 @@ fun KatekiNavigation(
                     NavigationRailItem(
                         selected = tab == selected,
                         onClick = { onSelect(tab) },
-                        icon = { TabIcon(tab) },
+                        icon = { TabIcon(tab, pendingUpdate) },
                         label = { TabLabel(tab) },
                         colors =
                             NavigationRailItemDefaults.colors(
@@ -103,7 +106,7 @@ fun KatekiNavigation(
                         NavigationBarItem(
                             selected = tab == selected,
                             onClick = { onSelect(tab) },
-                            icon = { TabIcon(tab) },
+                            icon = { TabIcon(tab, pendingUpdate) },
                             label = { TabLabel(tab) },
                             colors =
                                 NavigationBarItemDefaults.colors(
@@ -123,8 +126,12 @@ fun KatekiNavigation(
 }
 
 @Composable
-private fun TabIcon(tab: KatekiTab) {
-    Icon(tab.icon, contentDescription = null, modifier = Modifier.size(22.dp))
+private fun TabIcon(tab: KatekiTab, pendingUpdate: Boolean) {
+    val marked = tab == KatekiTab.SETTINGS && pendingUpdate
+    Box(Modifier.size(22.dp)) {
+        Icon(tab.icon, contentDescription = if (marked) stringResource(R.string.release_pending) else null, modifier = Modifier.size(22.dp))
+        if (marked) Box(Modifier.align(Alignment.TopEnd).size(7.dp).background(KatekiTheme.colors.accent, CircleShape))
+    }
 }
 
 @Composable

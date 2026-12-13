@@ -87,6 +87,19 @@ class AiSettingsViewModelTest {
         }
 
     @Test
+    fun `Gemini suggests Hydrogen without forcing a fast model or calling the provider`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onProviderSelect(AiProvider.GEMINI)
+            advanceUntilIdle()
+
+            assertThat(state.model).isEqualTo("gemini-4-hydrogen")
+            assertThat(state.fastModel).isEmpty()
+            assertThat(state.hasKey).isFalse()
+            assertThat(asked).isEmpty()
+        }
+
+    @Test
     fun `a rejected key says so and can be removed`() =
         runTest(dispatcher) {
             subscribe()
@@ -115,7 +128,7 @@ class AiSettingsViewModelTest {
             advanceUntilIdle()
 
             assertThat(state.hasKey).isTrue()
-            assertThat(state.model).isEmpty()
+            assertThat(state.model).isEqualTo("gpt-6-luna")
             assertThat(state.check).isEqualTo(KeyCheck.Valid(MODELS))
         }
 
@@ -162,10 +175,10 @@ class AiSettingsViewModelTest {
         runTest(dispatcher) {
             subscribe()
             viewModel.onProviderSelect(AiProvider.ANTHROPIC)
-            viewModel.onFastModelChange(" claude-haiku-4-5 ")
+            viewModel.onFastModelChange(" claude-haiku-5-5 ")
             advanceUntilIdle()
 
-            assertThat(state.fastModel).isEqualTo("claude-haiku-4-5")
+            assertThat(state.fastModel).isEqualTo("claude-haiku-5-5")
 
             viewModel.onFastModelChange("   ")
             advanceUntilIdle()

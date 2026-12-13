@@ -853,4 +853,22 @@
     <string name="week_avg">Moyenne : %1$s g</string>
     <string name="local_results">Sur cet appareil · toucher pour ajouter</string>
     <string name="local_example">Saisissez « 125 g tofu », puis touchez un résultat pour l’ajouter. Sans clé IA.</string>
+    <string name="release_title">À propos et mises à jour</string>
+    <string name="release_star">Ajouter une étoile sur GitHub ↗</string>
+    <string name="release_open_error">Impossible d’ouvrir ce lien sur cet appareil.</string>
+    <string name="release_daily">Rechercher chaque jour les versions stables sur GitHub ? Vous décidez du téléchargement et de l’installation.</string>
+    <string name="release_current">Vous avez la dernière version stable ou une version plus récente.</string>
+    <string name="release_checking">Vérification sur GitHub…</string>
+    <string name="release_downloading">Téléchargement et vérification de la signature…</string>
+    <string name="release_verified">Signature vérifiée. Android demandera confirmation.</string>
+    <string name="release_permission">Signature vérifiée. Autorisez les installations depuis Kateki dans Android, puis revenez ici pour confirmer.</string>
+    <string name="release_unavailable">Échec de l’opération. Vérifiez la connexion et l’espace libre, puis réessayez plus tard.</string>
+    <string name="release_invalid">Impossible de vérifier une version compatible. Rien n’a été installé.</string>
+    <string name="release_notes">Nouveautés de %1$s · %2$d Mo ↗</string>
+    <string name="release_check">Rechercher des mises à jour</string>
+    <string name="release_download">Télécharger la mise à jour</string>
+    <string name="release_allow">Ouvrir les paramètres Android</string>
+    <string name="release_install">Installer avec Android</string>
+    <string name="release_skip">Ignorer cette version</string>
+    <string name="release_pending">Mise à jour disponible</string>
 </resources>

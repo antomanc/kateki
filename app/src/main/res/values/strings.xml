@@ -849,4 +849,22 @@
     <string name="week_avg">Mean: %1$s g</string>
     <string name="local_results">From the device · tap to log</string>
     <string name="local_example">Type “125 g tofu”, then tap a local result to log it. No AI key needed.</string>
+    <string name="release_title">About &amp; updates</string>
+    <string name="release_star">Star Kateki on GitHub ↗</string>
+    <string name="release_open_error">Cannot open this link on this device.</string>
+    <string name="release_daily">Check GitHub daily for stable releases? Downloads and installation always need your approval.</string>
+    <string name="release_current">You have the latest stable version or newer.</string>
+    <string name="release_checking">Checking GitHub…</string>
+    <string name="release_downloading">Downloading and checking the signature…</string>
+    <string name="release_verified">Signature verified. Android will ask you to confirm.</string>
+    <string name="release_permission">Signature verified. Allow installs from Kateki in Android settings, then return here to confirm.</string>
+    <string name="release_unavailable">Could not finish. Check your connection and free space, then try again later.</string>
+    <string name="release_invalid">Cannot verify a compatible release. Nothing was installed.</string>
+    <string name="release_notes">What’s new in %1$s · %2$d MB ↗</string>
+    <string name="release_check">Check for updates</string>
+    <string name="release_download">Download update</string>
+    <string name="release_allow">Open Android settings</string>
+    <string name="release_install">Install with Android</string>
+    <string name="release_skip">Skip this version</string>
+    <string name="release_pending">Update available</string>
 </resources>

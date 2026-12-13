@@ -1,15 +1,16 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-sumi.png">
-  <img src="docs/images/hero-washi.png" alt="Kateki: log a meal in three seconds. Calories from food tables, not guesses. The day screen and an opened meal on two phones.">
+  <img src="docs/images/hero-washi.png" alt="Kateki: an Android calorie tracker. The diary and an opened meal with editable ingredients.">
 </picture>
 
 <p align="center">
-  <b>An open-source, local-first AI calorie counter and adaptive TDEE coach for Android.</b><br>
-  Type, say, photograph or scan what you ate. Kateki splits the meal into foods and grams, looks every item up in real food tables, and computes every total on your phone. Track your weight trend, adaptive expenditure, and diet phases without an account or a subscription.
+  <b>One pot. Your portion.</b><br>
+  A free, open-source calorie and macro tracker for Android 14+. Search offline, split a batch by weight, or use your own AI provider for words and photos.<br><br>
+  <a href="https://github.com/antomanc/kateki/releases/latest"><b>Download the signed APK</b></a> · <a href="https://kateki.antomanc.com/">Try the portion demo</a> · <a href="#get-started">Log a first meal without a key</a>
 </p>
 
 <p align="center">
-  <a href="https://antomanc.github.io/stats/"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https://antomanc.github.io/stats/badges/kateki.json&style=flat-square"></a>
+  <a href="https://antomanc.github.io/stats/"><img alt="Release asset downloads, including checksums" src="https://img.shields.io/endpoint?url=https://antomanc.github.io/stats/badges/kateki.json&style=flat-square"></a>
   <a href="https://github.com/antomanc/kateki/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/antomanc/kateki?label=release&style=flat-square&color=1C1B18"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-1C1B18?style=flat-square"></a>
   <img alt="Android 14+" src="https://img.shields.io/badge/Android-14%2B-1C1B18?style=flat-square">
@@ -24,13 +25,17 @@
 
 ## Why Kateki
 
-**Fast enough to actually stick with.** Logging a meal takes about three seconds: a short line like *"pasta with pesto, one bowl"*, dictation, a photo of the plate, a barcode, or one tap on a usual meal. You can also pre-log up to seven days ahead, open straight from the widget or launcher shortcuts, or share a photo straight into Kateki.
+- **Cook once.** Log a recipe, weigh the cooked batch and your serving, or split it evenly. Your share becomes a usual meal.
+- **Check the numbers.** See the source and grams for each item. Correct a portion on the ruler and the totals change locally.
+- **Plan ahead.** Pin an ingredient, preview the tradeoffs and log meals up to seven days ahead. Look at trends across complete days.
+- **No account, ads or telemetry.** Your diary is stored locally. [Optional services](#privacy) can receive data when you use them.
 
-**Numbers you can check.** Most AI food loggers ask a model for calories and print whatever it guesses. In Kateki the model names the foods and estimates the grams; calories, macros, and 34 micronutrients come from real food composition tables (USDA FoodData Central, curated plant-based staples, Open Food Facts), totals are computed in Kotlin and checked against Atwater factors, and every ingredient shows its source. In our [NutriBench & Nutrition5k eval](docs/estimation-pipeline.md): **96% grounded in food tables, 0 Atwater violations, ~$0.002/meal**.
+### Two benchmarks, two different questions
 
-**Adaptive coaching, zero subscription.** The Trend tab smooths morning weigh-ins into an EWMA trend line, solves your real daily expenditure (TDEE) from your log, and runs science-based diet phases (Inverse Cut, Linear Cut, Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk) with first-class Diet Breaks, 3-level metabolic guardrails, and a 30-second weekly check-in.
-
-**Yours.** GPL-3.0. No account, no subscription, no ads, no analytics. Bring your own AI key (Gemini — including its free tier — Claude, OpenAI, OpenRouter, or any self-hosted OpenAI-compatible server), and your diary stays on your phone.
+| What we tested | Result | What it means |
+| --- | --- | --- |
+| [Local portion fit](eval/scale-first.md) | 951 → **1,000** hits out of 1,000 | Reachable synthetic targets, within 7% of calories and 6 g of each requested macro. This tests the algorithm, not photo accuracy. |
+| [Meal estimation](docs/estimation-pipeline.md) | **90.4 kcal** mean absolute error | 64 text entries + 41 photos, v4 development run with SubQ Savant 1.4. Median response was 61.1 s. Not a result for other models. |
 
 ## A quick tour
 
@@ -104,8 +109,8 @@ flowchart LR
 ```
 
 1. Call 1 receives your meal, your diet profile (e.g. *"vegan, unsweetened soy milk"*), and any packaged products you previously scanned (for label values per 100 g; submitted grams take precedence when the food match is unambiguous).
-2. Call 1 lists each food with its grams, raw/cooked state, and a USDA-style query. No provider tool calls are used, so every OpenAI-compatible or local model works the same way.
-3. Kateki searches the on-device SQLite FTS5 food database and Open Food Facts for all items in parallel, then a cheap second call picks each item's matching candidate by index. Kateki reads the nutrition row itself, so hallucinated calories never reach your diary.
+2. Call 1 lists each food with its grams, raw/cooked state, and a USDA-style query. No provider tool calls are required. Model support for images and structured output varies.
+3. Kateki searches the on-device SQLite FTS5 food database and Open Food Facts for all items in parallel, then a second call picks each item's matching candidate by index. Kateki reads the nutrition row itself, so hallucinated calories never reach your diary.
 4. Kotlin computes every total from `grams / 100 × per_100g`, checks Atwater consistency, and attaches an inline one-tap clarification only when one ambiguity moves the meal meaningfully (0 ms, 0 tokens).
 
 Barcodes skip the LLM entirely and resolve through Open Food Facts (with an offline cache, plus nutrition-label photo fallback for unknown barcodes). For the full architecture, FTS5 ranking design, and benchmark numbers, see [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
@@ -135,6 +140,8 @@ Barcodes skip the LLM entirely and resolve through Open Food Facts (with an offl
 | Barcodes and packaged-product searches | Open Food Facts (cached locally for 30 days) |
 | Logged meals, if you turn it on | Health Connect on the phone (written once the meal's day arrives, never read) |
 | Weigh-ins, if you turn it on | Health Connect on the phone (written and read for the last 90 days) |
+| Update checks (GitHub build only) | Manual or opt-in daily checks use GitHub’s public releases API. No diary, key or tracking token. |
+| Project links | Open GitHub externally. Kateki does not know if you signed in or starred the project. |
 | API keys | Encrypted with the Android Keystore, never in logs or backups |
 
 There is no Kateki server, account, or telemetry.
@@ -149,14 +156,17 @@ Kateki requires **Android 14+**.
 </p>
 
 - **Direct APK:** download `kateki-<version>.apk` from the [latest release](https://github.com/antomanc/kateki/releases/latest) (each release includes `SHA256SUMS`).
-- **Automatic updates:** [add Kateki to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki) in one tap, or paste `https://github.com/antomanc/kateki` into [Obtainium](https://github.com/ImranR98/Obtainium).
+- **In-app updates (GitHub APKs from v1.5.0):** in builds from the GitHub release workflow, open **Settings → About & updates** to check manually or turn on daily stable checks. A dot marks Settings when an update is ready to download. Review notes, skip a version or download the verified APK. Android asks before installing. [How verification works](docs/releasing.md#update-channels).
+- **Already using Obtainium?** Leave in-app checks off. You can [add Kateki to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki) in one tap, or paste `https://github.com/antomanc/kateki` into [Obtainium](https://github.com/ImranR98/Obtainium).
+
+If you installed the archived app, the new package does not automatically migrate its diary. Keep your old installation and a backup until you have checked your data.
 
 ## Get started
 
 Try this first, without a key: type **125 g tofu** into Today, choose a local result and check its grams. You can undo that first entry. For free-form descriptions, photos and new plans, open **Settings → AI model** and configure a provider:
 
-- **Free option (~30 seconds):** create a free API key in [Google AI Studio](https://aistudio.google.com/apikey), choose **Gemini**, and pick a Flash model.
-- **Pay-as-you-go (~$0.20/month):** with Gemini Flash, Claude Haiku, GPT-4o mini, or [OpenRouter](https://openrouter.ai/), an estimated meal averages ~$0.002 — roughly 20 cents a month for 3 meals a day.
+- **Provider:** new Gemini and OpenAI setups suggest `gemini-4-hydrogen` and `gpt-6-luna` from v1.5.0. Saved choices are preserved. For Anthropic, OpenRouter aliases, and optional fast/vision splits, [see model selection](docs/ai-models.md).
+- **Cost and privacy:** check your provider’s free-tier limits, prices and data policy before sending meals. Actual cost depends on model, input, reasoning and retries.
 - **Self-hosted / local:** pick **Custom OpenAI-compatible** and point it at your own server (e.g. Ollama, llama.cpp, vLLM, or a local bridge).
 
 Local database selections, usual meals, repeat, gram edits and the Macro Closer use **0 tokens**. Barcode lookup can require the network; reading a label photo uses AI.
@@ -174,7 +184,7 @@ cd kateki
 <details>
 <summary><b>Is it free?</b></summary>
 
-Yes. Kateki is free and open source under the GPL-3.0. The only cost is whatever your AI provider bills to your own key for text/photo estimates (free on Gemini's free tier, or ~$0.002/meal on paid Flash/mini models).
+Yes. The app is free under GPL-3.0. Optional third-party providers can bill your own key. Local logging does not require one.
 </details>
 
 <details>
@@ -186,7 +196,7 @@ Yes for on-device food selection, exact weighed saved foods, ordinary barcode lo
 <details>
 <summary><b>How accurate is it?</b></summary>
 
-As accurate as the portion weights. Calories and macros per 100 g come from real food composition tables (USDA, curated staples, Open Food Facts), not LLM guesses, and every ingredient can be adjusted to the gram on the ruler. The repo includes a reproducible evaluation harness against NutriBench and Nutrition5k: see [`eval/README.md`](eval/README.md) and [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
+A model can misidentify food, weight or preparation. Review the selected row and grams; unmatched estimates are not equivalent to verified table rows. The [benchmarks above](#two-benchmarks-two-different-questions) separate meal recognition from portion fitting. The repo includes a reproducible evaluation harness against NutriBench and Nutrition5k: see [`eval/README.md`](eval/README.md) and [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
 </details>
 
 <details>
@@ -221,7 +231,7 @@ No, Kateki is native Android only (Kotlin & Jetpack Compose).
 
 ## Contributing & feedback
 
-Ideas, bug reports, and pull requests are welcome in the [issues](https://github.com/antomanc/kateki/issues).
+If Kateki is useful to you, a [star on GitHub](https://github.com/antomanc/kateki) helps others find it. For bugs, [open an issue](https://github.com/antomanc/kateki/issues) with your app version and a fictional example instead of private diary data.
 
 ```sh
 ./scripts/verify.sh           # strings, ktlint + detekt, unit tests, Roborazzi screenshots, debug build

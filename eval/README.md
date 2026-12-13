@@ -2,6 +2,19 @@
 
 `./gradlew :eval:run` sends golden meals through the same `AgentMealEstimationEngine` the app uses (same prompts, `nutrition_core.db`, live Open Food Facts) and compares each estimate with the truth. It starts cold: no personal memory, no presets. Run `./gradlew :eval:run --args=--help` for every flag.
 
+## Comparing current models
+
+Set the provider key in the environment outside the command line, and agree on a spend limit first. Choose the **same** public development set, sample, and repeat count for both runs; write separate reports. For example, after importing NutriBench:
+
+```sh
+./gradlew :eval:run --args="--provider=gemini --model=gemini-4-hydrogen --golden=eval/sets/nutribench/nutribench.json --split=dev --sample=20 --repeat=3 --out=eval/build/hydrogen-dev.json"
+./gradlew :eval:run --args="--provider=openai --model=gpt-6-luna --golden=eval/sets/nutribench/nutribench.json --split=dev --sample=20 --repeat=3 --out=eval/build/luna-dev.json"
+```
+
+For photos, run the same comparison on the separately imported Nutrition5k set. If testing a split, compare a given main model alone with the **same** main model plus `--fast-model=<id>`; keep the provider and all other arguments fixed. Compare completed cases and failures as well as errors, grounding, and latency. To estimate token charges, pass the current provider rates with the flags below. Gemini reports generated text and thinking separately; Kateki counts both as output for cost estimation and separates cached input. The estimate is not an invoice.
+
+The [documented model options](../docs/ai-models.md) are not results. No paid inference or new estimator-accuracy benchmark was run for the preset refresh; earlier benchmark reports retain the exact models and configurations originally used.
+
 ## Golden sets
 
 A set is a JSON file in the format of [`golden_meals.example.json`](golden_meals.example.json); photos are relative to the file. Sets live in `eval/sets/` and `eval/golden_meals.json`, all ignored by Git.

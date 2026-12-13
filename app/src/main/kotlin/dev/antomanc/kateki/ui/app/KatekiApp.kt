@@ -164,7 +164,7 @@ fun KatekiApp(
                 },
         )
     Box(modifier.fillMaxSize()) {
-        KatekiNavigation(tab, onTabSelect, wide) {
+        KatekiNavigation(tab, onTabSelect, wide, pendingUpdate = settings.slots.pendingUpdate) {
             Box(Modifier.fillMaxSize().turnPage(tab.ordinal)) {
                 when (tab) {
                     KatekiTab.DIARY -> {

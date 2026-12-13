@@ -14,8 +14,8 @@ enum class AiProvider(
     val needsKey: Boolean,
 ) {
     ANTHROPIC("https://api.anthropic.com", "claude-opus-5-5", needsKey = true),
-    GEMINI("https://generativelanguage.googleapis.com", "gemini-3.8-flash", needsKey = true),
-    OPENAI("https://api.openai.com/v1", null, needsKey = true),
+    GEMINI("https://generativelanguage.googleapis.com", "gemini-4-hydrogen", needsKey = true),
+    OPENAI("https://api.openai.com/v1", "gpt-6-luna", needsKey = true),
     OPENROUTER("https://openrouter.ai/api/v1", null, needsKey = true),
 
     /** Any OpenAI-compatible server, self-hosted bridges and local runtimes included. */

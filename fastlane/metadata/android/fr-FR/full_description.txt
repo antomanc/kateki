@@ -1,6 +1,6 @@
-Kateki est un carnet de nutrition local et un coach TDEE adaptatif pour Android : enregistre un repas en trois secondes en écrivant, en parlant, en photographiant l'assiette ou en scannant un code-barres, et vois ce qu'il te reste de calories, protéines, glucides et lipides pour la journée.
+Kateki est un journal de calories et de macronutriments gratuit et open source pour Android. Saisis une recette une seule fois, divise-la par poids ou par portions et enregistre ta part pour demain.
 
-Un modèle d'IA avec ta propre clé API (Gemini, Anthropic, OpenAI, OpenRouter ou tout serveur compatible OpenAI) découpe le repas en aliments et portions. Calories, macros et 34 micronutriments proviennent de vraies tables (USDA, bases végétales vérifiées, Open Food Facts) et sont calculés sur le téléphone : les comptes tombent toujours juste et chaque ingrédient reste modifiable au gramme près.
+Recherche les aliments pesés hors connexion, ajuste les grammes et vérifie les sources sans compte ni clé d’IA. Pour les descriptions et les photos, tu peux utiliser ton propre fournisseur d’IA. Les estimations prennent du temps et peuvent être imprécises.
 
 <b>Fonctions</b>
 <ul>
@@ -14,4 +14,4 @@ Un modèle d'IA avec ta propre clé API (Gemini, Anthropic, OpenAI, OpenRouter o
 <li>Thèmes Washi (clair) et Sumi (sombre), six langues et mise en page à deux panneaux pour pliables</li>
 </ul>
 
-Sans compte, sans abonnement, sans pub ni suivi. Ton journal reste sur ton appareil ; seul le repas enregistré ou planifié part vers le fournisseur d'IA choisi, et les codes-barres vers Open Food Facts.
+Sans publicité ni suivi. Le journal reste sur ton téléphone. Si tu utilises l’IA, ton fournisseur reçoit les données du repas et le contexte pertinent. Les requêtes peuvent être facturées. La recherche de produits peut interroger Open Food Facts. Les versions GitHub proposent la recherche facultative de mises à jour stables.

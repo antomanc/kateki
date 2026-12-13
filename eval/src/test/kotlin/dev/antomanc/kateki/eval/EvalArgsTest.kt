@@ -8,6 +8,17 @@ import java.io.File
 
 class EvalArgsTest {
     @Test
+    fun `native providers default to the current models without forcing a fast model`() {
+        val gemini = EvalArgs.parse(arrayOf("--provider=gemini"))
+        val openAi = EvalArgs.parse(arrayOf("--provider=openai"))
+
+        assertThat(gemini.config.model).isEqualTo("gemini-4-hydrogen")
+        assertThat(openAi.config.model).isEqualTo("gpt-6-luna")
+        assertThat(gemini.config.fastModel).isNull()
+        assertThat(openAi.config.fastModel).isNull()
+    }
+
+    @Test
     fun `flags are parsed with defaults`() {
         val args = EvalArgs.parse(arrayOf("--provider=anthropic", "--price-in=5", "--price-out=25", "--only=a, b"))
 
@@ -22,7 +33,7 @@ class EvalArgsTest {
 
     @Test
     fun `incomplete or unknown flags are rejected`() {
-        assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=openai")) }
+        assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=openrouter")) }
         assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=custom", "--model=m")) }
         assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=gemini", "--price-in=1")) }
         assertThrows(IllegalArgumentException::class.java) { EvalArgs.parse(arrayOf("--provider=gemini", "--key=x")) }

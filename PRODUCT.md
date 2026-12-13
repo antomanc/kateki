@@ -12,17 +12,17 @@ People who count macros: they track protein, carbs, fat and calories every day, 
 
 ## Product Purpose
 
-Kateki (糧記, *kate* "nourishment" + *ki* "record") is a nutrition notebook that makes logging a meal take under three seconds by text, voice, photo or barcode, and returns calorie and macro estimates grounded in verified food tables instead of LLM guesswork. Success: the user logs every meal because it is faster than skipping it, and trusts the daily numbers enough to act on them.
+Kateki (糧記, *kate* "nourishment" + *ki* "record") is a nutrition notebook that aims for under three seconds to capture a meal by text, voice, photo or barcode. Capture and completion are separate: estimates can take longer. Success: the user logs every meal because it is faster than skipping it, and trusts the daily numbers enough to act on them.
 
 ## Positioning
 
-Estimates are grounded, not guessed: an LLM decomposes the meal and estimates portions, but every food is matched to CREA, USDA or Open Food Facts rows, totals are computed deterministically on the device, and every figure stays editable to the gram. Local-first, bring-your-own AI key, no account, no paywall, open source (GPL-3.0).
+Match foods to USDA, curated staples and Open Food Facts where possible. Optional AI identifies foods and estimates portions; it can be wrong. Totals are computed on the device and each portion stays editable. Local-first, bring-your-own AI key, no account, no paywall, open source (GPL-3.0).
 
 ## Operating Context
 
 - Logging happens at meal time: type or dictate a short phrase, snap the plate, or scan a packaged product's barcode. The app can be closed while the estimate finishes.
 - Reviewing happens in passing: remaining kcal and protein for the day, a glance at one meal's ingredients, a correction ("it was breast, not thigh", or dragging grams).
-- Italian food culture is first-class (CREA tables, Italian dishes and phrasing); English and Italian UI from day one, then Spanish, French, German and Brazilian Portuguese.
+- Italian dishes and phrasing are first-class; English and Italian UI from day one, then Spanish, French, German and Brazilian Portuguese.
 
 ## Capabilities and Constraints
 
@@ -38,7 +38,14 @@ Estimates are grounded, not guessed: an LLM decomposes the meal and estimates po
 
 ## Evidence on Hand
 
-No real users, testimonials, screenshots or food photos yet. Sample meals in mockups are synthetic. Nutrition figures come from public tables (CREA, USDA, Open Food Facts) once the database exists.
+Use the actual app screenshots in `docs/screenshots` with fictional meals. The landing page’s pasta image is illustrative; its ruler scales a sample 800 g, 1,200 kcal recipe, not a nutritional assessment of the photograph. For algorithm and meal evaluation, see `eval/scale-first.md` and `docs/estimation-pipeline.md`. Don’t present release-asset downloads as unique users.
+
+## Discovery decisions
+
+- **Try before installing.** A plate and an adjustable weight explain the batch workflow without an APK, account or key. Follow with real screens and scope each benchmark; keep methods one interaction away. No claims of improved conversion without measurement.
+- **Hand off to the right device.** A desktop QR opens the same installation instructions on a phone. An explicit APK request checks the public stable release, with a direct GitHub release page for inspection or fallback. No third-party requests on page load.
+- **Invite, never interrupt.** A permanent project link in About lets people choose to star the repository. No prompt over a meal, usage counters, incentives or inference from a click.
+- **Respect the installer.** GitHub builds can check daily if invited to. WorkManager survives process death without polling on every app launch. Download and installation remain separate decisions. Other distributions keep their own update channel.
 
 ## Product Principles
 

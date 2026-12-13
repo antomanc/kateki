@@ -1,6 +1,6 @@
-Kateki è un taccuino alimentare locale e un coach TDEE adattivo per Android: registri un pasto in circa tre secondi scrivendo, parlando, fotografando il piatto o scansionando un codice a barre, e vedi quante calorie, proteine, carboidrati e grassi ti restano per la giornata.
+Kateki è un diario gratuito e open source per calorie e macronutrienti su Android. Registra una ricetta una volta sola, dividi il totale per peso o numero di porzioni e salva la tua parte per domani.
 
-Un modello AI con la tua chiave API (Gemini, Anthropic, OpenAI, OpenRouter o qualsiasi server compatibile con OpenAI) scompone il pasto in alimenti e porzioni. Calorie, macro e 34 micronutrienti vengono da tabelle nutrizionali reali (USDA, alimenti vegetali verificati, Open Food Facts) e sono calcolati sul telefono: i conti tornano sempre e ogni ingrediente resta modificabile al grammo.
+Puoi cercare gli alimenti pesati offline, correggere i grammi e controllare le fonti senza account né chiave AI. Per descrizioni e foto puoi usare il tuo provider AI. Le stime richiedono tempo e possono essere imprecise.
 
 <b>Funzioni</b>
 <ul>
@@ -14,4 +14,4 @@ Un modello AI con la tua chiave API (Gemini, Anthropic, OpenAI, OpenRouter o qua
 <li>Temi Washi (chiaro) e Sumi (scuro), sei lingue e layout a due colonne per pieghevoli</li>
 </ul>
 
-Nessun account, abbonamento, pubblicità o analytics. Il diario resta sul telefono; solo il pasto che registri o programmi va al provider AI scelto, e le ricerche barcode a Open Food Facts.
+Niente pubblicità o tracciamento. Il diario resta sul telefono. Se usi l’AI, il provider scelto riceve i dati del pasto e il contesto pertinente e può addebitare un costo. La ricerca di prodotti può contattare Open Food Facts. Le versioni GitHub offrono il controllo facoltativo degli aggiornamenti stabili.
