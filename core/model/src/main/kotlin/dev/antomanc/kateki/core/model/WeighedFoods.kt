@@ -23,9 +23,7 @@ data class WeighedFood(val name: String, val grams: Double) {
         private const val MAX_TEXT = 1_024
         private const val MAX_ENTRIES = 16
         private val separators = Regex("[+;\\n]")
-        private val quantity = Regex("""(?:^|\s)(\d{1,4}(?:[.,]\d)?)\s*g(?=\s|$)""",
-        RegexOption.IGNORE_CASE,
-    )
+        private val quantity = Regex("""(?:^|\s)(\d{1,4}(?:[.,]\d)?)\s*g(?=\s|$)""", RegexOption.IGNORE_CASE)
 
         fun parse(text: String): List<WeighedFood>? {
             if (text.length > MAX_TEXT || !text.contains('g', ignoreCase = true)) return null
