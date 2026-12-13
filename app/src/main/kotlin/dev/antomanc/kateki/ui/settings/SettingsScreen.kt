@@ -26,19 +26,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -61,11 +66,14 @@ import dev.antomanc.kateki.ui.shared.PillField
 import dev.antomanc.kateki.ui.shared.SectionTitle
 import dev.antomanc.kateki.ui.shared.ToastHost
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.launch
 
 private val Gutter = 22.dp
 private val MaxContentWidth = 640.dp
@@ -86,26 +94,47 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
+    val scroll = rememberScrollState()
+    val positions = remember { mutableStateMapOf<SettingsPart, Int>() }
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val still = LocalReducedMotion.current
+    var indexOpen by remember { mutableStateOf(false) }
     Box(modifier.fillMaxSize().background(colors.canvas), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .widthIn(max = MaxContentWidth)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = Gutter)
-                .padding(top = 10.dp, bottom = 20.dp),
+                .then(if (indexOpen) Modifier.semantics { hideFromAccessibility() } else Modifier),
         ) {
-            Text(
-                stringResource(R.string.settings_title),
-                style = type.titleItalic,
-                color = colors.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-            SettingsSections(state, actions, slots)
+            SettingsHeading {
+                focus.clearFocus()
+                indexOpen = true
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(scroll)
+                    .padding(bottom = 20.dp),
+            ) {
+                SettingsSections(state, actions, slots, positions)
+            }
         }
+        SettingsIndex(
+            visible = indexOpen,
+            positions = positions,
+            onClose = { indexOpen = false },
+            onJump = { offset ->
+                indexOpen = false
+                scope.launch {
+                    if (still) scroll.scrollTo(offset) else scroll.animateScrollTo(offset, Motion.ease(320))
+                }
+            },
+        )
         // Renaming or deleting a usual, or editing or forgetting a portion, confirms (and undoes) here.
         ToastHost(
             toast = state.toast,
@@ -122,14 +151,17 @@ private fun SettingsSections(
     state: SettingsUiState,
     actions: SettingsActions,
     slots: SettingsSlots,
+    positions: SnapshotStateMap<SettingsPart, Int>,
 ) {
     val settings = state.settings
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     Column {
-        // First: nothing is estimated until a provider is set, and the error toast lands here.
+        // A provider error opens this tab; keep the setup action at the top.
+        IndexAnchor(SettingsPart.AI, positions)
         slots.ai()
 
+        IndexAnchor(SettingsPart.THEME, positions)
         SectionTitle(stringResource(R.string.settings_theme))
         SegmentedSwitch(
             segments =
@@ -143,6 +175,7 @@ private fun SettingsSections(
             showCheck = false,
         )
 
+        IndexAnchor(SettingsPart.DIET, positions)
         SectionTitle(stringResource(R.string.settings_diet))
         Text(stringResource(R.string.settings_diet_body), style = type.small, color = colors.inkSecondary)
         Column(Modifier.padding(top = 6.dp).selectableGroup()) {
@@ -164,28 +197,35 @@ private fun SettingsSections(
             placeholder = stringResource(R.string.settings_diet_notes_hint),
         )
 
+        IndexAnchor(SettingsPart.SUPPLEMENTS, positions)
         SupplementsSection(
             settings.supplements.filter { it.isActive }.toImmutableList(),
             actions::onSaveSupplement,
             actions::onDeleteSupplement,
         )
 
+        IndexAnchor(SettingsPart.HEALTH, positions)
         HealthSection(settings, actions)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            IndexAnchor(SettingsPart.ASSISTANT, positions)
             AssistantSection(settings.appFunctions, actions::onAppFunctionsChange)
         }
 
         if (state.presets.isNotEmpty()) {
+            IndexAnchor(SettingsPart.USUALS, positions)
             UsualsManagementSection(state.presets, actions::onRenamePreset, actions::onDeletePreset)
         }
 
         if (state.memories.isNotEmpty()) {
+            IndexAnchor(SettingsPart.PRODUCTS, positions)
             FoodMemorySection(state.memories, actions::onDeleteMemory)
         }
 
+        IndexAnchor(SettingsPart.BACKUP, positions)
         slots.backup()
 
+        IndexAnchor(SettingsPart.APPS, positions)
         OtherAppsSection()
     }
 }

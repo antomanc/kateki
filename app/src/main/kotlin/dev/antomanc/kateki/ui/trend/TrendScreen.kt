@@ -3,6 +3,8 @@ package dev.antomanc.kateki.ui.trend
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -41,12 +43,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -63,6 +70,7 @@ import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.WeightCanvasExpandedHeight
 import dev.antomanc.kateki.ui.components.WeightCanvasHeight
 import dev.antomanc.kateki.ui.components.WeightRuler
+import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.Formats
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -487,12 +495,12 @@ internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalD
         val peak = maxOf(summary.dailyBars.maxOfOrNull { maxOf(metric.value(it), metric.guide(it, summary)) } ?: 0, 1)
         val barsLabel = if (macro) legend else stringResource(R.string.trend_bars_cd)
         val pigment = metric.ink()
+        val dash = remember { PathEffect.dashPathEffect(floatArrayOf(DASH_PX, DASH_PX)) }
         Row(
             Modifier
                 .fillMaxWidth()
-                .height((BAR_MAX_HEIGHT_DP + 18).dp)
+                .heightIn(min = (BAR_MAX_HEIGHT_DP + 18).dp)
                 .semantics { contentDescription = barsLabel },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             summary.dailyBars.forEach { day ->
@@ -504,7 +512,13 @@ internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalD
                         metric.value(day) > 0 -> pigment
                         else -> colors.hairline
                     }
-                val ink by animateColorAsState(target, Motion.settle(), label = "dayBar")
+                val still = LocalReducedMotion.current
+                val ink by animateColorAsState(target, if (still) snap() else Motion.ease(180), label = "dayBar")
+                val breadth by animateFloatAsState(
+                    if (active) 12f else 6f,
+                    if (still) snap() else Motion.ease(200),
+                    label = "selected width",
+                )
                 val amount = metric.value(day)
                 val guide = metric.guide(day, summary)
                 val label =
@@ -516,38 +530,39 @@ internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalD
                 val ratio = (amount.toFloat() / peak).coerceIn(0f, 1f)
                 val targetRatio = (guide.toFloat() / peak).coerceIn(0f, 1f)
                 val height = (ratio * BAR_MAX_HEIGHT_DP).dp.coerceAtLeast(if (amount > 0) 4.dp else 1.dp)
-                val barHeight = if (LocalReducedMotion.current) height else animateDpAsState(height, Motion.settle(), label = "week").value
+                // All seven bars animate in the draw phase. Labels and touch bounds never remeasure.
+                val barHeight by animateDpAsState(height, if (still) snap() else Motion.ease(320), label = "week")
+                val guideHeight by animateFloatAsState(targetRatio, if (still) snap() else Motion.ease(320), label = "weekly guide")
+                val partial = if (day.complete) "" else " · " + stringResource(R.string.trend_partial)
                 Column(
                     Modifier
                         .weight(1f)
                         .pressScale { selectedDate = if (active) null else day.date }
                         .testTag("week_${day.date}")
                         .semantics {
-                            contentDescription = label
+                            contentDescription = label + partial
                             selected = active
                         },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp), contentAlignment = Alignment.BottomCenter) {
-                        Box(
-                            Modifier
-                                .width(6.dp)
-                                .height(barHeight)
-                                .clip(RoundedCornerShape(topStart = 1.dp, topEnd = 1.dp))
-                                .background(if (LocalReducedMotion.current) target else ink),
+                    Canvas(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp)) {
+                        val h = barHeight.toPx()
+                        val w = breadth.dp.toPx()
+                        drawRoundRect(
+                            color = ink,
+                            topLeft = Offset(center.x - w / 2f, size.height - h),
+                            size = Size(w, h),
+                            cornerRadius = CornerRadius(1.dp.toPx()),
                         )
                         if (guide > 0) {
-                            val rule = colors.inkSecondary
-                            Canvas(Modifier.fillMaxWidth().height(BAR_MAX_HEIGHT_DP.dp)) {
-                                val y = size.height * (1f - targetRatio)
-                                drawLine(
-                                    color = rule,
-                                    start = Offset(0f, y),
-                                    end = Offset(size.width, y),
-                                    strokeWidth = 1.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH_PX, DASH_PX)),
-                                )
-                            }
+                            val y = size.height * (1f - guideHeight)
+                            drawLine(
+                                color = colors.inkSecondary,
+                                start = Offset(4.dp.toPx(), y),
+                                end = Offset(size.width - 4.dp.toPx(), y),
+                                strokeWidth = 1.dp.toPx(),
+                                pathEffect = dash,
+                            )
                         }
                     }
                     Spacer(Modifier.height(4.dp))
@@ -560,13 +575,23 @@ internal fun WeeklySummaryBlock(summary: WeeklyIntakeSummary, onOpenDay: (LocalD
             }
         }
         val selection = summary.dailyBars.firstOrNull { it.date == selectedDate }
-        if (LocalReducedMotion.current) {
-            selection?.let { DayReading(it, onOpenDay) }
-        } else {
-            AnimatedContent(selection, transitionSpec = {
-                (fadeIn(Motion.ease(160)) togetherWith fadeOut(Motion.ease(90))).using(null)
-            }, label = "dayReading") {
-                it?.let { day -> DayReading(day, onOpenDay) }
+        val hasPartial = summary.dailyBars.any { !it.complete }
+        val slot =
+            with(LocalDensity.current) {
+                type.label.lineHeight.toDp() * 2 + 16.dp + if (hasPartial) type.small.lineHeight.toDp() else 0.dp
+            }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = maxOf(56.dp, slot))
+                .liftInk(selection?.date)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (selection == null) {
+                Text(stringResource(R.string.week_hint), style = type.small, color = colors.inkSecondary)
+            } else {
+                DayReading(selection, onOpenDay)
             }
         }
     }

@@ -243,7 +243,7 @@ private fun PlanSheets(
         visible = showOnboarding,
         onDismiss = { onFinishOnboarding(false) },
         dismissLabel = dismiss,
-        topInset = 72.dp,
+        topInset = 56.dp,
     ) {
         OnboardingContent(
             state = plan.state,

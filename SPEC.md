@@ -34,14 +34,14 @@ The visual reference is `DESIGN.md` (tokens, rules, components) and the interact
 | `field` | `#EFECE4` | `#262B35` | input dock, inline text fields |
 | `sheet` | `#FFFFFF` | `#1F232B` | bottom sheets, suggestion chips |
 | `ink` | `#1C1B18` | `#EFECE4` | primary text, numerals, bar segments, send button (`primaryButton` `#EAE4D7` in Sumi) |
-| `inkSecondary` | `#6E695F` | `#9BA3B2` | meta, units, badges, placeholders (≥ 4.5:1 on canvas and sheet) |
+| `inkSecondary` | `#635F55` | `#A5ADBE` | meta, units, badges, placeholders (≥ 4.5:1 on opaque canvas, sheet, field and fill) |
 | `hairline` | `rgba(28,27,24,0.09)` | `rgba(218,225,240,0.12)` | list dividers, pane divider |
 | `rule` | `rgba(28,27,24,0.15)` | `rgba(218,225,240,0.22)` | outlines of switch, badges, dock, + buttons |
 | `track` | `rgba(28,27,24,0.10)` | `rgba(218,225,240,0.14)` | empty part of the ink bar and macro underlines |
 | `fill` | `#E8E2D5` | `#333A47` | active switch segment, selected gram chip |
-| `accent` | `#A4452C` | `#E57F5C` | selection, active ruler marker, toast undo, listening mic, one-time `HankoSeal` |
+| `accent` | `#A4452C` | `#EF8766` | selection, active ruler marker, toast undo, listening mic, one-time `HankoSeal` |
 | `protein` | `#3F5C7E` (indigo) | `#8EB8E5` | macro letter + 2 dp underline |
-| `carbs` | `#8C6A1F` (ochre) | `#DFBE72` | macro letter + 2 dp underline |
+| `carbs` | `#805F1D` (ochre) | `#DFBE72` | macro letter + 2 dp underline |
 | `fat` | `#9C4A34` (rust) | `#E28E74` | macro letter + 2 dp underline |
 | `error` | `#9C3A2A` | `#EB967F` | swipe-to-delete background tint, error text, Level 3 hard-floor numeral |
 

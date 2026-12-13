@@ -28,6 +28,7 @@ class Formats(
         }
     private val time = DateTimeFormatter.ofPattern("HH:mm", locale)
     private val dayMonth = DateTimeFormatter.ofPattern("d MMM", locale)
+    private val shortWeekday = DateTimeFormatter.ofPattern("EEE", locale)
     private val weekday = DateTimeFormatter.ofPattern("EEEE", locale)
 
     fun integer(value: Int): String = integer.format(value)
@@ -45,6 +46,8 @@ class Formats(
 
     /** "4 dic" / "4 Dec": the header pairs it with "Oggi", "Ieri" or the weekday. */
     fun dayMonth(value: LocalDate): String = dayMonth.format(value).removeSuffix(".")
+
+    fun shortWeekday(value: LocalDate): String = shortWeekday.format(value).removeSuffix(".").replaceFirstChar { it.titlecase(locale) }
 
     fun weekday(value: LocalDate): String = weekday.format(value).replaceFirstChar { it.titlecase(locale) }
 }

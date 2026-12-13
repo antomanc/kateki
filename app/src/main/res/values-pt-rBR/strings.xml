@@ -55,6 +55,7 @@
     <string name="toast_meal_deleted">Refeição excluída</string>
     <string name="camera_title">Fotografe sua refeição</string>
     <string name="camera_body">ou aponte para o código de barras da embalagem</string>
+    <string name="settings_index">Índice</string>
     <string name="settings_title">Configurações</string>
     <string name="settings_theme">Tema</string>
     <string name="theme_system">Sistema</string>
@@ -96,8 +97,8 @@
     <string name="ai_title">Modelo de IA</string>
     <string name="ai_change">Alterar</string>
     <string name="ai_body">Traga a sua própria chave: o texto e as fotos das refeições vão só para o provedor que você escolher.</string>
-    <string name="ai_start_hint">Ainda sem chave? O Gemini oferece uma chave gratuita no Google AI Studio (~US$ 0,002/refeição paga). Códigos de barras funcionam sem chave.</string>
-    <string name="ai_get_gemini_key">Obter chave gratuita do Gemini</string>
+    <string name="ai_start_hint">Comece sem chave. Digite “125 g tofu” no diário e toque em um resultado local. Para estimativas com IA, escolha um provedor abaixo.</string>
+    <string name="ai_get_gemini_key">Obter uma chave do Gemini</string>
     <string name="provider_anthropic">Claude · Anthropic</string>
     <string name="provider_gemini">Gemini · Google</string>
     <string name="provider_openai">OpenAI</string>
@@ -287,6 +288,7 @@
     <string name="trend_adherence">%1$d%% do plano</string>
     <string name="trend_today_saved_cd">Salvo para hoje</string>
     <string name="trend_update_weight">Atualizar peso</string>
+    <string name="week_hint">Toque em uma barra para ver as refeições e os totais do dia.</string>
     <string name="trend_bars_cd">Últimos 7 dias em relação à meta de cada dia</string>
     <string name="plan_title">Plano</string>
     <string name="plan_unit_day">kcal por dia</string>

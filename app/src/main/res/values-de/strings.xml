@@ -55,6 +55,7 @@
     <string name="toast_meal_deleted">Mahlzeit gelöscht</string>
     <string name="camera_title">Fotografiere deine Mahlzeit</string>
     <string name="camera_body">oder richte die Kamera auf den Barcode der Packung</string>
+    <string name="settings_index">Inhalt</string>
     <string name="settings_title">Einstellungen</string>
     <string name="settings_theme">Design</string>
     <string name="theme_system">System</string>
@@ -96,8 +97,8 @@
     <string name="ai_title">KI-Modell</string>
     <string name="ai_change">Ändern</string>
     <string name="ai_body">Bring deinen eigenen Schlüssel mit: Text und Fotos deiner Mahlzeiten gehen nur an den Anbieter, den du wählst.</string>
-    <string name="ai_start_hint">Noch kein Schlüssel? Gemini bietet einen kostenlosen Schlüssel in Google AI Studio (~0,002 $/Mahlzeit bezahlt). Barcodes funktionieren auch ohne.</string>
-    <string name="ai_get_gemini_key">Kostenlosen Gemini-Schlüssel holen</string>
+    <string name="ai_start_hint">Du kannst ohne Schlüssel starten. Gib „125 g Tofu“ ins Tagebuch ein und tippe auf einen lokalen Treffer. Wähle für KI-Schätzungen unten einen Anbieter aus.</string>
+    <string name="ai_get_gemini_key">Gemini-Schlüssel holen</string>
     <string name="provider_anthropic">Claude · Anthropic</string>
     <string name="provider_gemini">Gemini · Google</string>
     <string name="provider_openai">OpenAI</string>
@@ -287,6 +288,7 @@
     <string name="trend_adherence">%1$d%% des Plans</string>
     <string name="trend_today_saved_cd">Für heute gespeichert</string>
     <string name="trend_update_weight">Gewicht aktualisieren</string>
+    <string name="week_hint">Tippe auf einen Balken für Mahlzeiten und Tageswerte.</string>
     <string name="trend_bars_cd">Letzte 7 Tage im Vergleich zum Ziel des jeweiligen Tages</string>
     <string name="plan_title">Plan</string>
     <string name="plan_unit_day">kcal pro Tag</string>

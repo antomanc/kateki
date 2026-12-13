@@ -6,26 +6,26 @@ colors:
   washi-sheet: "#FFFFFF"
   washi-field: "#EFECE4"
   washi-ink: "#1C1B18"
-  washi-ink-muted: "#6E695F"
-  washi-stone: "#7A756B"
+  washi-ink-muted: "#635F55"
+  washi-stone: "#686358"
   washi-fill: "#E8E2D5"
   washi-hairline: "rgba(28,27,24,.09)"
   washi-rule: "rgba(28,27,24,.15)"
   washi-track: "rgba(28,27,24,.10)"
   washi-accent: "#A4452C"
   washi-protein: "#3F5C7E"
-  washi-carbs: "#8C6A1F"
+  washi-carbs: "#805F1D"
   washi-fat: "#9C4A34"
   sumi-charcoal: "#16191F"
   sumi-sheet: "#1F232B"
   sumi-field: "#262B35"
   sumi-ink: "#EFECE4"
-  sumi-ink-muted: "#9BA3B2"
+  sumi-ink-muted: "#A5ADBE"
   sumi-fill: "#333A47"
   sumi-hairline: "rgba(218,225,240,.12)"
   sumi-rule: "rgba(218,225,240,.22)"
   sumi-track: "rgba(218,225,240,.14)"
-  sumi-accent: "#E57F5C"
+  sumi-accent: "#EF8766"
   sumi-protein: "#8EB8E5"
   sumi-carbs: "#DFBE72"
   sumi-fat: "#E28E74"
@@ -200,7 +200,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Sheet** (washi-sheet, sumi-sheet): bottom sheets and suggestion chips, the only layer above the ground.
 - **Field** (washi-field, sumi-field): the input dock and inline text fields; in Washi a shade darker than the paper, in Sumi the same as the sheet.
 - **Muted Ink** (washi-ink-muted, sumi-ink-muted): meta lines, units ("kcal rimaste"), badges, placeholders.
-- **Stone** (washi-stone): hint values inside the switch ("−5P"). Washi stone fails 4.5:1 on paper, so it is never used for small body text. Muted Ink is the small-text tone.
+- **Stone** (washi-stone): hint values inside the switch ("−5P"). Stone is the quietest foreground, tested to 4.5:1 even on the selected fill. Muted Ink is the small-text tone.
 - **Warm Stone Fill** (washi-fill, sumi-fill): the active segment of the switch and the selected gram chip.
 - **Hairline / Rule / Track**: row dividers (hairline), outlines of the switch, badges and dock (rule), and the empty part of the bar and macro underlines (track).
 

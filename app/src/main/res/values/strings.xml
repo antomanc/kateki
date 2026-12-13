@@ -56,6 +56,7 @@
     <string name="toast_meal_deleted">Meal deleted</string>
     <string name="camera_title">Photograph your meal</string>
     <string name="camera_body">or point at a barcode on the pack</string>
+    <string name="settings_index">Sections</string>
     <string name="settings_title">Settings</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>
@@ -97,8 +98,8 @@
     <string name="ai_title">AI model</string>
     <string name="ai_change">Change</string>
     <string name="ai_body">Bring your own key: meal text and photos go only to the provider you choose.</string>
-    <string name="ai_start_hint">No key yet? Gemini offers a free key in Google AI Studio (~$0.002/meal paid). Barcodes work with no key.</string>
-    <string name="ai_get_gemini_key">Get a free Gemini key</string>
+    <string name="ai_start_hint">No key needed to start. Type “125 g tofu” in the diary and tap a local match. For AI estimates, choose a provider below.</string>
+    <string name="ai_get_gemini_key">Get a Gemini key</string>
     <string name="provider_anthropic">Claude · Anthropic</string>
     <string name="provider_gemini">Gemini · Google</string>
     <string name="provider_openai">OpenAI</string>
@@ -288,6 +289,7 @@
     <string name="trend_adherence">%1$d%% of plan</string>
     <string name="trend_today_saved_cd">Saved for today</string>
     <string name="trend_update_weight">Update weight</string>
+    <string name="week_hint">Tap a bar for the day’s meals and totals.</string>
     <string name="trend_bars_cd">Last 7 days against each day’s target</string>
     <string name="plan_title">Plan</string>
     <string name="plan_unit_day">kcal a day</string>

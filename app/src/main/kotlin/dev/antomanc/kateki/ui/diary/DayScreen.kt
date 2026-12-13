@@ -17,7 +17,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -55,14 +58,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -75,7 +84,9 @@ import dev.antomanc.kateki.ui.components.InkScrim
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.InputDock
 import dev.antomanc.kateki.ui.components.InputDockLabels
+import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
+import dev.antomanc.kateki.ui.components.turnPage
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.plan.dayKindLabel
 import dev.antomanc.kateki.ui.shared.ToastAction
@@ -408,7 +419,7 @@ private fun DiaryTitle(
 }
 
 @Composable
-private fun DayHeader(
+internal fun DayHeader(
     state: DayUiState,
     actions: DayActions,
     links: DayLinks,
@@ -416,60 +427,101 @@ private fun DayHeader(
     modifier: Modifier = Modifier,
 ) {
     val jumpLabel = stringResource(R.string.day_jump_today)
-    Row(
-        modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val title =
-            Modifier.weight(1f).then(
-                if (!state.isToday) {
-                    Modifier
-                        .pressScale(onClickLabel = jumpLabel, onClick = actions::onJumpToToday)
-                        .testTag("day_title_jump_today")
-                } else {
-                    Modifier
-                },
-            )
-        if (LocalReducedMotion.current) {
-            DateHeading(state.date, state.today, title)
-        } else {
-            AnimatedContent(
-                targetState = state.date,
-                modifier = title,
-                transitionSpec = {
-                    val sign = if (targetState > initialState) 1 else -1
-                    val enter = fadeIn(Motion.ease(220)) + slideInHorizontally(Motion.ease(260)) { sign * it / 6 }
-                    val exit = fadeOut(Motion.ease(120)) + slideOutHorizontally(Motion.ease(180)) { -sign * it / 6 }
-                    (enter togetherWith exit).using(null)
-                },
-                label = "diary_date",
-            ) { date -> DateHeading(date, state.today) }
+    val formats = rememberFormats()
+    val type = KatekiTheme.type
+    val text = rememberTextMeasurer(cacheSize = 32)
+    val relative = listOf(stringResource(R.string.day_today), stringResource(R.string.day_yesterday), stringResource(R.string.day_tomorrow))
+    val training = dayKindLabel(DayKind.TRAINING)
+    val rest = dayKindLabel(DayKind.REST)
+    val density = LocalDensity.current
+    // Pick a rhythm for the calendar, not just for the short label currently on screen.
+    val titleWidth =
+        remember(text, formats, relative, type) {
+            val week = (0L..6L).map { formats.weekday(state.today.plusDays(it)) }
+            (week + relative).maxOf { text.measure(it, type.titleItalic).size.width }
         }
-        links.phaseChip?.let { chip -> PhaseHeaderChip(chip, links.openTrend) }
-        state.dayKind?.let { kind -> DayKindChip(kind, actions::onToggleDayKind) }
-        HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
-        HeaderButton(InkIcons.ChevronRight, stringResource(R.string.day_next), enabled = state.canGoForward, onClick = actions::onNextDay)
+    val suffixWidth =
+        remember(text, formats, type) {
+            (1..12).maxOf { text.measure(formats.dayMonth(state.today.withDayOfMonth(22).withMonth(it)), type.label).size.width }
+        }
+    val kindWidth =
+        remember(text, type, training, rest, density) {
+            with(density) {
+                maxOf(
+                    48.dp,
+                    maxOf(text.measure(training, type.label).size.width, text.measure(rest, type.label).size.width).toDp() + 18.dp,
+                )
+            }
+        }
+    val phaseWidth =
+        links.phaseChip?.let {
+            with(density) {
+                text
+                    .measure(it, type.label)
+                    .size.width
+                    .toDp() + 22.dp
+            }
+        } ?: 0.dp
+    val controls = phaseWidth + if (state.dayKind != null) kindWidth else 0.dp
+    BoxWithConstraints(modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 10.dp)) {
+        val dateRoom = maxWidth - 96.dp
+        val required = with(density) { (titleWidth + suffixWidth).toDp() } + 10.dp
+        val secondRow = controls > 0.dp && controls + with(density) { titleWidth.toDp() } + 4.dp > dateRoom
+        val stacked = required + (if (secondRow) 0.dp else controls) > dateRoom
+        val chips: @Composable () -> Unit = {
+            links.phaseChip?.let { PhaseHeaderChip(it, links.openTrend) }
+            state.dayKind?.let { DayKindChip(it, actions::onToggleDayKind, kindWidth) }
+        }
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val title =
+                    Modifier.weight(1f).heightIn(min = 48.dp).then(
+                        if (state.isToday) {
+                            Modifier
+                        } else {
+                            Modifier
+                                .pressScale(onClickLabel = jumpLabel, onClick = actions::onJumpToToday)
+                                .testTag("day_title_jump_today")
+                        },
+                    )
+                Box(title, contentAlignment = Alignment.CenterStart) {
+                    DateHeading(state.date, state.today, stacked, abbreviate = with(density) { titleWidth.toDp() } > dateRoom)
+                }
+                if (!secondRow) chips()
+                HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
+                HeaderButton(
+                    InkIcons.ChevronRight,
+                    stringResource(R.string.day_next),
+                    enabled = state.canGoForward,
+                    onClick = actions::onNextDay,
+                )
+            }
+            if (secondRow) FlowRow(Modifier.fillMaxWidth()) { chips() }
+        }
     }
 }
 
 @Composable
-private fun DateHeading(date: LocalDate, today: LocalDate, modifier: Modifier = Modifier) {
+private fun DateHeading(date: LocalDate, today: LocalDate, stacked: Boolean, abbreviate: Boolean) {
     val formats = rememberFormats()
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            dayTitle(date, today, formats),
-            style = KatekiTheme.type.titleItalic,
-            color = KatekiTheme.colors.ink,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline().semantics { heading() },
-        )
-        Text(
-            formats.dayMonth(date),
-            style = KatekiTheme.type.label,
-            color = KatekiTheme.colors.inkSecondary,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
-        )
+    val title = dayTitle(date, today, formats)
+    val subtitle = formats.dayMonth(date)
+    val label = if (abbreviate) formats.shortWeekday(date) else title
+    val modifier =
+        Modifier.turnPage(date.toEpochDay().toInt()).clearAndSetSemantics {
+            heading()
+            contentDescription = "$title · $subtitle"
+        }
+    if (stacked) {
+        Column(modifier) {
+            Text(label, style = KatekiTheme.type.titleItalic, color = KatekiTheme.colors.ink)
+            Text(subtitle, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary)
+        }
+    } else {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(label, style = KatekiTheme.type.titleItalic, color = KatekiTheme.colors.ink, modifier = Modifier.alignByBaseline())
+            Text(subtitle, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, modifier = Modifier.alignByBaseline())
+        }
     }
 }
 
@@ -504,6 +556,7 @@ private fun PhaseHeaderChip(
 private fun DayKindChip(
     kind: DayKind,
     onToggle: () -> Unit,
+    slot: Dp,
 ) {
     val colors = KatekiTheme.colors
     val training = kind == DayKind.TRAINING
@@ -512,9 +565,11 @@ private fun DayKindChip(
     Box(
         Modifier
             .height(48.dp)
-            .widthIn(min = 48.dp)
+            .width(slot)
+            .semantics { toggleableState = ToggleableState(training) }
             .pressScale(role = Role.Switch, onClickLabel = description, onClick = onToggle)
-            .testTag("day_kind_toggle"),
+            .testTag("day_kind_toggle")
+            .liftInk(kind),
         contentAlignment = Alignment.Center,
     ) {
         Box(

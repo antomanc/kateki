@@ -75,6 +75,7 @@ object InkIcons {
         )
     val Retry = icon("retry", "M20.5 12a8.5 8.5 0 1 1-8.5-8.5c2.4 0 4.6 1 6.2 2.6L20.5 8.5", "M20.5 3.5v5h-5")
     val Star = icon("star", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
+    val Index = icon("index", "M4 5h1M9 5h11", "M4 12h1M9 12h11", "M4 19h1M9 19h11")
     val Search = icon("search", "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M20 20l-4.2-4.2")
     val Copy =
         icon(

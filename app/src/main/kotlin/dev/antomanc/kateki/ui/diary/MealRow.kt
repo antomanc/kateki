@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.diary
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,10 +46,12 @@ import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.ShimmerBlock
 import dev.antomanc.kateki.ui.components.SwipeToRemove
+import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiColors
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
 
@@ -72,7 +75,7 @@ fun MealRow(
     val colors = KatekiTheme.colors
     val background by animateColorAsState(
         if (selected) colors.selectedRow else colors.selectedRow.copy(alpha = 0f),
-        Motion.settle(),
+        if (LocalReducedMotion.current) snap() else Motion.settle(),
         label = "row",
     )
     var expanded by rememberSaveable(meal.id, prelogged) { mutableStateOf(prelogged) }
@@ -125,7 +128,7 @@ private fun MealRowContent(
             .padding(vertical = if (peer) 6.dp else 10.dp),
     ) {
         Row(
-            Modifier.heightIn(min = 36.dp),
+            Modifier.heightIn(min = 36.dp).liftInk(meal.state::class),
             verticalAlignment = if (peer) Alignment.CenterVertically else Alignment.Top,
         ) {
             Column(Modifier.weight(1f)) {
