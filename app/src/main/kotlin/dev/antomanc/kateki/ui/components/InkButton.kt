@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
@@ -56,7 +57,7 @@ fun InkButton(
             label,
             style = if (kind == InkButtonKind.PRIMARY) KatekiTheme.type.smallMedium else KatekiTheme.type.small,
             color = textColor,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
         )
     }
 }

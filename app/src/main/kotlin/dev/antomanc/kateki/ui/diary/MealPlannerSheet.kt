@@ -46,6 +46,7 @@ import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.after
 import dev.antomanc.kateki.core.model.remaining
 import dev.antomanc.kateki.ui.components.OdometerNumber
+import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
@@ -82,16 +83,18 @@ fun MealPlannerSheetContent(
             if (planner.draft.isStale && !planning) {
                 PlannerAdjustment(planner, summary, plan, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 8.dp))
             }
-            PlannerStatusLine(planner.status, onOpenSettings, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 14.dp))
-            if (proposal != null) {
-                Proposal(summary, planner, proposal, plan)
-            } else if (!planning) {
-                Text(
-                    stringResource(if (isToday) R.string.planner_empty else R.string.planner_empty_day),
-                    style = type.small,
-                    color = colors.inkSecondary,
-                    modifier = Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 16.dp),
-                )
+            Column(Modifier.liftInk(planner.status::class)) {
+                PlannerStatusLine(planner.status, onOpenSettings, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 14.dp))
+                if (proposal != null) {
+                    Proposal(summary, planner, proposal, plan)
+                } else if (!planning) {
+                    Text(
+                        stringResource(if (isToday) R.string.planner_empty else R.string.planner_empty_day),
+                        style = type.small,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 16.dp),
+                    )
+                }
             }
             if (planner.draft.scannedProducts.isNotEmpty()) {
                 ScannedProducts(planner, plan, Modifier.padding(top = 18.dp))

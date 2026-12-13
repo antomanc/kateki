@@ -1,5 +1,7 @@
 package dev.antomanc.kateki.ui.plan
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -27,10 +30,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DietaryProfile
@@ -42,9 +48,12 @@ import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.PhaseGlyph
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
+import dev.antomanc.kateki.ui.components.turnPage
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.shared.ChoiceRow
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.theme.Motion
 
 private val OnboardingGutter = 22.dp
 
@@ -113,7 +122,8 @@ fun OnboardingContent(
     }
     Column(
         modifier
-            .verticalScroll(rememberScrollState())
+            .turnPage(step.ordinal)
+            .verticalScroll(key(step) { rememberScrollState() })
             .navigationBarsPadding()
             .padding(horizontal = OnboardingGutter)
             .padding(top = 6.dp, bottom = 20.dp)
@@ -189,7 +199,24 @@ private fun StepHeader(
 ) {
     val colors = KatekiTheme.colors
     val skip = stringResource(R.string.onboarding_skip)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val progress by animateFloatAsState(
+        number.toFloat() / STEP_COUNT,
+        if (LocalReducedMotion.current) snap() else Motion.ease(360),
+        label = "setup ink",
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val y = size.height - 8.dp.toPx()
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                val start = Offset(if (rtl) size.width else 0f, y)
+                val end = Offset(if (rtl) 0f else size.width, y)
+                drawLine(colors.track, start, end, 2.dp.toPx())
+                drawLine(colors.accent, start, start + (end - start) * progress, 2.dp.toPx())
+            }.padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             stringResource(R.string.onboarding_step, number, STEP_COUNT),
             style = KatekiTheme.type.label,

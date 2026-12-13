@@ -4,11 +4,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 
@@ -38,3 +42,22 @@ internal fun Modifier.inkArrival(
         }
     }
 }
+
+/** Thumb through a page without re-laying out text or mounting a second camera / scroll state. */
+@Composable
+internal fun Modifier.turnPage(index: Int): Modifier {
+    val prior = remember { mutableIntStateOf(index) }
+    val direction = remember(index) { index.compareTo(prior.intValue) }
+    SideEffect { prior.intValue = index }
+    return inkArrival(index, 260) { remaining ->
+        val side = if (layoutDirection == LayoutDirection.Rtl) -direction else direction
+        translate(left = side * 18.dp.toPx() * remaining) { this@inkArrival.drawContent() }
+    }
+}
+
+/** A checked detail or finished calculation appears from the line on which it was written. */
+@Composable
+internal fun Modifier.liftInk(key: Any?): Modifier =
+    inkArrival(key, 240) { remaining ->
+        translate(top = 8.dp.toPx() * remaining) { this@inkArrival.drawContent() }
+    }

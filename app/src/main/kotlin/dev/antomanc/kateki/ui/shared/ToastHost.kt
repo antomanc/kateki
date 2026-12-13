@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,9 +40,17 @@ fun ToastHost(
     onAction: (toastId: Long, action: ToastAction) -> Unit = { _, _ -> },
 ) {
     val timeout by rememberUpdatedState(onTimeout)
+    val accessibility = LocalAccessibilityManager.current
     toast?.let {
-        LaunchedEffect(it.id) {
-            delay(toastDuration(it))
+        LaunchedEffect(it.id, accessibility) {
+            val duration = toastDuration(it).inWholeMilliseconds
+            delay(
+                accessibility?.calculateRecommendedTimeoutMillis(
+                    originalTimeoutMillis = duration,
+                    containsText = true,
+                    containsControls = it.action != null,
+                ) ?: duration,
+            )
             timeout(it.id)
         }
     }

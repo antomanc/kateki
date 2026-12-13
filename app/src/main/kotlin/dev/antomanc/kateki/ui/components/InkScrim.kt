@@ -1,6 +1,8 @@
 package dev.antomanc.kateki.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -11,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 
 private const val SCRIM_TOP_ALPHA = 0.15f
@@ -28,7 +31,13 @@ fun InkScrim(
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
-    AnimatedVisibility(visible, enter = fadeIn(Motion.settle()), exit = fadeOut(Motion.settle()), modifier = modifier) {
+    val still = LocalReducedMotion.current
+    AnimatedVisibility(
+        visible,
+        enter = if (still) EnterTransition.None else fadeIn(Motion.settle()),
+        exit = if (still) ExitTransition.None else fadeOut(Motion.settle()),
+        modifier = modifier,
+    ) {
         Box(
             Modifier
                 .fillMaxSize()

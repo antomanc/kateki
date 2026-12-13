@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -24,8 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -33,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.inkArrival
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -43,7 +47,7 @@ internal fun SectionTitle(text: String) {
         text,
         style = KatekiTheme.type.sectionItalic,
         color = KatekiTheme.colors.ink,
-        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp),
+        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp).semantics { heading() },
     )
 }
 
@@ -61,13 +65,20 @@ internal fun ChoiceRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .semantics { this.selected = selected }
                 .pressScale(role = Role.RadioButton, onClick = onSelect),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, style = KatekiTheme.type.body, color = colors.ink, modifier = Modifier.weight(1f))
-            if (selected) Icon(InkIcons.Check, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+            Box(
+                Modifier.size(20.dp).inkArrival(selected, 200) { remaining ->
+                    scale(1f - 0.7f * remaining) { this@inkArrival.drawContent() }
+                },
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                if (selected) Icon(InkIcons.Check, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -93,7 +104,7 @@ internal fun PillField(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
                     .background(colors.field)
                     .border(1.dp, colors.rule, CircleShape)
@@ -157,7 +168,7 @@ private fun DigitsInput(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(CircleShape)
                     .background(colors.field)
                     .border(1.dp, colors.rule, CircleShape)

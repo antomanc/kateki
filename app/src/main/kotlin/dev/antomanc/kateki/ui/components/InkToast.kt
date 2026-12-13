@@ -2,6 +2,8 @@ package dev.antomanc.kateki.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 
 private val MaxToastWidth = 420.dp
@@ -60,12 +64,13 @@ fun InkToast(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
+    val still = LocalReducedMotion.current
     val last = remember { LastToast() }
     if (content != null) last.value = content
     AnimatedVisibility(
         visible = content != null,
-        enter = fadeIn(Motion.settle()) + slideInVertically(Motion.settle<IntOffset>()) { it / 4 },
-        exit = fadeOut(Motion.settle()) + slideOutVertically(Motion.settle<IntOffset>()) { it / 4 },
+        enter = if (still) EnterTransition.None else fadeIn(Motion.settle()) + slideInVertically(Motion.settle<IntOffset>()) { it / 4 },
+        exit = if (still) ExitTransition.None else fadeOut(Motion.settle()) + slideOutVertically(Motion.settle<IntOffset>()) { it / 4 },
         modifier = modifier,
     ) {
         val shown = last.value ?: return@AnimatedVisibility
@@ -78,14 +83,20 @@ fun InkToast(
                 .clip(ToastShape)
                 .background(colors.sheet)
                 .border(1.dp, colors.rule, ToastShape)
-                .animateContentSize(Motion.settle())
+                .then(if (still) Modifier else Modifier.animateContentSize(Motion.settle()))
                 .semantics { liveRegion = LiveRegionMode.Polite },
             contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
                 targetState = shown,
                 contentKey = { it.key },
-                transitionSpec = { fadeIn(Motion.settle()) togetherWith fadeOut(Motion.settle()) using null },
+                transitionSpec = {
+                    if (still) {
+                        EnterTransition.None togetherWith ExitTransition.None using null
+                    } else {
+                        fadeIn(Motion.settle()) togetherWith fadeOut(Motion.settle()) using null
+                    }
+                },
                 label = "toast",
             ) { toast ->
                 Row(
@@ -111,7 +122,9 @@ fun InkToast(
                                     .padding(start = 6.dp)
                                     .clip(ToastShape)
                                     .pressScale(onClick = { onAction(toast.key) })
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    .heightIn(min = 48.dp)
+                                    .wrapContentHeight()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }

@@ -24,6 +24,7 @@ import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.GuardrailLevel
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.MarginNote
+import dev.antomanc.kateki.ui.components.turnPage
 import dev.antomanc.kateki.ui.diary.DayActions
 import dev.antomanc.kateki.ui.diary.DayLinks
 import dev.antomanc.kateki.ui.diary.DayScreen
@@ -163,30 +164,32 @@ fun KatekiApp(
         )
     Box(modifier.fillMaxSize()) {
         KatekiNavigation(tab, onTabSelect, wide) {
-            when (tab) {
-                KatekiTab.DIARY -> {
-                    DayScreen(day, dayActions, links, camera)
-                }
+            Box(Modifier.fillMaxSize().turnPage(tab.ordinal)) {
+                when (tab) {
+                    KatekiTab.DIARY -> {
+                        DayScreen(day, dayActions, links, camera)
+                    }
 
-                KatekiTab.TREND -> {
-                    TrendScreen(
-                        trend,
-                        trendActions,
-                        TrendPlan(
-                            plan.state,
-                            plan.actions,
-                            onOpen = { overlay = AppOverlay.Plan },
-                            onOpenNutrients = { overlay = AppOverlay.Nutrients },
-                            onOpenDay = { date ->
-                                dayActions.onOpenDiaryDate(date)
-                                onTabSelect(KatekiTab.DIARY)
-                            },
-                        ),
-                    )
-                }
+                    KatekiTab.TREND -> {
+                        TrendScreen(
+                            trend,
+                            trendActions,
+                            TrendPlan(
+                                plan.state,
+                                plan.actions,
+                                onOpen = { overlay = AppOverlay.Plan },
+                                onOpenNutrients = { overlay = AppOverlay.Nutrients },
+                                onOpenDay = { date ->
+                                    dayActions.onOpenDiaryDate(date)
+                                    onTabSelect(KatekiTab.DIARY)
+                                },
+                            ),
+                        )
+                    }
 
-                KatekiTab.SETTINGS -> {
-                    SettingsScreen(settings.state, settings.actions, settings.slots)
+                    KatekiTab.SETTINGS -> {
+                        SettingsScreen(settings.state, settings.actions, settings.slots)
+                    }
                 }
             }
         }

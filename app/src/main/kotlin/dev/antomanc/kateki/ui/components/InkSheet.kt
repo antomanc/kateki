@@ -2,6 +2,8 @@ package dev.antomanc.kateki.ui.components
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -14,13 +16,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -53,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -103,7 +109,8 @@ fun InkSheet(
     val scope = rememberCoroutineScope()
     val dismiss by rememberUpdatedState(onDismiss)
     val density = LocalDensity.current
-    val backTravelPx = with(density) { PredictiveBackTravel.toPx() }
+    val still = LocalReducedMotion.current
+    val backTravelPx = if (still) 0f else with(density) { PredictiveBackTravel.toPx() }
     val backOffset = remember { Animatable(0f) }
 
     PredictiveBackHandler(enabled = visible) { progress ->
@@ -114,17 +121,20 @@ fun InkSheet(
             dismiss()
             backOffset.snapTo(0f)
         } catch (e: CancellationException) {
-            scope.launch { backOffset.animateTo(0f, Motion.settle()) }
+            scope.launch { if (still) backOffset.snapTo(0f) else backOffset.animateTo(0f, Motion.settle()) }
             throw e
         }
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         InkScrim(visible, onDismiss, dismissLabel)
+        val keyboard = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+        val safeTop = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+        val headroom = sheetHeadroom(maxHeight, keyboard, topInset, safeTop)
         AnimatedVisibility(
             visible,
-            enter = slideInVertically(Motion.settle()) { it },
-            exit = slideOutVertically(Motion.settle()) { it },
+            enter = if (still) EnterTransition.None else slideInVertically(Motion.settle()) { it },
+            exit = if (still) ExitTransition.None else slideOutVertically(Motion.settle()) { it },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             val drag = remember { Animatable(0f) }
@@ -137,7 +147,7 @@ fun InkSheet(
                 if (drag.value > 0f && (drag.value > dismissPx || velocity > dismissVelocityPx)) {
                     dismiss()
                 } else {
-                    drag.animateTo(0f, Motion.settle())
+                    if (still) drag.snapTo(0f) else drag.animateTo(0f, Motion.settle())
                 }
             }
 
@@ -145,7 +155,7 @@ fun InkSheet(
                 scope.launch(start = CoroutineStart.UNDISPATCHED) { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
             }
             val nestedScroll =
-                remember {
+                remember(still, density) {
                     object : NestedScrollConnection {
                         // Pushing a pulled-down sheet back up moves the sheet before the content scrolls.
                         override fun onPreScroll(
@@ -179,7 +189,7 @@ fun InkSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = maxHeight - topInset)
+                    .heightIn(max = maxHeight - headroom)
                     .offset { IntOffset(0, (drag.value + backOffset.value).roundToInt()) }
                     .shadow(24.dp, SheetShape, ambientColor = colors.shade, spotColor = colors.shade)
                     .clip(SheetShape)
@@ -226,4 +236,10 @@ fun InkSheet(
             }
         }
     }
+}
+
+/** The IME inset itself is consumed by imePadding. Sacrifice the decorative gap, not the form. */
+internal fun sheetHeadroom(height: Dp, keyboard: Dp, requested: Dp, safeTop: Dp): Dp {
+    val available = (height - keyboard).coerceAtLeast(0.dp)
+    return (available - 400.dp).coerceIn(safeTop, maxOf(safeTop, requested)).coerceAtMost(available)
 }
