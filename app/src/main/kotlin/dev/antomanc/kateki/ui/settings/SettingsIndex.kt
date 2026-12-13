@@ -49,6 +49,7 @@ internal enum class SettingsPart(
     USUALS(R.string.settings_usuals),
     PRODUCTS(R.string.settings_memory),
     BACKUP(R.string.settings_backup),
+    RELEASE(R.string.release_title),
     APPS(R.string.settings_other_apps),
 }
 

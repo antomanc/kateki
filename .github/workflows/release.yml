@@ -56,7 +56,7 @@ jobs:
           KATEKI_KEYSTORE_PASSWORD: ${{ secrets.KATEKI_KEYSTORE_PASSWORD }}
           KATEKI_KEY_ALIAS: ${{ secrets.KATEKI_KEY_ALIAS }}
           KATEKI_KEY_PASSWORD: ${{ secrets.KATEKI_KEY_PASSWORD }}
-        run: ./gradlew --no-configuration-cache :app:assembleRelease
+        run: ./gradlew --no-configuration-cache -Pkateki.githubUpdates=true :app:assembleRelease
 
       - name: Verify the signature and name the APK
         run: |

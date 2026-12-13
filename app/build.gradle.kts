@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.antomanc.kateki"
-        versionCode = 18
-        versionName = "1.4.0"
+        versionCode = 19
+        versionName = "1.5.0"
         // Open Food Facts asks apps for a contact in the User-Agent. It comes from the builder's
         // ~/.gradle/gradle.properties (kateki.offContact=...), never from the repository.
         val offContact = providers.gradleProperty("kateki.offContact").orElse("").get()
@@ -41,11 +41,21 @@ android {
         }
     }
 
+    // Only the GitHub workflow opts in. Store builds and independent rebuilds keep their own update channel.
+    val githubUpdates = providers.gradleProperty("kateki.githubUpdates").orNull == "true"
+    if (githubUpdates) {
+        sourceSets.getByName("release") {
+            manifest.srcFile("src/github/AndroidManifest.xml")
+            res.directories.add("src/github/res")
+        }
+    }
     buildTypes {
         debug {
+            buildConfigField("boolean", "GITHUB_UPDATES", "false")
             applicationIdSuffix = ".debug"
         }
         release {
+            buildConfigField("boolean", "GITHUB_UPDATES", githubUpdates.toString())
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

@@ -57,6 +57,8 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.components.InkButton
+import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
@@ -78,11 +80,13 @@ import kotlinx.coroutines.launch
 private val Gutter = 22.dp
 private val MaxContentWidth = 640.dp
 
-/** Settings sections that own their state: the AI provider first, backup last. */
+/** Settings sections that own their state: AI, backup and the version-specific release controls. */
 @Immutable
 class SettingsSlots(
     val ai: @Composable () -> Unit,
     val backup: @Composable () -> Unit,
+    val pendingUpdate: Boolean = false,
+    val release: (@Composable () -> Unit)? = null,
 )
 
 /** The settings tab, one scrolling column (centred and capped in width on the inner display). */
@@ -100,6 +104,13 @@ fun SettingsScreen(
     val focus = LocalFocusManager.current
     val still = LocalReducedMotion.current
     var indexOpen by remember { mutableStateOf(false) }
+    val jump: (Int) -> Unit = { offset ->
+        indexOpen = false
+        focus.clearFocus()
+        scope.launch {
+            if (still) scroll.scrollTo(offset) else scroll.animateScrollTo(offset, Motion.ease(320))
+        }
+    }
     Box(modifier.fillMaxSize().background(colors.canvas), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
@@ -121,20 +132,10 @@ fun SettingsScreen(
                     .verticalScroll(scroll)
                     .padding(bottom = 20.dp),
             ) {
-                SettingsSections(state, actions, slots, positions)
+                SettingsSections(state, actions, slots, positions, jump)
             }
         }
-        SettingsIndex(
-            visible = indexOpen,
-            positions = positions,
-            onClose = { indexOpen = false },
-            onJump = { offset ->
-                indexOpen = false
-                scope.launch {
-                    if (still) scroll.scrollTo(offset) else scroll.animateScrollTo(offset, Motion.ease(320))
-                }
-            },
-        )
+        SettingsIndex(visible = indexOpen, positions = positions, onClose = { indexOpen = false }, onJump = jump)
         // Renaming or deleting a usual, or editing or forgetting a portion, confirms (and undoes) here.
         ToastHost(
             toast = state.toast,
@@ -152,11 +153,20 @@ private fun SettingsSections(
     actions: SettingsActions,
     slots: SettingsSlots,
     positions: SnapshotStateMap<SettingsPart, Int>,
+    jump: (Int) -> Unit,
 ) {
     val settings = state.settings
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     Column {
+        if (slots.pendingUpdate) {
+            InkButton(
+                stringResource(R.string.release_pending),
+                onClick = { positions[SettingsPart.RELEASE]?.let(jump) },
+                modifier = Modifier.fillMaxWidth(),
+                kind = InkButtonKind.SECONDARY,
+            )
+        }
         // A provider error opens this tab; keep the setup action at the top.
         IndexAnchor(SettingsPart.AI, positions)
         slots.ai()
@@ -225,6 +235,10 @@ private fun SettingsSections(
         IndexAnchor(SettingsPart.BACKUP, positions)
         slots.backup()
 
+        slots.release?.let {
+            IndexAnchor(SettingsPart.RELEASE, positions)
+            it()
+        }
         IndexAnchor(SettingsPart.APPS, positions)
         OtherAppsSection()
     }

@@ -1,0 +1,3 @@
+- Check for stable GitHub updates manually or opt in to daily checks in Settings. Review notes, skip a version or download an APK verified against your installed signer. Android asks before installing.
+- New Gemini and OpenAI setups suggest Gemini 4 Hydrogen and GPT-6 Luna. Existing choices stay yours. Improved thinking and cache token accounting for Gemini.
+- Open the project from About if you want to give Kateki a star. No prompts or tracking.

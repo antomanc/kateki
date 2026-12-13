@@ -6,12 +6,15 @@ Kateki is a local-first, open-source (GPL-3.0) Android application. It has no us
 
 All meal logs, ingredients, meal photos, body-weight entries, nutrition phases, check-ins, supplements, and settings are stored locally on your device in Kateki's private storage (SQLite, DataStore, and private app files). API keys are encrypted using Android Keystore.
 
-## Optional network requests you trigger
+## Optional network requests
 
-Kateki makes network requests only when you choose to use a feature that requires one:
+These requests go to external services, which can see ordinary connection details such as IP addresses. Their own policies apply:
 
 - **AI meal estimation & meal planning (BYOK):** When you configure an AI provider and submit a meal or planning request, your meal text, optional meal photo, dietary preference/notes, and relevant food candidates are sent directly from your device to the provider you chose (Google Gemini, Anthropic Claude, OpenAI, OpenRouter, or your own OpenAI-compatible/local server). Kateki never proxies or logs these requests. Refer to your chosen provider's privacy policy for how they handle API traffic.
-- **Barcode lookup (Open Food Facts):** When you scan a barcode, Kateki queries the public [Open Food Facts](https://world.openfoodfacts.org/) API with the barcode number to retrieve nutrition facts and caches the result locally.
+- **Food and barcode lookup:** Kateki can send product search terms or a barcode to [Open Food Facts](https://world.openfoodfacts.org/) and cache the result locally. Scanning a nutrition label with AI uses your configured provider.
+- **GitHub release builds:** Optional stable update checks contact GitHub’s public API. Automatic checks are off by default. Switch them off at any time under **Settings → About & updates**. Manual checks do not enable periodic checks. Downloading an APK contacts GitHub and its release asset host only when requested. No diary content, AI credentials, installation ID or analytics are sent. Update preferences and metadata are local to this installation.
+- **Project links:** Opening release notes or the optional star link hands the URL to another app. Kateki cannot see your GitHub account or whether you gave a star.
+- **Coach export:** Copying a report puts the selected summary on the Android clipboard, not on a server. Review it before sharing.
 
 ## Optional Android Health Connect integration
 
@@ -24,7 +27,7 @@ Kateki reads no other Health Connect data types and never sends Health Connect d
 
 ## Backups & deletion
 
-Exported JSON backups exclude API keys and system integration switches. You can delete all data at any time by clearing the app's storage or uninstalling Kateki.
+Exported diary backups exclude API keys and system integration switches. You can delete all data at any time by clearing the app's storage or uninstalling Kateki.
 
 ## Contact
 

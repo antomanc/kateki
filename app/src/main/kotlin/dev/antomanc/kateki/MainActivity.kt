@@ -48,6 +48,7 @@ import dev.antomanc.kateki.ui.settings.AiSection
 import dev.antomanc.kateki.ui.settings.AiSettingsViewModel
 import dev.antomanc.kateki.ui.settings.BackupSection
 import dev.antomanc.kateki.ui.settings.BackupViewModel
+import dev.antomanc.kateki.ui.settings.ReleaseSection
 import dev.antomanc.kateki.ui.settings.SettingsSlots
 import dev.antomanc.kateki.ui.settings.SettingsViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -178,6 +179,8 @@ class MainActivity : ComponentActivity() {
             EdgeToEdgeBars(dark)
             val trendState by trend.state.collectAsStateWithLifecycle()
             val settingsState by settings.state.collectAsStateWithLifecycle()
+            val updates = (application as KatekiApplication).graph.updates
+            val updateState by updates.state.collectAsStateWithLifecycle()
             val planState by plan.state.collectAsStateWithLifecycle()
             KatekiTheme(dark = dark) {
                 KatekiApp(
@@ -198,6 +201,8 @@ class MainActivity : ComponentActivity() {
                                         val ai by aiSettings.state.collectAsStateWithLifecycle()
                                         AiSection(ai, aiSettings)
                                     },
+                                    pendingUpdate = updateState.visible != null,
+                                    release = { ReleaseSection(updates, updateState) },
                                     backup = {
                                         val backupState by backup.state.collectAsStateWithLifecycle()
                                         BackupSection(backupState, backup)

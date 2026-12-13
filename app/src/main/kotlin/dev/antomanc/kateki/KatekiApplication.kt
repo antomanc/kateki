@@ -59,6 +59,7 @@ import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.estimation.WorkManagerQueueScheduler
 import dev.antomanc.kateki.platform.ContentPhotoReader
 import dev.antomanc.kateki.platform.MealPhotoStore
+import dev.antomanc.kateki.updates.UpdateCenter
 import dev.antomanc.kateki.widget.TodayWidget
 import dev.antomanc.kateki.widget.publishWidgetPreview
 import dev.antomanc.kateki.widget.todayWidgetStates
@@ -100,6 +101,8 @@ class AppGraph(
     val presets: PresetRepository = RoomPresetRepository(database, clock)
     val foodMemory: FoodMemoryRepository = RoomFoodMemoryRepository(database, clock)
     val initialSettings = DataStoreSettingsRepository.DEFAULTS
+
+    internal val updates = UpdateCenter(context)
 
     /** Work that outlives a screen, such as mirroring meals to Health Connect. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -236,6 +239,7 @@ class AppGraph(
      * from Health Connect when a screen opens, since it refuses reads from the background.
      */
     fun start() {
+        appScope.launch { updates.start() }
         appScope.launch { estimator.recoverInterrupted() }
         appScope.launch { backfillNutrients() }
         appScope.launch { photoSweeper.sweep() }
