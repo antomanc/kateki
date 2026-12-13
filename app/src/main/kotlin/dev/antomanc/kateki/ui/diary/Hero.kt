@@ -7,6 +7,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,11 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -103,24 +106,7 @@ fun Hero(
         }
     val selectedSegmentId = readySittings.firstOrNull { it.key == selectedSittingKey }?.primaryId
     Column(modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 8.dp, bottom = if (wide) 12.dp else 4.dp)) {
-        Row {
-            OdometerNumber(
-                value = abs(summary.remainingKcal),
-                style = if (wide) type.displayWide else type.display,
-                color = colors.ink,
-                modifier = Modifier.alignBy(LastBaseline),
-            )
-            Spacer(Modifier.width(10.dp))
-            // Wraps rather than clips beside the narrower wide numeral; its last line then sits on
-            // the numeral's baseline, so the unit still ends where the figure does.
-            Text(
-                stringResource(if (summary.remainingKcal < 0) R.string.kcal_over else R.string.kcal_left),
-                style = type.small,
-                color = colors.inkSecondary,
-                maxLines = 2,
-                modifier = Modifier.alignBy(LastBaseline).weight(1f, fill = false),
-            )
-        }
+        RemainingBudget(summary.remainingKcal, wide)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             // The target opens the plan; the row keeps a 48dp touch height around the small text,
             // which sits at its foot so it reads as the bar's legend rather than floating above it.
@@ -159,7 +145,7 @@ fun Hero(
             labels = macroLabels(),
             modifier =
                 Modifier
-                    .padding(top = 6.dp)
+                    .heightIn(min = 48.dp)
                     .then(if (onMacrosClick != null) Modifier.pressScale(onClickLabel = openCloser, onClick = onMacrosClick) else Modifier)
                     .testTag("hero_macros"),
         )
@@ -180,7 +166,7 @@ fun Hero(
                 }
             var weighing by rememberSaveable(prelogDate, steps) { mutableStateOf(false) }
             FlowRow(
-                Modifier.fillMaxWidth().padding(top = 6.dp),
+                Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
@@ -296,13 +282,65 @@ private fun CloserHint(
         )
         Box(
             Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .pressScale(onClickLabel = dismiss, onClick = onDismiss)
                 .semantics { contentDescription = dismiss }
                 .testTag("closer_hint_dismiss"),
             contentAlignment = Alignment.Center,
         ) {
             Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(14.dp))
+        }
+    }
+}
+
+/**
+ * The unit is anchored to the paper rather than the final digit. Measure both phrases up
+ * front: going from 1,000 to 999 to 0 and over budget must never reflow the diary underneath.
+ */
+@Composable
+internal fun RemainingBudget(
+    remaining: Int,
+    wide: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val type = KatekiTheme.type
+    val colors = KatekiTheme.colors
+    val numeral = if (wide) type.displayWide else type.display
+    val left = stringResource(R.string.kcal_left)
+    val over = stringResource(R.string.kcal_over)
+    val unit = if (remaining < 0) over else left
+    val formats = rememberFormats()
+    val measure = rememberTextMeasurer()
+    val amount = abs(remaining)
+    val sample = formats.integer(amount.coerceAtLeast(8888))
+    val digits =
+        remember(measure, numeral, sample.length) {
+            sample.sumOf { measure.measure(it.toString(), numeral).size.width }
+        }
+    val suffix =
+        remember(
+            measure,
+            left,
+            over,
+            type,
+        ) { maxOf(measure.measure(left, type.small).size.width, measure.measure(over, type.small).size.width) }
+    BoxWithConstraints(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        val density = LocalDensity.current
+        val available = constraints.maxWidth
+        val stack = digits + suffix + with(density) { 10.dp.roundToPx() } > available
+        if (stack) {
+            // At large text sizes the number gets the whole line, never a clipped last digit.
+            val factor = minOf(1f, (available - sample.length).coerceAtLeast(1).toFloat() / digits.coerceAtLeast(1))
+            val fitted = numeral.copy(fontSize = numeral.fontSize * factor, lineHeight = numeral.lineHeight * factor)
+            Column {
+                OdometerNumber(amount, fitted, colors.ink)
+                Text(unit, style = type.small, color = colors.inkSecondary)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                OdometerNumber(amount, numeral, colors.ink, Modifier.alignBy(LastBaseline))
+                Text(unit, style = type.small, color = colors.inkSecondary, modifier = Modifier.alignBy(LastBaseline))
+            }
         }
     }
 }

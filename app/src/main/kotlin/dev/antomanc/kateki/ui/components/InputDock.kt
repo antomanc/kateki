@@ -1,18 +1,17 @@
 package dev.antomanc.kateki.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +46,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -54,7 +54,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
@@ -115,13 +114,16 @@ fun InputDock(
         hadKeyboard = imeVisible
     }
     val send = {
-        onSend()
-        focusManager.clearFocus()
+        if (sendable && !listening) {
+            onSend()
+            focusManager.clearFocus()
+        }
     }
     val fieldState = rememberSyncedTextFieldState(value, onValueChange)
     // A live label or preview must never share a baseline with diary text behind the scrim.
     val needsPaper = !focused || (typing && suggestions != null)
-    val ground by animateFloatAsState(if (needsPaper) 1f else 0f, Motion.settle(), label = "dockGround")
+    val still = LocalReducedMotion.current
+    val ground by animateFloatAsState(if (needsPaper) 1f else 0f, if (still) snap() else Motion.settle(), label = "dockGround")
     Column(
         modifier
             .fillMaxWidth()
@@ -135,16 +137,18 @@ fun InputDock(
                 onDrawBehind { drawRect(fade, alpha = ground) }
             }.padding(start = 12.dp, end = 12.dp, top = DockFade, bottom = 14.dp),
     ) {
-        AnimatedVisibility(visible = suggestions != null && focused) {
+        val enter = if (still) EnterTransition.None else fadeIn(Motion.ease(150))
+        val exit = if (still) ExitTransition.None else fadeOut(Motion.ease(90))
+        AnimatedVisibility(visible = suggestions != null && focused, enter = enter, exit = exit) {
             Box(Modifier.padding(bottom = 10.dp)) { suggestions?.invoke() }
         }
-        AnimatedVisibility(visible = banner != null) {
+        AnimatedVisibility(visible = banner != null, enter = enter, exit = exit) {
             Box(Modifier.padding(bottom = 8.dp)) { banner?.invoke() }
         }
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .shadow(8.dp, CircleShape, ambientColor = colors.shade, spotColor = colors.shade)
                 .clip(CircleShape)
                 .background(colors.field)
@@ -179,7 +183,7 @@ fun InputDock(
                 textStyle = type.input.copy(color = colors.ink),
                 cursorBrush = SolidColor(colors.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                onKeyboardAction = { if (sendable) send() },
+                onKeyboardAction = { send() },
                 modifier =
                     Modifier
                         .weight(1f)
@@ -206,43 +210,64 @@ fun InputDock(
                     }
                 },
             )
-            AnimatedVisibility(
-                visible = listening,
-                enter =
-                    fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
-                exit =
-                    fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f) + shrinkHorizontally(Motion.settle<IntSize>()),
-            ) {
-                ListeningButton(labels.stopDictation, onDictate, Modifier.padding(start = 4.dp).size(42.dp))
-            }
-            AnimatedVisibility(
-                visible = !sendable && !listening,
-                enter = fadeIn(Motion.settle()) + expandHorizontally(Motion.settle<IntSize>()),
-                exit = fadeOut(Motion.settle()) + shrinkHorizontally(Motion.settle<IntSize>()),
-            ) {
+            val action =
+                when {
+                    listening -> DockAction.STOP
+                    sendable -> DockAction.SEND
+                    else -> DockAction.CAPTURE
+                }
+            DockActions(action, labels, onDictate, onCamera, send)
+        }
+    }
+}
+
+private enum class DockAction { CAPTURE, STOP, SEND }
+
+@Composable
+private fun DockActions(
+    action: DockAction,
+    labels: InputDockLabels,
+    onDictate: () -> Unit,
+    onCamera: () -> Unit,
+    send: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val focus = LocalFocusManager.current
+    Box(
+        Modifier.inkArrival(action) { remaining ->
+            val scale = 1f - 0.16f * remaining
+            val offset = 4.dp.toPx() * remaining
+            withTransform({
+                translate(top = offset)
+                scale(scale, scale)
+            }) { this@inkArrival.drawContent() }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        when (action) {
+            DockAction.CAPTURE -> {
                 Row {
                     DockIcon(InkIcons.Mic, labels.dictate, onDictate)
                     DockIcon(InkIcons.Camera, labels.camera) {
-                        focusManager.clearFocus()
+                        focus.clearFocus()
                         onCamera()
                     }
                 }
             }
-            AnimatedVisibility(
-                visible = sendable && !listening,
-                enter =
-                    fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.6f) + expandHorizontally(Motion.settle<IntSize>()),
-                exit =
-                    fadeOut(Motion.settle()) + scaleOut(Motion.settle(), targetScale = 0.6f) + shrinkHorizontally(Motion.settle<IntSize>()),
-            ) {
+
+            DockAction.STOP -> {
+                ListeningButton(labels.stopDictation, onDictate, Modifier.size(48.dp))
+            }
+
+            DockAction.SEND -> {
                 Box(
                     Modifier
-                        .padding(start = 4.dp)
-                        .size(42.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(colors.ink)
                         .pressScale(onClickLabel = labels.send, onClick = send)
-                        .semantics { contentDescription = labels.send },
+                        .semantics { contentDescription = labels.send }
+                        .padding(3.dp)
+                        .background(colors.primaryButton, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(InkIcons.ArrowUp, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(20.dp))

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,14 +45,16 @@ fun OdometerNumber(
     val measurer = rememberTextMeasurer()
     val baseline = remember(style, measurer) { measurer.measure("0", style).firstBaseline.roundToInt() }
     Row(
-        modifier
-            .clearAndSetSemantics { contentDescription = text }
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, placeable.height, mapOf(FirstBaseline to baseline, LastBaseline to baseline)) {
-                    placeable.place(0, 0)
-                }
-            },
+        horizontalArrangement = Arrangement.Absolute.Left,
+        modifier =
+            modifier
+                .clearAndSetSemantics { contentDescription = text }
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height, mapOf(FirstBaseline to baseline, LastBaseline to baseline)) {
+                        placeable.place(0, 0)
+                    }
+                },
     ) {
         text.forEachIndexed { index, char ->
             // Key by position from the right, so units stay units when the number grows.
