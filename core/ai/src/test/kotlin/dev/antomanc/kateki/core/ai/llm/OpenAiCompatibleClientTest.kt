@@ -132,7 +132,12 @@ class OpenAiCompatibleClientTest {
                 assertThat(body).doesNotContainKey("tools")
             }
             assertThat(provider.body(1)).doesNotContainKey("reasoning_effort")
-            val content = provider.body(1)["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray
+            val content =
+                provider
+                    .body(1)["messages"]!!
+                    .jsonArray[1]
+                    .jsonObject["content"]!!
+                    .jsonArray
             assertThat(content[1].jsonObject["image_url"]!!.jsonObject["url"]).isEqualTo(JsonPrimitive("data:image/webp;base64,AAAA"))
         }
 

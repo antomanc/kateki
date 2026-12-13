@@ -91,7 +91,12 @@ class GeminiClientTest {
             val result = GeminiClient(provider.http, "key", "gemini-4-hydrogen").complete(request)
 
             val body = provider.body()
-            val content = body["input"]!!.jsonArray.single().jsonObject["content"]!!.jsonArray
+            val content =
+                body["input"]!!
+                    .jsonArray
+                    .single()
+                    .jsonObject["content"]!!
+                    .jsonArray
             assertThat(body["model"]).isEqualTo(JsonPrimitive("gemini-4-hydrogen"))
             assertThat(body["store"]).isEqualTo(JsonPrimitive(false))
             assertThat(body["response_format"]!!.jsonObject["mime_type"]).isEqualTo(JsonPrimitive("application/json"))
@@ -108,7 +113,8 @@ class GeminiClientTest {
         runTest {
             val withUsage =
                 finalTurn.dropLast(1) +
-                    ""","usage":{"total_input_tokens":4200,"total_cached_tokens":4096,"total_output_tokens":30,"total_thought_tokens":80}""" +
+                    ""","usage":{"total_input_tokens":4200,"total_cached_tokens":4096,""" +
+                    """"total_output_tokens":30,"total_thought_tokens":80}""" +
                     "}"
             val provider = MockProvider(withUsage, finalTurn)
             val client = GeminiClient(provider.http, "key", "gemini-4-hydrogen")
