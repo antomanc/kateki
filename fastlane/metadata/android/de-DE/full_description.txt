@@ -1,6 +1,6 @@
-Kateki ist ein ruhiges, lokales Ernährungstagebuch mit adaptivem TDEE-Coach für Android: Trage eine Mahlzeit in etwa drei Sekunden per Text, Sprache, Foto oder Barcode ein und sieh sofort, wie viele Kalorien, Eiweiß, Kohlenhydrate und Fett dir für den Tag bleiben.
+Kateki ist ein kostenloses, quelloffenes Kalorien- und Makrotagebuch für Android. Erfasse ein Rezept einmal, teile es nach Gewicht oder Portionen auf und speichere deinen Anteil für morgen.
 
-Ein KI-Modell mit deinem eigenen API-Schlüssel (Gemini, Anthropic, OpenAI, OpenRouter oder jeder OpenAI-kompatible Server) zerlegt die Mahlzeit in Lebensmittel und Portionen. Kalorien, Makros und 34 Mikronährstoffe stammen aus echten Nährwerttabellen (USDA, kuratierte pflanzliche Grundnahrungsmittel, Open Food Facts) und werden lokal berechnet — jede Zutat bleibt grammgenau bearbeitbar.
+Suche abgewogene Lebensmittel offline, passe die Grammzahl an und überprüfe die Quellen. Kein Konto und kein KI-Schlüssel nötig. Für Beschreibungen und Fotos kannst du deinen eigenen KI-Anbieter nutzen. Schätzungen brauchen Zeit und können ungenau sein.
 
 <b>Funktionen</b>
 <ul>
@@ -14,4 +14,4 @@ Ein KI-Modell mit deinem eigenen API-Schlüssel (Gemini, Anthropic, OpenAI, Open
 <li>Washi- (hell) und Sumi-Design (dunkel), sechs Sprachen und Zweispalten-Layout für Foldables</li>
 </ul>
 
-Kein Konto, kein Abo, keine Werbung, kein Tracking. Dein Tagebuch bleibt auf dem Gerät; nur die eingetragene oder geplante Mahlzeit geht an deinen gewählten KI-Anbieter, Barcode-Suchen an Open Food Facts.
+Keine Werbung, kein Tracking. Dein Tagebuch bleibt auf deinem Gerät. Bei KI-Anfragen erhält der gewählte Anbieter die Mahlzeit und relevanten Kontext. Es können Kosten entstehen. Produktsuchen können Open Food Facts kontaktieren. GitHub-Versionen bieten eine optionale Suche nach stabilen Updates.

@@ -1,10 +1,10 @@
-Kateki is a calm, local-first nutrition notebook and adaptive TDEE coach for Android: log a meal in about three seconds by typing, speaking, photographing the plate, or scanning a barcode, and see what is left of your calories, protein, carbs, and fat for the day.
+Kateki is a free, open-source calorie and macro tracker for Android. Log a recipe once and split it by weight or by number of servings. Save your portion to log it again tomorrow.
 
-An AI model on your own API key (Gemini, Anthropic, OpenAI, OpenRouter, or any OpenAI-compatible server) splits the meal into foods and portions. Calories, macros, and 34 micronutrients come from real food tables (USDA, curated plant-based staples, Open Food Facts) and are computed on your phone, so the numbers always add up and every ingredient stays editable to the gram.
+Search weighed foods offline, correct grams and review sources without an account or AI key. For descriptions and photos you can use your own AI provider. Estimates take time and may need corrections.
 
 <b>Features</b>
 <ul>
-<li>Text, voice, photo, gallery, and barcode logging (with nutrition-label scan fallback); usual meals, batch portions, and peer meal sittings</li>
+<li>Text, voice, photo, gallery, and barcode logging (with nutrition-label scan fallback); usual meals, batch portions, and grouped meals</li>
 <li>Gram ruler, raw or cooked state, and source badge for every ingredient, plus one-tap clarifications at zero AI cost</li>
 <li>Pre-log meals up to 7 days ahead, open Plan a meal (with per-day drafts), or tap the macros for the zero-token Macro Closer</li>
 <li>Weight trend (EWMA), adaptive TDEE, science-based diet phases (Inverse/Linear/Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk), Diet Breaks, guardrails, and a 30-second weekly check-in</li>
@@ -14,4 +14,4 @@ An AI model on your own API key (Gemini, Anthropic, OpenAI, OpenRouter, or any O
 <li>Washi (light) and Sumi (dark) themes, six languages, and foldable 2-pane layouts</li>
 </ul>
 
-No account, no subscription, no ads, no analytics. Your diary stays on your phone; only the meal you log or plan goes to the AI provider you chose, and barcode lookups to Open Food Facts.
+No ads or analytics. Your diary is stored on the phone. Optional AI sends meal inputs and relevant context to your chosen provider, which may charge for requests. Product lookups can contact Open Food Facts. GitHub builds offer optional stable update checks.

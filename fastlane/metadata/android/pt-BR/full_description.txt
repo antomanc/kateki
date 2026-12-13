@@ -1,6 +1,6 @@
-O Kateki é um caderno de nutrição local e um coach de TDEE adaptativo para Android: registre uma refeição em cerca de três segundos escrevendo, falando, fotografando o prato ou escaneando um código de barras, e veja o que resta de calorias, proteínas, carboidratos e gorduras no dia.
+O Kateki é um diário de calorias e macronutrientes gratuito e de código aberto para Android. Registre a receita uma vez, divida por peso ou porções e salve sua parte para amanhã.
 
-Um modelo de IA com a sua própria chave de API (Gemini, Anthropic, OpenAI, OpenRouter ou qualquer servidor compatível com OpenAI) divide a refeição em alimentos e porções. Calorias, macros e 34 micronutrientes vêm de tabelas reais (USDA, básicos vegetais selecionados, Open Food Facts) e são calculados no celular: a conta sempre fecha e cada ingrediente pode ser ajustado ao grama.
+Busque alimentos por peso mesmo sem internet, ajuste os gramas e confira as fontes. Não precisa de conta nem chave de IA. Para descrições e fotos, você pode usar seu próprio provedor de IA. As estimativas levam tempo e podem ser imprecisas.
 
 <b>Recursos</b>
 <ul>
@@ -14,4 +14,4 @@ Um modelo de IA com a sua própria chave de API (Gemini, Anthropic, OpenAI, Open
 <li>Temas Washi (claro) e Sumi (escuro), seis idiomas e layout em dois painéis para dobráveis</li>
 </ul>
 
-Sem conta, sem assinatura, sem anúncios nem rastreamento. Seu diário fica no aparelho; apenas a refeição registrada ou planejada vai para o provedor de IA escolhido, e buscas de código de barras para o Open Food Facts.
+Sem anúncios nem rastreamento. O diário fica no celular. Ao usar IA, o provedor escolhido recebe os dados da refeição e o contexto relevante e pode cobrar pelas consultas. As buscas de produtos podem consultar o Open Food Facts. Nas versões do GitHub, a busca de atualizações estáveis é opcional.
