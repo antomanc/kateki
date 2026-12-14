@@ -1,0 +1,3 @@
+- Tap any meal or sitting time pill to adjust it with a 5-minute horizontal ruler, quick time jumps, or exact HH:MM input, shifting grouped entries together while keeping offsets.
+- Copy or move meals, grouped sittings, and single ingredients across past, current, or upcoming days (+7) from one unified sheet, with a 7-day calendar strip and target sitting picker for items.
+- Every time edit, copy, and move keeps you on the current day and supports one-tap Undo.
