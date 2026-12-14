@@ -142,14 +142,19 @@ class MirroredDiaryRepository(
 
     /**
      * Writes or deletes the meal's record to match the saved meal; false when Health Connect is
-     * unavailable. Pre-logged future meals (`date > today`) wait in [pending] until their day
-     * arrives so Health Connect never receives future-dated nutrition records.
+     * unavailable. Health Connect rejects later times even on the current day.
+     * Use the same zone and DST resolution as HealthConnectSink when checking the record start.
      */
     private suspend fun sync(mealId: Long): Boolean {
         val saved = diary.find(mealId)
         return try {
             if (saved != null && saved.meal.status == MealStatus.READY) {
-                if (saved.date.isAfter(LocalDate.now(clock))) {
+                val start =
+                    saved.date
+                        .atTime(saved.meal.time)
+                        .atZone(clock.zone)
+                        .toInstant()
+                if (start.isAfter(clock.instant())) {
                     pending.add(HealthRecordKind.MEAL, mealId.toString())
                     return true
                 }

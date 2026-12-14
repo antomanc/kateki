@@ -7,7 +7,11 @@ import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -24,6 +28,7 @@ class MirroredDiaryRepositoryTest {
     private val day = LocalDate.of(2026, 12, 4)
     private val settings = InMemorySettingsRepository(DataStoreSettingsRepository.DEFAULTS.copy(healthConnect = true))
     private val written = mutableListOf<String>()
+    private var lastWritten: Meal? = null
     private var revoked = false
     private var unavailable = false
     private val sink =
@@ -34,6 +39,7 @@ class MirroredDiaryRepositoryTest {
             ) {
                 if (revoked) throw SinkRevokedException(SecurityException("revoked"))
                 if (unavailable) throw HealthUnavailableException(IllegalStateException("service gone"))
+                lastWritten = meal
                 written += "write ${meal.id} ${meal.title}"
             }
 
@@ -45,13 +51,14 @@ class MirroredDiaryRepositoryTest {
     private val pending = InMemoryPendingHealthChanges()
 
     private var currentDay = day
+    private var now = LocalTime.NOON
     private val clock: Clock =
         object : Clock() {
             override fun getZone() = ZoneOffset.UTC
 
             override fun withZone(zone: java.time.ZoneId) = this
 
-            override fun instant() = currentDay.atStartOfDay(ZoneOffset.UTC).toInstant()
+            override fun instant() = currentDay.atTime(now).toInstant(ZoneOffset.UTC)
         }
 
     private fun TestScope.diary() = MirroredDiaryRepository(InMemoryDiaryRepository(), sink, settings, backgroundScope, pending, clock)
@@ -182,6 +189,34 @@ class MirroredDiaryRepositoryTest {
             diary.retryPending()
 
             assertThat(written).isEmpty()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+        }
+
+    @Test
+    fun `a move from 15 to 20 and subsequent edits wait for dinner and retry only the latest state`() =
+        runTest {
+            now = LocalTime.of(17, 0)
+            val diary = diary()
+            val pasta = MealItem(1, "pasta", "Pasta", 100.0, Nutrients(350.0, 12.0, 72.0, 2.0), WeightState.RAW, NutritionSource.CREA)
+            val oil = MealItem(2, "oil", "Olio", 5.0, Nutrients(900.0, 0.0, 0.0, 100.0), WeightState.RAW, NutritionSource.CREA)
+            val lunch = meal(MealState.Ready(listOf(pasta, oil))).copy(time = LocalTime.of(15, 0))
+            diary.upsert(day, lunch)
+            runCurrent()
+            val dinner = lunch.copy(time = LocalTime.of(20, 0))
+            diary.replaceMeals(emptyList(), listOf(DatedMeal(day, dinner)))
+            runCurrent()
+            diary.updateMeal(day, dinner.id) { it.withItems(it.items.filterNot { item -> item.id == oil.id }) }
+            runCurrent()
+            diary.retryPending()
+            assertThat(written).containsExactly("write 1 Pasta")
+            assertThat(pending.keys(HealthRecordKind.MEAL)).containsExactly("1")
+            assertThat(diary.find(1)?.meal?.time).isEqualTo(dinner.time)
+
+            now = dinner.time
+            diary.retryPending()
+            diary.retryPending()
+            assertThat(written).containsExactly("write 1 Pasta", "write 1 Pasta").inOrder()
+            assertThat(lastWritten).isEqualTo(dinner.withItems(listOf(pasta)))
             assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
         }
 
