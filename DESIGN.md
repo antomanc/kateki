@@ -168,8 +168,8 @@ components:
 
 Kateki means "record of nourishment", and the screen behaves like a well-kept notebook and travel journal: ink on paper in daylight (Washi), warm off-white on charcoal at night (Sumi). Nothing on the page is trapped in Material cards or heavy boxes. Hierarchy comes from type size, ink weight, tonal washes on charts, and space.
 
-**Calm means high signal with zero noise — never austerity or hiding helpful guidance.** Each room of the app has a clear job:
-- **Diario (Act):** low friction, one-handed, sub-3-second meal logging. One large serif numeral for remaining kcal, one segmented ink bar, a quiet meal list, and compact pills for check-in or meal planning.
+**Calm means high signal with zero noise — never austerity, hidden controls, or guessing.** Each room of the app has a clear job:
+- **Diario (Act):** low friction, one-handed, sub-3-second meal logging answering one question at a glance (*how much is left today?*). One large serif numeral for remaining kcal, one segmented ink bar, read-only macro telemetry, one clear entry to *What to eat* (`Cosa mangiare`), a calm modeless meal list, and one canonical Food Sheet.
 - **Andamento (Understand):** rich and visual. The user comes here specifically to read their multi-month journey — its own Display hero numeral, interactive weight & energy charts with tonal regions, visible phase progress, biofeedback trends, and proactive science-based guardrails.
 - **Phase Setup & Check-in (Decide):** guided, tactile, transparent multi-step flows (`StepSheet`) where trajectories, numbers, and recommendations are felt before committing.
 
@@ -190,7 +190,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Washi Ink / Sumi Off-white** (washi-ink, sumi-ink): all primary text, the numeral, the filled bar segments, the send button. In Washi it is a warm near-black; in Sumi it is a warm off-white.
 
 ### Secondary
-- **Seal Vermilion** (washi-accent, sumi-accent): selection and ceremony. It marks the highlighted bar segment for the open or tapped meal, the ruler markers (`GramRuler`, `WeightRuler`, `RateRuler`), the gram chip or meal time being edited, the check beside the chosen row of a single-choice list, the filled "Aggiungi agli abituali" star, and the one-time `HankoSeal` stamp on phase completion. Outside the page it marks the undo in a toast, the listening mic, the text cursor and selection handles. Regular buttons, chart series, and normal warnings stay in ink or muted ink; `error` is reserved for destructive actions, errors, and clamped hard-floor numerals (Level 3 guardrails).
+- **Seal Vermilion** (washi-accent, sumi-accent): selection and ceremony. It marks the highlighted bar segment for the open or tapped meal, the ruler markers (`GramRuler`, `WeightRuler`, `RateRuler`), the gram chip or meal time being edited, the check beside the chosen row of a single-choice list, the filled "Aggiungi agli abituali" star, and the one-time `HankoSeal` stamp on phase completion. Outside the page it marks the undo in a toast, the listening mic, the text cursor and selection handles. Regular buttons, chart series, dock targeting chips, and normal warnings stay in ink or muted ink; `error` is reserved for destructive actions, errors, and clamped hard-floor numerals (Level 3 guardrails).
 
 ### Tertiary
 - **Indigo, Ochre, Rust** (protein, carbs, fat in each theme): only on the macro letters and on the 2px macro underlines. They never fill surfaces.
@@ -228,7 +228,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Body** (400, 14.5px, 1.3): ingredient names, explanations, and the correction field. The dock input is 16px (Input).
 - **Small** (400, 13px, 1.35): units beside numerals, toasts, suggestion chips, guardrail explanations.
 - **Label** (mono 400, 11.5px, tabular): time and P·C·F meta, the date, "948 / 2.300 kcal", hero macro values, gram chips, ruler labels, and concise phase orientation labels (`CUT INVERSO · SETT. 6 DI ~14`).
-- **Badge** (mono 500, 9.5px, 0.06em, uppercase): `CRUDO`/`COTTO`, `CREA`/`USDA`/`Stima`, and contextual phase/macro markers (`AUTO · CUT`, `CONSIGLIATO`).
+- **Badge** (mono 500, 9.5px, 0.06em, uppercase): exception provenance (`STIMA`) and contextual phase/macro markers (`AUTO · CUT`, `CONSIGLIATO`). Nominal table sources (`CREA`, `USDA`, `OFF`, `CURATO`) and cooking state appear quietly on demand instead of cluttering every ingredient row.
 
 ### Named Rules
 **One Display per Tab.** Each primary tab gets at most one Display numeral (`Diario` for remaining kcal; `Andamento` for phase progress). Every other figure on that screen steps down to Headline or smaller.
@@ -242,7 +242,7 @@ At 360dp the screen is a single column. It holds the header (54px), the hero, th
 Three tabs, Diario, Andamento and Impostazioni, sit in a navigation bar at the bottom below 600dp and in a 104px rail on the left from 600dp up. Diario is home and the only tab with the dock.
 
 At 720dp (unfolded foldable) the rail takes the left edge and the rest splits 45/55 with one vertical hairline across **both** `Diario` and `Andamento`:
-- **`Diario`:** left pane holds header, hero (`64px`), ink bar, macros, compact pills and `Abituali`; right pane holds `Diario · N pasti`, meal list, and dock. Bottom sheets open over the right pane.
+- **`Diario`:** left pane holds header, hero (`64px`), ink bar, macros, unified action pill (`Cosa mangiare` / `Check-in`) and `Abituali`; right pane holds `Diario · N pasti`, meal list, and dock. Bottom sheets open over the right pane. On compact displays (`< 600dp`), diary sheets cover the bottom `NavigationBar` while preserving a top peek of the remaining-kcal odometer so controls never clip above the footer.
 - **`Andamento`:** left pane holds the phase hero (`64px`), `PhaseTimeline`, guardrails, weigh-in ruler, and `SignalStrip` biofeedback; right pane holds the enlarged `WeightCanvas` (300dp) + `EnergyLane`, expenditure, last 7 days, nutrients, coach export, and past phases. Multi-step `StepSheet` flows (e.g. Phase Setup) place controls and live trajectory preview side by side on 720dp.
 
 Rhythm is built from 14px vertical steps. Meal rows use the grid "text, optional 36px photo, kcal over grams", so the left and right edges stay straight whether or not a row has a photo.
@@ -263,6 +263,17 @@ Content is flat. Depth exists only for things that float over the page: the dock
 ### Motion Signature
 All springs are critically damped (`dampingRatio = NoBouncy`, `stiffness = 450f`) and tweens use `cubic-bezier(0.22, 1, 0.36, 1)`. For phase trajectories and milestone recaps, curves use **ink draw** (path trim over 900ms, same easing, no overshoot; instant under `LocalReducedMotion`).
 
+## Interaction Rules
+
+### Named Rules
+**The Signifier Rule.** Calm never means invisible controls. Every interactive surface carries a consistent visual signifier (`›` on navigable telemetry such as `/ target kcal`, a 1px rule ring on tappable gram chips, an explicit pill or icon on actions). Never compensate for missing signifiers with inline coachmarks or tutorial lines (`CloserHint`, `sheet_hint`).
+
+**The Dark-Cockpit / Layer Budget Rule.** Layer 1 displays primary decision data and *exceptions* only (`STIMA` for ungrounded AI estimates, Level 3 guardrails, active clarifications). Nominal provenance (`CREA`/`USDA`/`OFF`/`CURATO`), full micronutrient breakdowns, batch splitting, and grouping housekeeping live at Layer 2 on demand.
+
+**The Single-Object Sheet & Viewport Rule.** Keep one canonical sheet per user-facing object: standalone meals and grouped sittings share one Food Sheet (every ingredient directly editable in place), and quick macro closers and AI meal composition share one *What to eat* (`Cosa mangiare`) sheet. On compact screens (`< 600dp`), diary sheets cover the bottom `NavigationBar` while keeping the remaining-kcal odometer peeking above the sheet handle so content and actions never clip above the footer.
+
+**The Modeless Interaction Rule.** The same tap target always produces the same result; never split a diary row into divergent left/right tap modes on today or past days. When an automatic mode exists (the 30-minute sitting auto-join on `InputDock`), signal it calmly in paper-and-ink (never vermilion) with 1-tap dismiss on the chip and 1-tap `Separa` in the confirmation toast.
+
 ## Shapes
 
 Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. Badges have 4px corners and photos 6px, with a 1px inner edge. The switch is 9px with 7px segments, gram chips and icon-button hovers are 8px, and row highlights are 12px. The sheet's top corners are 22px. The dock, the send button, buttons and every text field (correction, keys, notes, numbers) are full pills. Photos are 36px squares, top-aligned with the title, and are full-bleed crops: never a round sticker inside a square.
@@ -281,18 +292,21 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Style:** the question in Muted Ink on the left. On the right, a 1px-ruled segmented switch with a 2px inset; the active segment has the Warm Stone Fill and an ink check, the other is muted with a stone delta ("Avena −5P").
 
 ### Meal Row
-- **Style:** no container. A row title and a right-aligned kcal on the first line, then a Label meta line with time and P·C·F (the macro letters in their pigments). Rows are separated by hairlines. When macros round to zero, keep the time and portion visible. Stack grams in Label under kcal on the same right edge. A chevron beside a recipe’s weight unfolds its ingredients in place. Within a sitting, center the title, thumbnail and amounts on a shared axis in each 48dp minimum row.
+- **Style:** no container. A row title and a right-aligned kcal on the first line, then a Label meta line with time and P·C·F (the macro letters in their pigments). Rows are separated by hairlines. When macros round to zero, keep the time and portion visible. Total grams sit in Label under kcal on the same right edge. Today and past rows are modeless: tapping anywhere on a row opens the unified Food Sheet (1-item meals auto-expand `GramRuler`). Future pre-logged days keep their inline ingredient checklist unfolded for kitchen weighing, where tapping a row opens its ruler directly. Within a sitting, center the title, thumbnail and amounts on a shared axis in each 48dp minimum row.
 - **Selected:** a faint accent wash (12px corners) on the row, and the matching bar segment turns Seal Vermilion while the other segments drop to 30% opacity.
 
 ### Ink Bar and Macro Row
 - **Bar:** 3.5px tall on a visible track, with one ink segment per meal and 3px gaps. Widths ease over 0.9s.
-- **Macros:** three equal columns, "P 31/140" in Label size. Each has a 2px track underline filled in its pigment.
+- **Macros:** three equal columns, "P 31/140" in Label size, read-only telemetry. Each has a 2px track underline filled in its pigment.
 
-### Bottom Sheet (Meal Detail)
-- **Shape:** 22px top corners, Sheet colour, drag handle, 1px top rule. Dragging down more than 90px closes it.
-- **Contents:** Title, time and ingredient count, the Headline total with P·C·F, then ingredient rows. Each row shows the name, badges, a gram chip and its kcal.
-- **Remove:** swipe a row left to remove it, with "Annulla" in the toast. Cooking oil is always its own row.
-- **Footer:** "Aggiungi agli abituali" (a star that fills in the accent) and the "Correggi a parole…" pill field.
+### Bottom Sheet (Unified Food Sheet)
+- **Shape:** 22px top corners, Sheet colour, drag handle, 1px top rule. Dragging down more than 96dp closes it. On compact screens, rises over the bottom `NavigationBar` while keeping the day's remaining-kcal odometer peeking at the top.
+- **Contents:** Single meals and multi-entry sittings share one canonical sheet: title (or `Pasto` for grouped entries), tappable time pill (`HH:MM` or `HH:MM–HH:MM`), the Headline total with P·C·F, a single collapsed `Nutrienti ›` line, and directly editable ingredient rows (grouped under quiet entry subheaders with `•••` entry actions when a sitting holds multiple entries).
+- **Ingredient Row (Dark Cockpit):** Layer 1 keeps each row clean — name, quiet cooking-state text (`crudo`/`cotto`) only when relevant, `STIMA` badge only for ungrounded AI estimates, an outlined tappable gram chip (1-tap exact numeric input at any time), and kcal. Tapping the row opens `GramRuler` directly; Layer 2 under the ruler reveals P·C·F, nominal provenance (`CREA`/`USDA`/`OFF`/`CURATO`), `Copia`, and `Togli`. Swipe left still removes an ingredient with undo.
+- **Footer:** Thumb-zone action row (`☆ Abituale`, `Copia`, `••• Altro` / `+ Aggiungi`, `🗑`) above the sticky `"Correggi a parole…"` pill (always present for single entries, targeted on demand via entry `•••` in multi-entry sittings).
+
+### What to Eat Sheet (`Cosa mangiare`)
+- **Structure:** one sheet launched from one ruled pill under `MacroRow` (`Cosa mangiare`, or `Bozza pasto · N kcal` when a draft exists), with a two-segment switch at the top: `Rapido` (0-token MacroCloser suggestions) and `Componi` (AI MealPlanner).
 
 ### GramRuler (Signature)
 - **Behaviour:** tapping an ingredient unfolds a horizontal canvas ruler. Ticks mark every 1g, 5g and 10g, with labels every 10g. The edges fade out and the marker is Seal Vermilion. A deliberate drag rests on the nearest gram. A quick flick glides with haptic ticks at adaptive steps, and touching the moving ruler stops the glide. The arrow keys move 1g or 10g with Shift. The grams chip opens the exact input.
@@ -317,7 +331,7 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **One of a list:** rows separated by hairlines, the chosen one marked by an accent check.
 
 ### Source Badge
-- **Style:** uppercase Badge type in Muted Ink, inside a 1px rule ring with 4px corners. It never uses colour.
+- **Style:** uppercase Badge type in Muted Ink, inside a 1px rule ring with 4px corners. It never uses colour. Reserved on ingredient rows for exceptions (`STIMA`) and in coaching contexts (`AUTO · <PHASE>`, `CONSIGLIATO`); nominal database provenance lives at Layer 2 inside an expanded ingredient row.
 
 ## Do's and Don'ts
 
@@ -327,11 +341,15 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Do** use `cubic-bezier(.22,1,.36,1)` and critically damped springs for every state change, odometer roll, and ink-draw curve.
 - **Do** keep macro pigments on letters and 2px lines only.
 - **Do** keep small text at Muted Ink or darker, so it holds 4.5:1 contrast in both themes.
-- **Do** match density to the room: keep `Diario` fast and uncluttered for sub-3s logging, while making `Andamento`, Phase Setup, and Weekly Check-in visually rich, transparent, and genuinely helpful.
+- **Do** keep `Diario` calm, modeless, and uncluttered with clear signifiers (`›`, outlined gram chips), reserving inline richness for `Andamento`, Phase Setup, and Weekly Check-in.
+- **Do** apply the Dark-Cockpit rule on food rows: surface exceptions (`STIMA`, guardrails) immediately and defer nominal provenance, nutrients, and secondary actions to Layer 2.
 
 ### Don't:
 - **Don't** wrap meals, the hero, or sections in Material cards, rings, or elevated tiles.
+- **Don't** remove visual signifiers to the point of needing inline coachmarks (`CloserHint`, `sheet_hint`).
 - **Don't** hide important coaching or health guardrails behind tiny muted footnotes or `?` icons just to look "minimal".
+- **Don't** split single meals and multi-entry sittings into separate detail sheets or split list rows into divergent left/right tap modes on today.
+- **Don't** use vermilion on dock targeting chips or routine status indicators; reserve it for the active selection/ruler or `HankoSeal`.
 - **Don't** use alarming red banners or nagging recurring popups for guardrails; escalate through structure (Level 1 quiet note → Level 2 actionable `MarginNote` → Level 3 `error` on the clamped limit numeral only).
 - **Don't** give the navigation bar a surface colour, elevation, or a vermilion indicator; selection there is ink on stone.
 - **Don't** use bounce or overshoot easing anywhere.
