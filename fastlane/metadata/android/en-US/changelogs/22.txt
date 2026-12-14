@@ -1,0 +1,2 @@
+- Fixed a crash when moving a meal to later today or removing an ingredient from a future meal with Health Connect enabled. Changes save immediately and sync when you reopen Kateki at or after the meal time.
+- Tapping More in the meal sheet now scrolls the extra actions into view.
