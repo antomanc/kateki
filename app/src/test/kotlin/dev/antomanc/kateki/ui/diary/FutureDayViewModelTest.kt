@@ -111,7 +111,7 @@ class FutureDayViewModelTest {
     }
 
     @Test
-    fun `pre-logging on a future day disables auto-join and repeats onto that future day`() =
+    fun `pre-logging on a future day disables auto-join and copies onto that future day`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.onNextDay()
@@ -128,14 +128,19 @@ class FutureDayViewModelTest {
             assertThat(state.meals).hasSize(2)
             assertThat(state.meals.map { it.groupId }).containsExactly(null, null)
 
-            // Repeating a meal on a future day stays on that future day.
+            // Copying a meal on a future day opens empty and lets the user copy onto that future day.
             viewModel.onMealClick(firstId)
             advanceUntilIdle()
-            viewModel.onRepeatMeal()
+            viewModel.transfer.onOpenForMeal()
+            advanceUntilIdle()
+            val transfer = state.overlay as DayOverlay.MealTransfer
+            assertThat(transfer.selectedDates).isEmpty()
+            viewModel.transfer.onToggleDate(tomorrow)
+            viewModel.transfer.onConfirm()
             advanceUntilIdle()
             assertThat(state.date).isEqualTo(tomorrow)
             assertThat(state.meals).hasSize(3)
-            assertThat(state.toast?.message).isEqualTo(AppMessage.Repeated(onToday = false))
+            assertThat(state.toast?.message).isEqualTo(AppMessage.CopiedToDay(tomorrow, today))
         }
 
     @Test

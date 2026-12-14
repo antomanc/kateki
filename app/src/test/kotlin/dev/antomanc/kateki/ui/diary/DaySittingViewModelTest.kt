@@ -348,53 +348,134 @@ class DaySittingViewModelTest {
         }
 
     @Test
-    fun `sitting sheet saves as preset, repeats as a new group, and deletes with undo`() =
+    fun `sitting sheet saves as preset, shifts times preserving offsets, and deletes with undo`() =
         runTest(dispatcher) {
             diary.upsert(today, sampleMeal(1, LocalTime.of(13, 15), "Crackers", 120.0, groupId = "g1"))
-            diary.upsert(today, sampleMeal(2, LocalTime.of(13, 20), "Riso", 440.0, groupId = "g1"))
+            diary.upsert(today, sampleMeal(2, LocalTime.of(13, 35), "Riso", 440.0, groupId = "g1"))
             subscribe()
 
             viewModel.sittings.onSittingClick("g:g1")
             advanceUntilIdle()
-
             viewModel.sittings.onSaveSittingAsPreset()
             advanceUntilIdle()
             val savedPreset = presets.presets.first().single()
             assertThat(savedPreset.name).isEqualTo("Crackers, Riso")
             assertThat(savedPreset.items).hasSize(2)
 
-            viewModel.sittings.onRepeatSitting()
+            viewModel.sittings.onToggleSittingPanel(SittingPanel.EditingTime)
+            viewModel.sittings.onUpdateSittingTime(LocalTime.of(14, 0))
             advanceUntilIdle()
-            assertThat(viewModel.state.value.sittings).hasSize(2)
             assertThat(
-                viewModel.state.value.sittings[1]
-                    .isGroup,
-            ).isTrue()
+                viewModel.state.value.sittingDetail
+                    ?.activePanel,
+            ).isEqualTo(SittingPanel.None)
             assertThat(
-                viewModel.state.value.sittings[1]
-                    .groupId,
-            ).isNotEqualTo("g1")
+                viewModel.state.value.meals
+                    .map { it.time },
+            ).containsExactly(LocalTime.of(14, 0), LocalTime.of(14, 20))
+                .inOrder()
+            assertThat(
+                viewModel.state.value.toast
+                    ?.message,
+            ).isEqualTo(AppMessage.TimeUpdated(LocalTime.of(14, 0)))
 
-            viewModel.onToastAction(
-                viewModel.state.value.toast!!
-                    .id,
-            )
+            viewModel.onToastAction(checkNotNull(viewModel.state.value.toast).id)
             advanceUntilIdle()
-            assertThat(viewModel.state.value.sittings).hasSize(1)
+            assertThat(
+                viewModel.state.value.meals
+                    .map { it.time },
+            ).containsExactly(LocalTime.of(13, 15), LocalTime.of(13, 35))
+                .inOrder()
 
-            viewModel.sittings.onSittingClick("g:g1")
-            advanceUntilIdle()
             viewModel.sittings.onDeleteSitting()
             advanceUntilIdle()
             assertThat(viewModel.state.value.meals).isEmpty()
 
-            viewModel.onToastAction(
-                viewModel.state.value.toast!!
-                    .id,
-            )
+            viewModel.onToastAction(checkNotNull(viewModel.state.value.toast).id)
             advanceUntilIdle()
             assertThat(viewModel.state.value.meals).hasSize(2)
             assertThat(viewModel.state.value.sittings).hasSize(1)
+        }
+
+    @Test
+    fun `sitting copies with independent groups and moves across days with undo`() =
+        runTest(dispatcher) {
+            diary.upsert(today, sampleMeal(1, LocalTime.of(13, 15), "Crackers", 120.0, groupId = "g1"))
+            diary.upsert(today, sampleMeal(2, LocalTime.of(13, 35), "Riso", 440.0, groupId = "g1"))
+            subscribe()
+
+            val tomorrow = today.plusDays(1)
+            val afterTomorrow = today.plusDays(2)
+            viewModel.sittings.onSittingClick("g:g1")
+            advanceUntilIdle()
+            viewModel.transfer.onOpenForSitting()
+            advanceUntilIdle()
+            viewModel.transfer.onToggleDate(tomorrow)
+            viewModel.transfer.onToggleDate(afterTomorrow)
+            viewModel.transfer.onTimeChange(LocalTime.of(12, 30))
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+            assertThat(
+                viewModel.state.value.toast
+                    ?.message,
+            ).isEqualTo(AppMessage.CopiedToDays(2))
+
+            val tomorrowMeals = diary.meals(tomorrow).first()
+            val afterMeals = diary.meals(afterTomorrow).first()
+            assertThat(tomorrowMeals.map { it.time }).containsExactly(LocalTime.of(12, 30), LocalTime.of(12, 50)).inOrder()
+            assertThat(tomorrowMeals.map { it.groupId }.distinct()).hasSize(1)
+            assertThat(tomorrowMeals.first().groupId).isNotEqualTo("g1")
+            assertThat(afterMeals.first().groupId).isNotEqualTo(tomorrowMeals.first().groupId)
+
+            viewModel.onToastAction(checkNotNull(viewModel.state.value.toast).id)
+            advanceUntilIdle()
+            assertThat(diary.meals(tomorrow).first()).isEmpty()
+            assertThat(diary.meals(afterTomorrow).first()).isEmpty()
+
+            viewModel.sittings.onSittingClick("g:g1")
+            advanceUntilIdle()
+            viewModel.transfer.onOpenForSitting()
+            advanceUntilIdle()
+            viewModel.transfer.onModeChange(TransferMode.MOVE)
+            viewModel.transfer.onToggleDate(tomorrow)
+            viewModel.transfer.onTimeChange(LocalTime.of(19, 0))
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.meals).isEmpty()
+            assertThat(diary.meals(tomorrow).first().map { it.time })
+                .containsExactly(LocalTime.of(19, 0), LocalTime.of(19, 20))
+                .inOrder()
+
+            viewModel.onToastAction(checkNotNull(viewModel.state.value.toast).id)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.sittings).hasSize(1)
+            assertThat(diary.meals(tomorrow).first()).isEmpty()
+        }
+
+    @Test
+    fun `sitting with a pending entry blocks Move mode while still allowing Copy of ready entries`() =
+        runTest(dispatcher) {
+            diary.upsert(today, sampleMeal(1, LocalTime.of(13, 15), "Crackers", 120.0, groupId = "g1"))
+            diary.upsert(
+                today,
+                Meal(2, LocalTime.of(13, 18), "Pasta", MealState.Pending(MealInput("Pasta")), groupId = "g1"),
+            )
+            subscribe()
+
+            viewModel.sittings.onSittingClick("g:g1")
+            advanceUntilIdle()
+            viewModel.transfer.onOpenForSitting()
+            advanceUntilIdle()
+
+            viewModel.transfer.onModeChange(TransferMode.MOVE)
+            advanceUntilIdle()
+            assertThat((viewModel.state.value.overlay as DayOverlay.MealTransfer).mode).isEqualTo(TransferMode.COPY)
+
+            val tomorrow = today.plusDays(1)
+            viewModel.transfer.onToggleDate(tomorrow)
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+            assertThat(diary.meals(tomorrow).first().map { it.title }).containsExactly("Crackers")
         }
 
     @Test

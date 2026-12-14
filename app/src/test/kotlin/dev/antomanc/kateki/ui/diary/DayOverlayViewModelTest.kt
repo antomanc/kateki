@@ -413,6 +413,21 @@ class DayOverlayViewModelTest {
         }
 
     @Test
+    fun `backing out of MealTransfer restores the originating MealDetail sheet`() =
+        runTest(dispatcher) {
+            subscribe()
+            val meal = openTofu()
+
+            viewModel.transfer.onOpenForMeal()
+            advanceUntilIdle()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.MealTransfer::class.java)
+
+            viewModel.transfer.onBack()
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.mealId).isEqualTo(meal.id)
+        }
+
+    @Test
     fun `past midnight the screen that showed today moves to the new today`() =
         runTest(dispatcher) {
             subscribe()

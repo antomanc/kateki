@@ -519,34 +519,32 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `a past meal is logged again today, undoably`() =
+    fun `a past meal defaults to copying onto today at now and stays on the viewed day, undoably`() =
         runTest(dispatcher) {
             subscribe()
+            viewModel.onPreviousDay()
+            advanceUntilIdle()
             val mealId = logTofu()
             val original = state.meals.single()
-            viewModel.onPreviousDay()
-            viewModel.onNextDay()
             viewModel.onMealClick(mealId)
+            viewModel.transfer.onOpenForMeal()
             advanceUntilIdle()
+            val open = state.overlay as DayOverlay.MealTransfer
+            assertThat(open.selectedDates).containsExactly(today)
+            assertThat(open.targetTime).isEqualTo(LocalTime.of(17, 5))
 
-            viewModel.onRepeatMeal()
+            viewModel.transfer.onConfirm()
             advanceUntilIdle()
-
-            val copy = state.meals.last()
-            assertThat(state.meals).hasSize(2)
+            assertThat(state.date).isEqualTo(today.minusDays(1))
+            assertThat(state.toast?.message).isEqualTo(AppMessage.CopiedToDay(today, today))
+            val copy = diary.meals(today).first().single()
             assertThat(copy.id).isNotEqualTo(mealId)
             assertThat(copy.items.map { it.grams }).isEqualTo(original.items.map { it.grams })
-            assertThat(copy.items.map { it.id }).containsNoneIn(original.items.map { it.id })
             assertThat(copy.clarification).isNull()
-            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
-            assertThat(state.toast?.message).isEqualTo(AppMessage.Repeated(onToday = true))
 
-            viewModel.onToastAction(
-                viewModel.state.value.toast!!
-                    .id,
-            )
+            viewModel.onToastAction(checkNotNull(state.toast).id)
             advanceUntilIdle()
-            assertThat(state.meals).containsExactly(original)
+            assertThat(diary.meals(today).first()).isEmpty()
         }
 
     @Test

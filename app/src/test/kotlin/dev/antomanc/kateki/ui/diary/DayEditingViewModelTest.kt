@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -176,27 +177,36 @@ class DayEditingViewModelTest {
         }
 
     @Test
-    fun `copy to multiple days keeps time and portions, consumes once and undoes only new entries`() =
+    fun `copy to multiple days keeps time and portions, confirms once and undoes only new entries`() =
         runTest(dispatcher) {
             subscribe()
             val id = logTofu()
             val first = today.plusDays(1)
+            val past = today.minusDays(2)
             val last = today.plusDays(7)
             viewModel.onMealClick(id)
             advanceUntilIdle()
             val original = checkNotNull(state.openMeal)
-            viewModel.onTogglePanel(MealPanel.Scheduling)
-            viewModel.onScheduleMeal(setOf(first, last, today, today.minusDays(1), today.plusDays(8)))
-            viewModel.onScheduleMeal(setOf(first))
+            viewModel.transfer.onOpenForMeal()
             advanceUntilIdle()
-            val copies = diary.mealsInRange(today.minusDays(1), today.plusDays(8)).first()
-            assertThat(copies.keys).containsExactly(today, first, last)
+            viewModel.transfer.onToggleDate(first)
+            viewModel.transfer.onToggleDate(last)
+            viewModel.transfer.onToggleDate(past)
+            viewModel.transfer.onToggleDate(today.plusDays(8))
+            viewModel.transfer.onConfirm()
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+            val copies = diary.mealsInRange(today.minusDays(3), today.plusDays(8)).first()
+            assertThat(copies.keys).containsExactly(past, today, first, last)
             val meals = copies.values.map { it.single() }
-            assertThat(meals.map { it.id }.distinct()).hasSize(3)
-            assertThat(meals.map { it.items.first().id }.distinct()).hasSize(3)
+            assertThat(meals.map { it.id }.distinct()).hasSize(4)
+            assertThat(meals.map { it.items.first().id }.distinct()).hasSize(4)
             assertThat(meals.all { it.time == original.time && it.totals == original.totals && it.groupId == null }).isTrue()
+            assertThat(state.date).isEqualTo(today)
+            assertThat(state.toast?.message).isEqualTo(AppMessage.CopiedToDays(3))
             viewModel.onToastAction(checkNotNull(state.toast).id)
             advanceUntilIdle()
+            assertThat(diary.meals(past).first()).isEmpty()
             assertThat(diary.meals(first).first()).isEmpty()
             assertThat(diary.meals(last).first()).isEmpty()
             assertThat(diary.meals(today).first()).containsExactly(original)
@@ -283,18 +293,30 @@ class DayEditingViewModelTest {
         }
 
     @Test
-    fun `meal time can be edited and persists`() =
+    fun `meal time can be edited with undo and skips no-op updates`() =
         runTest(dispatcher) {
             subscribe()
             val mealId = logTofu()
+            val originalTime = state.meals.single().time
             viewModel.onMealClick(mealId)
+            viewModel.onTogglePanel(MealPanel.EditingTime)
             advanceUntilIdle()
 
             viewModel.onUpdateMealTime(LocalTime.of(13, 30))
             advanceUntilIdle()
 
             assertThat(state.openMeal!!.time).isEqualTo(LocalTime.of(13, 30))
+            assertThat(state.mealDetail?.activePanel).isEqualTo(MealPanel.None)
             assertThat(state.toast?.message).isEqualTo(AppMessage.TimeUpdated(LocalTime.of(13, 30)))
+            assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
+
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            assertThat(state.openMeal!!.time).isEqualTo(originalTime)
+
+            viewModel.onUpdateMealTime(originalTime)
+            advanceUntilIdle()
+            assertThat(state.toast).isNull()
         }
 
     @Test
@@ -336,5 +358,187 @@ class DayEditingViewModelTest {
             val failed = state.meals.single()
             assertThat(failed.status).isEqualTo(MealStatus.ERROR)
             assertThat(failed.errorReason).isEqualTo(EstimationErrorReason.AUTH)
+        }
+
+    @Test
+    fun `moving a grouped meal to another day demotes lone partner and undo restores both`() =
+        runTest(dispatcher) {
+            val crackers =
+                Meal(
+                    100,
+                    LocalTime.of(13, 0),
+                    "Crackers",
+                    MealState.Ready(listOf(presetItems.single().copy(id = 101))),
+                    groupId = "g-lunch",
+                )
+            val pane =
+                Meal(
+                    200,
+                    LocalTime.of(13, 15),
+                    "Pane",
+                    MealState.Ready(listOf(presetItems.single().copy(id = 201))),
+                    groupId = "g-lunch",
+                )
+            diary.upsert(today, crackers)
+            diary.upsert(today, pane)
+            subscribe()
+            advanceUntilIdle()
+
+            viewModel.onMealClick(pane.id)
+            advanceUntilIdle()
+            viewModel.transfer.onOpenForMeal()
+            advanceUntilIdle()
+
+            // Switching to MOVE clears selection, restores original time, and disallows same day for whole meal.
+            viewModel.transfer.onModeChange(TransferMode.MOVE)
+            viewModel.transfer.onToggleDate(today)
+            advanceUntilIdle()
+            assertThat((state.overlay as DayOverlay.MealTransfer).selectedDates).isEmpty()
+
+            val tomorrow = today.plusDays(1)
+            viewModel.transfer.onToggleDate(tomorrow)
+            viewModel.transfer.onTimeChange(LocalTime.of(18, 45))
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+
+            assertThat(state.date).isEqualTo(today)
+            assertThat(state.toast?.message).isEqualTo(AppMessage.MovedToDay(tomorrow, today))
+            val todayRemaining = diary.meals(today).first().single()
+            assertThat(todayRemaining.id).isEqualTo(crackers.id)
+            assertThat(todayRemaining.groupId).isNull()
+            val moved = diary.meals(tomorrow).first().single()
+            assertThat(moved.time).isEqualTo(LocalTime.of(18, 45))
+            assertThat(moved.groupId).isNull()
+
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            assertThat(diary.meals(tomorrow).first()).isEmpty()
+            assertThat(diary.meals(today).first().map { it.id to it.groupId }).containsExactly(
+                crackers.id to "g-lunch",
+                pane.id to "g-lunch",
+            )
+        }
+
+    @Test
+    fun `single item copy captures unsettled ruler grams and joins existing target sitting`() =
+        runTest(dispatcher) {
+            val oats = presetItems.single().copy(id = 301, name = "Avena", grams = 50.0)
+            val soy = presetItems.single().copy(id = 302, name = "Latte di soia", grams = 200.0)
+            val breakfast = Meal(300, LocalTime.of(8, 0), "Colazione", MealState.Ready(listOf(oats, soy)))
+            val tomorrow = today.plusDays(1)
+            val targetLunch = Meal(400, LocalTime.of(13, 0), "Pasta", MealState.Ready(listOf(presetItems.single().copy(id = 401))))
+            diary.upsert(today, breakfast)
+            diary.upsert(tomorrow, targetLunch)
+            subscribe()
+            advanceUntilIdle()
+
+            viewModel.onMealClick(breakfast.id, oats.id)
+            viewModel.onGramsChange(breakfast.id, oats.id, 85)
+            viewModel.transfer.onOpenForItem(oats.id)
+            advanceUntilIdle()
+
+            val transfer = state.overlay as DayOverlay.MealTransfer
+            val subject = transfer.subject as TransferSubject.SingleItem
+            assertThat(subject.item.grams).isEqualTo(85.0)
+
+            viewModel.transfer.onToggleDate(tomorrow)
+            advanceUntilIdle()
+            val sittings = (state.overlay as DayOverlay.MealTransfer).targetDaySittings
+            assertThat(sittings).hasSize(1)
+            val lunchSitting = sittings.single()
+            viewModel.transfer.onSelectItemDestination(
+                ItemDestination.ExistingSitting(lunchSitting.key, lunchSitting.primaryId, lunchSitting.groupId, lunchSitting.endTime),
+            )
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+
+            val tomorrowMeals = diary.meals(tomorrow).first()
+            assertThat(tomorrowMeals).hasSize(2)
+            assertThat(tomorrowMeals.map { it.groupId }.distinct()).hasSize(1)
+            assertThat(tomorrowMeals.first().groupId).isNotNull()
+            assertThat(
+                tomorrowMeals
+                    .last()
+                    .items
+                    .single()
+                    .grams,
+            ).isEqualTo(85.0)
+
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            val reverted = diary.meals(tomorrow).first().single()
+            assertThat(reverted.id).isEqualTo(targetLunch.id)
+            assertThat(reverted.groupId).isNull()
+        }
+
+    @Test
+    fun `single item move on same day extracts from multi-item meal or deletes empty 1-item meal, with undo`() =
+        runTest(dispatcher) {
+            val oats = presetItems.single().copy(id = 501, name = "Avena", grams = 50.0)
+            val apple = presetItems.single().copy(id = 502, name = "Mela", grams = 150.0)
+            val breakfast = Meal(500, LocalTime.of(8, 0), "Colazione", MealState.Ready(listOf(oats, apple)))
+            val snack = Meal(600, LocalTime.of(16, 0), "Yogurt", MealState.Ready(listOf(presetItems.single().copy(id = 601))))
+            diary.upsert(today, breakfast)
+            diary.upsert(today, snack)
+            subscribe()
+            advanceUntilIdle()
+
+            // Move Apple from Breakfast to 11:00 as a new standalone meal on the same day.
+            viewModel.onMealClick(breakfast.id, apple.id)
+            viewModel.transfer.onOpenForItem(apple.id)
+            advanceUntilIdle()
+            viewModel.transfer.onModeChange(TransferMode.MOVE)
+            viewModel.transfer.onToggleDate(today)
+            advanceUntilIdle()
+            // Same-day source sitting (m:500) is excluded, only Snack (m:600) appears.
+            assertThat((state.overlay as DayOverlay.MealTransfer).targetDaySittings.map { it.key }).containsExactly("m:600")
+            viewModel.transfer.onTimeChange(LocalTime.of(11, 0))
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+
+            assertThat(state.toast?.message).isEqualTo(AppMessage.MovedToTime(LocalTime.of(11, 0)))
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .find { it.id == breakfast.id }
+                    ?.items,
+            ).containsExactly(oats)
+            assertThat(diary.meals(today).first().any { it.time == LocalTime.of(11, 0) && it.title == "Mela" }).isTrue()
+
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .find { it.id == breakfast.id }
+                    ?.items,
+            ).containsExactly(oats, apple).inOrder()
+            assertThat(diary.meals(today).first().none { it.time == LocalTime.of(11, 0) }).isTrue()
+
+            // Move the sole item out of Snack -> deletes Snack and moves it to yesterday.
+            val yesterday = today.minusDays(1)
+            viewModel.onMealClick(snack.id)
+            viewModel.transfer.onOpenForItem(601L)
+            advanceUntilIdle()
+            viewModel.transfer.onModeChange(TransferMode.MOVE)
+            viewModel.transfer.onToggleDate(yesterday)
+            viewModel.transfer.onConfirm()
+            advanceUntilIdle()
+
+            assertThat(diary.meals(today).first().none { it.id == snack.id }).isTrue()
+            assertThat(
+                diary
+                    .meals(yesterday)
+                    .first()
+                    .single()
+                    .title,
+            ).isEqualTo("Pane")
+
+            viewModel.onToastAction(checkNotNull(state.toast).id)
+            advanceUntilIdle()
+            assertThat(diary.meals(yesterday).first()).isEmpty()
+            assertThat(diary.meals(today).first().any { it.id == snack.id }).isTrue()
         }
 }

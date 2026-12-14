@@ -33,12 +33,16 @@ import dev.antomanc.kateki.ui.diary.ComposerState
 import dev.antomanc.kateki.ui.diary.DayActions
 import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.ExpandedItem
+import dev.antomanc.kateki.ui.diary.ItemDestination
 import dev.antomanc.kateki.ui.diary.MealPanel
 import dev.antomanc.kateki.ui.diary.MealPlanTargetMode
 import dev.antomanc.kateki.ui.diary.PlannerActions
 import dev.antomanc.kateki.ui.diary.PlannerTargetField
 import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.diary.SittingActions
+import dev.antomanc.kateki.ui.diary.SittingPanel
+import dev.antomanc.kateki.ui.diary.TransferActions
+import dev.antomanc.kateki.ui.diary.TransferMode
 import dev.antomanc.kateki.ui.plan.CheckInChoice
 import dev.antomanc.kateki.ui.plan.NextPhaseChoice
 import dev.antomanc.kateki.ui.plan.PhaseFlowActions
@@ -75,24 +79,6 @@ private const val UNFOLDED = "it-w720dp-h840dp-xhdpi"
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DayScreenshotTest : ScreenshotHarness() {
-    private fun scheduleState() = state { copy(overlay = DayOverlay.MealDetail(pasta.id, activePanel = MealPanel.Scheduling)) }
-
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun scheduleWashi() = capture("schedule_360", dark = false, scheduleState(), clickTag = "schedule_day_1")
-
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun scheduleSumi() = capture("schedule_360", dark = true, scheduleState(), clickTag = "schedule_day_1")
-
-    @Test
-    @Config(qualifiers = UNFOLDED)
-    fun schedule720Washi() = capture("schedule_720", dark = false, scheduleState(), clickTag = "schedule_day_1")
-
-    @Test
-    @Config(qualifiers = UNFOLDED)
-    fun schedule720Sumi() = capture("schedule_720", dark = true, scheduleState(), clickTag = "schedule_day_1")
-
     @Test
     @Config(qualifiers = COMPACT)
     fun day360Washi() = capture("day_360", dark = false, state())
@@ -740,7 +726,7 @@ internal object NoAiActions : AiSettingsActions {
 internal object NoSittingActions : SittingActions {
     override fun onSittingClick(sittingKey: String) = Unit
 
-    override fun onToggleSittingNutrients() = Unit
+    override fun onToggleSittingPanel(panel: SittingPanel) = Unit
 
     override fun onAddToSitting(sittingKey: String) = Unit
 
@@ -750,22 +736,43 @@ internal object NoSittingActions : SittingActions {
 
     override fun onJoinPreviousSitting(mealId: Long) = Unit
 
+    override fun onUpdateSittingTime(time: LocalTime) = Unit
+
     override fun onSaveSittingAsPreset() = Unit
 
-    override fun onRepeatSitting() = Unit
-
     override fun onDeleteSitting() = Unit
+}
+
+internal object NoTransferActions : TransferActions {
+    override fun onOpenForMeal() = Unit
+
+    override fun onOpenForSitting() = Unit
+
+    override fun onOpenForItem(itemId: Long) = Unit
+
+    override fun onBack() = Unit
+
+    override fun onModeChange(mode: TransferMode) = Unit
+
+    override fun onToggleDate(date: LocalDate) = Unit
+
+    override fun onPreviousWeek() = Unit
+
+    override fun onNextWeek() = Unit
+
+    override fun onTimeChange(time: LocalTime) = Unit
+
+    override fun onSelectItemDestination(destination: ItemDestination) = Unit
+
+    override fun onConfirm() = Unit
 }
 
 internal object NoActions : DayActions {
     override val planner: PlannerActions = NoPlannerActions
     override val sittings: SittingActions = NoSittingActions
+    override val transfer: TransferActions = NoTransferActions
 
     override fun onDraftChange(text: String) = Unit
-
-    override fun onRepeatMeal() = Unit
-
-    override fun onScheduleMeal(days: Set<LocalDate>) = Unit
 
     override fun onSplitMeal(share: Double) = Unit
 
