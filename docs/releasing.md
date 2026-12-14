@@ -5,7 +5,12 @@ A tag `vX.Y.Z` on `main` runs `.github/workflows/release.yml`: it checks the tag
 ## Steps
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`, add `changelogs/<versionCode>.txt` (500 characters at most), merge to `main`.
-2. `git tag vX.Y.Z && git push origin vX.Y.Z`.
+2. Smoke-test a minified release APK before tagging (`scripts/verify.sh` and Roborazzi only run debug builds, so R8 shrinking/reflection issues like the 0.3.0 release-only camera crash are invisible to tests):
+   - Build `./gradlew :app:assembleRelease`.
+   - Sign the unsigned release APK locally with the debug keystore (`apksigner sign --ks ~/.android/debug.keystore ...`).
+   - Install it on an Android 14+ emulator (e.g. `tameki_phone` via `device_open`) and verify opening the camera, a meal sheet, and Settings.
+   - Retrace any crash stack trace using Android `cmdline-tools` `retrace` and `app/build/outputs/mapping/release/mapping.txt`.
+3. `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 ## Signing key
 

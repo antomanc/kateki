@@ -20,6 +20,9 @@ esac
 step "strings: the six strings.xml agree"
 python3 scripts/check_strings.py
 
+step "agent docs: AGENTS.md budget, model-agnostic, valid pointers"
+python3 scripts/check_agent_docs.py
+
 if $quick; then
   step "quick: ktlint + detekt, pure JVM module tests"
   ./gradlew ktlintCheck detekt :core:model:test :core:ai:test :core:nutrition:test :eval:test
