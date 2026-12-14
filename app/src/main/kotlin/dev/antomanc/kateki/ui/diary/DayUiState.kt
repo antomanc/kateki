@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDate
 import java.time.LocalTime
@@ -46,10 +47,21 @@ sealed interface DayOverlay {
         val activePanel: MealPanel = MealPanel.None,
     ) : DayOverlay
 
-    /** Combined sheet for a multi-entry sitting: total, nutrients, peer entries, add/save/repeat/delete. */
+    /** Combined sheet for a multi-entry sitting: total, nutrients, peer entries, add/save/copy/delete. */
     data class SittingDetail(
         val sittingKey: String,
-        val showNutrients: Boolean = false,
+        val activePanel: SittingPanel = SittingPanel.None,
+    ) : DayOverlay
+
+    /** Unified Copy / Move view for a meal, sitting, or single ingredient. */
+    data class MealTransfer(
+        val subject: TransferSubject,
+        val mode: TransferMode,
+        val selectedDates: ImmutableSet<LocalDate>,
+        val targetTime: LocalTime,
+        val weekStart: LocalDate,
+        val itemDestination: ItemDestination = ItemDestination.NewMeal,
+        val targetDaySittings: ImmutableList<MealSitting> = persistentListOf(),
     ) : DayOverlay
 
     /** Ways to close the day's [focus] macro gap from the user's own foods and the core's staples. */
@@ -95,7 +107,10 @@ data class ExpandedItem(
 )
 
 /** The one panel open under the meal's header: the time editor, the nutrients or the batch split. */
-enum class MealPanel { None, EditingTime, Nutrients, Splitting, Scheduling }
+enum class MealPanel { None, EditingTime, Nutrients, Splitting }
+
+/** The one panel open inside a sitting sheet: the time editor or the combined nutrients. */
+enum class SittingPanel { None, EditingTime, Nutrients }
 
 /**
  * The camera's barcode reading. It reads codes until one is looked up; a code Open Food Facts
@@ -202,6 +217,7 @@ data class DayUiState(
     val isLoaded: Boolean = true,
     val products: ImmutableList<FoodMemory> = persistentListOf(),
     val localResults: ImmutableList<MealItem> = persistentListOf(),
+    val now: LocalTime = LocalTime.NOON,
 ) {
     val sittings: List<MealSitting> by lazy { MealSittings.group(meals) }
 
@@ -223,20 +239,58 @@ data class DayUiState(
     val selectedMealId: Long?
         get() =
             when (overlay) {
-                is DayOverlay.None -> overlay.selectedMealId
-                is DayOverlay.MealDetail -> overlay.mealId
-                is DayOverlay.SittingDetail -> openSitting?.primaryId
-                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> null
+                is DayOverlay.None -> {
+                    overlay.selectedMealId
+                }
+
+                is DayOverlay.MealDetail -> {
+                    overlay.mealId
+                }
+
+                is DayOverlay.SittingDetail -> {
+                    openSitting?.primaryId
+                }
+
+                is DayOverlay.MealTransfer -> {
+                    when (val subject = overlay.subject) {
+                        is TransferSubject.SingleMeal -> subject.meal.id
+                        is TransferSubject.SingleItem -> subject.mealId
+                        is TransferSubject.Sitting -> subject.sitting.primaryId
+                    }
+                }
+
+                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> {
+                    null
+                }
             }
 
     /** The sitting highlighted in the hero bar and the diary list. */
     val selectedSittingKey: String?
         get() =
             when (overlay) {
-                is DayOverlay.SittingDetail -> overlay.sittingKey
-                is DayOverlay.MealDetail -> sittingForMeal(overlay.mealId)?.key
-                is DayOverlay.None -> overlay.selectedMealId?.let { sittingForMeal(it)?.key }
-                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> null
+                is DayOverlay.SittingDetail -> {
+                    overlay.sittingKey
+                }
+
+                is DayOverlay.MealDetail -> {
+                    sittingForMeal(overlay.mealId)?.key
+                }
+
+                is DayOverlay.MealTransfer -> {
+                    when (val subject = overlay.subject) {
+                        is TransferSubject.Sitting -> subject.sitting.key
+                        is TransferSubject.SingleMeal -> subject.sourceSittingKey ?: sittingForMeal(subject.meal.id)?.key
+                        is TransferSubject.SingleItem -> subject.sourceSittingKey ?: sittingForMeal(subject.mealId)?.key
+                    }
+                }
+
+                is DayOverlay.None -> {
+                    overlay.selectedMealId?.let { sittingForMeal(it)?.key }
+                }
+
+                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> {
+                    null
+                }
             }
 
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
@@ -293,11 +347,6 @@ data class DayUiState(
 
 /** What the meal sheet does with the open meal as a whole. */
 interface MealActions {
-    /** Logs the open meal again, today at the current time (yesterday's lunch, a second coffee). */
-    fun onRepeatMeal()
-
-    fun onScheduleMeal(days: Set<LocalDate>)
-
     /**
      * Batch cooking: the open meal was a whole pot or tray. It becomes one portion ([share] of
      * it), and that portion is saved as a usual for the next servings.
@@ -374,7 +423,7 @@ interface DayNavigationActions {
 interface SittingActions {
     fun onSittingClick(sittingKey: String)
 
-    fun onToggleSittingNutrients()
+    fun onToggleSittingPanel(panel: SittingPanel)
 
     /** Closes the sitting sheet, attaches the dock to [sittingKey], and focuses input. */
     fun onAddToSitting(sittingKey: String)
@@ -388,9 +437,9 @@ interface SittingActions {
     /** Joins standalone [mealId] onto the immediately preceding sitting, undoable from the toast. */
     fun onJoinPreviousSitting(mealId: Long)
 
-    fun onSaveSittingAsPreset()
+    fun onUpdateSittingTime(time: LocalTime)
 
-    fun onRepeatSitting()
+    fun onSaveSittingAsPreset()
 
     fun onDeleteSitting()
 }
@@ -407,6 +456,9 @@ interface DayActions :
 
     /** Peer-sitting intents (opening a sitting sheet, attaching the dock, detaching and joining). */
     val sittings: SittingActions
+
+    /** Unified Copy / Move intents across meals, sittings, and single items. */
+    val transfer: TransferActions
 
     fun onDraftChange(text: String)
 

@@ -1,5 +1,6 @@
 package dev.antomanc.kateki.ui.diary
 
+import dev.antomanc.kateki.core.data.DatedMeal
 import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.MealPlanDraftRepository
 import dev.antomanc.kateki.core.data.PresetRepository
@@ -35,8 +36,10 @@ internal sealed interface Undoable {
         val meal: Meal,
     ) : Undoable
 
-    data class Repeat(
-        val copies: Map<LocalDate, Long>,
+    /** Time edit, copy, or move across any meals or days, reversed atomically. */
+    data class Transfer(
+        val deleteIds: List<Long>,
+        val restore: List<DatedMeal>,
     ) : Undoable
 
     /** A ready meal from the macro closer or an explicit offline selection. */
@@ -102,11 +105,6 @@ internal sealed interface Undoable {
         val date: LocalDate,
         val meals: List<Meal>,
     ) : SittingUndo
-
-    data class SittingRepeat(
-        val date: LocalDate,
-        val mealIds: List<Long>,
-    ) : SittingUndo
 }
 
 /** Puts an item back into the planner's proposal, open or saved. */
@@ -142,8 +140,8 @@ internal class DayUndoController(
                 diary.upsert(undoable.date, undoable.meal)
             }
 
-            is Undoable.Repeat -> {
-                diary.undoSchedule(undoable.copies)
+            is Undoable.Transfer -> {
+                diary.replaceMeals(undoable.deleteIds, undoable.restore)
             }
 
             is Undoable.DirectAdd -> {
@@ -200,10 +198,6 @@ internal class DayUndoController(
                     val restored = if (meal.state is MealState.Pending) meal.markFailed(EstimationErrorReason.OFFLINE) else meal
                     diary.upsert(undoable.date, restored)
                 }
-            }
-
-            is Undoable.SittingRepeat -> {
-                undoable.mealIds.forEach { diary.delete(undoable.date, it) }
             }
         }
     }

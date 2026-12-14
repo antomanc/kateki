@@ -5,10 +5,10 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -772,44 +772,80 @@ private fun Sheets(
     camera: @Composable () -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
-    val open =
-        rememberLastShown(
-            state.openMeal?.let { meal ->
-                state.mealDetail?.let { detail ->
+    val currentLayer =
+        when (val overlay = state.overlay) {
+            is DayOverlay.MealDetail -> {
+                state.openMeal?.let { meal ->
                     val parent = state.sittingForMeal(meal.id)?.takeIf { it.isGroup }
                     val previous = if (parent == null) state.previousSittingFor(meal.id) else null
-                    OpenMeal(meal, detail, parent, previous)
+                    MealSheetLayer.MealLayer(meal, overlay, state.isOpenMealSaved, parent, previous)
                 }
-            },
-        )
-    InkSheet(visible = state.openMeal != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
-        open?.let {
-            MealSheetContent(
-                meal = it.meal,
-                today = state.today,
-                viewed = state.date,
-                detail = it.detail,
-                showHint = !state.settings.knowsItemGestures,
-                isSaved = state.isOpenMealSaved,
-                actions = actions,
-                isFuture = state.isFuture,
-                parentSitting = it.parentSitting,
-                previousSitting = it.previousSitting,
-            )
+            }
+
+            is DayOverlay.SittingDetail -> {
+                state.openSitting?.let { sitting ->
+                    MealSheetLayer.SittingLayer(sitting, overlay, state.isOpenSittingSaved)
+                }
+            }
+
+            is DayOverlay.MealTransfer -> {
+                MealSheetLayer.TransferLayer(overlay)
+            }
+
+            else -> {
+                null
+            }
         }
-    }
-    val openSitting =
-        rememberLastShown(
-            state.openSitting?.let { sitting -> state.sittingDetail?.let { OpenSitting(sitting, it) } },
-        )
-    InkSheet(visible = state.openSitting != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
-        openSitting?.let {
-            SittingSheetContent(
-                sitting = it.sitting,
-                detail = it.detail,
-                isSaved = state.isOpenSittingSaved,
-                actions = actions,
-            )
+    val shownLayer = rememberLastShown(currentLayer)
+    InkSheet(visible = currentLayer != null, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
+        val still = LocalReducedMotion.current
+        shownLayer?.let { layer ->
+            AnimatedContent(
+                targetState = layer,
+                transitionSpec = {
+                    if (still) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        fadeIn(Motion.settle()) togetherWith fadeOut(Motion.settle())
+                    }
+                },
+                contentKey = { it.key },
+                label = "meal_sheet_layer",
+            ) { target ->
+                when (target) {
+                    is MealSheetLayer.MealLayer -> {
+                        MealSheetContent(
+                            meal = target.meal,
+                            now = state.now,
+                            detail = target.detail,
+                            showHint = !state.settings.knowsItemGestures,
+                            isSaved = target.isSaved,
+                            actions = actions,
+                            parentSitting = target.parentSitting,
+                            previousSitting = target.previousSitting,
+                        )
+                    }
+
+                    is MealSheetLayer.SittingLayer -> {
+                        SittingSheetContent(
+                            sitting = target.sitting,
+                            now = state.now,
+                            detail = target.detail,
+                            isSaved = target.isSaved,
+                            actions = actions,
+                        )
+                    }
+
+                    is MealSheetLayer.TransferLayer -> {
+                        MealTransferSheetContent(
+                            transfer = target.transfer,
+                            today = state.today,
+                            now = state.now,
+                            actions = actions,
+                        )
+                    }
+                }
+            }
         }
     }
     val closer = rememberLastShown(state.overlay as? DayOverlay.MacroCloser)
@@ -877,19 +913,34 @@ private fun DockTargetChip(
     }
 }
 
-/** The open meal and its sheet's state, kept together while the sheet animates out. */
-private class OpenMeal(
-    val meal: Meal,
-    val detail: DayOverlay.MealDetail,
-    val parentSitting: MealSitting?,
-    val previousSitting: MealSitting?,
-)
+/** Content rendered inside the meal/sitting/transfer [InkSheet], kept together across crossfades and close animations. */
+private sealed interface MealSheetLayer {
+    val key: String
 
-/** The open sitting and its sheet's state, kept together while the sheet animates out. */
-private class OpenSitting(
-    val sitting: MealSitting,
-    val detail: DayOverlay.SittingDetail,
-)
+    data class MealLayer(
+        val meal: Meal,
+        val detail: DayOverlay.MealDetail,
+        val isSaved: Boolean,
+        val parentSitting: MealSitting?,
+        val previousSitting: MealSitting?,
+    ) : MealSheetLayer {
+        override val key: String get() = "meal:${meal.id}"
+    }
+
+    data class SittingLayer(
+        val sitting: MealSitting,
+        val detail: DayOverlay.SittingDetail,
+        val isSaved: Boolean,
+    ) : MealSheetLayer {
+        override val key: String get() = "sitting:${sitting.key}"
+    }
+
+    data class TransferLayer(
+        val transfer: DayOverlay.MealTransfer,
+    ) : MealSheetLayer {
+        override val key: String get() = "transfer"
+    }
+}
 
 /** Keeps showing the last thing a sheet showed while the sheet animates out. */
 @Composable

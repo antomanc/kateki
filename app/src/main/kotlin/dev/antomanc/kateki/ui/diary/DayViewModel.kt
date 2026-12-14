@@ -66,7 +66,9 @@ class DayViewModel(
     private val closer = MacroCloserFlow(transient, repos, ids, viewModelScope, toaster, italian = language == Language.IT)
     private val dock = DockDraft(transient, services, viewModelScope, toaster)
     private val sittingFlow =
-        SittingEdits(transient, repos, ids, clock, date, today, { state.value }, viewModelScope, toaster, ::leaveOverlay)
+        SittingEdits(transient, repos, ids, date, { state.value }, viewModelScope, toaster, ::leaveOverlay)
+    private val transferFlow =
+        MealTransferEdits(transient, repos, sheet.portions, ids, clock, date, today, { state.value }, viewModelScope, toaster)
     private val plannerFlow: MealPlannerFlow =
         MealPlannerFlow(transient, repos, services, edits, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
     private val scan =
@@ -75,6 +77,7 @@ class DayViewModel(
         }
     override val planner: PlannerActions get() = plannerFlow
     override val sittings: SittingActions get() = sittingFlow
+    override val transfer: TransferActions get() = transferFlow
 
     private val daySnapshot =
         date.flatMapLatest { day ->
@@ -96,11 +99,13 @@ class DayViewModel(
             },
             repos.settings.settings,
             combine(transient, scaleMatches(repos.search, transient, repos.settings.settings, language == Language.IT), ::Pair),
-            combine(today, clockTick) { currentDay, _ -> currentDay },
-        ) { snapshot, pantry, settings, draft, currentDay ->
+            combine(today, clockTick, transferFlow.targetDaySittings) { currentDay, _, targetSittings -> currentDay to targetSittings },
+        ) { snapshot, pantry, settings, draft, dayContext ->
             val (ui, matches) = draft
-            snapshot.present(currentDay, settings, pantry, ui, matches) { meals ->
-                sittingFlow.dockTargetSitting(meals, ui.dockTarget, snapshot.day == currentDay, now())
+            val (currentDay, targetSittings) = dayContext
+            val currentTime = now()
+            snapshot.present(currentDay, currentTime, settings, pantry, ui, matches, targetSittings) { meals ->
+                sittingFlow.dockTargetSitting(meals, ui.dockTarget, snapshot.day == currentDay, currentTime)
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today.value, initialSettings))
 
@@ -297,7 +302,7 @@ class DayViewModel(
             when (val overlay = transient.value.overlay) {
                 is DayOverlay.MealDetail -> if (overlay.mealId == mealId) leaveOverlay(DayOverlay.None())
                 is DayOverlay.None -> if (overlay.selectedMealId == mealId) transient.update { it.copy(overlay = DayOverlay.None()) }
-                is DayOverlay.SittingDetail, is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> Unit
+                else -> Unit
             }
             toast(AppMessage.MealDeleted, ToastAction.UNDO, Undoable.MealDeletion(day, meal))
         }
@@ -316,24 +321,9 @@ class DayViewModel(
         }
     }
 
-    override fun onRepeatMeal() {
-        val detail = sheet.editableDetail() ?: return
-        viewModelScope.launch {
-            val meal = sheet.portions.savedMeal(detail) ?: return@launch
-            val day = if (date.value.isAfter(today.value)) date.value else today.value
-            val copy = edits.repeat(meal, day, now())
-            if (date.value != day) sittingFlow.resetDockTarget()
-            leaveOverlay(DayOverlay.None(selectedMealId = copy.id))
-            date.value = day
-            toast(AppMessage.Repeated(onToday = day == today.value), ToastAction.UNDO, Undoable.Repeat(mapOf(day to copy.id)))
-        }
-    }
-
-    override fun onScheduleMeal(days: Set<LocalDate>) = sheet.schedule(days, date.value, today.value)
-
     override fun onSplitMeal(share: Double) = splitter.split(share)
 
-    override fun onUpdateMealTime(time: LocalTime) = sheet.updateTime(time, date.value)
+    override fun onUpdateMealTime(time: LocalTime) = sheet.updateTime(time)
 
     override fun onRefine(instruction: String) = sheet.refine(instruction, date.value, ::failed)
 

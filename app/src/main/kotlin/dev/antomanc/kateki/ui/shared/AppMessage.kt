@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.platform.DictationProblem
+import java.time.LocalDate
 import java.time.LocalTime
 
 /** Confirmations and failures from any tab, resolved to localized text by the UI. */
@@ -34,7 +35,23 @@ sealed interface AppMessage {
         val name: String,
     ) : AppMessage
 
-    data class Scheduled(val count: Int) : AppMessage
+    data class CopiedToDay(
+        val date: LocalDate,
+        val today: LocalDate,
+    ) : AppMessage
+
+    data class CopiedToDays(
+        val count: Int,
+    ) : AppMessage
+
+    data class MovedToDay(
+        val date: LocalDate,
+        val today: LocalDate,
+    ) : AppMessage
+
+    data class MovedToTime(
+        val time: LocalTime,
+    ) : AppMessage
 
     data object DayCopied : AppMessage
 
@@ -45,10 +62,6 @@ sealed interface AppMessage {
     data object MealDeleted : AppMessage
 
     data object SavedAsPreset : AppMessage
-
-    data class Repeated(
-        val onToday: Boolean = true,
-    ) : AppMessage
 
     /** The meal is now one portion of the batch, saved among the usuals. */
     data class Split(
@@ -120,8 +133,6 @@ sealed interface AppMessage {
     ) : AppMessage
 
     data object SittingDeleted : AppMessage
-
-    data object SittingRepeated : AppMessage
 }
 
 /** What the toast's one button does. */

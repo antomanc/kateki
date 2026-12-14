@@ -1,0 +1,259 @@
+package dev.antomanc.kateki.ui.diary
+
+import dev.antomanc.kateki.core.data.DatedMeal
+import dev.antomanc.kateki.core.data.DiaryRepository
+import dev.antomanc.kateki.core.model.IdSource
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealSitting
+import dev.antomanc.kateki.core.model.MealSittings
+import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.MealStatus
+import dev.antomanc.kateki.ui.shared.AppMessage
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.LocalTime
+
+internal data class TransferOutcome(
+    val deleteIds: List<Long>,
+    val upsertMeals: List<DatedMeal>,
+    val message: AppMessage,
+    val undoable: Undoable.Transfer,
+)
+
+internal fun copyMeal(
+    subject: TransferSubject.SingleMeal,
+    dates: List<LocalDate>,
+    targetTime: LocalTime,
+    ids: IdSource,
+    today: LocalDate,
+): TransferOutcome {
+    val upserts = dates.map { d -> DatedMeal(d, subject.meal.freshCopy(ids).copy(time = targetTime, groupId = null)) }
+    return TransferOutcome(
+        deleteIds = emptyList(),
+        upsertMeals = upserts,
+        message = copyToastMessage(dates, today),
+        undoable = Undoable.Transfer(upserts.map { it.meal.id }, emptyList()),
+    )
+}
+
+internal suspend fun moveMeal(
+    subject: TransferSubject.SingleMeal,
+    targetDate: LocalDate,
+    targetTime: LocalTime,
+    diary: DiaryRepository,
+    ids: IdSource,
+    today: LocalDate,
+): TransferOutcome? {
+    if (targetDate == subject.sourceDate) return null
+    val sourceMeals = diary.meals(subject.sourceDate).first()
+    val freshMeal = sourceMeals.firstOrNull { it.id == subject.meal.id } ?: return null
+    if (freshMeal.status == MealStatus.PENDING) return null
+    val upserts = mutableListOf<DatedMeal>()
+    val restore = mutableListOf(DatedMeal(subject.sourceDate, freshMeal))
+    demoteLonePartner(sourceMeals, freshMeal, subject.sourceDate, upserts, restore)
+    val moved = freshMeal.freshMoveCopy(ids).copy(time = targetTime, groupId = null)
+    upserts += DatedMeal(targetDate, moved)
+    return TransferOutcome(
+        deleteIds = listOf(freshMeal.id),
+        upsertMeals = upserts,
+        message = AppMessage.MovedToDay(targetDate, today),
+        undoable = Undoable.Transfer(listOf(moved.id), restore),
+    )
+}
+
+internal fun copySitting(
+    subject: TransferSubject.Sitting,
+    dates: List<LocalDate>,
+    targetTime: LocalTime,
+    ids: IdSource,
+    today: LocalDate,
+): TransferOutcome? {
+    val ready = subject.sitting.readyMeals
+    if (ready.isEmpty()) return null
+    val shifted = MealSittings.shiftTimes(ready, targetTime)
+    val upserts =
+        dates.flatMap { d ->
+            val groupId = if (shifted.size > 1) "g-${ids.next()}" else null
+            shifted.map { m -> DatedMeal(d, m.freshCopy(ids).copy(groupId = groupId)) }
+        }
+    return TransferOutcome(
+        deleteIds = emptyList(),
+        upsertMeals = upserts,
+        message = copyToastMessage(dates, today),
+        undoable = Undoable.Transfer(upserts.map { it.meal.id }, emptyList()),
+    )
+}
+
+internal suspend fun moveSitting(
+    subject: TransferSubject.Sitting,
+    targetDate: LocalDate,
+    targetTime: LocalTime,
+    diary: DiaryRepository,
+    ids: IdSource,
+    today: LocalDate,
+): TransferOutcome? {
+    if (targetDate == subject.sourceDate) return null
+    val groupId = subject.sitting.groupId ?: return null
+    val originals =
+        diary
+            .meals(subject.sourceDate)
+            .first()
+            .filter { it.groupId == groupId }
+            .sortedBy { it.time }
+    if (originals.isEmpty() || originals.any { it.status == MealStatus.PENDING }) return null
+    val shifted = MealSittings.shiftTimes(originals, targetTime)
+    val newGroupId = if (shifted.size > 1) "g-${ids.next()}" else null
+    val upserts = shifted.map { m -> DatedMeal(targetDate, m.freshMoveCopy(ids).copy(groupId = newGroupId)) }
+    return TransferOutcome(
+        deleteIds = originals.map { it.id },
+        upsertMeals = upserts,
+        message = AppMessage.MovedToDay(targetDate, today),
+        undoable = Undoable.Transfer(upserts.map { it.meal.id }, originals.map { DatedMeal(subject.sourceDate, it) }),
+    )
+}
+
+internal suspend fun copyItem(
+    subject: TransferSubject.SingleItem,
+    dates: List<LocalDate>,
+    targetTime: LocalTime,
+    destination: ItemDestination,
+    diary: DiaryRepository,
+    ids: IdSource,
+    today: LocalDate,
+): TransferOutcome {
+    if (dates.size == 1 && destination is ItemDestination.ExistingSitting) {
+        val targetDate = dates.single()
+        val targetMeals = diary.meals(targetDate).first()
+        val sitting = findTargetSitting(targetMeals, destination)
+        if (sitting != null) {
+            val upserts = mutableListOf<DatedMeal>()
+            val restore = mutableListOf<DatedMeal>()
+            val (groupId, effectiveTime) = joinTargetSitting(sitting, targetDate, ids, upserts, restore)
+            val copyMeal = singleItemMeal(subject.item, effectiveTime, groupId, ids)
+            upserts += DatedMeal(targetDate, copyMeal)
+            return TransferOutcome(
+                deleteIds = emptyList(),
+                upsertMeals = upserts,
+                message = AppMessage.CopiedToDay(targetDate, today),
+                undoable = Undoable.Transfer(listOf(copyMeal.id), restore),
+            )
+        }
+    }
+    val upserts = dates.map { d -> DatedMeal(d, singleItemMeal(subject.item, targetTime, groupId = null, ids)) }
+    return TransferOutcome(
+        deleteIds = emptyList(),
+        upsertMeals = upserts,
+        message = copyToastMessage(dates, today),
+        undoable = Undoable.Transfer(upserts.map { it.meal.id }, emptyList()),
+    )
+}
+
+internal suspend fun moveItem(
+    subject: TransferSubject.SingleItem,
+    targetDate: LocalDate,
+    targetTime: LocalTime,
+    destination: ItemDestination,
+    diary: DiaryRepository,
+    ids: IdSource,
+    today: LocalDate,
+): TransferOutcome? {
+    val sourceMeals = diary.meals(subject.sourceDate).first()
+    val sourceMeal = sourceMeals.firstOrNull { it.id == subject.mealId } ?: return null
+    val liveItem = sourceMeal.items.firstOrNull { it.id == subject.item.id } ?: return null
+    val remaining = sourceMeal.items.filterNot { it.id == liveItem.id }
+    val deleteIds = mutableListOf<Long>()
+    val upserts = mutableListOf<DatedMeal>()
+    val restore = mutableListOf(DatedMeal(subject.sourceDate, sourceMeal))
+    if (remaining.isEmpty()) {
+        deleteIds += sourceMeal.id
+        demoteLonePartner(sourceMeals, sourceMeal, subject.sourceDate, upserts, restore)
+    } else {
+        upserts += DatedMeal(subject.sourceDate, sourceMeal.withItems(remaining))
+    }
+    val targetMeals = if (targetDate == subject.sourceDate) sourceMeals else diary.meals(targetDate).first()
+    val sitting =
+        (destination as? ItemDestination.ExistingSitting)?.let { dest ->
+            findTargetSitting(targetMeals.filterNot { it.id in deleteIds }, dest)
+        }
+    val (groupId, effectiveTime) =
+        if (sitting != null) {
+            joinTargetSitting(sitting, targetDate, ids, upserts, restore)
+        } else {
+            null to targetTime
+        }
+    val newMeal = singleItemMeal(liveItem, effectiveTime, groupId, ids)
+    upserts += DatedMeal(targetDate, newMeal)
+    val message =
+        if (targetDate == subject.sourceDate) {
+            AppMessage.MovedToTime(effectiveTime)
+        } else {
+            AppMessage.MovedToDay(targetDate, today)
+        }
+    return TransferOutcome(
+        deleteIds = deleteIds,
+        upsertMeals = upserts,
+        message = message,
+        undoable = Undoable.Transfer(listOf(newMeal.id), restore),
+    )
+}
+
+private fun joinTargetSitting(
+    sitting: MealSitting,
+    targetDate: LocalDate,
+    ids: IdSource,
+    upserts: MutableList<DatedMeal>,
+    restore: MutableList<DatedMeal>,
+): Pair<String, LocalTime> {
+    val existingGroup = sitting.groupId
+    if (existingGroup != null) return existingGroup to sitting.endTime
+    val anchor = sitting.meals.first()
+    val newGroup = "g-${ids.next()}"
+    restore += DatedMeal(targetDate, anchor)
+    upserts += DatedMeal(targetDate, anchor.copy(groupId = newGroup))
+    return newGroup to sitting.endTime
+}
+
+private fun singleItemMeal(
+    item: MealItem,
+    time: LocalTime,
+    groupId: String?,
+    ids: IdSource,
+): Meal =
+    Meal(
+        id = ids.next(),
+        time = time,
+        title = item.name,
+        state = MealState.Ready(listOf(item.copy(id = ids.next()))),
+        groupId = groupId,
+    )
+
+private fun copyToastMessage(
+    dates: List<LocalDate>,
+    today: LocalDate,
+): AppMessage = if (dates.size == 1) AppMessage.CopiedToDay(dates.single(), today) else AppMessage.CopiedToDays(dates.size)
+
+private fun findTargetSitting(
+    meals: List<Meal>,
+    destination: ItemDestination.ExistingSitting,
+): MealSitting? {
+    val sittings = MealSittings.group(meals)
+    return sittings.firstOrNull { it.key == destination.sittingKey }
+        ?: sittings.firstOrNull { sitting -> sitting.meals.any { it.id == destination.anchorMealId } }
+}
+
+private fun demoteLonePartner(
+    dayMeals: List<Meal>,
+    removedMeal: Meal,
+    day: LocalDate,
+    upserts: MutableList<DatedMeal>,
+    restore: MutableList<DatedMeal>,
+) {
+    val groupId = removedMeal.groupId ?: return
+    val remaining = dayMeals.filter { it.id != removedMeal.id && it.groupId == groupId }
+    if (remaining.size == 1) {
+        val partner = remaining.single()
+        restore += DatedMeal(day, partner)
+        upserts += DatedMeal(day, partner.copy(groupId = null))
+    }
+}

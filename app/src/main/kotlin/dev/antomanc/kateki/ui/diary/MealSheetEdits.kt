@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.diary
 
 import dev.antomanc.kateki.core.ai.EstimationException
+import dev.antomanc.kateki.core.data.DatedMeal
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.NutritionCalculator
@@ -58,20 +59,6 @@ internal class MealSheetEdits(
         refineJob?.cancel()
         val left = transient.getAndUpdate { it.copy(overlay = next) }.overlay as? DayOverlay.MealDetail ?: return
         collapse(left)
-    }
-
-    /** Consume the panel before writing. Each date gets its own fresh, ungrouped copy at the original time. */
-    fun schedule(days: Set<LocalDate>, viewed: LocalDate, today: LocalDate) {
-        val detail = editableDetail()?.takeIf { it.activePanel == MealPanel.Scheduling } ?: return
-        val allowed = today..today.plusDays(DayUiState.MAX_FUTURE_DAYS)
-        val dates = days.filter { it in allowed && it != viewed }.sorted()
-        if (dates.isEmpty()) return
-        togglePanel(MealPanel.Scheduling)
-        scope.launch {
-            val meal = portions.savedMeal(detail) ?: return@launch
-            val copies = edits.schedule(meal, dates)
-            toaster.show(AppMessage.Scheduled(copies.size), ToastAction.UNDO, Undoable.Repeat(copies))
-        }
     }
 
     /** Saves grams the open ruler shows but has not saved yet. */
@@ -142,15 +129,17 @@ internal class MealSheetEdits(
         }
     }
 
-    fun updateTime(
-        time: LocalTime,
-        day: LocalDate,
-    ) {
-        val mealId = editableDetail()?.mealId ?: return
+    fun updateTime(time: LocalTime) {
+        val detail = editableDetail() ?: return
         val normalized = time.truncatedTo(ChronoUnit.MINUTES)
+        transient.update { ui ->
+            ui.withMealDetail { if (it.mealId == detail.mealId) it.copy(activePanel = MealPanel.None) else it }
+        }
         scope.launch {
-            repos.diary.updateMeal(day, mealId) { it.copy(time = normalized) }
-            toaster.show(AppMessage.TimeUpdated(normalized), null, null)
+            val saved = repos.diary.find(detail.mealId) ?: return@launch
+            if (saved.meal.time.truncatedTo(ChronoUnit.MINUTES) == normalized) return@launch
+            repos.diary.replaceMeals(emptyList(), listOf(DatedMeal(saved.date, saved.meal.copy(time = normalized))))
+            toaster.show(AppMessage.TimeUpdated(normalized), ToastAction.UNDO, Undoable.Transfer(emptyList(), listOf(saved)))
         }
     }
 

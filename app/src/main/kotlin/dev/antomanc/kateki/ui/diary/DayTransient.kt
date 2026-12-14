@@ -13,6 +13,7 @@ import dev.antomanc.kateki.core.model.TodayMealSummary
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import java.time.LocalTime
@@ -105,10 +106,12 @@ private const val CLOSER_HINT_AFTER_DAYS = 3
 
 internal fun DaySnapshot.present(
     today: LocalDate,
+    now: LocalTime,
     settings: UserSettings,
     pantry: Pair<ImmutableList<Preset>, ImmutableList<FoodMemory>>,
     ui: Transient,
     matches: ScaleMatches,
+    transferTargetSittings: List<MealSitting>,
     target: (List<Meal>) -> MealSitting?,
 ): DayUiState {
     val rows = entries.withDraft(ui.overlay)
@@ -116,6 +119,7 @@ internal fun DaySnapshot.present(
     return DayUiState(
         date = day,
         today = today,
+        now = now,
         meals = rows.toImmutableList(),
         summary = totals,
         dayKind = targets.kind,
@@ -127,11 +131,44 @@ internal fun DaySnapshot.present(
         draft = ui.draft,
         draftPhoto = ui.draftPhoto,
         composer = ui.composer,
-        overlay = ui.overlay,
+        overlay = ui.overlay.withTargetSittings(transferTargetSittings),
         toast = ui.toast?.toast,
         quickLog = ui.quickLog,
         plannerEntry = PlannerEntry.of(planDraft),
         showCloserHint = day == today && !settings.knowsMacroCloser && recentLoggedDays >= CLOSER_HINT_AFTER_DAYS,
         dockTargetSitting = target(rows),
+    )
+}
+
+private fun DayOverlay.withTargetSittings(sittings: List<MealSitting>): DayOverlay {
+    val transfer = this as? DayOverlay.MealTransfer ?: return this
+    val targetDate = transfer.selectedDates.singleOrNull()
+    val filtered =
+        if (targetDate == null || transfer.subject !is TransferSubject.SingleItem) {
+            emptyList()
+        } else {
+            sittings.filter { sitting ->
+                sitting.readyMeals.isNotEmpty() &&
+                    !(targetDate == transfer.subject.sourceDate && sitting.key == transfer.subject.sourceSittingKey)
+            }
+        }
+    val validDestination =
+        when (val dest = transfer.itemDestination) {
+            ItemDestination.NewMeal -> {
+                dest
+            }
+
+            is ItemDestination.ExistingSitting -> {
+                val live = filtered.firstOrNull { it.key == dest.sittingKey }
+                if (live != null) {
+                    ItemDestination.ExistingSitting(live.key, live.primaryId, live.groupId, live.endTime)
+                } else {
+                    ItemDestination.NewMeal
+                }
+            }
+        }
+    return transfer.copy(
+        itemDestination = validDestination,
+        targetDaySittings = filtered.toImmutableList(),
     )
 }

@@ -1,23 +1,21 @@
 package dev.antomanc.kateki.ui.diary
 
+import dev.antomanc.kateki.core.data.DatedMeal
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.MealSittings
 import dev.antomanc.kateki.core.model.MealState
-import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -41,23 +39,19 @@ internal data class SittingAssignment(
 
 /**
  * Coordinates peer-sitting actions: resolving which sitting a new submission joins, detaching or
- * joining entries, and saving, repeating or deleting a whole sitting. Keeps [DayViewModel] small.
+ * joining entries, and shifting, saving, or deleting a whole sitting. Keeps [DayViewModel] small.
  */
 internal class SittingEdits(
     private val transient: MutableStateFlow<Transient>,
     private val repos: DayRepositories,
     private val ids: IdSource,
-    private val clock: Clock,
     private val date: MutableStateFlow<LocalDate>,
-    private val today: StateFlow<LocalDate>,
     private val uiState: () -> DayUiState,
     private val scope: CoroutineScope,
     private val toaster: Toaster,
     private val leaveOverlay: (DayOverlay) -> Unit,
 ) : SittingActions {
     private val claimMutex = Mutex()
-
-    private fun now(): LocalTime = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
 
     /** Which sitting the dock targets right now, if any. */
     fun dockTargetSitting(
@@ -141,8 +135,37 @@ internal class SittingEdits(
 
     override fun onSittingClick(sittingKey: String) = leaveOverlay(DayOverlay.SittingDetail(sittingKey))
 
-    override fun onToggleSittingNutrients() {
-        transient.update { ui -> ui.withSittingDetail { it.copy(showNutrients = !it.showNutrients) } }
+    override fun onToggleSittingPanel(panel: SittingPanel) {
+        transient.update { ui ->
+            ui.withSittingDetail { it.copy(activePanel = if (it.activePanel == panel) SittingPanel.None else panel) }
+        }
+    }
+
+    override fun onUpdateSittingTime(time: LocalTime) {
+        val sitting = uiState().openSitting ?: return
+        val groupId = sitting.groupId ?: return
+        val day = date.value
+        val normalized = time.truncatedTo(ChronoUnit.MINUTES)
+        transient.update { ui ->
+            ui.withSittingDetail { if (it.sittingKey == sitting.key) it.copy(activePanel = SittingPanel.None) else it }
+        }
+        scope.launch {
+            val originals =
+                repos.diary
+                    .meals(day)
+                    .first()
+                    .filter { it.groupId == groupId }
+                    .sortedBy { it.time }
+            if (originals.isEmpty()) return@launch
+            if (originals.minOf { it.time.truncatedTo(ChronoUnit.MINUTES) } == normalized) return@launch
+            val shifted = MealSittings.shiftTimes(originals, normalized)
+            repos.diary.replaceMeals(emptyList(), shifted.map { DatedMeal(day, it) })
+            toaster.show(
+                AppMessage.TimeUpdated(normalized),
+                ToastAction.UNDO,
+                Undoable.Transfer(emptyList(), originals.map { DatedMeal(day, it) }),
+            )
+        }
     }
 
     /** Closes the sitting sheet, attaches the dock to [sittingKey], and requests input focus. */
@@ -218,31 +241,6 @@ internal class SittingEdits(
                 )
             repos.presets.add(preset)
             toaster.show(AppMessage.SavedAsPreset, null, null)
-        }
-    }
-
-    override fun onRepeatSitting() {
-        val sitting = uiState().openSitting ?: return
-        val ready = sitting.readyMeals
-        if (ready.isEmpty()) return
-        val targetDay = if (date.value.isAfter(today.value)) date.value else today.value
-        val time = now()
-        scope.launch {
-            val newGroupId = if (ready.size > 1) "g-${ids.next()}" else null
-            val copies =
-                ready.map { meal ->
-                    meal.copy(
-                        id = ids.next(),
-                        time = time,
-                        state = MealState.Ready(meal.items.map { it.copy(id = ids.next()) }, input = meal.input),
-                        groupId = newGroupId,
-                    )
-                }
-            copies.forEach { repos.diary.upsert(targetDay, it) }
-            if (date.value != targetDay) resetDockTarget()
-            leaveOverlay(DayOverlay.None(selectedMealId = copies.first().id))
-            date.value = targetDay
-            toaster.show(AppMessage.SittingRepeated, ToastAction.UNDO, Undoable.SittingRepeat(targetDay, copies.map { it.id }))
         }
     }
 

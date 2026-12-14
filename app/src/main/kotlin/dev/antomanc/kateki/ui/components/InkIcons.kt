@@ -105,6 +105,7 @@ object InkIcons {
             "M4 9v11",
             "M21 20V4c-1.3.8-2 2.6-2 5v2.5h2",
         )
+    val Clock = icon("clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7v5l3.5 2")
 }
 
 /** The star, filled: "saved as preset". */

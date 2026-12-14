@@ -1,5 +1,10 @@
 package dev.antomanc.kateki.ui.diary
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealSitting
+import dev.antomanc.kateki.core.model.MealSittings
 import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.NutrientIntake
 import dev.antomanc.kateki.ui.components.InkIcons
@@ -48,17 +54,20 @@ import dev.antomanc.kateki.ui.components.StarFilled
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.Motion
+import java.time.LocalTime
 
 private val SittingGutter = 22.dp
 
 /**
- * Combined sheet for a multi-entry sitting: time range, total kcal and macros, expandable combined
- * nutrients, peer entries (tap to edit one entry, or detach it), and whole-sitting actions
- * (+ Add, Save as Preset, Repeat, Delete).
+ * Combined sheet for a multi-entry sitting: time range editor, total kcal and macros, expandable
+ * combined nutrients, peer entries (tap to edit one entry, or detach it), and whole-sitting actions
+ * (+ Add, Save as Preset, Copy/Move, Delete).
  */
 @Composable
 fun SittingSheetContent(
     sitting: MealSitting,
+    now: LocalTime,
     detail: DayOverlay.SittingDetail,
     isSaved: Boolean,
     actions: DayActions,
@@ -72,20 +81,56 @@ fun SittingSheetContent(
     val allItems = remember(sitting.meals) { sitting.allItems }
     val intake = remember(allItems) { NutrientIntake.of(allItems) }
     val knownShare = remember(allItems) { NutrientIntake.knownShare(allItems) }
+    val editingTime = detail.activePanel == SittingPanel.EditingTime
 
     Column(modifier.navigationBarsPadding()) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             Row(Modifier.padding(start = SittingGutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.sitting_sheet_title, range), style = type.title, color = colors.ink)
-                    val entriesText = pluralStringResource(R.plurals.sitting_entry_count, sitting.meals.size, sitting.meals.size)
-                    val itemsText = pluralStringResource(R.plurals.ingredient_count, allItems.size, allItems.size)
-                    Text(
-                        "$entriesText · $itemsText",
-                        style = type.label,
-                        color = colors.inkSecondary,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
+                    Text(stringResource(R.string.sitting_sheet_heading), style = type.title, color = colors.ink)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val editTimeLabel = stringResource(R.string.sitting_time_edit)
+                        Box(
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .pressScale(onClickLabel = editTimeLabel) {
+                                    actions.sittings.onToggleSittingPanel(SittingPanel.EditingTime)
+                                }.testTag("sitting_time_button"),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (editingTime) colors.fill else Color.Transparent)
+                                    .border(1.dp, if (editingTime) colors.accent else colors.rule, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    InkIcons.Clock,
+                                    contentDescription = null,
+                                    tint = if (editingTime) colors.accent else colors.inkSecondary,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    range,
+                                    style = type.label,
+                                    color = if (editingTime) colors.accent else colors.ink,
+                                )
+                            }
+                        }
+                        val entriesText = pluralStringResource(R.plurals.sitting_entry_count, sitting.meals.size, sitting.meals.size)
+                        val itemsText = pluralStringResource(R.plurals.ingredient_count, allItems.size, allItems.size)
+                        Text(
+                            " · $entriesText · $itemsText",
+                            style = type.label,
+                            color = colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
+                        )
+                    }
                 }
                 val close = stringResource(R.string.sheet_close)
                 Box(
@@ -98,6 +143,21 @@ fun SittingSheetContent(
                 ) {
                     Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
                 }
+            }
+            AnimatedVisibility(
+                visible = editingTime,
+                enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+                exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+            ) {
+                InlineTimeEditorPanel(
+                    resetKey = "${sitting.key}:$editingTime",
+                    initialTime = sitting.startTime,
+                    now = now,
+                    onApply = actions.sittings::onUpdateSittingTime,
+                    onCancel = { actions.sittings.onToggleSittingPanel(SittingPanel.EditingTime) },
+                    shiftedRangeFor = { MealSittings.shiftedRange(sitting, it) },
+                    modifier = Modifier.padding(start = SittingGutter, end = SittingGutter, top = 4.dp),
+                )
             }
             Row(
                 Modifier.fillMaxWidth().padding(
@@ -133,8 +193,8 @@ fun SittingSheetContent(
             MealNutrients(
                 intake = intake,
                 knownShare = knownShare,
-                expanded = detail.showNutrients,
-                onToggle = actions.sittings::onToggleSittingNutrients,
+                expanded = detail.activePanel == SittingPanel.Nutrients,
+                onToggle = { actions.sittings.onToggleSittingPanel(SittingPanel.Nutrients) },
                 modifier = Modifier.padding(start = SittingGutter, end = SittingGutter, bottom = 10.dp),
             )
             Box(
@@ -158,7 +218,7 @@ fun SittingSheetContent(
                 hasReady = sitting.readyMeals.isNotEmpty(),
                 onAdd = { actions.sittings.onAddToSitting(sitting.key) },
                 onSave = actions.sittings::onSaveSittingAsPreset,
-                onRepeat = actions.sittings::onRepeatSitting,
+                onTransfer = actions.transfer::onOpenForSitting,
                 onDelete = actions.sittings::onDeleteSitting,
                 modifier = Modifier.padding(horizontal = SittingGutter - 6.dp),
             )
@@ -274,7 +334,7 @@ private fun SittingActionsRow(
     hasReady: Boolean,
     onAdd: () -> Unit,
     onSave: () -> Unit,
-    onRepeat: () -> Unit,
+    onTransfer: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -314,12 +374,13 @@ private fun SittingActionsRow(
             onClick = onSave,
         )
         SittingActionButton(
-            icon = InkIcons.Repeat,
-            label = stringResource(R.string.sheet_action_repeat),
-            description = stringResource(R.string.sheet_repeat),
+            icon = InkIcons.Copy,
+            label = stringResource(R.string.sheet_action_copy),
+            description = stringResource(R.string.sheet_copy_move),
             tint = colors.ink,
             enabled = hasReady,
-            onClick = onRepeat,
+            onClick = onTransfer,
+            modifier = Modifier.testTag("sitting_transfer_button"),
         )
         SittingActionButton(
             icon = InkIcons.Trash,
@@ -340,9 +401,10 @@ private fun SittingActionButton(
     tint: Color,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier
+        modifier
             .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .pressScale(enabled = enabled, onClickLabel = description, onClick = onClick)

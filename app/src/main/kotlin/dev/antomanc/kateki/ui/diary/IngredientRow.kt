@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,6 +103,8 @@ internal fun IngredientRow(
     modifier: Modifier = Modifier,
     /** The planner's lock beside the grams; meals logged in the diary have none. */
     pin: IngredientPin? = null,
+    /** Optional Copy/Move trigger shown beside Remove inside a logged meal's expanded row. */
+    onTransfer: (() -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -199,28 +202,49 @@ internal fun IngredientRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 val n = item.nutrients
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(start = RowGutter, end = RowGutter - 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     // Hangs from the gutter like the name and badges above, not centred under the ruler.
-                    Row(Modifier.padding(start = RowGutter)) {
+                    Row {
                         MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
                         Spacer(Modifier.width(18.dp))
                         MacroFigure(stringResource(R.string.macro_carbs_letter), formats.decimal(n.carbs), colors.carbs)
                         Spacer(Modifier.width(18.dp))
                         MacroFigure(stringResource(R.string.macro_fat_letter), formats.decimal(n.fat), colors.fat)
                     }
-                    // A word, not a second trash can: the sheet's only trash icon deletes the whole meal.
-                    Box(
-                        Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = RowGutter - 12.dp)
-                            .heightIn(min = 48.dp)
-                            .clip(CircleShape)
-                            .pressScale(onClickLabel = removeLabel, onClick = onRemove)
-                            .semantics { contentDescription = removeLabel }
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(removeLabel, style = type.small, color = colors.inkSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onTransfer != null) {
+                            val copyLabel = stringResource(R.string.sheet_action_copy)
+                            val copyDesc = stringResource(R.string.item_copy_cd, item.name)
+                            Box(
+                                Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(CircleShape)
+                                    .pressScale(enabled = enabled, onClickLabel = copyDesc, onClick = onTransfer)
+                                    .semantics { contentDescription = copyDesc }
+                                    .padding(horizontal = 12.dp)
+                                    .testTag("item_copy_${item.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(copyLabel, style = type.small, color = colors.ink)
+                            }
+                        }
+                        // A word, not a second trash can: the sheet's only trash icon deletes the whole meal.
+                        Box(
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(CircleShape)
+                                .pressScale(enabled = enabled, onClickLabel = removeLabel, onClick = onRemove)
+                                .semantics { contentDescription = removeLabel }
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(removeLabel, style = type.small, color = colors.inkSecondary)
+                        }
                     }
                 }
             }

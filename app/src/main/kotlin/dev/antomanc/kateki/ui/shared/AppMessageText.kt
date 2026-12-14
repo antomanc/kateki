@@ -6,6 +6,7 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.platform.DictationProblem
 import dev.antomanc.kateki.ui.format.rememberFormats
+import java.time.LocalDate
 import java.util.Locale
 
 @Composable
@@ -35,8 +36,20 @@ fun AppMessage.text(): String =
             stringResource(R.string.toast_memory_deleted, name.lowercaseFirst())
         }
 
-        is AppMessage.Scheduled -> {
-            stringResource(R.string.toast_scheduled, count)
+        is AppMessage.CopiedToDay -> {
+            stringResource(R.string.toast_copied_day, relativeDayLabel(date, today))
+        }
+
+        is AppMessage.CopiedToDays -> {
+            stringResource(R.string.toast_copied_days, count)
+        }
+
+        is AppMessage.MovedToDay -> {
+            stringResource(R.string.toast_moved_day, relativeDayLabel(date, today))
+        }
+
+        is AppMessage.MovedToTime -> {
+            stringResource(R.string.toast_moved_time, rememberFormats().time(time))
         }
 
         AppMessage.DayCopied -> {
@@ -77,10 +90,6 @@ fun AppMessage.text(): String =
 
         AppMessage.CameraDenied -> {
             stringResource(R.string.toast_camera_denied)
-        }
-
-        is AppMessage.Repeated -> {
-            stringResource(if (onToday) R.string.toast_repeated else R.string.toast_repeated_day)
         }
 
         is AppMessage.Split -> {
@@ -150,10 +159,18 @@ fun AppMessage.text(): String =
         AppMessage.SittingDeleted -> {
             stringResource(R.string.toast_sitting_deleted)
         }
+    }
 
-        AppMessage.SittingRepeated -> {
-            stringResource(R.string.toast_sitting_repeated)
-        }
+@Composable
+private fun relativeDayLabel(
+    date: LocalDate,
+    today: LocalDate,
+): String =
+    when (date) {
+        today -> stringResource(R.string.day_today)
+        today.minusDays(1) -> stringResource(R.string.day_yesterday)
+        today.plusDays(1) -> stringResource(R.string.day_tomorrow)
+        else -> rememberFormats().dayMonth(date)
     }
 
 @Composable

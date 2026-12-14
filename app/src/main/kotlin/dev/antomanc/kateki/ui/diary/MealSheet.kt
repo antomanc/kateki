@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,12 +61,10 @@ import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
-import java.time.LocalDate
 import java.time.LocalTime
 
 private val Gutter = 22.dp
 private const val REFINING_ALPHA = 0.4f
-private const val TIME_STEP_MINUTES = 15L
 
 /**
  * Meal detail: itemized ingredients with grams, state and source; ruler, time editor, offline add, preset, refine.
@@ -75,15 +74,12 @@ private const val TIME_STEP_MINUTES = 15L
 @Composable
 fun MealSheetContent(
     meal: Meal,
-    today: LocalDate,
-    viewed: LocalDate,
+    now: LocalTime,
     detail: DayOverlay.MealDetail,
     showHint: Boolean,
     isSaved: Boolean,
     actions: DayActions,
     modifier: Modifier = Modifier,
-    /** True when the viewed day is in the future: Repeat logs onto that day instead of today. */
-    isFuture: Boolean = false,
     /** Non-null when [meal] belongs to a multi-entry sitting; shows breadcrumb and Detach. */
     parentSitting: MealSitting? = null,
     /** Non-null when [meal] is standalone and preceded by another sitting on the same day. */
@@ -98,7 +94,6 @@ fun MealSheetContent(
     val isRefining = detail.isRefining
     val expandedItemId = detail.expandedItem?.itemId
     val editingTime = detail.activePanel == MealPanel.EditingTime
-    val scheduling = detail.activePanel == MealPanel.Scheduling
 
     // The correction field is the sheet's footer: it stays put under the scrolling body instead of
     // being cut in half by the sheet's edge.
@@ -116,27 +111,46 @@ fun MealSheetContent(
             Row(Modifier.padding(start = Gutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(meal.title.ifBlank { stringResource(R.string.meal_photo_title) }, style = type.title, color = colors.ink)
-                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         val editTimeLabel = stringResource(R.string.meal_time_edit)
-                        Text(
-                            formats.time(meal.time),
-                            style = type.label,
-                            color = if (editingTime) colors.accent else colors.inkSecondary,
-                            modifier =
+                        Box(
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .pressScale(enabled = !isRefining, onClickLabel = editTimeLabel) {
+                                    actions.onTogglePanel(MealPanel.EditingTime)
+                                }.testTag("meal_time_button"),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Row(
                                 Modifier
-                                    .pressScale(enabled = !isRefining, onClickLabel = editTimeLabel) {
-                                        actions.onTogglePanel(MealPanel.EditingTime)
-                                    }.testTag("meal_time_button"),
-                        )
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (editingTime) colors.fill else Color.Transparent)
+                                    .border(1.dp, if (editingTime) colors.accent else colors.rule, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    InkIcons.Clock,
+                                    contentDescription = null,
+                                    tint = if (editingTime) colors.accent else colors.inkSecondary,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    formats.time(meal.time),
+                                    style = type.label,
+                                    color = if (editingTime) colors.accent else colors.ink,
+                                )
+                            }
+                        }
                         Text(
                             " · " + pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size),
                             style = type.label,
                             color = colors.inkSecondary,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
                         )
-                        ScheduleLink(scheduling, !isRefining) { actions.onTogglePanel(MealPanel.Scheduling) }
                     }
                 }
                 val close = stringResource(R.string.sheet_close)
@@ -151,19 +165,18 @@ fun MealSheetContent(
                     Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
                 }
             }
-            if (scheduling) {
-                ScheduleDays(today, viewed, meal.time, actions::onScheduleMeal, Modifier.padding(horizontal = Gutter))
-            }
             AnimatedVisibility(
                 visible = editingTime,
                 enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
                 exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
             ) {
-                MealTimeEditor(
-                    time = meal.time,
-                    onTimeChange = actions::onUpdateMealTime,
-                    onDone = { actions.onTogglePanel(MealPanel.EditingTime) },
-                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 10.dp),
+                InlineTimeEditorPanel(
+                    resetKey = "${meal.id}:$editingTime",
+                    initialTime = meal.time,
+                    now = now,
+                    onApply = actions::onUpdateMealTime,
+                    onCancel = { actions.onTogglePanel(MealPanel.EditingTime) },
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 4.dp),
                 )
             }
             Row(
@@ -223,6 +236,7 @@ fun MealSheetContent(
                             onRemove = { actions.onRemoveItem(item.id) },
                             onGramsChange = { actions.onGramsChange(meal.id, item.id, it) },
                             onGramsSettle = { actions.onGramsSettle(meal.id, item.id) },
+                            onTransfer = { actions.transfer.onOpenForItem(item.id) },
                         )
                     }
                 }
@@ -245,10 +259,9 @@ fun MealSheetContent(
             val splitting = detail.activePanel == MealPanel.Splitting
             MealActionsRow(
                 isSaved = isSaved,
-                isFuture = isFuture,
                 enabled = !isRefining,
                 onSave = actions::onSaveAsPreset,
-                onRepeat = actions::onRepeatMeal,
+                onTransfer = actions.transfer::onOpenForMeal,
                 onSplit = { actions.onTogglePanel(MealPanel.Splitting) },
                 onDelete = { actions.onDeleteMeal(meal.id) },
                 modifier = Modifier.padding(horizontal = Gutter - 8.dp),
@@ -376,74 +389,16 @@ private fun JoinPreviousRow(
     }
 }
 
-@Composable
-private fun MealTimeEditor(
-    time: LocalTime,
-    onTimeChange: (LocalTime) -> Unit,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val formats = rememberFormats()
-    val earlierLabel = stringResource(R.string.meal_time_earlier)
-    val laterLabel = stringResource(R.string.meal_time_later)
-    val doneLabel = stringResource(R.string.meal_time_done)
-    Row(
-        modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TimeStepButton(InkIcons.Minus, earlierLabel, "time_earlier") { onTimeChange(time.minusMinutes(TIME_STEP_MINUTES)) }
-        Text(formats.time(time), style = type.macro, color = colors.ink)
-        TimeStepButton(InkIcons.Plus, laterLabel, "time_later") { onTimeChange(time.plusMinutes(TIME_STEP_MINUTES)) }
-        Spacer(Modifier.weight(1f))
-        Text(
-            doneLabel,
-            style = type.small,
-            color = colors.ink,
-            modifier =
-                Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .pressScale(onClickLabel = doneLabel, onClick = onDone)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-        )
-    }
-}
-
-@Composable
-private fun TimeStepButton(
-    icon: ImageVector,
-    description: String,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    Box(
-        Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .border(1.dp, colors.rule, CircleShape)
-            .pressScale(onClickLabel = description, onClick = onClick)
-            .semantics { contentDescription = description }
-            .testTag(tag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(15.dp))
-    }
-}
-
 /**
- * Meal-wide actions, evenly spaced: keep as a usual, log again today, split a batch, delete.
+ * Meal-wide actions, evenly spaced: keep as a usual, copy or move across days, split a batch, delete.
  * Delete is a bare icon, quiet on purpose: the undo toast, not a dialog, is the safety net.
  */
 @Composable
 private fun MealActionsRow(
     isSaved: Boolean,
-    isFuture: Boolean,
     enabled: Boolean,
     onSave: () -> Unit,
-    onRepeat: () -> Unit,
+    onTransfer: () -> Unit,
     onSplit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -459,12 +414,13 @@ private fun MealActionsRow(
             onClick = onSave,
         )
         SheetAction(
-            InkIcons.Repeat,
-            stringResource(R.string.sheet_action_repeat),
-            stringResource(if (isFuture) R.string.sheet_repeat_day else R.string.sheet_repeat),
-            colors.ink,
+            icon = InkIcons.Copy,
+            label = stringResource(R.string.sheet_action_copy),
+            description = stringResource(R.string.sheet_copy_move),
+            tint = colors.ink,
             enabled = enabled,
-            onClick = onRepeat,
+            onClick = onTransfer,
+            modifier = Modifier.testTag("meal_transfer_button"),
         )
         SheetAction(
             icon = InkIcons.Portions,
@@ -475,10 +431,10 @@ private fun MealActionsRow(
             onClick = onSplit,
         )
         SheetAction(
-            InkIcons.Trash,
-            null,
-            stringResource(R.string.meal_delete),
-            colors.inkSecondary,
+            icon = InkIcons.Trash,
+            label = null,
+            description = stringResource(R.string.meal_delete),
+            tint = colors.inkSecondary,
             enabled = enabled,
             onClick = onDelete,
         )
@@ -491,11 +447,12 @@ private fun SheetAction(
     label: String?,
     description: String,
     tint: Color,
-    enabled: Boolean = true,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
-        Modifier
+        modifier
             .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .pressScale(enabled = enabled, onClickLabel = description, onClick = onClick)

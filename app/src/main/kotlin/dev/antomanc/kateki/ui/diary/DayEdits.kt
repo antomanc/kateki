@@ -23,23 +23,6 @@ internal class DayEdits(
     private val repos: DayRepositories,
     private val ids: IdSource,
 ) {
-    suspend fun schedule(meal: Meal, dates: List<LocalDate>): Map<LocalDate, Long> {
-        val copies = dates.associateWith { meal.freshCopy(ids).copy(groupId = null) }
-        repos.diary.schedule(copies)
-        return copies.mapValues { it.value.id }
-    }
-
-    /** Logs [meal] again on [day] at [time] as a fresh, standalone ready copy. */
-    suspend fun repeat(
-        meal: Meal,
-        day: LocalDate,
-        time: LocalTime,
-    ): Meal {
-        val copy = meal.freshCopy(ids).copy(time = time, groupId = null)
-        repos.diary.upsert(day, copy)
-        return copy
-    }
-
     /** Keeps [share] of [meal] on [day] and saves the same portion as a preset. */
     suspend fun split(
         meal: Meal,
@@ -190,8 +173,14 @@ internal class DayEdits(
     }
 }
 
-private fun Meal.freshCopy(ids: IdSource) =
+internal fun Meal.freshCopy(ids: IdSource) =
     copy(
         id = ids.next(),
         state = MealState.Ready(items.map { it.copy(id = ids.next()) }, input = input),
     )
+
+internal fun Meal.freshMoveCopy(ids: IdSource): Meal =
+    when (state) {
+        is MealState.Ready -> freshCopy(ids)
+        is MealState.Queued, is MealState.Failed, is MealState.Pending -> copy(id = ids.next())
+    }
