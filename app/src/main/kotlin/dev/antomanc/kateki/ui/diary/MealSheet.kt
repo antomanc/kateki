@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.diary
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -64,6 +66,7 @@ import dev.antomanc.kateki.ui.components.StarFilled
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalTime
@@ -98,8 +101,9 @@ fun MealSheetContent(
     val editingTime = detail.activePanel == MealPanel.EditingTime
     val singleMeal = if (sitting.isGroup) null else sitting.meals.single()
 
+    val scroll = rememberScrollState()
     Column(modifier.navigationBarsPadding()) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(bottom = 8.dp)) {
             SheetHeader(
                 sitting = sitting,
                 singleMeal = singleMeal,
@@ -203,6 +207,13 @@ fun MealSheetContent(
                     enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
                     exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
                 ) {
+                    // The scroll range only includes the full panel once expansion finishes.
+                    if (moreOpen && transition.currentState == EnterExitState.Visible) {
+                        val still = LocalReducedMotion.current
+                        LaunchedEffect(Unit) {
+                            if (still) scroll.scrollTo(scroll.maxValue) else scroll.animateScrollTo(scroll.maxValue, Motion.settle())
+                        }
+                    }
                     MoreActionsPanel(
                         previousSitting = previousSitting,
                         enabled = !isRefining,
