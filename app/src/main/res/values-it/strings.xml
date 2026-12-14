@@ -15,8 +15,6 @@
     <string name="macro_fat_letter">F</string>
     <string name="macro_description">%1$s: %2$d su %3$d g</string>
     <string name="diary_copy_portions">Copia dosi</string>
-    <string name="diary_show_portions">Mostra le dosi di %1$s</string>
-    <string name="diary_hide_portions">Nascondi le dosi di %1$s</string>
     <string name="diary_title">Diario</string>
     <string name="usual_title">Abituali</string>
     <string name="usual_add">Aggiungi %1$s</string>
@@ -30,7 +28,6 @@
     <string name="dock_camera">Fotocamera</string>
     <string name="dock_send">Invia</string>
     <string name="sheet_close">Chiudi</string>
-    <string name="sheet_hint">Tocca per i grammi · scorri a sinistra per togliere</string>
     <string name="sheet_save_preset">Aggiungi agli abituali</string>
     <string name="sheet_saved_preset">Negli abituali</string>
     <string name="sheet_refine_placeholder">Correggi a parole…</string>
@@ -176,7 +173,13 @@
     <string name="toast_queued">Sei offline: stimo il pasto appena torna la rete.</string>
     <string name="sheet_action_preset">Abituale</string>
     <string name="sheet_action_copy">Copia</string>
-    <string name="sheet_action_split">Porzioni</string>
+    <string name="sheet_action_more">Altro</string>
+    <string name="sheet_action_split_batch">Dividi lotto</string>
+    <string name="sheet_action_add_food">Aggiungi a questo pasto</string>
+    <string name="sheet_entry_actions">Azioni per %1$s</string>
+    <string name="sheet_entry_refine">Correggi con AI</string>
+    <string name="sheet_entry_copy">Copia voce</string>
+    <string name="sheet_refine_target">Correggi: %1$s</string>
     <string name="sheet_copy_move">Copia o sposta</string>
     <string name="item_copy_cd">Copia %1$s</string>
     <string name="toast_split">Una porzione: %d kcal · aggiunta agli abituali</string>
@@ -435,6 +438,7 @@
     <string name="nutrient_group_minerals">Minerali</string>
     <string name="nutrient_group_vitamins">Vitamine</string>
     <string name="nutrient_group_other">Altro</string>
+    <string name="meal_nutrients_label">Nutrienti</string>
     <string name="meal_nutrients_show">Mostra tutti i nutrienti</string>
     <string name="meal_nutrients_hide">Nascondi i nutrienti</string>
     <string name="meal_nutrients_coverage">Dalle tabelle per il %1$d%% delle kcal. Le stime AI non hanno micronutrienti.</string>
@@ -474,10 +478,6 @@
     <string name="supplement_cancel">Annulla</string>
 
     <!-- Macro closer -->
-    <string name="closer_title">Chiudi i macro</string>
-    <string name="hero_open_closer">Macro, suggerisci come chiuderli</string>
-    <string name="closer_hint">Tocca i macro per sapere cosa mangiare per chiuderli.</string>
-    <string name="closer_hint_dismiss">Nascondi il suggerimento</string>
     <string name="closer_remaining">%1$s kcal rimaste</string>
     <string name="closer_serving_whole">1 porzione</string>
     <string name="closer_serving_half">½ porzione</string>
@@ -496,7 +496,6 @@
     <string name="ideas_tab_quick">Rapido</string>
     <string name="ideas_tab_compose">Componi</string>
     <string name="planner_title">Programma pasto</string>
-    <string name="planner_entry_new">Programma pasto</string>
     <string name="planner_entry_draft">Bozza pasto</string>
     <string name="planner_entry_draft_kcal">Bozza pasto · %1$s kcal</string>
     <string name="planner_reset">Ricomincia</string>
@@ -531,7 +530,6 @@
     <string name="planner_placeholder_refine">Raffina a parole…</string>
     <string name="planner_send">Programma</string>
     <string name="planner_log">Registra nel diario</string>
-    <string name="closer_planner_prompt">Vuoi comporre un pasto completo?</string>
     <!-- Science-based phases, check-in ritual, diet breaks and guardrails. -->
     <string name="flow_back">Indietro</string>
     <string name="phase_inverse_cut">Cut inverso</string>
@@ -811,7 +809,6 @@
     <string name="sitting_sheet_heading">Pasto</string>
     <string name="sitting_separate">Separa</string>
     <string name="sitting_action_add">Aggiungi</string>
-    <string name="sitting_breadcrumb">Pasto %1$s · %2$s kcal</string>
     <string name="sitting_join_previous">Unisci al pasto delle %1$s</string>
     <string name="sheet_refine_entry_placeholder">Correggi solo questa voce…</string>
     <string name="dock_placeholder_sitting">Aggiungi alle %1$s…</string>

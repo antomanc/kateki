@@ -44,6 +44,7 @@ internal data class SittingAssignment(
 internal class SittingEdits(
     private val transient: MutableStateFlow<Transient>,
     private val repos: DayRepositories,
+    private val portions: PortionWrites,
     private val ids: IdSource,
     private val date: MutableStateFlow<LocalDate>,
     private val uiState: () -> DayUiState,
@@ -133,21 +134,36 @@ internal class SittingEdits(
         }
     }
 
-    override fun onSittingClick(sittingKey: String) = leaveOverlay(DayOverlay.SittingDetail(sittingKey))
-
-    override fun onToggleSittingPanel(panel: SittingPanel) {
-        transient.update { ui ->
-            ui.withSittingDetail { it.copy(activePanel = if (it.activePanel == panel) SittingPanel.None else panel) }
-        }
+    override fun onSittingClick(sittingKey: String) {
+        val sitting = uiState().sittings.firstOrNull { it.key == sittingKey } ?: return
+        val autoItem =
+            if (!sitting.isGroup) {
+                sitting.meals
+                    .singleOrNull()
+                    ?.items
+                    ?.singleOrNull()
+                    ?.let { ExpandedItem(itemId = it.id, mealId = sitting.primaryId) }
+            } else {
+                null
+            }
+        leaveOverlay(
+            DayOverlay.MealDetail(
+                sittingKey = sitting.key,
+                anchorMealId = sitting.primaryId,
+                expandedItem = autoItem,
+            ),
+        )
     }
 
-    override fun onUpdateSittingTime(time: LocalTime) {
-        val sitting = uiState().openSitting ?: return
+    fun updateSittingTime(
+        sitting: MealSitting,
+        time: LocalTime,
+    ) {
         val groupId = sitting.groupId ?: return
         val day = date.value
         val normalized = time.truncatedTo(ChronoUnit.MINUTES)
         transient.update { ui ->
-            ui.withSittingDetail { if (it.sittingKey == sitting.key) it.copy(activePanel = SittingPanel.None) else it }
+            ui.withMealDetail { if (it.sittingKey == sitting.key) it.copy(activePanel = MealPanel.None) else it }
         }
         scope.launch {
             val originals =
@@ -168,7 +184,7 @@ internal class SittingEdits(
         }
     }
 
-    /** Closes the sitting sheet, attaches the dock to [sittingKey], and requests input focus. */
+    /** Closes the sheet, attaches the dock to [sittingKey], and requests input focus. */
     override fun onAddToSitting(sittingKey: String) {
         val sitting = uiState().sittings.firstOrNull { it.key == sittingKey } ?: return
         leaveOverlay(DayOverlay.None(selectedMealId = sitting.primaryId))
@@ -187,7 +203,9 @@ internal class SittingEdits(
     /** Detaches [mealId] from its sitting into a standalone meal, clearing a lone partner's group too. */
     override fun onDetachMeal(mealId: Long) {
         val day = date.value
+        val openDetail = transient.value.mealDetail
         scope.launch {
+            openDetail?.let { portions.commitExpanded(it) }
             val meals = repos.diary.meals(day).first()
             val target = meals.firstOrNull { it.id == mealId } ?: return@launch
             val groupId = target.groupId ?: return@launch
@@ -201,8 +219,20 @@ internal class SittingEdits(
                 } else {
                     null
                 }
-            if (transient.value.sittingDetail?.sittingKey == "g:$groupId" && remaining.size < 2) {
-                leaveOverlay(DayOverlay.None(selectedMealId = mealId))
+            if (transient.value.mealDetail?.sittingKey == "g:$groupId") {
+                if (remaining.size < 2) {
+                    leaveOverlay(DayOverlay.None(selectedMealId = mealId))
+                } else {
+                    transient.update { ui ->
+                        ui.withMealDetail { detail ->
+                            if (detail.sittingKey != "g:$groupId") {
+                                detail
+                            } else {
+                                reanchorRemoving(detail, mealId, remaining.first().id)
+                            }
+                        }
+                    }
+                }
             }
             toaster.show(AppMessage.MealSeparated, ToastAction.UNDO, Undoable.SittingDetach(day, mealId, groupId, demotedPartnerId))
         }
@@ -211,14 +241,16 @@ internal class SittingEdits(
     /** Joins standalone [mealId] onto the immediately preceding sitting on the viewed day. */
     override fun onJoinPreviousSitting(mealId: Long) {
         val day = date.value
+        val openDetail = transient.value.mealDetail
         scope.launch {
+            openDetail?.let { portions.commitExpanded(it) }
             val meals = repos.diary.meals(day).first()
             val sittings = MealSittings.group(meals)
             val previous = MealSittings.previousSittingFor(sittings, mealId) ?: return@launch
             val current = meals.firstOrNull { it.id == mealId } ?: return@launch
             val assignment = ensureGroup(day, previous, entryTime = current.time)
             repos.diary.updateMeal(day, mealId) { it.copy(groupId = assignment.groupId) }
-            leaveOverlay(DayOverlay.SittingDetail("g:${assignment.groupId}"))
+            leaveOverlay(DayOverlay.MealDetail("g:${assignment.groupId}", anchorMealId = previous.primaryId))
             toaster.show(
                 AppMessage.MealJoined(assignment.startTime),
                 ToastAction.UNDO,
@@ -227,25 +259,37 @@ internal class SittingEdits(
         }
     }
 
-    override fun onSaveSittingAsPreset() {
-        val sitting = uiState().openSitting ?: return
-        val items = sitting.allItems
-        if (items.isEmpty()) return
+    fun saveSittingAsPreset(
+        sitting: MealSitting,
+        detail: DayOverlay.MealDetail,
+    ) {
+        val day = date.value
         scope.launch {
+            portions.commitExpanded(detail)
+            val liveMeals =
+                sitting.groupId
+                    ?.let { groupId ->
+                        repos.diary
+                            .meals(day)
+                            .first()
+                            .filter { it.groupId == groupId }
+                    }.orEmpty()
+            val liveSitting = if (liveMeals.size >= 2) MealSittings.group(liveMeals).singleOrNull() ?: sitting else sitting
+            val items = liveSitting.allItems
+            if (items.isEmpty()) return@launch
             val preset =
                 Preset(
                     id = ids.next(),
-                    name = MealSittings.presetName(sitting),
+                    name = MealSittings.presetName(liveSitting),
                     items = items.map { it.copy(id = ids.next()) },
-                    photo = sitting.firstPhoto,
+                    photo = liveSitting.firstPhoto,
                 )
             repos.presets.add(preset)
             toaster.show(AppMessage.SavedAsPreset, null, null)
         }
     }
 
-    override fun onDeleteSitting() {
-        val sitting = uiState().openSitting ?: return
+    fun deleteSitting(sitting: MealSitting) {
         val day = date.value
         scope.launch {
             val deleted = sitting.meals
@@ -256,9 +300,9 @@ internal class SittingEdits(
     }
 
     /**
-     * Closes the sitting sheet if deleting [deleted] left fewer than two entries in its group.
-     * The lone peer keeps its `groupId` (collapsing visually to a standalone row) so undoing the
-     * deletion re-forms the original sitting cleanly.
+     * Updates or closes the open food sheet when deleting [deleted] affects its group.
+     * When only one peer remains it keeps its `groupId` (collapsing visually to a standalone row)
+     * so undoing the deletion re-forms the original sitting cleanly.
      */
     suspend fun cleanUpOrphan(
         day: LocalDate,
@@ -270,8 +314,33 @@ internal class SittingEdits(
                 .meals(day)
                 .first()
                 .filter { it.groupId == groupId }
-        if (remaining.size == 1 && transient.value.sittingDetail?.sittingKey == "g:$groupId") {
-            leaveOverlay(DayOverlay.None())
+        if (transient.value.mealDetail?.sittingKey == "g:$groupId") {
+            if (remaining.size < 2) {
+                leaveOverlay(DayOverlay.None())
+            } else {
+                transient.update { ui ->
+                    ui.withMealDetail { detail ->
+                        if (detail.sittingKey != "g:$groupId") detail else reanchorRemoving(detail, deleted.id, remaining.first().id)
+                    }
+                }
+            }
         }
     }
+
+    private fun reanchorRemoving(
+        detail: DayOverlay.MealDetail,
+        removedMealId: Long,
+        fallbackAnchorId: Long,
+    ): DayOverlay.MealDetail =
+        detail.copy(
+            anchorMealId = if (detail.anchorMealId == removedMealId) fallbackAnchorId else detail.anchorMealId,
+            expandedItem =
+                detail.expandedItem?.takeUnless {
+                    (it.mealId.takeIf { id -> id != 0L } ?: detail.anchorMealId) == removedMealId
+                },
+            refineMealId = detail.refineMealId?.takeUnless { it == removedMealId },
+            splitMealId = detail.splitMealId?.takeUnless { it == removedMealId },
+            expandedEntryMenuMealId = detail.expandedEntryMenuMealId?.takeUnless { it == removedMealId },
+            activePanel = if (detail.splitMealId == removedMealId) MealPanel.None else detail.activePanel,
+        )
 }

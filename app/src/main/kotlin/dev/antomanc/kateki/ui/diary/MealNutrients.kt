@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.NutrientIntake
-import dev.antomanc.kateki.core.model.NutrientUnit
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -44,19 +43,13 @@ import dev.antomanc.kateki.ui.trend.nutrientName
 import dev.antomanc.kateki.ui.trend.unitSymbol
 import kotlin.math.roundToInt
 
-/** The four a label leads with; salt stands in for sodium, as on a European label. */
-private val Headline = listOf(Nutrient.FIBER, Nutrient.SUGARS, Nutrient.SATURATED_FAT, Nutrient.SODIUM)
-private const val G_PER_MG = 0.001
 private const val PERCENT = 100
 private const val QUARTER_TURN = 90f
 
-/** Keeps "Sale 1,2 g" on one line, so the summary wraps only between nutrients. */
-private const val NBSP = '\u00A0'
-
 /**
- * The meal's nutrients beyond the macros: one quiet line (fibre, sugars, saturated fat, salt)
- * that unfolds into every nutrient the meal's foods report, grouped, with how much of the meal's
- * energy the tables cover. Shows nothing when no item reports any.
+ * The meal's nutrients beyond the macros: one collapsed row (`Nutrienti ›`) that unfolds into
+ * every nutrient the meal's foods report, grouped, with how much of the meal's energy the tables
+ * cover. Shows nothing when no item reports any.
  */
 @Composable
 internal fun MealNutrients(
@@ -69,42 +62,22 @@ internal fun MealNutrients(
     if (intake.amounts.isEmpty()) return
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val formats = rememberFormats()
+    val label = stringResource(R.string.meal_nutrients_label)
     val toggleLabel = stringResource(if (expanded) R.string.meal_nutrients_hide else R.string.meal_nutrients_show)
-    val summary =
-        Headline.mapNotNull { nutrient ->
-            val value = intake[nutrient] ?: return@mapNotNull null
-            if (nutrient == Nutrient.SODIUM) {
-                stringResource(R.string.nutrient_salt) + NBSP +
-                    formats.amount(value * Nutrient.SALT_PER_SODIUM * G_PER_MG) + NBSP + unitSymbol(NutrientUnit.G)
-            } else {
-                val name =
-                    if (nutrient ==
-                        Nutrient.SATURATED_FAT
-                    ) {
-                        stringResource(R.string.nutrient_saturated_fat_short)
-                    } else {
-                        nutrientName(nutrient)
-                    }
-                name.replace(' ', NBSP) + NBSP + formats.amount(value) + NBSP + unitSymbol(nutrient.unit)
-            }
-        }
     val turn by animateFloatAsState(if (expanded) QUARTER_TURN else 0f, Motion.settle(), label = "nutrients_chevron")
 
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 32.dp)
+                .heightIn(min = 36.dp)
                 .pressScale(onClickLabel = toggleLabel, onClick = onToggle)
                 .semantics(mergeDescendants = true) { contentDescription = toggleLabel }
                 .testTag("meal_nutrients"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Open, the list below says it all: the line just offers to close it. Closed, the
-            // separator clings to the item before it, so a wrapped line never starts with "·".
             Text(
-                if (expanded) toggleLabel else summary.ifEmpty { listOf(toggleLabel) }.joinToString("$NBSP· "),
+                label,
                 style = type.label,
                 color = colors.inkSecondary,
                 modifier = Modifier.weight(1f),

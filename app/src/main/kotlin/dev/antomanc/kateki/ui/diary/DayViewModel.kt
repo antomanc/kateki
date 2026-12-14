@@ -61,14 +61,16 @@ class DayViewModel(
         DayUndoController(repos.diary, repos.presets, repos.planDrafts) { plannerFlow.restore(it) }
     private val edits = DayEdits(repos, ids)
     private val toaster = DayToasts(transient, undoController, ids, viewModelScope)
-    private val sheet = MealSheetEdits(transient, repos, services, edits, viewModelScope, toaster)
+    private val portions = PortionWrites(repos)
+    private val sheet = MealSheetEdits(transient, services, portions, viewModelScope)
+    private val entryEdits = MealEntryEdits(transient, repos, services, edits, portions, viewModelScope, toaster)
     private val splitter = MealSplitter(transient, repos, edits, viewModelScope, toaster)
     private val closer = MacroCloserFlow(transient, repos, ids, viewModelScope, toaster, italian = language == Language.IT)
     private val dock = DockDraft(transient, services, viewModelScope, toaster)
     private val sittingFlow =
-        SittingEdits(transient, repos, ids, date, { state.value }, viewModelScope, toaster, ::leaveOverlay)
+        SittingEdits(transient, repos, portions, ids, date, { state.value }, viewModelScope, toaster, ::leaveOverlay)
     private val transferFlow =
-        MealTransferEdits(transient, repos, sheet.portions, ids, clock, date, today, { state.value }, viewModelScope, toaster)
+        MealTransferEdits(transient, repos, portions, ids, clock, date, today, { state.value }, viewModelScope, toaster)
     private val plannerFlow: MealPlannerFlow =
         MealPlannerFlow(transient, repos, services, edits, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
     private val scan =
@@ -139,6 +141,7 @@ class DayViewModel(
         plannerFlow.beforeLeaving(next)
         scan.close()
         closer.close()
+        entryEdits.cancelRefine()
         sheet.leave(next)
     }
 
@@ -238,27 +241,9 @@ class DayViewModel(
         label: BarcodeScanState.ScanningLabel,
     ) = scan.onLabelPhoto(uri, label, date.value, now(), italian = language == Language.IT)
 
-    /**
-     * Opens a ready meal's sheet. A failed or queued meal is estimated again instead; one still
-     * being estimated, or a failed one with nothing to estimate from, has no sheet to open.
-     */
     override fun onMealClick(mealId: Long, itemId: Long?) {
         val meal = state.value.meals.firstOrNull { it.id == mealId } ?: return
-        if (meal.status == MealStatus.PENDING) return
-        when {
-            meal.status in RETRYABLE && meal.input != null -> {
-                val day = date.value
-                viewModelScope.launch { report(services.estimator.retry(day, meal)) }
-            }
-
-            meal.status == MealStatus.ERROR -> {
-                failed(meal.errorReason ?: EstimationErrorReason.UNREADABLE)
-            }
-
-            transient.value.mealDetail?.mealId != mealId -> {
-                leaveOverlay(DayOverlay.MealDetail(mealId, itemId?.let(::ExpandedItem)))
-            }
-        }
+        sheet.openMeal(meal, itemId, state.value.sittingForMeal(mealId), date.value, ::failed, ::report, ::leaveOverlay)
     }
 
     /** Closes what is open; a camera opened from the planner goes back to it. */
@@ -276,37 +261,19 @@ class DayViewModel(
         }
     }
 
-    override fun onItemClick(itemId: Long) = sheet.itemClick(itemId)
+    override fun onItemClick(mealId: Long, itemId: Long) = sheet.itemClick(mealId, itemId)
+
+    override fun onItemEditExactGrams(mealId: Long, itemId: Long) = sheet.editExactGrams(mealId, itemId)
 
     override fun onTogglePanel(panel: MealPanel) = sheet.togglePanel(panel)
 
-    override fun onGramsChange(
-        mealId: Long,
-        itemId: Long,
-        grams: Int,
-    ) = sheet.gramsChange(mealId, itemId, grams)
+    override fun onGramsChange(mealId: Long, itemId: Long, grams: Int) = entryEdits.gramsChange(mealId, itemId, grams)
 
-    override fun onGramsSettle(
-        mealId: Long,
-        itemId: Long,
-    ) = sheet.gramsSettle(mealId, itemId, ::learnItemGestures)
+    override fun onGramsSettle(mealId: Long, itemId: Long) = entryEdits.gramsSettle(mealId, itemId, ::learnItemGestures)
 
-    override fun onRemoveItem(itemId: Long) = sheet.removeItem(itemId, date.value, ::learnItemGestures)
+    override fun onRemoveItem(mealId: Long, itemId: Long) = entryEdits.removeItem(mealId, itemId, date.value, ::learnItemGestures)
 
-    override fun onDeleteMeal(mealId: Long) {
-        if (transient.value.mealDetail?.let { it.mealId == mealId && it.isRefining } == true) return
-        viewModelScope.launch {
-            val (day, meal) = repos.diary.find(mealId) ?: return@launch
-            repos.diary.delete(day, mealId)
-            sittingFlow.cleanUpOrphan(day, meal)
-            when (val overlay = transient.value.overlay) {
-                is DayOverlay.MealDetail -> if (overlay.mealId == mealId) leaveOverlay(DayOverlay.None())
-                is DayOverlay.None -> if (overlay.selectedMealId == mealId) transient.update { it.copy(overlay = DayOverlay.None()) }
-                else -> Unit
-            }
-            toast(AppMessage.MealDeleted, ToastAction.UNDO, Undoable.MealDeletion(day, meal))
-        }
-    }
+    override fun onDeleteMeal(mealId: Long) = entryEdits.deleteMeal(mealId, sittingFlow::cleanUpOrphan, ::leaveOverlay)
 
     override fun onToastAction(toastId: Long) = toaster.act(toastId)
 
@@ -314,18 +281,31 @@ class DayViewModel(
 
     override fun onSaveAsPreset() {
         val detail = sheet.editableDetail() ?: return
-        viewModelScope.launch {
-            val meal = sheet.portions.savedMeal(detail) ?: return@launch
-            edits.saveAsPreset(meal)
-            toast(AppMessage.SavedAsPreset)
-        }
+        val sitting = state.value.openSitting ?: return
+        if (sitting.isGroup) sittingFlow.saveSittingAsPreset(sitting, detail) else entryEdits.saveMealAsPreset(sitting.primaryId, detail)
     }
+
+    override fun onStartSplit(mealId: Long) = sheet.startSplit(mealId)
 
     override fun onSplitMeal(share: Double) = splitter.split(share)
 
-    override fun onUpdateMealTime(time: LocalTime) = sheet.updateTime(time)
+    override fun onStartRefine(mealId: Long?) = sheet.startRefine(mealId)
 
-    override fun onRefine(instruction: String) = sheet.refine(instruction, date.value, ::failed)
+    override fun onToggleEntryMenu(mealId: Long) = sheet.toggleEntryMenu(mealId)
+
+    override fun onUpdateTime(time: LocalTime) {
+        if (sheet.editableDetail() == null) return
+        val sitting = state.value.openSitting ?: return
+        if (sitting.isGroup) sittingFlow.updateSittingTime(sitting, time) else entryEdits.updateTime(sitting.primaryId, time)
+    }
+
+    override fun onDeleteOpen() {
+        if (sheet.editableDetail() == null) return
+        val sitting = state.value.openSitting ?: return
+        if (sitting.isGroup) sittingFlow.deleteSitting(sitting) else onDeleteMeal(sitting.primaryId)
+    }
+
+    override fun onRefine(instruction: String) = entryEdits.refine(instruction, date.value, ::failed)
 
     override fun onQuickAdd(presetId: Long) {
         val day = date.value
@@ -456,11 +436,11 @@ class DayViewModel(
     override fun onCleared() {
         val ui = transient.value
         val expanded = ui.mealDetail?.expandedItem
-        val mealId = ui.mealDetail?.mealId
+        val mealId = expanded?.mealId?.takeIf { it != 0L } ?: ui.mealDetail?.anchorMealId
         val plan = ui.planner?.let { open -> open.withRulerCommitted().draft.takeIf { it != open.draft } }
         val plannerPhoto = ui.planner?.photoUri ?: (ui.cameraTarget as? CameraTarget.Planner)?.planner?.photoUri
         services.background.launch {
-            if (mealId != null && expanded?.draftGrams != null) sheet.portions.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
+            if (mealId != null && expanded?.draftGrams != null) portions.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
             plan?.let { repos.planDrafts.save(it) }
             plannerPhoto?.let { services.photos.delete(it) }
         }
@@ -472,6 +452,5 @@ class DayViewModel(
 
         /** Look back one day to offer "Copy yesterday" on an empty day. */
         const val RECENT_DAYS = 1L
-        val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED)
     }
 }

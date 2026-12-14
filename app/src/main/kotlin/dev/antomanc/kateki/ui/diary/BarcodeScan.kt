@@ -187,7 +187,13 @@ internal class BarcodeScan(
         val checked = edits.productItem(product, italian) ?: return false
         val assignment = resolveSitting(day, time)
         val meal = edits.logProductItem(checked, product, day, assignment?.entryTime ?: time, groupId = assignment?.groupId)
-        val opened = DayOverlay.MealDetail(meal.id, ExpandedItem(meal.items.single().id))
+        val sittingKey = assignment?.groupId?.let { "g:$it" } ?: "m:${meal.id}"
+        val opened =
+            DayOverlay.MealDetail(
+                sittingKey = sittingKey,
+                anchorMealId = meal.id,
+                expandedItem = ExpandedItem(itemId = meal.items.single().id, mealId = meal.id),
+            )
         transient.update { ui -> if (ui.scanState == expected) ui.copy(overlay = opened) else ui }
         if (assignment != null) {
             toaster.show(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, meal.id))

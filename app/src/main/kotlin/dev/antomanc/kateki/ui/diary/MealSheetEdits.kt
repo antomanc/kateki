@@ -4,7 +4,10 @@ import dev.antomanc.kateki.core.ai.EstimationException
 import dev.antomanc.kateki.core.data.DatedMeal
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealSitting
+import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
 import kotlinx.coroutines.CoroutineScope
@@ -20,11 +23,37 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
-/** Whether [itemId]'s ruler is the one open in this sheet of [mealId]. */
+/** Whether [itemId] in [mealId]'s ruler is the one active in this sheet. */
 private fun DayOverlay.MealDetail.isActiveRuler(
     mealId: Long,
     itemId: Long,
-) = this.mealId == mealId && !isRefining && expandedItem?.itemId == itemId
+) = !isRefining &&
+    expandedItem?.let {
+        it.itemId == itemId && (it.mealId == mealId || (it.mealId == 0L && anchorMealId == mealId))
+    } == true
+
+private fun DayOverlay.MealDetail.expandedMealId(expanded: ExpandedItem): Long = expanded.mealId.takeIf { it != 0L } ?: anchorMealId
+
+private fun MutableStateFlow<Transient>.openReadyMeal(
+    meal: Meal,
+    itemId: Long?,
+    sitting: MealSitting?,
+    leaveOverlay: (DayOverlay) -> Unit,
+) {
+    val sittingKey = sitting?.key ?: "m:${meal.id}"
+    val autoItem = itemId ?: meal.items.singleOrNull()?.id
+    val current = value.mealDetail
+    val sameTarget = current?.sittingKey == sittingKey && current.anchorMealId == meal.id
+    if (!sameTarget || (itemId != null && current.expandedItem?.itemId != itemId)) {
+        leaveOverlay(
+            DayOverlay.MealDetail(
+                sittingKey = sittingKey,
+                anchorMealId = meal.id,
+                expandedItem = autoItem?.let { ExpandedItem(itemId = it, mealId = meal.id) },
+            ),
+        )
+    }
+}
 
 /** How the day's helpers show a toast: the ViewModel owns it, with the undo it carries. */
 internal fun interface Toaster {
@@ -36,44 +65,113 @@ internal fun interface Toaster {
 }
 
 /**
- * The open meal's sheet ([DayOverlay.MealDetail]): the ruler, the panels, the correction, and
- * leaving the sheet. While a correction runs the meal takes no other edit, and grams the ruler
- * showed but had not saved are saved, never dropped, whenever the sheet or the ruler closes.
+ * Overlay navigation, rulers, panels, and entry menus for [DayOverlay.MealDetail]. While a
+ * correction runs the sheet takes no edits, and unsettled ruler grams are saved whenever a
+ * ruler or sheet closes.
  */
 internal class MealSheetEdits(
     private val transient: MutableStateFlow<Transient>,
-    private val repos: DayRepositories,
     private val services: DayServices,
-    private val edits: DayEdits,
+    private val portions: PortionWrites,
     private val scope: CoroutineScope,
-    private val toaster: Toaster,
 ) {
-    private var refineJob: Job? = null
-    val portions = PortionWrites(repos)
-
-    /** The open meal's sheet, unless a correction is running: then the meal takes no edits. */
+    /** The open food sheet, unless a correction is running: then the sheet takes no edits. */
     fun editableDetail(): DayOverlay.MealDetail? = transient.value.mealDetail?.takeUnless { it.isRefining }
 
-    /** Replaces whatever is open with [next]: a running correction is cancelled, unsaved grams are saved. */
+    /** Replaces whatever is open with [next]: unsaved ruler grams are saved. */
     fun leave(next: DayOverlay) {
-        refineJob?.cancel()
         val left = transient.getAndUpdate { it.copy(overlay = next) }.overlay as? DayOverlay.MealDetail ?: return
         collapse(left)
+    }
+
+    /** Opens a ready meal's sheet (auto-expanding single-item rulers), retries queued/failed meals, or reports errors. */
+    fun openMeal(
+        meal: Meal,
+        itemId: Long?,
+        sitting: MealSitting?,
+        day: LocalDate,
+        onFailed: (EstimationErrorReason) -> Unit,
+        report: (EstimateOutcome) -> Unit,
+        leaveOverlay: (DayOverlay) -> Unit,
+    ) {
+        when (meal.status) {
+            MealStatus.PENDING -> {
+                return
+            }
+
+            MealStatus.QUEUED -> {
+                if (meal.input != null) scope.launch { report(services.estimator.retry(day, meal)) }
+            }
+
+            MealStatus.ERROR -> {
+                if (meal.input != null) {
+                    scope.launch { report(services.estimator.retry(day, meal)) }
+                } else {
+                    onFailed(meal.errorReason ?: EstimationErrorReason.UNREADABLE)
+                }
+            }
+
+            MealStatus.READY -> {
+                transient.openReadyMeal(meal, itemId, sitting, leaveOverlay)
+            }
+        }
     }
 
     /** Saves grams the open ruler shows but has not saved yet. */
     private fun collapse(detail: DayOverlay.MealDetail) {
         val expanded = detail.expandedItem ?: return
         val grams = expanded.draftGrams ?: return
-        scope.launch { portions.saveGrams(detail.mealId, expanded.itemId, grams) }
+        scope.launch { portions.saveGrams(detail.expandedMealId(expanded), expanded.itemId, grams) }
     }
 
-    /** Opens the ingredient's ruler (closing any panel), or closes it. */
-    fun itemClick(itemId: Long) {
+    /** Opens [itemId]'s ruler in [mealId] (closing any open panel), or closes it. */
+    fun itemClick(
+        mealId: Long,
+        itemId: Long,
+    ) {
         val detail = editableDetail() ?: return
         collapse(detail)
-        val next = if (detail.expandedItem?.itemId == itemId) null else ExpandedItem(itemId)
-        transient.update { ui -> ui.withMealDetail { it.copy(expandedItem = next, activePanel = MealPanel.None) } }
+        val current = detail.expandedItem
+        val same = current != null && current.itemId == itemId && detail.expandedMealId(current) == mealId
+        val next = if (same) null else ExpandedItem(itemId = itemId, mealId = mealId)
+        transient.update { ui ->
+            ui.withMealDetail {
+                it.copy(
+                    expandedItem = next,
+                    activePanel = MealPanel.None,
+                    splitMealId = null,
+                    expandedEntryMenuMealId = null,
+                )
+            }
+        }
+    }
+
+    /** Opens [itemId]'s exact-gram editor directly in 1 tap, even if collapsed. */
+    fun editExactGrams(
+        mealId: Long,
+        itemId: Long,
+    ) {
+        val detail = editableDetail() ?: return
+        val current = detail.expandedItem
+        val same = current != null && current.itemId == itemId && detail.expandedMealId(current) == mealId
+        if (!same) collapse(detail)
+        val next =
+            ExpandedItem(
+                itemId = itemId,
+                draftGrams = if (same) current.draftGrams else null,
+                mealId = mealId,
+                editingExactGrams = true,
+            )
+        transient.update { ui ->
+            ui.withMealDetail {
+                it.copy(
+                    expandedItem = next,
+                    activePanel = MealPanel.None,
+                    splitMealId = null,
+                    expandedEntryMenuMealId = null,
+                )
+            }
+        }
     }
 
     /** Opens [panel] (closing the ruler), or closes it if it is the one open. */
@@ -81,13 +179,82 @@ internal class MealSheetEdits(
         val detail = editableDetail() ?: return
         collapse(detail)
         val next = if (detail.activePanel == panel) MealPanel.None else panel
-        transient.update { ui -> ui.withMealDetail { it.copy(expandedItem = null, activePanel = next) } }
+        val splitTarget = if (next == MealPanel.Splitting) detail.splitMealId ?: detail.anchorMealId else null
+        transient.update { ui ->
+            ui.withMealDetail {
+                it.copy(
+                    expandedItem = null,
+                    activePanel = next,
+                    splitMealId = splitTarget,
+                    expandedEntryMenuMealId = null,
+                )
+            }
+        }
     }
 
-    /**
-     * The ruler of [itemId] moved. Only the open ruler of the open meal counts: a ruler still
-     * animating out of a closed row or sheet keeps reporting, and is ignored.
-     */
+    /** Opens the batch-split panel targeting [mealId]. */
+    fun startSplit(mealId: Long) {
+        val detail = editableDetail() ?: return
+        collapse(detail)
+        transient.update { ui ->
+            ui.withMealDetail {
+                it.copy(
+                    expandedItem = null,
+                    activePanel = MealPanel.Splitting,
+                    splitMealId = mealId,
+                    expandedEntryMenuMealId = null,
+                )
+            }
+        }
+    }
+
+    /** Selects (or clears) [mealId] for the inline AI refine field inside a grouped sitting. */
+    fun startRefine(mealId: Long?) {
+        val detail = editableDetail() ?: return
+        collapse(detail)
+        transient.update { ui ->
+            ui.withMealDetail {
+                it.copy(
+                    refineMealId = mealId,
+                    expandedEntryMenuMealId = null,
+                )
+            }
+        }
+    }
+
+    /** Expands or collapses the inline `•••` action row for [mealId] inside a grouped sitting. */
+    fun toggleEntryMenu(mealId: Long) {
+        if (editableDetail() == null) return
+        transient.update { ui ->
+            ui.withMealDetail {
+                val next = if (it.expandedEntryMenuMealId == mealId) null else mealId
+                it.copy(expandedEntryMenuMealId = next)
+            }
+        }
+    }
+}
+
+/**
+ * Repository writes and AI refinements scoped to the open food sheet: gram edits, item removal,
+ * time updates, preset saving, deletion, and AI refinement.
+ */
+internal class MealEntryEdits(
+    private val transient: MutableStateFlow<Transient>,
+    private val repos: DayRepositories,
+    private val services: DayServices,
+    private val edits: DayEdits,
+    private val portions: PortionWrites,
+    private val scope: CoroutineScope,
+    private val toaster: Toaster,
+) {
+    private var refineJob: Job? = null
+
+    private fun editableDetail(): DayOverlay.MealDetail? = transient.value.mealDetail?.takeUnless { it.isRefining }
+
+    fun cancelRefine() {
+        refineJob?.cancel()
+    }
+
     fun gramsChange(
         mealId: Long,
         itemId: Long,
@@ -95,55 +262,112 @@ internal class MealSheetEdits(
     ) {
         transient.update { ui ->
             ui.withMealDetail { detail ->
-                if (detail.isActiveRuler(mealId, itemId)) detail.copy(expandedItem = ExpandedItem(itemId, grams)) else detail
+                if (detail.isActiveRuler(mealId, itemId)) {
+                    detail.copy(
+                        expandedItem =
+                            ExpandedItem(
+                                itemId = itemId,
+                                draftGrams = grams,
+                                mealId = mealId,
+                                editingExactGrams = detail.expandedItem?.editingExactGrams == true,
+                            ),
+                    )
+                } else {
+                    detail
+                }
             }
         }
     }
 
-    /** The ruler came to rest: its grams are saved quietly without noisy toasts or implicit portion learning. */
     fun gramsSettle(
         mealId: Long,
         itemId: Long,
         learnGestures: suspend () -> Unit,
     ) {
         val detail = editableDetail()?.takeIf { it.isActiveRuler(mealId, itemId) } ?: return
-        val grams = detail.expandedItem?.draftGrams
+        val expanded = detail.expandedItem
+        val grams = expanded?.draftGrams
+        if (expanded?.editingExactGrams == true) {
+            transient.update { ui ->
+                ui.withMealDetail {
+                    if (it.isActiveRuler(mealId, itemId)) it.copy(expandedItem = expanded.copy(editingExactGrams = false)) else it
+                }
+            }
+        }
         scope.launch {
-            // Keep the ruler's preview until it closes. Room can still be publishing the previous portion.
-            if (grams != null) portions.saveGrams(detail.mealId, itemId, grams)
+            if (grams != null) portions.saveGrams(mealId, itemId, grams)
             learnGestures()
         }
     }
 
     fun removeItem(
+        mealId: Long,
         itemId: Long,
         day: LocalDate,
         learnGestures: suspend () -> Unit,
     ) {
-        val detail = editableDetail() ?: return
+        if (editableDetail() == null) return
         scope.launch {
-            val removed = edits.removeItem(day, detail.mealId, itemId) ?: return@launch
-            transient.update { ui -> ui.withMealDetail { if (it.expandedItem?.itemId == itemId) it.copy(expandedItem = null) else it } }
+            val removed = edits.removeItem(day, mealId, itemId) ?: return@launch
+            transient.update { ui ->
+                ui.withMealDetail { detail ->
+                    val match = detail.expandedItem?.let { it.itemId == itemId && detail.expandedMealId(it) == mealId } == true
+                    if (match) detail.copy(expandedItem = null) else detail
+                }
+            }
             toaster.show(AppMessage.ItemRemoved(removed.item.name), ToastAction.UNDO, removed)
             learnGestures()
         }
     }
 
-    fun updateTime(time: LocalTime) {
+    fun updateTime(
+        mealId: Long,
+        time: LocalTime,
+    ) {
         val detail = editableDetail() ?: return
         val normalized = time.truncatedTo(ChronoUnit.MINUTES)
         transient.update { ui ->
-            ui.withMealDetail { if (it.mealId == detail.mealId) it.copy(activePanel = MealPanel.None) else it }
+            ui.withMealDetail { if (it.sittingKey == detail.sittingKey) it.copy(activePanel = MealPanel.None) else it }
         }
         scope.launch {
-            val saved = repos.diary.find(detail.mealId) ?: return@launch
+            val saved = repos.diary.find(mealId) ?: return@launch
             if (saved.meal.time.truncatedTo(ChronoUnit.MINUTES) == normalized) return@launch
             repos.diary.replaceMeals(emptyList(), listOf(DatedMeal(saved.date, saved.meal.copy(time = normalized))))
             toaster.show(AppMessage.TimeUpdated(normalized), ToastAction.UNDO, Undoable.Transfer(emptyList(), listOf(saved)))
         }
     }
 
-    /** Sends a correction for the open meal; until it lands (or the sheet closes) the meal takes no other edit. */
+    fun saveMealAsPreset(
+        mealId: Long,
+        detail: DayOverlay.MealDetail,
+    ) {
+        scope.launch {
+            val meal = portions.savedMeal(mealId, detail) ?: return@launch
+            edits.saveAsPreset(meal)
+            toaster.show(AppMessage.SavedAsPreset, null, null)
+        }
+    }
+
+    fun deleteMeal(
+        mealId: Long,
+        cleanUpOrphan: suspend (LocalDate, Meal) -> Unit,
+        leaveOverlay: (DayOverlay) -> Unit,
+    ) {
+        if (transient.value.mealDetail?.let { it.isRefining && (it.refineMealId ?: it.anchorMealId) == mealId } == true) return
+        scope.launch {
+            val (day, meal) = repos.diary.find(mealId) ?: return@launch
+            repos.diary.delete(day, mealId)
+            cleanUpOrphan(day, meal)
+            val overlay = transient.value.overlay
+            if (overlay is DayOverlay.MealDetail && overlay.sittingKey == "m:$mealId" && overlay.anchorMealId == mealId) {
+                leaveOverlay(DayOverlay.None())
+            } else if (overlay is DayOverlay.None && overlay.selectedMealId == mealId) {
+                transient.update { it.copy(overlay = DayOverlay.None()) }
+            }
+            toaster.show(AppMessage.MealDeleted, ToastAction.UNDO, Undoable.MealDeletion(day, meal))
+        }
+    }
+
     fun refine(
         instruction: String,
         day: LocalDate,
@@ -152,17 +376,27 @@ internal class MealSheetEdits(
         val text = instruction.trim()
         val detail = editableDetail() ?: return
         if (text.isEmpty()) return
-        val pending = detail.expandedItem
+        val targetMealId = detail.refineMealId ?: detail.anchorMealId
         transient.update { ui ->
             ui.withMealDetail {
-                if (it.mealId == detail.mealId) it.copy(isRefining = true, expandedItem = null, activePanel = MealPanel.None) else it
+                if (it.sittingKey == detail.sittingKey) {
+                    it.copy(
+                        isRefining = true,
+                        expandedItem = null,
+                        activePanel = MealPanel.None,
+                        splitMealId = null,
+                        expandedEntryMenuMealId = null,
+                    )
+                } else {
+                    it
+                }
             }
         }
         refineJob =
             scope.launch {
                 try {
-                    pending?.draftGrams?.let { portions.saveGrams(detail.mealId, pending.itemId, it) }
-                    val meal = repos.diary.find(detail.mealId)?.meal ?: return@launch
+                    portions.commitExpanded(detail)
+                    val meal = repos.diary.find(targetMealId)?.meal ?: return@launch
                     val diet =
                         repos.settings.settings
                             .first()
@@ -171,20 +405,30 @@ internal class MealSheetEdits(
                         val refined = services.engine.refine(meal, text, diet)
                         val corrected = meal.withItems(refined.items).withoutClarification()
                         repos.diary.updateMeal(day, meal.id) { it.copy(state = corrected.state) }
-                        transient.update { ui -> ui.withMealDetail { it.copy(correctionRevision = it.correctionRevision + 1) } }
+                        transient.update { ui ->
+                            ui.withMealDetail {
+                                if (it.sittingKey == detail.sittingKey) {
+                                    it.copy(correctionRevision = it.correctionRevision + 1, refineMealId = null)
+                                } else {
+                                    it
+                                }
+                            }
+                        }
                         toaster.show(AppMessage.Refined, ToastAction.UNDO, Undoable.Correction(day, meal, corrected.state))
                     } catch (e: EstimationException) {
                         onFailed(e.reason)
                     }
                 } finally {
-                    transient.update { ui -> ui.withMealDetail { if (it.mealId == detail.mealId) it.copy(isRefining = false) else it } }
+                    transient.update { ui ->
+                        ui.withMealDetail { if (it.sittingKey == detail.sittingKey) it.copy(isRefining = false) else it }
+                    }
                 }
             }
     }
 }
 
 /**
- * The batch split's confirm in the open meal's sheet ([MealPanel.Splitting]). It is consumed at
+ * The batch split's confirm in the open sheet ([MealPanel.Splitting]). It is consumed at
  * once, by closing the panel, before anything is written: a double tap splits once.
  */
 internal class MealSplitter(
@@ -195,7 +439,7 @@ internal class MealSplitter(
     private val toaster: Toaster,
 ) {
     /**
-     * Splits the open meal into a [share] portion and a preset for the rest. The split panel's
+     * Splits the targeted meal into a [share] portion and a preset for the rest. The split panel's
      * confirm is consumed at once (the panel closes before anything is written), so a second tap
      * finds nothing to confirm; the result is toasted for the meal that was split.
      */
@@ -207,15 +451,16 @@ internal class MealSplitter(
             ui.withMealDetail {
                 if (it == detail) {
                     consumed = true
-                    it.copy(expandedItem = null, activePanel = MealPanel.None)
+                    it.copy(expandedItem = null, activePanel = MealPanel.None, splitMealId = null)
                 } else {
                     it
                 }
             }
         }
         if (!consumed) return
+        val targetMealId = detail.splitMealId ?: detail.anchorMealId
         scope.launch {
-            val (day, meal) = repos.diary.find(detail.mealId) ?: return@launch
+            val (day, meal) = repos.diary.find(targetMealId) ?: return@launch
             val (kept, preset) = edits.split(meal, day, share)
             toaster.show(
                 AppMessage.Split(NutritionCalculator.mealTotals(kept.items).kcal),
@@ -243,10 +488,20 @@ internal class PortionWrites(private val repos: DayRepositories) {
         }
     }
 
-    /** Snapshot the displayed portion before repeating or saving, even mid-gesture. */
-    suspend fun savedMeal(detail: DayOverlay.MealDetail): Meal? {
-        val expanded = detail.expandedItem
-        expanded?.draftGrams?.let { saveGrams(detail.mealId, expanded.itemId, it) }
-        return gramWrites.withLock { repos.diary.find(detail.mealId)?.meal }
+    /** Saves any unsettled ruler preview from [detail] onto its owning meal. */
+    suspend fun commitExpanded(detail: DayOverlay.MealDetail) {
+        val expanded = detail.expandedItem ?: return
+        val grams = expanded.draftGrams ?: return
+        val mealId = expanded.mealId.takeIf { it != 0L } ?: detail.anchorMealId
+        saveGrams(mealId, expanded.itemId, grams)
+    }
+
+    /** Snapshot the displayed portion of [mealId] before repeating or saving, even mid-gesture. */
+    suspend fun savedMeal(
+        mealId: Long,
+        detail: DayOverlay.MealDetail,
+    ): Meal? {
+        commitExpanded(detail)
+        return gramWrites.withLock { repos.diary.find(mealId)?.meal }
     }
 }

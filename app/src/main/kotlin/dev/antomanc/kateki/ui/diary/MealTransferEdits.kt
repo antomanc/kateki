@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -58,45 +59,65 @@ internal class MealTransferEdits(
 
     private fun editableDetail(): DayOverlay.MealDetail? = transient.value.mealDetail?.takeUnless { it.isRefining }
 
-    override fun onOpenForMeal() {
+    override fun onOpenForOpen() {
         val detail = editableDetail() ?: return
+        val sitting = uiState().openSitting ?: return
+        if (!sitting.isGroup) {
+            onOpenForMeal(sitting.primaryId)
+            return
+        }
+        val groupId = sitting.groupId ?: return
         val sourceDay = date.value
-        val sourceSittingKey = uiState().sittingForMeal(detail.mealId)?.key
         scope.launch {
-            val meal = portions.savedMeal(detail) ?: return@launch
-            val latest = transient.value.mealDetail?.takeIf { it.mealId == detail.mealId && !it.isRefining } ?: return@launch
+            portions.commitExpanded(detail)
+            val freshMeals =
+                repos.diary
+                    .meals(sourceDay)
+                    .first()
+                    .filter { it.groupId == groupId }
+            val freshSitting = if (freshMeals.size >= 2) MealSittings.group(freshMeals).singleOrNull() ?: sitting else sitting
+            if (freshSitting.readyMeals.isEmpty()) return@launch
+            val latest = transient.value.mealDetail?.takeIf { it.sittingKey == detail.sittingKey && !it.isRefining } ?: return@launch
             openTransfer(
-                TransferSubject.SingleMeal(
-                    meal = meal,
+                TransferSubject.Sitting(
+                    sitting = freshSitting,
+                    canMove = freshSitting.meals.none { it.status == MealStatus.PENDING },
                     sourceDate = sourceDay,
-                    sourceSittingKey = sourceSittingKey,
-                    returnTo = latest.copy(expandedItem = null, activePanel = MealPanel.None),
+                    returnTo = latest.copy(expandedItem = null, activePanel = MealPanel.None, expandedEntryMenuMealId = null),
                 ),
             )
         }
     }
 
-    override fun onOpenForSitting() {
-        val detail = transient.value.sittingDetail ?: return
-        val sitting = uiState().openSitting?.takeIf { it.readyMeals.isNotEmpty() } ?: return
-        openTransfer(
-            TransferSubject.Sitting(
-                sitting = sitting,
-                canMove = sitting.meals.none { it.status == MealStatus.PENDING },
-                sourceDate = date.value,
-                returnTo = detail.copy(activePanel = SittingPanel.None),
-            ),
-        )
-    }
-
-    override fun onOpenForItem(itemId: Long) {
+    override fun onOpenForMeal(mealId: Long) {
         val detail = editableDetail() ?: return
         val sourceDay = date.value
-        val sourceSittingKey = uiState().sittingForMeal(detail.mealId)?.key
+        val sourceSittingKey = uiState().sittingForMeal(mealId)?.key
         scope.launch {
-            val meal = portions.savedMeal(detail) ?: return@launch
+            val meal = portions.savedMeal(mealId, detail) ?: return@launch
+            val latest = transient.value.mealDetail?.takeIf { it.sittingKey == detail.sittingKey && !it.isRefining } ?: return@launch
+            openTransfer(
+                TransferSubject.SingleMeal(
+                    meal = meal,
+                    sourceDate = sourceDay,
+                    sourceSittingKey = sourceSittingKey,
+                    returnTo = latest.copy(expandedItem = null, activePanel = MealPanel.None, expandedEntryMenuMealId = null),
+                ),
+            )
+        }
+    }
+
+    override fun onOpenForItem(
+        mealId: Long,
+        itemId: Long,
+    ) {
+        val detail = editableDetail() ?: return
+        val sourceDay = date.value
+        val sourceSittingKey = uiState().sittingForMeal(mealId)?.key
+        scope.launch {
+            val meal = portions.savedMeal(mealId, detail) ?: return@launch
             val item = meal.items.firstOrNull { it.id == itemId } ?: return@launch
-            val latest = transient.value.mealDetail?.takeIf { it.mealId == detail.mealId && !it.isRefining } ?: return@launch
+            val latest = transient.value.mealDetail?.takeIf { it.sittingKey == detail.sittingKey && !it.isRefining } ?: return@launch
             openTransfer(
                 TransferSubject.SingleItem(
                     mealId = meal.id,
@@ -106,7 +127,7 @@ internal class MealTransferEdits(
                     sourceDate = sourceDay,
                     originalTime = meal.time.truncatedTo(ChronoUnit.MINUTES),
                     sourceSittingKey = sourceSittingKey,
-                    returnTo = latest.copy(activePanel = MealPanel.None),
+                    returnTo = latest.copy(activePanel = MealPanel.None, expandedEntryMenuMealId = null),
                 ),
             )
         }

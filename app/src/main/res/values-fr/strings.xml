@@ -15,8 +15,6 @@
     <string name="macro_fat_letter">L</string>
     <string name="macro_description">%1$s : %2$d sur %3$d g</string>
     <string name="diary_copy_portions">Copier les quantités</string>
-    <string name="diary_show_portions">Afficher les quantités pour %1$s</string>
-    <string name="diary_hide_portions">Masquer les quantités pour %1$s</string>
     <string name="diary_title">Journal</string>
     <string name="usual_title">Habituels</string>
     <string name="usual_add">Ajouter %1$s</string>
@@ -30,7 +28,6 @@
     <string name="dock_camera">Appareil photo</string>
     <string name="dock_send">Envoyer</string>
     <string name="sheet_close">Fermer</string>
-    <string name="sheet_hint">Touche pour les grammes · glisse vers la gauche pour retirer</string>
     <string name="sheet_save_preset">Ajouter aux habituels</string>
     <string name="sheet_saved_preset">Dans tes habituels</string>
     <string name="sheet_refine_placeholder">Précise avec des mots…</string>
@@ -181,7 +178,13 @@
     <string name="toast_queued">Tu es hors ligne : ce repas sera estimé dès que tu seras de retour en ligne.</string>
     <string name="sheet_action_preset">Habituel</string>
     <string name="sheet_action_copy">Copier</string>
-    <string name="sheet_action_split">Diviser</string>
+    <string name="sheet_action_more">Plus</string>
+    <string name="sheet_action_split_batch">Diviser le lot</string>
+    <string name="sheet_action_add_food">Ajouter à ce repas</string>
+    <string name="sheet_entry_actions">Actions pour %1$s</string>
+    <string name="sheet_entry_refine">Corriger avec l\'IA</string>
+    <string name="sheet_entry_copy">Copier l\'entrée</string>
+    <string name="sheet_refine_target">Correction : %1$s</string>
     <string name="sheet_copy_move">Copier ou déplacer</string>
     <string name="item_copy_cd">Copier %1$s</string>
     <string name="toast_split">Une portion : %d kcal · ajoutée aux habituels</string>
@@ -442,6 +445,7 @@
     <string name="nutrient_group_minerals">Minéraux</string>
     <string name="nutrient_group_vitamins">Vitamines</string>
     <string name="nutrient_group_other">Autres</string>
+    <string name="meal_nutrients_label">Nutriments</string>
     <string name="meal_nutrients_show">Afficher tous les nutriments</string>
     <string name="meal_nutrients_hide">Masquer les nutriments</string>
     <string name="meal_nutrients_coverage">Des tables nutritionnelles pour %1$d %% des kcal. Les estimations de l’IA n’ont pas de micronutriments.</string>
@@ -481,10 +485,6 @@
     <string name="supplement_cancel">Annuler</string>
 
     <!-- Macro closer -->
-    <string name="closer_title">Boucle tes macros</string>
-    <string name="hero_open_closer">Macros, suggérer comment les boucler</string>
-    <string name="closer_hint">Touche tes macros pour savoir quoi manger pour les boucler.</string>
-    <string name="closer_hint_dismiss">Masquer cette astuce</string>
     <string name="closer_remaining">%1$s kcal restantes</string>
     <string name="closer_serving_whole">1 portion</string>
     <string name="closer_serving_half">½ portion</string>
@@ -503,7 +503,6 @@
     <string name="ideas_tab_quick">Rapide</string>
     <string name="ideas_tab_compose">Composer</string>
     <string name="planner_title">Planifier un repas</string>
-    <string name="planner_entry_new">Planifier un repas</string>
     <string name="planner_entry_draft">Brouillon de repas</string>
     <string name="planner_entry_draft_kcal">Brouillon de repas · %1$s kcal</string>
     <string name="planner_reset">Recommencer</string>
@@ -538,7 +537,6 @@
     <string name="planner_placeholder_refine">Ajuster par écrit…</string>
     <string name="planner_send">Planifier</string>
     <string name="planner_log">Noter dans le journal</string>
-    <string name="closer_planner_prompt">Envie d\'un repas complet ?</string>
     <!-- Science-based phases, check-in ritual, diet breaks and guardrails. -->
     <string name="flow_back">Retour</string>
     <string name="phase_inverse_cut">Sèche inversée</string>
@@ -818,7 +816,6 @@
     <string name="sitting_sheet_heading">Repas</string>
     <string name="sitting_separate">Séparer</string>
     <string name="sitting_action_add">Ajouter</string>
-    <string name="sitting_breadcrumb">Repas %1$s · %2$s kcal</string>
     <string name="sitting_join_previous">Rattacher au repas de %1$s</string>
     <string name="sheet_refine_entry_placeholder">Corriger uniquement cette entrée…</string>
     <string name="dock_placeholder_sitting">Ajouter à %1$s…</string>

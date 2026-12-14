@@ -198,7 +198,7 @@ internal fun TimePickerSection(
 }
 
 /**
- * Inline time editor panel for [MealSheetContent] and [SittingSheetContent]. Keeps a local draft
+ * Inline time editor panel for [MealSheetContent]. Keeps a local draft
  * while scrubbing or tapping chips and commits once when Apply is tapped.
  */
 @Composable

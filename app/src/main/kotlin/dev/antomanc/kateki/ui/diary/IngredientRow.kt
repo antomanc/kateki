@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.ui.components.GramRuler
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
@@ -105,13 +106,21 @@ internal fun IngredientRow(
     pin: IngredientPin? = null,
     /** Optional Copy/Move trigger shown beside Remove inside a logged meal's expanded row. */
     onTransfer: (() -> Unit)? = null,
+    editingExactGrams: Boolean = false,
+    onEditExactGrams: (() -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val removeLabel = stringResource(R.string.item_remove)
-    val chip by animateColorAsState(if (expanded) colors.fill else colors.fill.copy(alpha = 0f), Motion.settle(), label = "chip")
-    var editingGrams by remember(item.id, expanded) { mutableStateOf(false) }
+    val chip by animateColorAsState(if (expanded) colors.fill else Color.Transparent, Motion.settle(), label = "chip")
+    var localEditingGrams by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (!expanded) localEditingGrams = false
+    }
+    val showExactGrams = editingExactGrams || (expanded && localEditingGrams)
+    val weightStateText = item.weightState.badge()?.lowercase()
+    val isEstimate = item.source == NutritionSource.AI_ESTIMATE
 
     Column(modifier) {
         if (showDivider) {
@@ -134,42 +143,62 @@ internal fun IngredientRow(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(item.name, style = type.body, color = colors.ink)
-                    Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOfNotNull(item.weightState.badge(), item.source.badge()).forEach { SourceBadge(it) }
+                    if (weightStateText != null || isEstimate) {
+                        Row(
+                            Modifier.padding(top = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (weightStateText != null) {
+                                Text(weightStateText, style = type.label, color = colors.inkSecondary)
+                            }
+                            if (isEstimate) {
+                                SourceBadge(item.source.badge())
+                            }
+                        }
                     }
                 }
                 pin?.let { PinToggle(it, item.name, enabled, Modifier.testTag("pin_${item.id}")) }
-                if (expanded && editingGrams) {
+                if (showExactGrams) {
                     ExactGramsField(
                         initialGrams = item.grams.roundToInt(),
                         label = stringResource(R.string.item_grams_input, item.name),
                         onCommit = { grams ->
-                            editingGrams = false
+                            localEditingGrams = false
                             onGramsChange(grams)
                             onGramsSettle()
                         },
                     )
                 } else {
                     val chipText: @Composable () -> Unit = {
-                        Text(
-                            "${formats.decimal(item.grams)} g",
-                            style = type.macro,
-                            color = if (expanded) colors.ink else colors.inkSecondary,
-                            modifier =
-                                Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(chip)
-                                    .then(
-                                        if (expanded) {
-                                            Modifier
-                                                .pressScale(onClickLabel = stringResource(R.string.item_grams_input, item.name)) {
-                                                    editingGrams = true
-                                                }.testTag("gram_chip_${item.id}")
-                                        } else {
-                                            Modifier
-                                        },
-                                    ).padding(horizontal = 9.dp, vertical = 5.dp),
-                        )
+                        Box(
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .pressScale(
+                                    enabled = enabled,
+                                    onClickLabel = stringResource(R.string.item_grams_input, item.name),
+                                ) {
+                                    if (onEditExactGrams != null) {
+                                        onEditExactGrams()
+                                    } else {
+                                        localEditingGrams = true
+                                        if (!expanded) onClick()
+                                    }
+                                }.testTag("gram_chip_${item.id}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "${formats.decimal(item.grams)} g",
+                                style = type.macro,
+                                color = colors.ink,
+                                modifier =
+                                    Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(chip)
+                                        .border(1.dp, colors.rule, RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                            )
+                        }
                     }
                     if (pin != null) {
                         Box(Modifier.widthIn(min = 62.dp), contentAlignment = Alignment.CenterEnd) { chipText() }
@@ -208,13 +237,24 @@ internal fun IngredientRow(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Hangs from the gutter like the name and badges above, not centred under the ruler.
-                    Row {
-                        MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
-                        Spacer(Modifier.width(18.dp))
-                        MacroFigure(stringResource(R.string.macro_carbs_letter), formats.decimal(n.carbs), colors.carbs)
-                        Spacer(Modifier.width(18.dp))
-                        MacroFigure(stringResource(R.string.macro_fat_letter), formats.decimal(n.fat), colors.fat)
+                    // Hangs from the gutter like the name above, not centred under the ruler.
+                    Column {
+                        Row {
+                            MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
+                            Spacer(Modifier.width(18.dp))
+                            MacroFigure(stringResource(R.string.macro_carbs_letter), formats.decimal(n.carbs), colors.carbs)
+                            Spacer(Modifier.width(18.dp))
+                            MacroFigure(stringResource(R.string.macro_fat_letter), formats.decimal(n.fat), colors.fat)
+                        }
+                        val provenance = listOfNotNull(item.source.badge(), weightStateText).joinToString(" · ")
+                        if (provenance.isNotEmpty()) {
+                            Text(
+                                provenance,
+                                style = type.label,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onTransfer != null) {

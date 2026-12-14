@@ -30,15 +30,9 @@ internal data class Transient(
 ) {
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
 
-    val sittingDetail: DayOverlay.SittingDetail? get() = overlay as? DayOverlay.SittingDetail
-
-    /** Changes the open meal's sheet; does nothing while no meal is open. */
+    /** Changes the open food sheet; does nothing while closed. */
     fun withMealDetail(transform: (DayOverlay.MealDetail) -> DayOverlay.MealDetail): Transient =
         mealDetail?.let { copy(overlay = transform(it)) } ?: this
-
-    /** Changes the open sitting's sheet; does nothing while no sitting is open. */
-    fun withSittingDetail(transform: (DayOverlay.SittingDetail) -> DayOverlay.SittingDetail): Transient =
-        sittingDetail?.let { copy(overlay = transform(it)) } ?: this
 
     val planner: DayOverlay.MealPlanner? get() = overlay as? DayOverlay.MealPlanner
 
@@ -65,10 +59,13 @@ internal data class ActiveToast(
 
 /** The meals with the ruler's unsaved grams in place, so the totals follow the ruler live. */
 internal fun List<Meal>.withDraft(overlay: DayOverlay): List<Meal> {
-    val expanded = (overlay as? DayOverlay.MealDetail)?.expandedItem ?: return this
+    val detail = overlay as? DayOverlay.MealDetail ?: return this
+    val expanded = detail.expandedItem ?: return this
     val grams = expanded.draftGrams ?: return this
+    val targetMealId = expanded.mealId.takeIf { it != 0L } ?: detail.anchorMealId
     return map { meal ->
-        if (meal.items.none { it.id == expanded.itemId }) {
+        val matchesMeal = meal.id == targetMealId || (expanded.mealId == 0L && meal.items.any { it.id == expanded.itemId })
+        if (!matchesMeal || meal.items.none { it.id == expanded.itemId }) {
             meal
         } else {
             meal.withItems(meal.items.map { if (it.id == expanded.itemId) it.copy(grams = grams.toDouble()) else it })

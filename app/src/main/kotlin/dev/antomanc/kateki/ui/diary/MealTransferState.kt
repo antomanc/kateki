@@ -68,11 +68,14 @@ sealed interface ItemDestination {
 
 /** Intents for the unified Copy / Move flow across meals, sittings, and single items. */
 interface TransferActions {
-    fun onOpenForMeal()
+    fun onOpenForOpen()
 
-    fun onOpenForSitting()
+    fun onOpenForMeal(mealId: Long)
 
-    fun onOpenForItem(itemId: Long)
+    fun onOpenForItem(
+        mealId: Long,
+        itemId: Long,
+    )
 
     fun onBack()
 

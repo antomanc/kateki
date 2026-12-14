@@ -15,8 +15,6 @@
     <string name="macro_fat_letter">F</string>
     <string name="macro_description">%1$s: %2$d von %3$d g</string>
     <string name="diary_copy_portions">Mengen kopieren</string>
-    <string name="diary_show_portions">Zutatenmengen für %1$s anzeigen</string>
-    <string name="diary_hide_portions">Zutatenmengen für %1$s ausblenden</string>
     <string name="diary_title">Tagebuch</string>
     <string name="usual_title">Häufige</string>
     <string name="usual_add">%1$s hinzufügen</string>
@@ -30,7 +28,6 @@
     <string name="dock_camera">Kamera</string>
     <string name="dock_send">Senden</string>
     <string name="sheet_close">Schließen</string>
-    <string name="sheet_hint">Tippen für Gramm · nach links wischen zum Entfernen</string>
     <string name="sheet_save_preset">Zu Häufigen hinzufügen</string>
     <string name="sheet_saved_preset">In deinen Häufigen</string>
     <string name="sheet_refine_placeholder">Mit Worten verfeinern…</string>
@@ -176,7 +173,13 @@
     <string name="toast_queued">Du bist offline: Diese Mahlzeit wird geschätzt, sobald du wieder online bist.</string>
     <string name="sheet_action_preset">Häufig</string>
     <string name="sheet_action_copy">Kopieren</string>
-    <string name="sheet_action_split">Teilen</string>
+    <string name="sheet_action_more">Mehr</string>
+    <string name="sheet_action_split_batch">Charge teilen</string>
+    <string name="sheet_action_add_food">Zu dieser Mahlzeit hinzufügen</string>
+    <string name="sheet_entry_actions">Aktionen für %1$s</string>
+    <string name="sheet_entry_refine">Mit KI korrigieren</string>
+    <string name="sheet_entry_copy">Eintrag kopieren</string>
+    <string name="sheet_refine_target">Korrektur: %1$s</string>
     <string name="sheet_copy_move">Kopieren oder verschieben</string>
     <string name="item_copy_cd">%1$s kopieren</string>
     <string name="toast_split">Eine Portion: %d kcal · zu Häufigen hinzugefügt</string>
@@ -435,6 +438,7 @@
     <string name="nutrient_group_minerals">Mineralstoffe</string>
     <string name="nutrient_group_vitamins">Vitamine</string>
     <string name="nutrient_group_other">Sonstiges</string>
+    <string name="meal_nutrients_label">Nährstoffe</string>
     <string name="meal_nutrients_show">Alle Nährstoffe anzeigen</string>
     <string name="meal_nutrients_hide">Nährstoffe ausblenden</string>
     <string name="meal_nutrients_coverage">Aus Nährwerttabellen für %1$d %% der kcal. KI-Schätzungen haben keine Mikronährstoffe.</string>
@@ -474,10 +478,6 @@
     <string name="supplement_cancel">Abbrechen</string>
 
     <!-- Macro closer -->
-    <string name="closer_title">Makros schließen</string>
-    <string name="hero_open_closer">Makros, Vorschläge zum Schließen</string>
-    <string name="closer_hint">Tippe auf die Makros, um zu sehen, was sie schließt.</string>
-    <string name="closer_hint_dismiss">Tipp ausblenden</string>
     <string name="closer_remaining">%1$s kcal übrig</string>
     <string name="closer_serving_whole">1 Portion</string>
     <string name="closer_serving_half">½ Portion</string>
@@ -496,7 +496,6 @@
     <string name="ideas_tab_quick">Schnell</string>
     <string name="ideas_tab_compose">Komponieren</string>
     <string name="planner_title">Mahlzeit planen</string>
-    <string name="planner_entry_new">Mahlzeit planen</string>
     <string name="planner_entry_draft">Mahlzeit-Entwurf</string>
     <string name="planner_entry_draft_kcal">Mahlzeit-Entwurf · %1$s kcal</string>
     <string name="planner_reset">Neu anfangen</string>
@@ -531,7 +530,6 @@
     <string name="planner_placeholder_refine">Mit Worten anpassen…</string>
     <string name="planner_send">Planen</string>
     <string name="planner_log">Ins Tagebuch eintragen</string>
-    <string name="closer_planner_prompt">Lieber eine ganze Mahlzeit?</string>
     <!-- Science-based phases, check-in ritual, diet breaks and guardrails. -->
     <string name="flow_back">Zurück</string>
     <string name="phase_inverse_cut">Inverser Cut</string>
@@ -811,7 +809,6 @@
     <string name="sitting_sheet_heading">Mahlzeit</string>
     <string name="sitting_separate">Trennen</string>
     <string name="sitting_action_add">Hinzufügen</string>
-    <string name="sitting_breadcrumb">Mahlzeit %1$s · %2$s kcal</string>
     <string name="sitting_join_previous">Mit Mahlzeit um %1$s verbinden</string>
     <string name="sheet_refine_entry_placeholder">Nur diesen Eintrag anpassen…</string>
     <string name="dock_placeholder_sitting">Zu %1$s hinzufügen…</string>

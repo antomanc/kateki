@@ -77,7 +77,6 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DayKind
-import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.ui.components.HeadingPeek
 import dev.antomanc.kateki.ui.components.InkIcons
@@ -341,7 +340,7 @@ private fun LazyListScope.diary(
             MealSittingBlock(
                 sitting = sitting,
                 selectedSitting = sitting.key == state.selectedSittingKey,
-                selectedMealId = state.mealDetail?.mealId,
+                selectedMealId = state.selectedMealId,
                 showDivider = index > 0,
                 onSittingClick = { actions.sittings.onSittingClick(sitting.key) },
                 onMealClick = actions::onMealClick,
@@ -793,16 +792,9 @@ internal fun DaySheets(
     val currentLayer =
         when (val overlay = state.overlay) {
             is DayOverlay.MealDetail -> {
-                state.openMeal?.let { meal ->
-                    val parent = state.sittingForMeal(meal.id)?.takeIf { it.isGroup }
-                    val previous = if (parent == null) state.previousSittingFor(meal.id) else null
-                    MealSheetLayer.MealLayer(meal, overlay, state.isOpenMealSaved, parent, previous)
-                }
-            }
-
-            is DayOverlay.SittingDetail -> {
                 state.openSitting?.let { sitting ->
-                    MealSheetLayer.SittingLayer(sitting, overlay, state.isOpenSittingSaved)
+                    val previous = if (!sitting.isGroup) state.previousSittingFor(sitting.primaryId) else null
+                    MealSheetLayer.FoodLayer(sitting, overlay, state.isOpenSaved, previous)
                 }
             }
 
@@ -831,25 +823,13 @@ internal fun DaySheets(
                 label = "meal_sheet_layer",
             ) { target ->
                 when (target) {
-                    is MealSheetLayer.MealLayer -> {
+                    is MealSheetLayer.FoodLayer -> {
                         MealSheetContent(
-                            meal = target.meal,
-                            now = state.now,
-                            detail = target.detail,
-                            showHint = !state.settings.knowsItemGestures,
-                            isSaved = target.isSaved,
-                            actions = actions,
-                            parentSitting = target.parentSitting,
-                            previousSitting = target.previousSitting,
-                        )
-                    }
-
-                    is MealSheetLayer.SittingLayer -> {
-                        SittingSheetContent(
                             sitting = target.sitting,
                             now = state.now,
                             detail = target.detail,
                             isSaved = target.isSaved,
+                            previousSitting = target.previousSitting,
                             actions = actions,
                         )
                     }
@@ -933,26 +913,17 @@ private fun DockTargetChip(
     }
 }
 
-/** Content rendered inside the meal/sitting/transfer [InkSheet], kept together across crossfades and close animations. */
+/** Content rendered inside the food/transfer [InkSheet], kept together across crossfades and close animations. */
 private sealed interface MealSheetLayer {
     val key: String
 
-    data class MealLayer(
-        val meal: Meal,
+    data class FoodLayer(
+        val sitting: MealSitting,
         val detail: DayOverlay.MealDetail,
         val isSaved: Boolean,
-        val parentSitting: MealSitting?,
         val previousSitting: MealSitting?,
     ) : MealSheetLayer {
-        override val key: String get() = "meal:${meal.id}"
-    }
-
-    data class SittingLayer(
-        val sitting: MealSitting,
-        val detail: DayOverlay.SittingDetail,
-        val isSaved: Boolean,
-    ) : MealSheetLayer {
-        override val key: String get() = "sitting:${sitting.key}"
+        override val key: String get() = "food:${sitting.key}"
     }
 
     data class TransferLayer(

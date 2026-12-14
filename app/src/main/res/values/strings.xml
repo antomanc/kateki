@@ -16,8 +16,6 @@
     <string name="macro_fat_letter">F</string>
     <string name="macro_description">%1$s: %2$d of %3$d g</string>
     <string name="diary_copy_portions">Copy quantities</string>
-    <string name="diary_show_portions">Show ingredient weights for %1$s</string>
-    <string name="diary_hide_portions">Hide ingredient weights for %1$s</string>
     <string name="diary_title">Diary</string>
     <string name="usual_title">Usuals</string>
     <string name="usual_add">Add %1$s</string>
@@ -31,7 +29,6 @@
     <string name="dock_camera">Camera</string>
     <string name="dock_send">Send</string>
     <string name="sheet_close">Close</string>
-    <string name="sheet_hint">Tap for grams · swipe left to remove</string>
     <string name="sheet_save_preset">Add to usuals</string>
     <string name="sheet_saved_preset">In your usuals</string>
     <string name="sheet_refine_placeholder">Refine in words…</string>
@@ -177,7 +174,13 @@
     <string name="toast_queued">You’re offline: this meal will be estimated as soon as you’re back.</string>
     <string name="sheet_action_preset">Usual</string>
     <string name="sheet_action_copy">Copy</string>
-    <string name="sheet_action_split">Split</string>
+    <string name="sheet_action_more">More</string>
+    <string name="sheet_action_split_batch">Split batch</string>
+    <string name="sheet_action_add_food">Add to this meal</string>
+    <string name="sheet_entry_actions">Actions for %1$s</string>
+    <string name="sheet_entry_refine">Refine with AI</string>
+    <string name="sheet_entry_copy">Copy entry</string>
+    <string name="sheet_refine_target">Refining: %1$s</string>
     <string name="sheet_copy_move">Copy or move</string>
     <string name="item_copy_cd">Copy %1$s</string>
     <string name="toast_split">One portion: %d kcal · added to usuals</string>
@@ -439,6 +442,7 @@
     <string name="nutrient_group_minerals">Minerals</string>
     <string name="nutrient_group_vitamins">Vitamins</string>
     <string name="nutrient_group_other">Other</string>
+    <string name="meal_nutrients_label">Nutrients</string>
     <string name="meal_nutrients_show">Show all nutrients</string>
     <string name="meal_nutrients_hide">Hide nutrients</string>
     <string name="meal_nutrients_coverage">From food tables for %1$d%% of the kcal. AI estimates carry no nutrients.</string>
@@ -478,10 +482,6 @@
     <string name="supplement_cancel">Cancel</string>
 
     <!-- Macro closer -->
-    <string name="closer_title">Close your macros</string>
-    <string name="hero_open_closer">Macros, suggest how to close them</string>
-    <string name="closer_hint">Tap the macros to see what would close them.</string>
-    <string name="closer_hint_dismiss">Hide this tip</string>
     <string name="closer_remaining">%1$s kcal left</string>
     <string name="closer_serving_whole">1 serving</string>
     <string name="closer_serving_half">½ serving</string>
@@ -500,7 +500,6 @@
     <string name="ideas_tab_quick">Quick</string>
     <string name="ideas_tab_compose">Compose</string>
     <string name="planner_title">Plan a meal</string>
-    <string name="planner_entry_new">Plan a meal</string>
     <string name="planner_entry_draft">Meal draft</string>
     <string name="planner_entry_draft_kcal">Meal draft · %1$s kcal</string>
     <string name="planner_reset">Start over</string>
@@ -535,7 +534,6 @@
     <string name="planner_placeholder_refine">Refine in words…</string>
     <string name="planner_send">Plan</string>
     <string name="planner_log">Log to diary</string>
-    <string name="closer_planner_prompt">Want a whole meal instead?</string>
     <!-- Science-based phases, check-in ritual, diet breaks and guardrails. -->
     <string name="flow_back">Back</string>
     <string name="phase_inverse_cut">Inverse cut</string>
@@ -815,7 +813,6 @@
     <string name="sitting_sheet_heading">Meal</string>
     <string name="sitting_separate">Separate</string>
     <string name="sitting_action_add">Add</string>
-    <string name="sitting_breadcrumb">Meal %1$s · %2$s kcal</string>
     <string name="sitting_join_previous">Join %1$s meal</string>
     <string name="sheet_refine_entry_placeholder">Refine just this entry…</string>
     <string name="dock_placeholder_sitting">Add to %1$s…</string>
