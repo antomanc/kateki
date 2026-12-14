@@ -1,0 +1,3 @@
+- Unified food logging into one sheet with Search, AI, and Usual tabs, always-accessible camera, barcode, and weigh actions, and direct gram editing inside meal details.
+- Merged What to Eat and AI Meal Planner into a single sheet for quick macro closers and meal ideas.
+- Streamlined the Today diary: tap any meal directly to inspect, add, copy, or shift time, with elevated compact sheets and a collapsible nutrient breakdown.
