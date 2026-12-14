@@ -303,11 +303,11 @@ data class DayUiState(
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
 
     val openSitting: MealSitting?
-        get() =
-            mealDetail?.let { open ->
-                sittings.firstOrNull { it.key == open.sittingKey }
-                    ?: sittingForMeal(open.anchorMealId)
-            }
+        get() = mealDetail?.let(::sittingFor)
+
+    fun sittingFor(detail: DayOverlay.MealDetail): MealSitting? =
+        sittings.firstOrNull { it.key == detail.sittingKey }
+            ?: sittingForMeal(detail.anchorMealId)
 
     val openMeal: Meal?
         get() = mealDetail?.let { open -> meals.firstOrNull { it.id == open.mealId } }

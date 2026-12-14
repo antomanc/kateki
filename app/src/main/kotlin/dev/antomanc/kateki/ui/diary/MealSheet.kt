@@ -185,8 +185,8 @@ fun MealSheetContent(
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
             if (singleMeal != null) {
+                Spacer(Modifier.height(12.dp))
                 val moreOpen = detail.activePanel == MealPanel.More
                 MealActionsRow(
                     isSaved = isSaved,
@@ -212,17 +212,6 @@ fun MealSheetContent(
                         modifier = Modifier.padding(start = Gutter, end = Gutter, top = 4.dp),
                     )
                 }
-            } else {
-                SittingActionsRow(
-                    isSaved = isSaved,
-                    hasReady = sitting.readyMeals.isNotEmpty(),
-                    enabled = !isRefining,
-                    onAdd = { actions.sittings.onAddToSitting(sitting.key) },
-                    onSave = actions::onSaveAsPreset,
-                    onTransfer = actions.transfer::onOpenForOpen,
-                    onDelete = actions::onDeleteOpen,
-                    modifier = Modifier.padding(horizontal = Gutter - 6.dp),
-                )
             }
             AnimatedVisibility(
                 visible = detail.activePanel == MealPanel.Splitting,
@@ -268,6 +257,18 @@ fun MealSheetContent(
                         ),
                 )
             }
+        } else if (sitting.isGroup) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+            SittingActionsRow(
+                isSaved = isSaved,
+                hasReady = sitting.readyMeals.isNotEmpty(),
+                enabled = !isRefining,
+                onAdd = { actions.sittings.onAddToSitting(sitting.key) },
+                onSave = actions::onSaveAsPreset,
+                onTransfer = actions.transfer::onOpenForOpen,
+                onDelete = actions::onDeleteOpen,
+                modifier = Modifier.padding(horizontal = Gutter - 6.dp, vertical = 6.dp),
+            )
         }
     }
 }
@@ -397,7 +398,7 @@ private fun SittingEntriesList(
                 if (index > 0) {
                     Box(
                         Modifier
-                            .padding(start = Gutter, end = Gutter, top = 6.dp)
+                            .padding(start = Gutter, end = Gutter, top = 2.dp)
                             .fillMaxWidth()
                             .height(1.dp)
                             .background(colors.hairline),
@@ -409,7 +410,7 @@ private fun SittingEntriesList(
                     menuExpanded = menuExpanded,
                     enabled = !isRefining,
                     onToggleMenu = { actions.onToggleEntryMenu(meal.id) },
-                    modifier = Modifier.padding(top = if (index == 0) 6.dp else 4.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
                 AnimatedVisibility(
                     visible = menuExpanded,

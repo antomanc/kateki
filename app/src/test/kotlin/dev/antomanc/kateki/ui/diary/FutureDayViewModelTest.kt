@@ -131,7 +131,7 @@ class FutureDayViewModelTest {
             // Copying a meal on a future day opens empty and lets the user copy onto that future day.
             viewModel.onMealClick(firstId)
             advanceUntilIdle()
-            viewModel.transfer.onOpenForMeal()
+            viewModel.transfer.onOpenForOpen()
             advanceUntilIdle()
             val transfer = state.overlay as DayOverlay.MealTransfer
             assertThat(transfer.selectedDates).isEmpty()

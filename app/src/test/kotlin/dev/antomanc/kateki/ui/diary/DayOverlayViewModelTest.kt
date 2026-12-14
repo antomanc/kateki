@@ -15,6 +15,7 @@ import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
+import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -256,7 +257,7 @@ class DayOverlayViewModelTest {
             subscribe()
             val meal = openTofu()
             val tofu = meal.items.first()
-            viewModel.onItemClick(tofu.id)
+            viewModel.onItemClick(meal.id, tofu.id)
             viewModel.onGramsChange(meal.id, tofu.id, 230)
             viewModel.onDismissSheet()
             advanceUntilIdle()
@@ -308,9 +309,9 @@ class DayOverlayViewModelTest {
             subscribe()
             val meal = openTofu()
             val tofu = meal.items.first()
-            viewModel.onItemClick(tofu.id)
+            viewModel.onItemClick(meal.id, tofu.id)
             viewModel.onGramsChange(meal.id, tofu.id, 230)
-            viewModel.onItemClick(tofu.id)
+            viewModel.onItemClick(meal.id, tofu.id)
             advanceUntilIdle()
             assertThat(state.mealDetail?.expandedItem).isNull()
 
@@ -376,8 +377,8 @@ class DayOverlayViewModelTest {
             viewModel.onRefine("senza olio")
             advanceTimeBy(100)
 
-            viewModel.onRemoveItem(meal.items.first().id)
-            viewModel.onItemClick(meal.items.first().id)
+            viewModel.onRemoveItem(meal.id, meal.items.first().id)
+            viewModel.onItemClick(meal.id, meal.items.first().id)
             viewModel.onTogglePanel(MealPanel.Splitting)
             viewModel.onSplitMeal(0.5)
             advanceTimeBy(100)
@@ -392,17 +393,18 @@ class DayOverlayViewModelTest {
     fun `one panel at a time, and opening an ingredient closes it`() =
         runTest(dispatcher) {
             subscribe()
-            val tofu = openTofu().items.first()
+            val meal = openTofu()
+            val tofu = meal.items.first()
 
             viewModel.onTogglePanel(MealPanel.EditingTime)
             viewModel.onTogglePanel(MealPanel.Nutrients)
             advanceUntilIdle()
             assertThat(state.mealDetail?.activePanel).isEqualTo(MealPanel.Nutrients)
 
-            viewModel.onItemClick(tofu.id)
+            viewModel.onItemClick(meal.id, tofu.id)
             advanceUntilIdle()
             assertThat(state.mealDetail?.activePanel).isEqualTo(MealPanel.None)
-            assertThat(state.mealDetail?.expandedItem).isEqualTo(ExpandedItem(tofu.id))
+            assertThat(state.mealDetail?.expandedItem).isEqualTo(ExpandedItem(tofu.id, mealId = meal.id))
 
             viewModel.onTogglePanel(MealPanel.Splitting)
             advanceUntilIdle()
@@ -418,13 +420,75 @@ class DayOverlayViewModelTest {
             subscribe()
             val meal = openTofu()
 
-            viewModel.transfer.onOpenForMeal()
+            viewModel.transfer.onOpenForOpen()
             advanceUntilIdle()
             assertThat(state.overlay).isInstanceOf(DayOverlay.MealTransfer::class.java)
 
             viewModel.transfer.onBack()
             advanceUntilIdle()
             assertThat(state.mealDetail?.mealId).isEqualTo(meal.id)
+        }
+
+    @Test
+    fun `tapping a one-item standalone meal auto-expands its ruler`() =
+        runTest(dispatcher) {
+            val single =
+                Meal(
+                    1L,
+                    LocalTime.NOON,
+                    "Mela",
+                    MealState.Ready(
+                        listOf(
+                            MealItem(
+                                10L,
+                                "apple",
+                                "Mela",
+                                150.0,
+                                Nutrients(52.0, 0.3, 14.0, 0.2),
+                                WeightState.AS_SERVED,
+                                NutritionSource.CURATED,
+                            ),
+                        ),
+                    ),
+                )
+            diary.upsert(today, single)
+            subscribe()
+            advanceUntilIdle()
+
+            viewModel.onMealClick(1L)
+            advanceUntilIdle()
+
+            assertThat(state.mealDetail).isEqualTo(DayOverlay.MealDetail(1L, ExpandedItem(10L, mealId = 1L)))
+        }
+
+    @Test
+    fun `tapping a collapsed gram chip enters exact gram mode in one step`() =
+        runTest(dispatcher) {
+            subscribe()
+            val meal = openTofu()
+            val tofu = meal.items.first()
+            assertThat(state.mealDetail?.expandedItem).isNull()
+
+            viewModel.onItemEditExactGrams(meal.id, tofu.id)
+            advanceUntilIdle()
+            assertThat(state.mealDetail?.expandedItem).isEqualTo(
+                ExpandedItem(tofu.id, mealId = meal.id, editingExactGrams = true),
+            )
+
+            viewModel.onGramsChange(meal.id, tofu.id, 175)
+            viewModel.onGramsSettle(meal.id, tofu.id)
+            advanceUntilIdle()
+
+            assertThat(state.mealDetail?.expandedItem?.editingExactGrams).isFalse()
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items
+                    .first()
+                    .grams,
+            ).isEqualTo(175.0)
         }
 
     @Test

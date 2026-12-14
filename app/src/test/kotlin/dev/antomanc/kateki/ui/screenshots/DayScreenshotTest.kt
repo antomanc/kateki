@@ -40,7 +40,6 @@ import dev.antomanc.kateki.ui.diary.PlannerActions
 import dev.antomanc.kateki.ui.diary.PlannerTargetField
 import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.diary.SittingActions
-import dev.antomanc.kateki.ui.diary.SittingPanel
 import dev.antomanc.kateki.ui.diary.TransferActions
 import dev.antomanc.kateki.ui.diary.TransferMode
 import dev.antomanc.kateki.ui.plan.CheckInChoice
@@ -233,42 +232,38 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = COMPACT)
     fun sittingSheet360Washi() =
-        capture("sitting_sheet_360", dark = false, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
+        capture(
+            "sitting_sheet_360",
+            dark = false,
+            groupedState(DayOverlay.MealDetail("g:lunch", pasta.id), withDockTarget = false),
+        )
 
     @Test
     @Config(qualifiers = COMPACT)
     fun sittingSheet360Sumi() =
-        capture("sitting_sheet_360", dark = true, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
+        capture(
+            "sitting_sheet_360",
+            dark = true,
+            groupedState(DayOverlay.MealDetail("g:lunch", pasta.id), withDockTarget = false),
+        )
 
     @Test
     @Config(qualifiers = UNFOLDED)
     fun sittingSheet720Washi() =
-        capture("sitting_sheet_720", dark = false, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
+        capture(
+            "sitting_sheet_720",
+            dark = false,
+            groupedState(DayOverlay.MealDetail("g:lunch", pasta.id), withDockTarget = false),
+        )
 
     @Test
     @Config(qualifiers = UNFOLDED)
     fun sittingSheet720Sumi() =
-        capture("sitting_sheet_720", dark = true, groupedState(DayOverlay.SittingDetail("g:lunch"), withDockTarget = false))
-
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun mealInSitting360Washi() =
-        capture("meal_in_sitting_360", dark = false, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
-
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun mealInSitting360Sumi() =
-        capture("meal_in_sitting_360", dark = true, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
-
-    @Test
-    @Config(qualifiers = UNFOLDED)
-    fun mealInSitting720Washi() =
-        capture("meal_in_sitting_720", dark = false, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
-
-    @Test
-    @Config(qualifiers = UNFOLDED)
-    fun mealInSitting720Sumi() =
-        capture("meal_in_sitting_720", dark = true, groupedState(DayOverlay.MealDetail(pasta.id), withDockTarget = false))
+        capture(
+            "sitting_sheet_720",
+            dark = true,
+            groupedState(DayOverlay.MealDetail("g:lunch", pasta.id), withDockTarget = false),
+        )
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -282,8 +277,7 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = UNFOLDED)
     fun mealSheet720Washi() = capture("meal_sheet_ruler_720", dark = false, sheetState())
 
-    private fun splitState() =
-        state { copy(overlay = DayOverlay.MealDetail(pasta.id, ExpandedItem(pasta.items.first().id), activePanel = MealPanel.Splitting)) }
+    private fun splitState() = state { copy(overlay = DayOverlay.MealDetail(pasta.id, activePanel = MealPanel.Splitting)) }
 
     private fun nutrientsState() = state { copy(overlay = DayOverlay.MealDetail(pasta.id, activePanel = MealPanel.Nutrients)) }
 
@@ -589,14 +583,6 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun closerHint360Washi() = capture("day_closer_hint_360", dark = false, state { copy(showCloserHint = true) })
-
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun closerHint360Sumi() = capture("day_closer_hint_360", dark = true, state { copy(showCloserHint = true) })
-
-    @Test
-    @Config(qualifiers = COMPACT)
     fun plan360Washi() = capture("plan_360", dark = false, state(), clickTag = "hero_target")
 
     @Test
@@ -726,8 +712,6 @@ internal object NoAiActions : AiSettingsActions {
 internal object NoSittingActions : SittingActions {
     override fun onSittingClick(sittingKey: String) = Unit
 
-    override fun onToggleSittingPanel(panel: SittingPanel) = Unit
-
     override fun onAddToSitting(sittingKey: String) = Unit
 
     override fun onDetachDockTarget() = Unit
@@ -735,20 +719,17 @@ internal object NoSittingActions : SittingActions {
     override fun onDetachMeal(mealId: Long) = Unit
 
     override fun onJoinPreviousSitting(mealId: Long) = Unit
-
-    override fun onUpdateSittingTime(time: LocalTime) = Unit
-
-    override fun onSaveSittingAsPreset() = Unit
-
-    override fun onDeleteSitting() = Unit
 }
 
 internal object NoTransferActions : TransferActions {
-    override fun onOpenForMeal() = Unit
+    override fun onOpenForOpen() = Unit
 
-    override fun onOpenForSitting() = Unit
+    override fun onOpenForMeal(mealId: Long) = Unit
 
-    override fun onOpenForItem(itemId: Long) = Unit
+    override fun onOpenForItem(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
 
     override fun onBack() = Unit
 
@@ -776,7 +757,9 @@ internal object NoActions : DayActions {
 
     override fun onSplitMeal(share: Double) = Unit
 
-    override fun onUpdateMealTime(time: LocalTime) = Unit
+    override fun onStartSplit(mealId: Long) = Unit
+
+    override fun onUpdateTime(time: LocalTime) = Unit
 
     override fun onSubmit() = Unit
 
@@ -816,7 +799,15 @@ internal object NoActions : DayActions {
         optionIndex: Int,
     ) = Unit
 
-    override fun onItemClick(itemId: Long) = Unit
+    override fun onItemClick(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
+
+    override fun onItemEditExactGrams(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
 
     override fun onGramsChange(
         mealId: Long,
@@ -829,15 +820,24 @@ internal object NoActions : DayActions {
         itemId: Long,
     ) = Unit
 
-    override fun onRemoveItem(itemId: Long) = Unit
+    override fun onRemoveItem(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
 
     override fun onDeleteMeal(mealId: Long) = Unit
+
+    override fun onDeleteOpen() = Unit
 
     override fun onToastAction(toastId: Long) = Unit
 
     override fun onSaveAsPreset() = Unit
 
+    override fun onStartRefine(mealId: Long?) = Unit
+
     override fun onRefine(instruction: String) = Unit
+
+    override fun onToggleEntryMenu(mealId: Long) = Unit
 
     override fun onQuickAdd(presetId: Long) = Unit
 
@@ -848,8 +848,6 @@ internal object NoActions : DayActions {
     override fun onMacroCloserFocusChange(focus: MacroFocus) = Unit
 
     override fun onLogCloserSuggestion(index: Int) = Unit
-
-    override fun onDismissCloserHint() = Unit
 
     override fun onPreviousDay() = Unit
 

@@ -61,7 +61,7 @@ internal class MealTransferEdits(
 
     override fun onOpenForOpen() {
         val detail = editableDetail() ?: return
-        val sitting = uiState().openSitting ?: return
+        val sitting = uiState().sittingFor(detail) ?: return
         if (!sitting.isGroup) {
             onOpenForMeal(sitting.primaryId)
             return

@@ -356,19 +356,19 @@ class DaySittingViewModelTest {
 
             viewModel.sittings.onSittingClick("g:g1")
             advanceUntilIdle()
-            viewModel.sittings.onSaveSittingAsPreset()
+            viewModel.onSaveAsPreset()
             advanceUntilIdle()
             val savedPreset = presets.presets.first().single()
             assertThat(savedPreset.name).isEqualTo("Crackers, Riso")
             assertThat(savedPreset.items).hasSize(2)
 
-            viewModel.sittings.onToggleSittingPanel(SittingPanel.EditingTime)
-            viewModel.sittings.onUpdateSittingTime(LocalTime.of(14, 0))
+            viewModel.onTogglePanel(MealPanel.EditingTime)
+            viewModel.onUpdateTime(LocalTime.of(14, 0))
             advanceUntilIdle()
             assertThat(
-                viewModel.state.value.sittingDetail
+                viewModel.state.value.mealDetail
                     ?.activePanel,
-            ).isEqualTo(SittingPanel.None)
+            ).isEqualTo(MealPanel.None)
             assertThat(
                 viewModel.state.value.meals
                     .map { it.time },
@@ -387,7 +387,7 @@ class DaySittingViewModelTest {
             ).containsExactly(LocalTime.of(13, 15), LocalTime.of(13, 35))
                 .inOrder()
 
-            viewModel.sittings.onDeleteSitting()
+            viewModel.onDeleteOpen()
             advanceUntilIdle()
             assertThat(viewModel.state.value.meals).isEmpty()
 
@@ -408,7 +408,7 @@ class DaySittingViewModelTest {
             val afterTomorrow = today.plusDays(2)
             viewModel.sittings.onSittingClick("g:g1")
             advanceUntilIdle()
-            viewModel.transfer.onOpenForSitting()
+            viewModel.transfer.onOpenForOpen()
             advanceUntilIdle()
             viewModel.transfer.onToggleDate(tomorrow)
             viewModel.transfer.onToggleDate(afterTomorrow)
@@ -434,7 +434,7 @@ class DaySittingViewModelTest {
 
             viewModel.sittings.onSittingClick("g:g1")
             advanceUntilIdle()
-            viewModel.transfer.onOpenForSitting()
+            viewModel.transfer.onOpenForOpen()
             advanceUntilIdle()
             viewModel.transfer.onModeChange(TransferMode.MOVE)
             viewModel.transfer.onToggleDate(tomorrow)
@@ -464,7 +464,7 @@ class DaySittingViewModelTest {
 
             viewModel.sittings.onSittingClick("g:g1")
             advanceUntilIdle()
-            viewModel.transfer.onOpenForSitting()
+            viewModel.transfer.onOpenForOpen()
             advanceUntilIdle()
 
             viewModel.transfer.onModeChange(TransferMode.MOVE)
@@ -570,7 +570,7 @@ class DaySittingViewModelTest {
 
             viewModel.sittings.onSittingClick("g:g1")
             advanceUntilIdle()
-            viewModel.sittings.onDeleteSitting()
+            viewModel.onDeleteOpen()
             advanceUntilIdle()
 
             viewModel.onToastAction(
@@ -583,5 +583,49 @@ class DaySittingViewModelTest {
                 viewModel.state.value.meals
                     .first { it.id == 2L }
             assertThat(restoredPending.status).isEqualTo(MealStatus.ERROR)
+        }
+
+    @Test
+    fun `ingredients inside a multi-entry sitting edit in place without leaving the sheet`() =
+        runTest(dispatcher) {
+            diary.upsert(today, sampleMeal(1, LocalTime.of(13, 15), "Crackers", 120.0, groupId = "g1"))
+            diary.upsert(today, sampleMeal(2, LocalTime.of(13, 35), "Riso", 440.0, groupId = "g1"))
+            subscribe()
+
+            viewModel.sittings.onSittingClick("g:g1")
+            advanceUntilIdle()
+            viewModel.onItemClick(2L, 20L)
+            advanceUntilIdle()
+
+            assertThat(
+                viewModel.state.value.mealDetail
+                    ?.sittingKey,
+            ).isEqualTo("g:g1")
+            assertThat(
+                viewModel.state.value.mealDetail
+                    ?.expandedItem,
+            ).isEqualTo(ExpandedItem(itemId = 20L, mealId = 2L))
+
+            viewModel.onGramsChange(2L, 20L, 180)
+            advanceUntilIdle()
+            assertThat(
+                viewModel.state.value.openSitting
+                    ?.totals
+                    ?.kcal,
+            ).isEqualTo(912)
+
+            viewModel.onGramsSettle(2L, 20L)
+            advanceUntilIdle()
+            assertThat(
+                viewModel.state.value.mealDetail
+                    ?.sittingKey,
+            ).isEqualTo("g:g1")
+            assertThat(
+                diary
+                    .find(2L)!!
+                    .meal.items
+                    .single()
+                    .grams,
+            ).isEqualTo(180.0)
         }
 }

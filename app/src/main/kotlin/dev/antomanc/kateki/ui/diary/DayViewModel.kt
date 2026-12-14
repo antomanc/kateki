@@ -281,7 +281,7 @@ class DayViewModel(
 
     override fun onSaveAsPreset() {
         val detail = sheet.editableDetail() ?: return
-        val sitting = state.value.openSitting ?: return
+        val sitting = state.value.sittingFor(detail) ?: return
         if (sitting.isGroup) sittingFlow.saveSittingAsPreset(sitting, detail) else entryEdits.saveMealAsPreset(sitting.primaryId, detail)
     }
 
@@ -294,14 +294,14 @@ class DayViewModel(
     override fun onToggleEntryMenu(mealId: Long) = sheet.toggleEntryMenu(mealId)
 
     override fun onUpdateTime(time: LocalTime) {
-        if (sheet.editableDetail() == null) return
-        val sitting = state.value.openSitting ?: return
+        val detail = sheet.editableDetail() ?: return
+        val sitting = state.value.sittingFor(detail) ?: return
         if (sitting.isGroup) sittingFlow.updateSittingTime(sitting, time) else entryEdits.updateTime(sitting.primaryId, time)
     }
 
     override fun onDeleteOpen() {
-        if (sheet.editableDetail() == null) return
-        val sitting = state.value.openSitting ?: return
+        val detail = sheet.editableDetail() ?: return
+        val sitting = state.value.sittingFor(detail) ?: return
         if (sitting.isGroup) sittingFlow.deleteSitting(sitting) else onDeleteMeal(sitting.primaryId)
     }
 

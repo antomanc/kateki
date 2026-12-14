@@ -187,7 +187,7 @@ class DayEditingViewModelTest {
             viewModel.onMealClick(id)
             advanceUntilIdle()
             val original = checkNotNull(state.openMeal)
-            viewModel.transfer.onOpenForMeal()
+            viewModel.transfer.onOpenForOpen()
             advanceUntilIdle()
             viewModel.transfer.onToggleDate(first)
             viewModel.transfer.onToggleDate(last)
@@ -302,7 +302,7 @@ class DayEditingViewModelTest {
             viewModel.onTogglePanel(MealPanel.EditingTime)
             advanceUntilIdle()
 
-            viewModel.onUpdateMealTime(LocalTime.of(13, 30))
+            viewModel.onUpdateTime(LocalTime.of(13, 30))
             advanceUntilIdle()
 
             assertThat(state.openMeal!!.time).isEqualTo(LocalTime.of(13, 30))
@@ -314,7 +314,7 @@ class DayEditingViewModelTest {
             advanceUntilIdle()
             assertThat(state.openMeal!!.time).isEqualTo(originalTime)
 
-            viewModel.onUpdateMealTime(originalTime)
+            viewModel.onUpdateTime(originalTime)
             advanceUntilIdle()
             assertThat(state.toast).isNull()
         }
@@ -386,7 +386,7 @@ class DayEditingViewModelTest {
 
             viewModel.onMealClick(pane.id)
             advanceUntilIdle()
-            viewModel.transfer.onOpenForMeal()
+            viewModel.transfer.onOpenForMeal(pane.id)
             advanceUntilIdle()
 
             // Switching to MOVE clears selection, restores original time, and disallows same day for whole meal.
@@ -434,7 +434,7 @@ class DayEditingViewModelTest {
 
             viewModel.onMealClick(breakfast.id, oats.id)
             viewModel.onGramsChange(breakfast.id, oats.id, 85)
-            viewModel.transfer.onOpenForItem(oats.id)
+            viewModel.transfer.onOpenForItem(breakfast.id, oats.id)
             advanceUntilIdle()
 
             val transfer = state.overlay as DayOverlay.MealTransfer
@@ -485,7 +485,7 @@ class DayEditingViewModelTest {
 
             // Move Apple from Breakfast to 11:00 as a new standalone meal on the same day.
             viewModel.onMealClick(breakfast.id, apple.id)
-            viewModel.transfer.onOpenForItem(apple.id)
+            viewModel.transfer.onOpenForItem(breakfast.id, apple.id)
             advanceUntilIdle()
             viewModel.transfer.onModeChange(TransferMode.MOVE)
             viewModel.transfer.onToggleDate(today)
@@ -520,7 +520,7 @@ class DayEditingViewModelTest {
             // Move the sole item out of Snack -> deletes Snack and moves it to yesterday.
             val yesterday = today.minusDays(1)
             viewModel.onMealClick(snack.id)
-            viewModel.transfer.onOpenForItem(601L)
+            viewModel.transfer.onOpenForItem(snack.id, 601L)
             advanceUntilIdle()
             viewModel.transfer.onModeChange(TransferMode.MOVE)
             viewModel.transfer.onToggleDate(yesterday)

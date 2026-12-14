@@ -285,7 +285,7 @@ class DayViewModelTest {
             viewModel.onMealClick(mealId)
             advanceUntilIdle()
             val tofu = state.openMeal!!.items.first()
-            viewModel.onItemClick(tofu.id)
+            viewModel.onItemClick(mealId, tofu.id)
 
             viewModel.onGramsChange(mealId, tofu.id, 200)
             advanceUntilIdle()
@@ -315,7 +315,7 @@ class DayViewModelTest {
             val oil = items.last()
 
             assertThat(state.settings.knowsItemGestures).isFalse()
-            viewModel.onRemoveItem(oil.id)
+            viewModel.onRemoveItem(mealId, oil.id)
             advanceUntilIdle()
             assertThat(state.openMeal!!.items).doesNotContain(oil)
             assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
@@ -460,7 +460,7 @@ class DayViewModelTest {
             viewModel.onMealClick(mealId)
             advanceUntilIdle()
             val tofu = state.openMeal!!.items.first()
-            viewModel.onItemClick(tofu.id)
+            viewModel.onItemClick(mealId, tofu.id)
 
             viewModel.onGramsChange(mealId, tofu.id, 180)
             viewModel.onGramsChange(mealId, tofu.id, 190)
@@ -511,7 +511,7 @@ class DayViewModelTest {
             viewModel.onMealClick(mealId)
             advanceUntilIdle()
             val first = state.openMeal!!.items.first()
-            viewModel.onRemoveItem(first.id)
+            viewModel.onRemoveItem(mealId, first.id)
             advanceUntilIdle()
             viewModel.onToastTimeout(state.toast!!.id)
             advanceUntilIdle()
@@ -527,7 +527,7 @@ class DayViewModelTest {
             val mealId = logTofu()
             val original = state.meals.single()
             viewModel.onMealClick(mealId)
-            viewModel.transfer.onOpenForMeal()
+            viewModel.transfer.onOpenForOpen()
             advanceUntilIdle()
             val open = state.overlay as DayOverlay.MealTransfer
             assertThat(open.selectedDates).containsExactly(today)

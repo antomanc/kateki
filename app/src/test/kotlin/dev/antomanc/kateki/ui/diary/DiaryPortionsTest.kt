@@ -1,6 +1,9 @@
 package dev.antomanc.kateki.ui.diary
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -80,7 +83,7 @@ class DiaryPortionsTest : ScreenshotHarness() {
     }
 
     @Test
-    fun recipeUnfoldsToIndividualGramsAndOpensTheChosenRuler() {
+    fun todayAmountOpensMealDirectlyAndFuturePreloggedRowOpensChosenRuler() {
         var opened: Pair<Long, Long?>? = null
         val actions =
             object : DayActions by NoActions {
@@ -88,20 +91,19 @@ class DiaryPortionsTest : ScreenshotHarness() {
                     opened = mealId to itemId
                 }
             }
-        val state = state(listOf(pasta))
+        var currentState by mutableStateOf(state(listOf(pasta)))
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
-                KatekiTheme(dark = false) { DayScreen(state, actions, DayLinks({}), camera = {}) }
+                KatekiTheme(dark = false) { DayScreen(currentState, actions, DayLinks({}), camera = {}) }
             }
         }
-        val amount = compose.onNodeWithText("215 g")
-        val item = compose.onNodeWithText("195 g")
-        item.assertDoesNotExist()
-        amount.performClick()
-        item.assertIsDisplayed().performClick()
+        compose.onNodeWithText("195 g").assertDoesNotExist()
+        compose.onNodeWithText("215 g").performClick()
+        assertThat(opened).isEqualTo(pasta.id to null)
+
+        currentState = state(listOf(pasta)) { copy(date = today.plusDays(1)) }
+        compose.onNodeWithText("195 g").assertIsDisplayed().performClick()
         assertThat(opened).isEqualTo(pasta.id to pasta.items.first().id)
-        amount.performClick()
-        item.assertDoesNotExist()
     }
 
     @Test

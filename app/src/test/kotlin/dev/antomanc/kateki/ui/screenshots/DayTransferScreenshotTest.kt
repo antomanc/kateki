@@ -13,7 +13,6 @@ import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.diary.ExpandedItem
 import dev.antomanc.kateki.ui.diary.ItemDestination
 import dev.antomanc.kateki.ui.diary.MealPanel
-import dev.antomanc.kateki.ui.diary.SittingPanel
 import dev.antomanc.kateki.ui.diary.TransferMode
 import dev.antomanc.kateki.ui.diary.TransferSubject
 import kotlinx.collections.immutable.persistentSetOf
@@ -112,7 +111,7 @@ class DayTransferScreenshotTest : ScreenshotHarness() {
     }
 
     private fun sittingTimeState() =
-        groupedLunchState(DayOverlay.SittingDetail("g:lunch", activePanel = SittingPanel.EditingTime))
+        groupedLunchState(DayOverlay.MealDetail(sittingKey = "g:lunch", anchorMealId = pasta.id, activePanel = MealPanel.EditingTime))
 
     @Test
     @Config(qualifiers = COMPACT_QUAL)
