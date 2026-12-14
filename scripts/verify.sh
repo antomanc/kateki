@@ -2,7 +2,7 @@
 # The deterministic gates for every change (see AGENTS.md → Checks).
 #   scripts/verify.sh          strings, then the four gates: lint, every unit test, screenshots, build
 #   scripts/verify.sh --quick  strings, lint and the pure JVM modules' tests: a fast loop while working
-# Runs sequentially on purpose: one Gradle invocation at a time keeps memory in check.
+# One build at a time. Run app unit tests with Roborazzi verification in the same test JVM.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -33,13 +33,10 @@ fi
 step "1/4 lint: ktlint + detekt"
 ./gradlew ktlintCheck detekt
 
-step "2/4 unit tests"
-./gradlew testDebugUnitTest
-
-step "3/4 screenshots: Roborazzi verify (Washi + Sumi, 360dp + 720dp)"
-# Goldens live in app/src/test/screenshots. After an intended UI change run
-# ./gradlew recordRoborazziDebug, inspect the PNGs, and commit them.
-./gradlew verifyRoborazziDebug
+step "2–3/4 unit tests and Roborazzi verification (Washi + Sumi, 360dp + 720dp)"
+# Both tasks use :app:testDebugUnitTest. Request them together so every test runs once.
+# After an intended UI change run ./gradlew recordRoborazziDebug and inspect the PNGs.
+./gradlew testDebugUnitTest verifyRoborazziDebug
 
 step "4/4 build: assembleDebug"
 ./gradlew assembleDebug

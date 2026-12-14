@@ -1,0 +1,41 @@
+name: Release build check
+
+# Only trusted main builds populate the Gradle cache that tag builds can restore.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/src/main/**"
+      - "app/src/github/**"
+      - "core/**/src/main/**"
+      - "**/*.gradle.kts"
+      - "build-logic/**"
+      - "gradle/**"
+      - "gradle.properties"
+      - "app/proguard-rules.pro"
+      - ".github/workflows/*.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-main
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Check the unsigned GitHub build and populate Gradle caches
+        run: ./gradlew --no-configuration-cache -Pkateki.githubUpdates=true :app:assembleRelease

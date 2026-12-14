@@ -2,6 +2,8 @@
 
 A tag `vX.Y.Z` on `main` runs `.github/workflows/release.yml`: it checks the tag against `versionName`, builds `:app:assembleRelease` signed with the release key, verifies the signature with `apksigner`, and publishes a GitHub release with `kateki-X.Y.Z.apk` and `SHA256SUMS`. Versions `0.x` and `-suffixed` ones are marked as pre-releases. The release notes are `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, the same file F-Droid and IzzyOnDroid read.
 
+On changes to release inputs, the read-only main workflow builds the unsigned GitHub variant and saves Gradle dependencies and cacheable task outputs. New pushes cancel superseded checks. Tag builds can reuse the latest completed main cache and build from scratch on a miss. Only the tag job signs and publishes, and it never saves its cache.
+
 ## Steps
 
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`, add `changelogs/<versionCode>.txt` (500 characters at most), merge to `main`.
