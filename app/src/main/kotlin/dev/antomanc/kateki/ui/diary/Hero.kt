@@ -1,9 +1,5 @@
 package dev.antomanc.kateki.ui.diary
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,7 +52,6 @@ import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
-import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
@@ -79,16 +72,11 @@ fun Hero(
     onSegmentClick: (MealSitting) -> Unit,
     modifier: Modifier = Modifier,
     onTargetClick: () -> Unit = {},
-    /** Opens the macro closer; null (another day than today) leaves the macros untappable. */
-    onMacrosClick: (() -> Unit)? = null,
-    /** A one-time line under the macros saying they open the closer. */
-    closerHint: Boolean = false,
-    onDismissCloserHint: () -> Unit = {},
-    /** What the planner's entry says; shown only with [onOpenPlanner] (today). */
+    /** What the planner's entry says; shown only with [onOpenIdeas] (today & future). */
     plannerEntry: PlannerEntry = PlannerEntry.New,
     prelogDate: LocalDate? = null,
-    onOpenPlanner: (() -> Unit)? = null,
-    /** Opens the weekly check-in ritual; shown as a compact pill beside the planner on check-in day. */
+    onOpenIdeas: (() -> Unit)? = null,
+    /** Opens the weekly check-in ritual; shown as a compact pill beside "What to eat" on check-in day. */
     onOpenCheckIn: (() -> Unit)? = null,
     /** Only Level 3 hard-floor notices appear in Diario; Levels 1–2 stay in Andamento. */
     level3Notice: (@Composable (Modifier) -> Unit)? = null,
@@ -118,14 +106,22 @@ fun Hero(
                     .testTag("hero_target"),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                OdometerNumber(summary.consumed.kcal, type.labelMedium, colors.ink)
-                Text(" ", style = type.label)
-                Text(
-                    stringResource(R.string.kcal_of_target, formats.integer(target)),
-                    style = type.label,
-                    color = colors.inkSecondary,
-                    textDecoration = TextDecoration.Underline,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OdometerNumber(summary.consumed.kcal, type.labelMedium, colors.ink)
+                    Text(" ", style = type.label)
+                    Text(
+                        stringResource(R.string.kcal_of_target, formats.integer(target)),
+                        style = type.label,
+                        color = colors.inkSecondary,
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Icon(
+                        InkIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.inkSecondary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(2.dp))
@@ -137,29 +133,13 @@ fun Hero(
                 readySittings.firstOrNull { it.primaryId == primaryId }?.let(onSegmentClick)
             },
         )
-        // The macros open the closer; at rest only the one-time tip below says so.
-        val openCloser = stringResource(R.string.hero_open_closer)
         MacroRow(
             consumed = summary.consumed,
             targets = summary.targets,
             labels = macroLabels(),
-            modifier =
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .then(if (onMacrosClick != null) Modifier.pressScale(onClickLabel = openCloser, onClick = onMacrosClick) else Modifier)
-                    .testTag("hero_macros"),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("hero_macros"),
         )
-        if (onMacrosClick != null) {
-            AnimatedVisibility(
-                closerHint,
-                enter = fadeIn(Motion.settle()),
-                exit =
-                    fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
-            ) {
-                CloserHint(onOpen = onMacrosClick, onDismiss = onDismissCloserHint)
-            }
-        }
-        if (onOpenCheckIn != null || onOpenPlanner != null) {
+        if (onOpenCheckIn != null || onOpenIdeas != null) {
             val steps =
                 remember(sittings, prelogDate) {
                     if (prelogDate != null && sittings.all { it.readyMeals.size == it.meals.size }) sittings.scaleSteps() else null
@@ -171,7 +151,7 @@ fun Hero(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onOpenCheckIn != null) CheckInEntryPill(onOpenCheckIn)
-                if (onOpenPlanner != null) PlannerEntryPill(plannerEntry, onOpenPlanner)
+                if (onOpenIdeas != null) IdeasEntryPill(plannerEntry, onOpenIdeas)
                 if (!steps.isNullOrEmpty()) {
                     InkButton(
                         stringResource(if (weighing) R.string.sheet_close else R.string.prep_weigh),
@@ -218,9 +198,9 @@ private fun CheckInEntryPill(
     }
 }
 
-/** "Programma pasto", or today's draft with its kcal: a quiet ruled pill, never the accent. */
+/** "Cosa mangiare", or today's draft with its kcal: a single clear ruled pill opening the unified sheet. */
 @Composable
-private fun PlannerEntryPill(
+private fun IdeasEntryPill(
     entry: PlannerEntry,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
@@ -230,7 +210,7 @@ private fun PlannerEntryPill(
     val label =
         when (entry) {
             PlannerEntry.New -> {
-                stringResource(R.string.planner_entry_new)
+                stringResource(R.string.ideas_title)
             }
 
             is PlannerEntry.Draft -> {
@@ -256,39 +236,6 @@ private fun PlannerEntryPill(
             Icon(InkIcons.Plate, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(label, style = KatekiTheme.type.small, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** "Tap the macros…": opens the closer itself, or goes away for good with its ×. */
-@Composable
-private fun CloserHint(
-    onOpen: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    val dismiss = stringResource(R.string.closer_hint_dismiss)
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp).testTag("closer_hint"), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.closer_hint),
-            style = KatekiTheme.type.small,
-            color = colors.inkSecondary,
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .pressScale(onClickLabel = stringResource(R.string.hero_open_closer), onClick = onOpen)
-                    .wrapContentHeight(Alignment.CenterVertically),
-        )
-        Box(
-            Modifier
-                .size(48.dp)
-                .pressScale(onClickLabel = dismiss, onClick = onDismiss)
-                .semantics { contentDescription = dismiss }
-                .testTag("closer_hint_dismiss"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(14.dp))
         }
     }
 }

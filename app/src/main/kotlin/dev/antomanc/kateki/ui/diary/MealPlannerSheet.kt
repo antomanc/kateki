@@ -79,7 +79,6 @@ fun MealPlannerSheetContent(
     Column(modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime))) {
         // A pending request, an error and a full proposal share the same writing surface.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-            PlannerHeader(onClose = actions::onDismissSheet)
             PlannerTarget(summary, planner, plan, isToday = isToday, modifier = Modifier.padding(horizontal = PlannerGutter))
             if (planner.draft.isStale && !planning) {
                 PlannerAdjustment(planner, summary, plan, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 8.dp))

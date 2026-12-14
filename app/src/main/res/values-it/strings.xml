@@ -492,6 +492,9 @@
     <string name="settings_memory_collapse">Nascondi %1$d prodotti salvati</string>
     <string name="memory_remove">Dimentica %1$s</string>
     <string name="toast_memory_deleted">Prodotto dimenticato: %1$s</string>
+    <string name="ideas_title">Cosa mangiare</string>
+    <string name="ideas_tab_quick">Rapido</string>
+    <string name="ideas_tab_compose">Componi</string>
     <string name="planner_title">Programma pasto</string>
     <string name="planner_entry_new">Programma pasto</string>
     <string name="planner_entry_draft">Bozza pasto</string>
@@ -812,7 +815,7 @@
     <string name="sitting_join_previous">Unisci al pasto delle %1$s</string>
     <string name="sheet_refine_entry_placeholder">Correggi solo questa voce…</string>
     <string name="dock_placeholder_sitting">Aggiungi alle %1$s…</string>
-    <string name="dock_target_sitting">+ nel pasto %1$s</string>
+    <string name="dock_target_sitting">Nel pasto delle %1$s</string>
     <string name="dock_target_detach">Inizia un nuovo pasto</string>
     <plurals name="sitting_entry_count">
         <item quantity="one">%1$d voce</item>

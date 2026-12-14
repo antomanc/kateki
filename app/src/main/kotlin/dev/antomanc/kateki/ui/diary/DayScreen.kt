@@ -128,13 +128,14 @@ fun DayScreen(
     links: DayLinks,
     camera: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    renderSheets: Boolean = true,
 ) {
     val wide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
         // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
         if (!state.isLoaded) return@Box
-        if (wide) WideDay(state, actions, links, camera) else CompactDay(state, actions, links, camera)
+        if (wide) WideDay(state, actions, links, camera) else CompactDay(state, actions, links, camera, renderSheets)
     }
 }
 
@@ -144,6 +145,7 @@ private fun CompactDay(
     actions: DayActions,
     links: DayLinks,
     camera: @Composable () -> Unit,
+    renderSheets: Boolean = true,
 ) {
     Box(
         Modifier
@@ -156,6 +158,16 @@ private fun CompactDay(
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = dockClearance)) {
                 item(key = "hero") {
                     val sittings = remember(state.meals) { state.sittings.toImmutableList() }
+                    val openIdeas =
+                        if (state.isTodayOrFuture) {
+                            if (state.plannerEntry is PlannerEntry.Draft) {
+                                actions.planner::onOpenMealPlanner
+                            } else {
+                                actions::onOpenMacroCloser
+                            }
+                        } else {
+                            null
+                        }
                     Hero(
                         summary = state.summary,
                         sittings = sittings,
@@ -170,12 +182,9 @@ private fun CompactDay(
                             }
                         },
                         onTargetClick = links.openPlan,
-                        onMacrosClick = if (state.isTodayOrFuture) actions::onOpenMacroCloser else null,
-                        closerHint = state.showCloserHint,
-                        onDismissCloserHint = actions::onDismissCloserHint,
                         plannerEntry = state.plannerEntry,
                         prelogDate = state.date.takeIf { state.isFuture },
-                        onOpenPlanner = if (state.isTodayOrFuture) actions.planner::onOpenMealPlanner else null,
+                        onOpenIdeas = openIdeas,
                         onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                         level3Notice = if (state.isToday) links.level3Notice else null,
                     )
@@ -187,8 +196,10 @@ private fun CompactDay(
             }
         }
         Dock(state, actions, showUsuals = true)
-        Sheets(state, actions, links, camera)
-        DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
+        if (renderSheets) DaySheets(state, actions, links, camera)
+        if (renderSheets || state.overlay is DayOverlay.None) {
+            DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 
@@ -209,6 +220,16 @@ private fun WideDay(
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                 DayHeader(state, actions, links, WideGutter, Modifier.statusBarsPadding())
                 val sittings = remember(state.meals) { state.sittings.toImmutableList() }
+                val openIdeas =
+                    if (state.isTodayOrFuture) {
+                        if (state.plannerEntry is PlannerEntry.Draft) {
+                            actions.planner::onOpenMealPlanner
+                        } else {
+                            actions::onOpenMacroCloser
+                        }
+                    } else {
+                        null
+                    }
                 Hero(
                     summary = state.summary,
                     sittings = sittings,
@@ -223,12 +244,9 @@ private fun WideDay(
                         }
                     },
                     onTargetClick = links.openPlan,
-                    onMacrosClick = if (state.isTodayOrFuture) actions::onOpenMacroCloser else null,
-                    closerHint = state.showCloserHint,
-                    onDismissCloserHint = actions::onDismissCloserHint,
                     plannerEntry = state.plannerEntry,
                     prelogDate = state.date.takeIf { state.isFuture },
-                    onOpenPlanner = if (state.isTodayOrFuture) actions.planner::onOpenMealPlanner else null,
+                    onOpenIdeas = openIdeas,
                     onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                     level3Notice = if (state.isToday) links.level3Notice else null,
                 )
@@ -255,7 +273,7 @@ private fun WideDay(
                 }
             }
             Dock(state, actions, showUsuals = false)
-            Sheets(state, actions, links, camera)
+            DaySheets(state, actions, links, camera)
             DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -765,7 +783,7 @@ fun DayToast(
 }
 
 @Composable
-private fun Sheets(
+internal fun DaySheets(
     state: DayUiState,
     actions: DayActions,
     links: DayLinks,
@@ -848,21 +866,23 @@ private fun Sheets(
             }
         }
     }
-    val closer = rememberLastShown(state.overlay as? DayOverlay.MacroCloser)
-    InkSheet(visible = state.overlay is DayOverlay.MacroCloser, onDismiss = actions::onDismissSheet, dismissLabel = dismiss) {
-        closer?.let { MacroCloserSheetContent(state.summary, it, actions) }
-    }
-    val planner = rememberLastShown(state.overlay as? DayOverlay.MealPlanner)
+    val ideasLayer =
+        when (val overlay = state.overlay) {
+            is DayOverlay.MacroCloser -> MealIdeasLayer.CloserLayer(overlay)
+            is DayOverlay.MealPlanner -> MealIdeasLayer.PlannerLayer(overlay)
+            else -> null
+        }
+    val shownIdeas = rememberLastShown(ideasLayer)
     InkSheet(
-        visible = state.overlay is DayOverlay.MealPlanner,
+        visible = ideasLayer != null,
         onDismiss = actions::onDismissSheet,
         dismissLabel = dismiss,
         topInset = HeadingPeek,
     ) {
-        planner?.let {
-            MealPlannerSheetContent(
+        shownIdeas?.let {
+            MealIdeasSheetContent(
                 summary = state.summary,
-                planner = it,
+                layer = it,
                 isSaved = state.isPlanSaved,
                 listening = state.isDictating,
                 actions = actions,
@@ -876,7 +896,7 @@ private fun Sheets(
     }
 }
 
-/** Quiet pill above the dock saying the next submission joins [sitting]; tapping detaches to a new meal. */
+/** Calm paper-and-ink pill above the dock saying the next submission joins [sitting]; tapping detaches to a new meal. */
 @Composable
 private fun DockTargetChip(
     sitting: MealSitting,
@@ -899,13 +919,13 @@ private fun DockTargetChip(
             Modifier
                 .clip(CircleShape)
                 .background(colors.sheet)
-                .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape)
+                .border(1.dp, colors.rule, CircleShape)
                 .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
                 .testTag("dock_target_chip"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))
-            Spacer(Modifier.width(6.dp))
+            Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(5.dp))
             Text(label, style = type.label, color = colors.ink, maxLines = 1)
             Spacer(Modifier.width(6.dp))
             Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))

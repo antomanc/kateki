@@ -499,6 +499,9 @@
     <string name="settings_memory_collapse">Masquer %1$d produits enregistrés</string>
     <string name="memory_remove">Oublier %1$s</string>
     <string name="toast_memory_deleted">Produit oublié : %1$s</string>
+    <string name="ideas_title">Quoi manger</string>
+    <string name="ideas_tab_quick">Rapide</string>
+    <string name="ideas_tab_compose">Composer</string>
     <string name="planner_title">Planifier un repas</string>
     <string name="planner_entry_new">Planifier un repas</string>
     <string name="planner_entry_draft">Brouillon de repas</string>
@@ -819,7 +822,7 @@
     <string name="sitting_join_previous">Rattacher au repas de %1$s</string>
     <string name="sheet_refine_entry_placeholder">Corriger uniquement cette entrée…</string>
     <string name="dock_placeholder_sitting">Ajouter à %1$s…</string>
-    <string name="dock_target_sitting">+ dans le repas %1$s</string>
+    <string name="dock_target_sitting">Dans le repas de %1$s</string>
     <string name="dock_target_detach">Commencer un nouveau repas</string>
     <plurals name="sitting_entry_count">
         <item quantity="one">%1$d entrée</item>

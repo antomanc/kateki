@@ -38,7 +38,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
@@ -69,26 +68,6 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.math.roundToInt
 
-/** The sheet's title on one line, and close. */
-@Composable
-internal fun PlannerHeader(
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KatekiTheme.colors
-    Row(modifier.padding(start = PlannerGutter, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.planner_title),
-            style = KatekiTheme.type.titleItalic,
-            color = colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        IconAction(InkIcons.Close, stringResource(R.string.sheet_close), onClose, tint = colors.inkSecondary)
-    }
-}
-
 /**
  * Free, the rest of today, or numbers of one's own, with what the choice means on one quiet line;
  * "Ricomincia" at the switch's end once the draft holds something to start over from.
@@ -113,7 +92,7 @@ internal fun PlannerTarget(
         )
     Column(modifier.fillMaxWidth()) {
         FlowRow(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,

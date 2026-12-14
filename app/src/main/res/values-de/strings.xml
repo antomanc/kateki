@@ -492,6 +492,9 @@
     <string name="settings_memory_collapse">%1$d gespeicherte Produkte ausblenden</string>
     <string name="memory_remove">%1$s vergessen</string>
     <string name="toast_memory_deleted">Produkt vergessen: %1$s</string>
+    <string name="ideas_title">Was essen</string>
+    <string name="ideas_tab_quick">Schnell</string>
+    <string name="ideas_tab_compose">Komponieren</string>
     <string name="planner_title">Mahlzeit planen</string>
     <string name="planner_entry_new">Mahlzeit planen</string>
     <string name="planner_entry_draft">Mahlzeit-Entwurf</string>
@@ -812,7 +815,7 @@
     <string name="sitting_join_previous">Mit Mahlzeit um %1$s verbinden</string>
     <string name="sheet_refine_entry_placeholder">Nur diesen Eintrag anpassen…</string>
     <string name="dock_placeholder_sitting">Zu %1$s hinzufügen…</string>
-    <string name="dock_target_sitting">+ in Mahlzeit %1$s</string>
+    <string name="dock_target_sitting">Zur Mahlzeit um %1$s</string>
     <string name="dock_target_detach">Stattdessen neue Mahlzeit starten</string>
     <plurals name="sitting_entry_count">
         <item quantity="one">%1$d Eintrag</item>

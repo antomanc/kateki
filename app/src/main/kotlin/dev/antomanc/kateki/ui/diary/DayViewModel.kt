@@ -87,7 +87,7 @@ class DayViewModel(
                 repos.plan.targetsOn(day),
                 repos.planDrafts.observe(day.toString()),
             ) { meals, logged, targets, plan ->
-                DaySnapshot(day, meals, day.minusDays(1) in logged, targets, logged.size, plan)
+                DaySnapshot(day, meals, day.minusDays(1) in logged, targets, plan)
             }
         }
 
@@ -350,23 +350,11 @@ class DayViewModel(
         }
     }
 
-    /** The closer plans what is left of today or a future day: on past days the hero's macros open nothing. */
+    /** Opens the unified "What to eat" sheet on Quick macros; past days open nothing. */
     override fun onOpenMacroCloser() {
         if (date.value.isBefore(today.value)) return
         leaveOverlay(DayOverlay.None())
         closer.open(state.value.summary)
-        onDismissCloserHint()
-    }
-
-    override fun onDismissCloserHint() {
-        viewModelScope.launch {
-            if (!repos.settings.settings
-                    .first()
-                    .knowsMacroCloser
-            ) {
-                repos.settings.update { it.copy(knowsMacroCloser = true) }
-            }
-        }
     }
 
     override fun onMacroCloserFocusChange(focus: MacroFocus) = closer.focus(focus, state.value.summary)
@@ -482,8 +470,8 @@ class DayViewModel(
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
 
-        /** The week looked back on for the closer's tip, and the logged days in it that earn the tip. */
-        const val RECENT_DAYS = 7L
+        /** Look back one day to offer "Copy yesterday" on an empty day. */
+        const val RECENT_DAYS = 1L
         val RETRYABLE = setOf(MealStatus.ERROR, MealStatus.QUEUED)
     }
 }

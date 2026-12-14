@@ -17,9 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,7 +75,6 @@ fun MealRow(
         if (LocalReducedMotion.current) snap() else Motion.settle(),
         label = "row",
     )
-    var expanded by rememberSaveable(meal.id, prelogged) { mutableStateOf(prelogged) }
     SwipeToRemove(
         onRemove = onDelete,
         removeLabel = stringResource(R.string.meal_delete),
@@ -95,7 +91,7 @@ fun MealRow(
         trashEndPadding = 10.dp,
         revealInset = 6.dp,
     ) {
-        MealRowContent(meal, peer, background, onClick, onClarificationAnswer, expanded, { expanded = !expanded }, onEdit)
+        MealRowContent(meal, peer, background, onClick, onClarificationAnswer, prelogged, onEdit)
     }
 }
 
@@ -106,8 +102,7 @@ private fun MealRowContent(
     background: Color,
     onClick: () -> Unit,
     onClarificationAnswer: (Int) -> Unit,
-    expanded: Boolean,
-    onToggle: () -> Unit,
+    prelogged: Boolean,
     onEdit: (Long) -> Unit,
 ) {
     val pending = meal.state is MealState.Pending
@@ -153,7 +148,7 @@ private fun MealRowContent(
             }
             Spacer(Modifier.width(10.dp))
             if (meal.state is MealState.Ready) {
-                DiaryAmounts(meal, peer, expanded, onToggle, onEdit)
+                DiaryAmounts(meal, peer)
             } else {
                 Box(Modifier.width(46.dp), contentAlignment = Alignment.TopEnd) {
                     if (pending) {
@@ -169,7 +164,7 @@ private fun MealRowContent(
                 }
             }
         }
-        DiaryPortions(meal, expanded, onEdit)
+        DiaryPortions(meal, prelogged, onEdit)
         meal.clarification?.let { clarification ->
             val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
             val proteinLetter = stringResource(R.string.macro_protein_letter)

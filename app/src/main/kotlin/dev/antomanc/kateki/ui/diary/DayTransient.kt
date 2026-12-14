@@ -81,9 +81,7 @@ internal data class DaySnapshot(
     val meals: List<Meal>,
     val hasPreviousDayMeals: Boolean,
     val targets: DayTargets,
-    /** Of the seven days before this one, how many have a logged meal. */
-    val recentLoggedDays: Int,
-    /** The meal plan saved for this day; only today ever has one. */
+    /** The meal plan saved for this day; only today or future days ever have one. */
     val planDraft: MealPlanDraft?,
 ) {
     // Typing, dictating and clock ticks change the UI, not the underlying meals.
@@ -101,8 +99,6 @@ internal class PlannerDay(
     val todayMeals: List<TodayMealSummary>
         get() = meals.filter { it.status == MealStatus.READY }.map { TodayMealSummary(it.title, it.totals) }
 }
-
-private const val CLOSER_HINT_AFTER_DAYS = 3
 
 internal fun DaySnapshot.present(
     today: LocalDate,
@@ -135,7 +131,6 @@ internal fun DaySnapshot.present(
         toast = ui.toast?.toast,
         quickLog = ui.quickLog,
         plannerEntry = PlannerEntry.of(planDraft),
-        showCloserHint = day == today && !settings.knowsMacroCloser && recentLoggedDays >= CLOSER_HINT_AFTER_DAYS,
         dockTargetSitting = target(rows),
     )
 }

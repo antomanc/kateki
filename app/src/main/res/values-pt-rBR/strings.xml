@@ -492,6 +492,9 @@
     <string name="settings_memory_collapse">Ocultar %1$d produtos salvos</string>
     <string name="memory_remove">Esquecer %1$s</string>
     <string name="toast_memory_deleted">Produto esquecido: %1$s</string>
+    <string name="ideas_title">O que comer</string>
+    <string name="ideas_tab_quick">Rápido</string>
+    <string name="ideas_tab_compose">Montar</string>
     <string name="planner_title">Planejar refeição</string>
     <string name="planner_entry_new">Planejar refeição</string>
     <string name="planner_entry_draft">Rascunho de refeição</string>
@@ -812,7 +815,7 @@
     <string name="sitting_join_previous">Unir à refeição das %1$s</string>
     <string name="sheet_refine_entry_placeholder">Corrigir apenas este item…</string>
     <string name="dock_placeholder_sitting">Adicionar às %1$s…</string>
-    <string name="dock_target_sitting">+ na refeição %1$s</string>
+    <string name="dock_target_sitting">Na refeição das %1$s</string>
     <string name="dock_target_detach">Começar uma nova refeição</string>
     <plurals name="sitting_entry_count">
         <item quantity="one">%1$d item</item>

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -28,7 +29,10 @@ import dev.antomanc.kateki.ui.components.MarginNote
 import dev.antomanc.kateki.ui.components.turnPage
 import dev.antomanc.kateki.ui.diary.DayActions
 import dev.antomanc.kateki.ui.diary.DayLinks
+import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.DayScreen
+import dev.antomanc.kateki.ui.diary.DaySheets
+import dev.antomanc.kateki.ui.diary.DayToast
 import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.plan.OnboardingContent
 import dev.antomanc.kateki.ui.plan.PhaseHeroState
@@ -168,7 +172,7 @@ fun KatekiApp(
             Box(Modifier.fillMaxSize().turnPage(tab.ordinal)) {
                 when (tab) {
                     KatekiTab.DIARY -> {
-                        DayScreen(day, dayActions, links, camera)
+                        DayScreen(day, dayActions, links, camera, renderSheets = wide)
                     }
 
                     KatekiTab.TREND -> {
@@ -194,13 +198,20 @@ fun KatekiApp(
                 }
             }
         }
-        // On the inner display the sheets take the right pane, as the meal sheet does.
+        // On the inner display the sheets take the right pane, as the meal sheet does;
+        // on compact displays, diary sheets also cover the bottom NavigationBar cleanly.
         Box(
             Modifier
                 .align(Alignment.TopEnd)
                 .fillMaxHeight()
                 .fillMaxWidth(if (wide) SHEET_PANE_FRACTION else 1f),
         ) {
+            if (!wide && tab == KatekiTab.DIARY && day.isLoaded) {
+                DaySheets(day, dayActions, links, camera)
+                if (day.overlay !is DayOverlay.None) {
+                    DayToast(day, dayActions, links, Modifier.align(Alignment.BottomCenter).imePadding())
+                }
+            }
             PlanSheets(
                 plan,
                 settings,

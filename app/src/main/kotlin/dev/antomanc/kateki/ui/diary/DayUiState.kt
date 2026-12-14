@@ -209,8 +209,6 @@ data class DayUiState(
     val quickLog: QuickLog? = null,
     /** What the planner's entry on today says: a new plan, or today's draft. */
     val plannerEntry: PlannerEntry = PlannerEntry.New,
-    /** Today's hero points at the macro closer: used on a few recent days, closer never opened. */
-    val showCloserHint: Boolean = false,
     /** Sitting the next dock or barcode submission will join, when one is active; null means a new sitting. */
     val dockTargetSitting: MealSitting? = null,
     /** False only for the placeholder state shown before the repositories first emit. */
@@ -398,9 +396,6 @@ interface CloserActions {
 
     /** Logs the suggestion at [index] as a meal now, undoable from the toast. */
     fun onLogCloserSuggestion(index: Int)
-
-    /** Hides the hero's tip about the closer for good. */
-    fun onDismissCloserHint()
 }
 
 /** Navigating between days and copying a previous day onto an empty day. */
