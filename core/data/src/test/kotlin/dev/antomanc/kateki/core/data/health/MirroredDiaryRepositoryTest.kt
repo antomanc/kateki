@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.data.health
 
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.data.DataStoreSettingsRepository
+import dev.antomanc.kateki.core.data.DatedMeal
 import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
 import dev.antomanc.kateki.core.data.InMemorySettingsRepository
 import dev.antomanc.kateki.core.model.Meal
@@ -218,6 +219,45 @@ class MirroredDiaryRepositoryTest {
             runCurrent()
 
             assertThat(written).containsExactly("delete 1")
+            assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+        }
+
+    @Test
+    fun `moving a synced meal to a future day deletes the old record and defers the new one until that day`() =
+        runTest {
+            val diary = diary()
+            val tomorrow = day.plusDays(1)
+            val original = meal(MealState.Ready(emptyList()), title = "Pranzo")
+            diary.upsert(day, original)
+            runCurrent()
+
+            val moved = original.copy(id = 2)
+            diary.replaceMeals(listOf(original.id), listOf(DatedMeal(tomorrow, moved)))
+            runCurrent()
+
+            assertThat(written).containsExactly("write 1 Pranzo", "delete 1").inOrder()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).containsExactly("2")
+
+            currentDay = tomorrow
+            diary.retryPending()
+            assertThat(written).containsExactly("write 1 Pranzo", "delete 1", "write 2 Pranzo").inOrder()
+            assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
+        }
+
+    @Test
+    fun `moving a synced meal to a past day deletes the old record and writes the new one`() =
+        runTest {
+            val diary = diary()
+            val yesterday = day.minusDays(1)
+            val original = meal(MealState.Ready(emptyList()), title = "Pranzo")
+            diary.upsert(day, original)
+            runCurrent()
+
+            val moved = original.copy(id = 2)
+            diary.replaceMeals(listOf(original.id), listOf(DatedMeal(yesterday, moved)))
+            runCurrent()
+
+            assertThat(written).containsExactly("write 1 Pranzo", "delete 1", "write 2 Pranzo").inOrder()
             assertThat(pending.keys(HealthRecordKind.MEAL)).isEmpty()
         }
 }

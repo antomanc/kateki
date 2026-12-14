@@ -54,6 +54,35 @@ class InMemoryDiaryRepositoryTest {
         }
 
     @Test
+    fun `replaceMeals moves meals across days cleanly without duplicating ids`() =
+        runTest {
+            val yesterday = today.minusDays(1)
+            val tomorrow = today.plusDays(1)
+            val m1 = meal(1, 9, "Breakfast")
+            val m2 = meal(2, 13, "Lunch")
+            val repo = InMemoryDiaryRepository(mapOf(today to listOf(m1, m2)))
+
+            val moved = meal(3, 14, "Lunch")
+            repo.replaceMeals(listOf(m2.id), listOf(DatedMeal(tomorrow, moved)))
+
+            repo.meals(today).test {
+                assertThat(awaitItem()).containsExactly(m1)
+            }
+            repo.meals(tomorrow).test {
+                assertThat(awaitItem()).containsExactly(moved)
+            }
+
+            // Upserting the same id onto a new day removes it from the previous day like Room's primary key.
+            repo.upsert(yesterday, m1)
+            repo.meals(today).test {
+                assertThat(awaitItem()).isEmpty()
+            }
+            repo.meals(yesterday).test {
+                assertThat(awaitItem()).containsExactly(m1)
+            }
+        }
+
+    @Test
     fun `saved products sort by recency, and remove and restore by key`() =
         runTest {
             fun memory(

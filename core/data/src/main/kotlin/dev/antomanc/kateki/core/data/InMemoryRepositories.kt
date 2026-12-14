@@ -34,13 +34,33 @@ class InMemoryDiaryRepository(
             .map { all -> all.filterKeys { !it.isBefore(from) && !it.isAfter(to) } }
             .distinctUntilChanged()
 
+    override suspend fun replaceMeals(
+        deleteIds: List<Long>,
+        upsertMeals: List<DatedMeal>,
+    ) {
+        val removeIds = (deleteIds + upsertMeals.map { it.meal.id }).toSet()
+        days.update { all ->
+            val next =
+                all
+                    .mapValues { (_, list) -> list.filterNot { it.id in removeIds } }
+                    .filterValues { it.isNotEmpty() }
+                    .toMutableMap()
+            upsertMeals.groupBy({ it.date }, { it.meal }).forEach { (day, additions) ->
+                val combined = next[day].orEmpty() + additions
+                next[day] = combined.sortedBy { it.time }
+            }
+            next
+        }
+    }
+
     override suspend fun upsert(
         date: LocalDate,
         meal: Meal,
     ) {
         days.update { all ->
-            val meals = all[date].orEmpty().filterNot { it.id == meal.id } + meal
-            all + (date to meals.sortedBy { it.time })
+            val stripped = all.mapValues { (_, list) -> list.filterNot { it.id == meal.id } }.filterValues { it.isNotEmpty() }
+            val meals = stripped[date].orEmpty() + meal
+            stripped + (date to meals.sortedBy { it.time })
         }
     }
 

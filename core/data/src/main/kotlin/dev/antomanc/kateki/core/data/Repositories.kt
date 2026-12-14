@@ -44,13 +44,13 @@ interface DiaryRepository {
             days.filterValues { meals -> meals.any { it.status == MealStatus.READY } }.keys
         }
 
-    /** One independent repeat per chosen date. Room publishes the whole batch together. */
-    suspend fun schedule(copies: Map<LocalDate, Meal>) {
-        copies.forEach { (date, meal) -> upsert(date, meal) }
-    }
-
-    suspend fun undoSchedule(copies: Map<LocalDate, Long>) {
-        copies.forEach { (date, id) -> delete(date, id) }
+    /** Atomically deletes [deleteIds] and upserts [upsertMeals] across any dates in one transaction. */
+    suspend fun replaceMeals(
+        deleteIds: List<Long>,
+        upsertMeals: List<DatedMeal>,
+    ) {
+        deleteIds.forEach { id -> find(id)?.let { delete(it.date, id) } }
+        upsertMeals.forEach { (date, meal) -> upsert(date, meal) }
     }
 
     /** Inserts the meal, or replaces the one with the same id. Meals stay sorted by time. */

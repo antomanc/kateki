@@ -61,7 +61,7 @@ class RoomRepositoriesTest {
     ) = Meal(id, LocalTime.of(hour, 30), "m$id", MealState.Ready(items, clarification, MealInput("text $id")))
 
     @Test
-    fun `a scheduled batch appears and disappears as one change without replacing other meals`() =
+    fun `replaceMeals handles multi-day batches, cross-day moves, and undo rollback atomically`() =
         runTest {
             val end = today.plusDays(7)
             val a = meal(1, 8, listOf(item(11, "a", 30.0)))
@@ -70,9 +70,18 @@ class RoomRepositoriesTest {
             diary.upsert(end, saved)
             diary.mealsInRange(today, end).test {
                 val before = awaitItem()
-                diary.schedule(mapOf(today to a, end to b))
-                assertThat(awaitItem()).containsExactly(today, listOf(a), end, listOf(b, saved))
-                diary.undoSchedule(mapOf(today to a.id, end to b.id))
+                diary.replaceMeals(emptyList(), listOf(DatedMeal(today, a), DatedMeal(end, b)))
+                val afterCopy = awaitItem()
+                assertThat(afterCopy).containsExactly(today, listOf(a), end, listOf(b, saved))
+
+                val movedA = meal(4, 14, listOf(item(14, "a", 30.0)))
+                diary.replaceMeals(listOf(a.id), listOf(DatedMeal(end, movedA)))
+                assertThat(awaitItem()).containsExactly(end, listOf(b, saved, movedA))
+
+                diary.replaceMeals(listOf(movedA.id), listOf(DatedMeal(today, a)))
+                assertThat(awaitItem()).isEqualTo(afterCopy)
+
+                diary.replaceMeals(listOf(a.id, b.id), emptyList())
                 assertThat(awaitItem()).isEqualTo(before)
             }
         }

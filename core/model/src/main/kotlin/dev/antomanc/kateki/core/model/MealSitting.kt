@@ -2,6 +2,7 @@ package dev.antomanc.kateki.core.model
 
 import java.time.Duration
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 /**
  * One sitting on a day's timeline: either a single standalone [Meal] or two or more peer entries
@@ -52,6 +53,8 @@ object MealSittings {
     const val AUTO_JOIN_MAX_SPAN_MINUTES = 75L
 
     private const val MAX_PRESET_TITLES = 2
+    private const val MINUTES_PER_HOUR = 60L
+    private const val MAX_MINUTE_OF_DAY = 24L * MINUTES_PER_HOUR - 1L
 
     /**
      * Groups [meals] into chronological [MealSitting] blocks. Entries sharing a non-null
@@ -127,5 +130,35 @@ object MealSittings {
             titles.size <= MAX_PRESET_TITLES -> titles.joinToString(", ")
             else -> titles.take(MAX_PRESET_TITLES).joinToString(", ") + "…"
         }
+    }
+
+    /**
+     * Shifts [meals] so the earliest entry lands at [targetStart], preserving each entry's offset
+     * from the start and clamping trailing entries to 23:59 so none wrap past midnight.
+     */
+    fun shiftTimes(
+        meals: List<Meal>,
+        targetStart: LocalTime,
+    ): List<Meal> {
+        if (meals.isEmpty()) return emptyList()
+        val baseStart = meals.minOf { it.time.truncatedTo(ChronoUnit.MINUTES) }
+        val normalizedTarget = targetStart.truncatedTo(ChronoUnit.MINUTES)
+        val targetMinutes = normalizedTarget.hour * MINUTES_PER_HOUR + normalizedTarget.minute
+        return meals
+            .map { meal ->
+                val mealTime = meal.time.truncatedTo(ChronoUnit.MINUTES)
+                val offset = Duration.between(baseStart, mealTime).toMinutes().coerceAtLeast(0L)
+                val shifted = (targetMinutes + offset).coerceIn(0L, MAX_MINUTE_OF_DAY)
+                meal.copy(time = LocalTime.of((shifted / MINUTES_PER_HOUR).toInt(), (shifted % MINUTES_PER_HOUR).toInt()))
+            }.sortedBy { it.time }
+    }
+
+    /** Returns the `(start, end)` time range [sitting] would have if shifted to [targetStart]. */
+    fun shiftedRange(
+        sitting: MealSitting,
+        targetStart: LocalTime,
+    ): Pair<LocalTime, LocalTime> {
+        val shifted = shiftTimes(sitting.meals, targetStart)
+        return shifted.minOf { it.time } to shifted.maxOf { it.time }
     }
 }

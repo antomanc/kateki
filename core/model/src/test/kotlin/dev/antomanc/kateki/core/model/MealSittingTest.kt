@@ -127,4 +127,34 @@ class MealSittingTest {
         assertEquals("Crackers, Riso", MealSittings.presetName(two))
         assertEquals("Crackers, Riso…", MealSittings.presetName(three))
     }
+
+    @Test
+    fun `shiftTimes preserves relative offsets between sitting entries`() {
+        val m1 = meal(1, "12:45", "Crackers", 120.0, "g1")
+        val m2 = meal(2, "13:05", "Riso", 440.0, "g1")
+        val m3 = meal(3, "13:15", "Mela", 80.0, "g1")
+
+        val shifted = MealSittings.shiftTimes(listOf(m1, m2, m3), LocalTime.of(14, 0))
+
+        assertEquals(
+            listOf(LocalTime.of(14, 0), LocalTime.of(14, 20), LocalTime.of(14, 30)),
+            shifted.map { it.time },
+        )
+        assertEquals(
+            LocalTime.of(14, 0) to LocalTime.of(14, 30),
+            MealSittings.shiftedRange(MealSitting("g:g1", "g1", listOf(m1, m2, m3)), LocalTime.of(14, 0)),
+        )
+    }
+
+    @Test
+    fun `shiftTimes handles single-entry sitting and clamps near midnight without wraparound`() {
+        val single = meal(1, "08:15", "Porridge", 300.0)
+        assertEquals(listOf(LocalTime.of(9, 30)), MealSittings.shiftTimes(listOf(single), LocalTime.of(9, 30)).map { it.time })
+
+        val m1 = meal(1, "20:00", "Cena", 500.0, "g1")
+        val m2 = meal(2, "20:20", "Yogurt", 150.0, "g1")
+        val late = MealSittings.shiftTimes(listOf(m1, m2), LocalTime.of(23, 50))
+        assertEquals(listOf(LocalTime.of(23, 50), LocalTime.of(23, 59)), late.map { it.time })
+        assertEquals(emptyList<Meal>(), MealSittings.shiftTimes(emptyList(), LocalTime.NOON))
+    }
 }

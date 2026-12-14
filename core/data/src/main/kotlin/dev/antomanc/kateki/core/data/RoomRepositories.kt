@@ -82,15 +82,13 @@ class RoomDiaryRepository(
                 )
             }.distinctUntilChanged()
 
-    override suspend fun schedule(copies: Map<LocalDate, Meal>) =
-        write {
-            copies.forEach { (date, meal) -> save(date, meal) }
-        }
-
-    override suspend fun undoSchedule(copies: Map<LocalDate, Long>) =
-        write {
-            copies.values.forEach { dao.delete(it) }
-        }
+    override suspend fun replaceMeals(
+        deleteIds: List<Long>,
+        upsertMeals: List<DatedMeal>,
+    ) = write {
+        deleteIds.forEach { dao.delete(it) }
+        upsertMeals.forEach { (date, meal) -> save(date, meal) }
+    }
 
     override suspend fun upsert(
         date: LocalDate,
