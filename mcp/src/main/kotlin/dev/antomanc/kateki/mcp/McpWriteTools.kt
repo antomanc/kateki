@@ -1,0 +1,266 @@
+package dev.antomanc.kateki.mcp
+
+import dev.antomanc.kateki.core.model.DayKind
+import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.sync.SyncCommand
+import dev.antomanc.kateki.core.sync.SyncFingerprint
+import dev.antomanc.kateki.core.sync.SyncMealDraft
+import dev.antomanc.kateki.core.sync.SyncMealItem
+import dev.antomanc.kateki.core.sync.SyncMealTarget
+import dev.antomanc.kateki.core.sync.SyncSnapshotV1
+import dev.antomanc.kateki.core.sync.SyncValidation
+import dev.antomanc.kateki.core.sync.SyncValidationResult
+import dev.antomanc.kateki.core.sync.toDomain
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.dbl
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.errorResult
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.macroJson
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.noSnapshotError
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.parseMealItemInput
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.str
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.todayFor
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.UUID
+
+/** Handles write MCP tools that enqueue validated commands into [StateStore]'s durable inbox. */
+internal class McpWriteTools(
+    private val store: StateStore,
+    private val resolver: FoodResolver,
+    private val clock: Clock,
+) {
+    suspend fun queueMeal(args: JsonObject): ToolCallResult {
+        val snapshot = store.currentSnapshot() ?: return noSnapshotError()
+        val draft =
+            when (val res = resolveDraft(args, snapshot)) {
+                is SyncValidationResult.Invalid -> return errorResult(res.reason)
+                is SyncValidationResult.Valid -> res.value
+            }
+        val command =
+            SyncCommand.QueueMeal(
+                commandId = UUID.randomUUID().toString(),
+                syncEpoch = snapshot.syncEpoch,
+                createdAt = Instant.now(clock).toString(),
+                idempotencyKey = args.str("idempotency_key"),
+                meal = draft,
+            )
+        val outcome = store.enqueue(command)
+        val totals = NutritionCalculator.mealTotals(draft.items.mapIndexed { i, item -> item.toDomain(i.toLong() + 1L) })
+        return ToolCallResult(
+            buildJsonObject {
+                put("commandId", outcome.command.commandId)
+                put("status", StateStore.STATUS_QUEUED)
+                put("deduplicated", outcome.deduplicated)
+                put("simulationMode", store.simulationMode)
+                put("date", draft.date)
+                put("time", draft.time)
+                put("title", draft.title)
+                put("fingerprint", SyncFingerprint.of(draft))
+                put("totals", macroJson(totals))
+                put("itemCount", draft.items.size)
+            },
+        )
+    }
+
+    suspend fun deleteOrReplaceMeal(args: JsonObject): ToolCallResult {
+        val snapshot = store.currentSnapshot() ?: return noSnapshotError()
+        val op = args.str("operation")?.lowercase()
+        if (op != "delete" && op != "replace") return errorResult("operation must be 'delete' or 'replace'.")
+        val target =
+            when (val parsed = resolveTarget(args)) {
+                is SyncValidationResult.Invalid -> return errorResult(parsed.reason)
+                is SyncValidationResult.Valid -> parsed.value
+            }
+        val command: SyncCommand =
+            if (op == "delete") {
+                SyncCommand.DeleteMeal(
+                    commandId = UUID.randomUUID().toString(),
+                    syncEpoch = snapshot.syncEpoch,
+                    createdAt = Instant.now(clock).toString(),
+                    idempotencyKey = args.str("idempotency_key"),
+                    target = target,
+                )
+            } else {
+                val repObj =
+                    args["replacement"] as? JsonObject
+                        ?: return errorResult("'replacement' object is required when operation = 'replace'.")
+                val draft =
+                    when (val res = resolveDraft(repObj, snapshot)) {
+                        is SyncValidationResult.Invalid -> return errorResult(res.reason)
+                        is SyncValidationResult.Valid -> res.value
+                    }
+                SyncCommand.ReplaceMeal(
+                    commandId = UUID.randomUUID().toString(),
+                    syncEpoch = snapshot.syncEpoch,
+                    createdAt = Instant.now(clock).toString(),
+                    idempotencyKey = args.str("idempotency_key"),
+                    target = target,
+                    replacement = draft,
+                )
+            }
+        val outcome = store.enqueue(command)
+        return ToolCallResult(
+            buildJsonObject {
+                put("commandId", outcome.command.commandId)
+                put("operation", op)
+                put("deduplicated", outcome.deduplicated)
+                put("simulationMode", store.simulationMode)
+                put("status", if (outcome.cancelledPendingCommandId != null) "APPLIED_IN_INBOX" else StateStore.STATUS_QUEUED)
+                outcome.cancelledPendingCommandId?.let { put("updatedPendingCommandId", it) }
+            },
+        )
+    }
+
+    suspend fun setDayKind(args: JsonObject): ToolCallResult {
+        val snapshot = store.currentSnapshot() ?: return noSnapshotError()
+        val dateRaw = args.str("date") ?: return errorResult("Missing required 'date'.")
+        val kind =
+            args.str("kind")?.let { runCatching { DayKind.valueOf(it) }.getOrNull() }
+                ?: return errorResult("Invalid 'kind'; use TRAINING or REST.")
+        val today = todayFor(snapshot, clock)
+        val validDate =
+            when (val r = SyncValidation.validateDayKindDate(dateRaw, today)) {
+                is SyncValidationResult.Invalid -> return errorResult(r.reason)
+                is SyncValidationResult.Valid -> r.value
+            }
+        val command =
+            SyncCommand.SetDayKind(
+                commandId = UUID.randomUUID().toString(),
+                syncEpoch = snapshot.syncEpoch,
+                createdAt = Instant.now(clock).toString(),
+                idempotencyKey = args.str("idempotency_key"),
+                date = validDate.toString(),
+                kind = kind,
+            )
+        val outcome = store.enqueue(command)
+        return ToolCallResult(
+            buildJsonObject {
+                put("commandId", outcome.command.commandId)
+                put("status", StateStore.STATUS_QUEUED)
+                put("deduplicated", outcome.deduplicated)
+                put("simulationMode", store.simulationMode)
+                put("date", validDate.toString())
+                put("kind", kind.name)
+            },
+        )
+    }
+
+    suspend fun queueWeight(args: JsonObject): ToolCallResult {
+        val snapshot = store.currentSnapshot() ?: return noSnapshotError()
+        val dateRaw = args.str("date") ?: return errorResult("Missing required 'date'.")
+        val weightKg = args.dbl("weight_kg") ?: return errorResult("Missing required 'weight_kg'.")
+        val zoneId = runCatching { ZoneId.of(snapshot.zoneId) }.getOrDefault(ZoneId.systemDefault())
+        val today = LocalDate.now(clock.withZone(zoneId))
+        val parsedDate = runCatching { LocalDate.parse(dateRaw) }.getOrNull() ?: return errorResult("Invalid ISO date: $dateRaw")
+        val measuredAtMs =
+            args["measured_at_ms"]?.jsonPrimitive?.longOrNull ?: defaultMeasuredAtMs(parsedDate, today, zoneId)
+        val validDate =
+            when (val r = SyncValidation.validateWeight(dateRaw, weightKg, measuredAtMs, today, zoneId, clock.millis())) {
+                is SyncValidationResult.Invalid -> return errorResult(r.reason)
+                is SyncValidationResult.Valid -> r.value
+            }
+        val command =
+            SyncCommand.QueueWeight(
+                commandId = UUID.randomUUID().toString(),
+                syncEpoch = snapshot.syncEpoch,
+                createdAt = Instant.now(clock).toString(),
+                idempotencyKey = args.str("idempotency_key"),
+                date = validDate.toString(),
+                weightKg = weightKg,
+                measuredAtMs = measuredAtMs,
+            )
+        val outcome = store.enqueue(command)
+        return ToolCallResult(
+            buildJsonObject {
+                put("commandId", outcome.command.commandId)
+                put("status", StateStore.STATUS_QUEUED)
+                put("deduplicated", outcome.deduplicated)
+                put("simulationMode", store.simulationMode)
+                put("date", validDate.toString())
+                put("weightKg", weightKg)
+                put("measuredAtMs", measuredAtMs)
+            },
+        )
+    }
+
+    private suspend fun resolveDraft(
+        obj: JsonObject,
+        snapshot: SyncSnapshotV1,
+    ): SyncValidationResult<SyncMealDraft> {
+        val date = obj.str("date") ?: return SyncValidationResult.Invalid("Missing required 'date'.")
+        val time = obj.str("time") ?: return SyncValidationResult.Invalid("Missing required 'time'.")
+        val title = obj.str("title") ?: return SyncValidationResult.Invalid("Missing required 'title'.")
+        val rawItems = (obj["items"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        if (rawItems.isEmpty()) return SyncValidationResult.Invalid("'items' must be a non-empty array.")
+        val resolvedItems = mutableListOf<SyncMealItem>()
+        for ((index, itemObj) in rawItems.withIndex()) {
+            val input = parseMealItemInput(itemObj) ?: return SyncValidationResult.Invalid("Invalid item at index $index.")
+            when (val res = resolver.resolveItem(input, snapshot)) {
+                is SyncValidationResult.Invalid -> return res
+                is SyncValidationResult.Valid -> resolvedItems += res.value
+            }
+        }
+        val draft =
+            SyncMealDraft(
+                date = date,
+                time = time,
+                title = title,
+                groupId = obj.str("group_id"),
+                items = resolvedItems,
+            )
+        return SyncValidation.validateDraft(draft, todayFor(snapshot, clock))
+    }
+
+    private suspend fun resolveTarget(args: JsonObject): SyncValidationResult<SyncMealTarget> {
+        val commandId = args.str("command_id")?.trim()?.takeIf { it.isNotEmpty() }
+        if (commandId != null) return resolvePendingTarget(commandId)
+        val mealId = args.str("meal_id")?.trim()?.takeIf { it.isNotEmpty() }
+        val expectedDate = args.str("expected_date")?.trim()?.takeIf { it.isNotEmpty() }
+        val expectedFp = args.str("expected_fingerprint")?.trim()?.takeIf { it.isNotEmpty() }
+        return if (mealId != null && expectedDate != null && expectedFp != null) {
+            SyncValidationResult.Valid(SyncMealTarget.SyncedMeal(mealId, expectedDate, expectedFp))
+        } else {
+            SyncValidationResult.Invalid("Provide either command_id OR (meal_id + expected_date + expected_fingerprint).")
+        }
+    }
+
+    private suspend fun resolvePendingTarget(commandId: String): SyncValidationResult<SyncMealTarget> {
+        val pending = store.pendingCommands().firstOrNull { it.commandId == commandId }
+        val draft =
+            when (pending) {
+                is SyncCommand.QueueMeal -> pending.meal
+                is SyncCommand.ReplaceMeal -> pending.replacement
+                else -> null
+            }
+        return if (draft != null) {
+            SyncValidationResult.Valid(SyncMealTarget.PendingCommand(commandId, SyncFingerprint.of(draft)))
+        } else {
+            SyncValidationResult.Invalid(
+                "Command '$commandId' is no longer pending; call get_day and target meal_id + expected_date + expected_fingerprint.",
+            )
+        }
+    }
+
+    private fun defaultMeasuredAtMs(
+        date: LocalDate,
+        today: LocalDate,
+        zoneId: ZoneId,
+    ): Long =
+        if (date == today) {
+            clock.millis()
+        } else {
+            date
+                .atTime(LocalTime.NOON)
+                .atZone(zoneId)
+                .toInstant()
+                .toEpochMilli()
+        }
+}
