@@ -25,5 +25,7 @@ include(
     ":core:ai",
     ":core:data",
     ":core:nutrition",
+    ":core:sync",
     ":eval",
+    ":mcp",
 )
