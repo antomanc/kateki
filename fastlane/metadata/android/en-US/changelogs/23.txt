@@ -1,0 +1,2 @@
+- Optional Agent Sync (MCP): pair Kateki with a self-hosted MCP Streamable HTTP server over HTTPS/Tailscale so personal AI agents can read your day, coach context, and pantry, and queue grounded meals, day kinds, or weights with conflict protection.
+- Off by default: your phone remains the source of truth, and the sync token lives in Android Keystore outside backups.
