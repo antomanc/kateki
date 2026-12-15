@@ -62,6 +62,7 @@
       <a href="#features">The app</a>
       <a href="#pipeline">How it works</a>
       <a href="#benchmarks">Benchmarks</a>
+      <a href="#mcp">MCP Agents</a>
       <a href="#install">Install</a>
       <a href="https://github.com/antomanc/kateki">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
@@ -277,10 +278,14 @@
         </picture>
       </figure>
 
-      <div class="cap-grid">
+      <div class="cap-grid" id="mcp">
         <article>
           <h3>34 micronutrients &amp; Coach export</h3>
           <p>Per-meal and weekly nutrient averages against EFSA references, scheduled supplements, and a one-tap 14-day Markdown export for any AI coach.</p>
+        </article>
+        <article>
+          <h3>Self-hosted MCP for your AI agents</h3>
+          <p>Run the bundled <code>:mcp</code> server (Docker + Tailscale) so Claude Code or your voice/chat agent reads your real 28-day TDEE &amp; pantry, fits portions with <code>PortionFit</code>, and pre-logs tomorrow straight into Kateki’s Weigh mode. <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md">Setup guide ↗</a></p>
         </article>
         <article>
           <h3>Health Connect &amp; Android 16 AppFunctions</h3>
@@ -335,8 +340,13 @@
             <p>Kateki combines MacroFactor-style adaptive TDEE and structured diet phases with fast natural-language &amp; photo logging — grounded in real food tables instead of black-box guesses — with no subscription, no account, and full GPL-3.0 source code.</p>
           </details>
           <details>
+            <summary>Can I connect Claude Code or my own AI agent via MCP?</summary>
+            <p>Yes — completely opt-in and self-hosted. Kateki ships a pure JVM <strong>MCP Streamable HTTP</strong> server (<code>:mcp</code>, Docker + Tailscale friendly) that exposes your real food database, Open Food Facts, the deterministic <code>PortionFit</code> solver, and a Snapshot + Inbox sync bridge. Your phone stays the sole source of truth, and your agent can plan the rest of today or next week straight into Kateki’s pre-logged checklist.</p>
+            <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md">Read the MCP &amp; sync guide ↗</a>
+          </details>
+          <details>
             <summary>What leaves my phone?</summary>
-            <p>Your diary, photos, phases, and settings stay on your phone. AI requests go directly from your device to the provider you choose. Barcode lookups contact Open Food Facts (cached 30 days). Health Connect and GitHub update checks are opt-in. There is no Kateki server or telemetry.</p>
+            <p>Your diary, photos, phases, and settings stay on your phone. AI requests go directly from your device to the provider you choose. Barcode lookups contact Open Food Facts (cached 30 days). Health Connect, GitHub update checks, and self-hosted Agent Sync (MCP) are all opt-in. There is no Kateki cloud server or telemetry.</p>
             <a class="under" href="https://github.com/antomanc/kateki/blob/main/PRIVACY_POLICY.md">Read the privacy policy ↗</a>
           </details>
           <details>

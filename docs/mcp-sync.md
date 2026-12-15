@@ -1,0 +1,126 @@
+# Kateki MCP Server & Self-Hosted Agent Sync
+
+Kateki stays **local-first, offline-capable, and zero-account**. On top of that, power users can optionally run a self-hosted **Kateki MCP server** (`:mcp` module) on their own machine (e.g. a home server over Tailscale) so external personal AI agents (Claude Code, voice/chat assistants, custom coaching agents) can read Kateki's full nutrition context, search grounded food tables, fit portions deterministically, and queue diary updates back to the phone.
+
+## Design Principles
+
+- **Phone is the sole Source of Truth.** No multi-master bidirectional Room sync, no CRDTs, no conflict-prone background database merges. If the server is offline or removed, the Android app continues unchanged.
+- **Snapshot + Durable Inbox (asymmetric sync).** The phone uploads a clean, versioned snapshot (`SyncSnapshotV1`, without photos, API keys, or private system switches) and pulls immutable, validated commands from a server inbox.
+- **Atomic snapshot + receipts.** `PUT /sync/snapshot` carries both the latest snapshot and the receipts for applied/rejected/conflicted inbox commands in one transaction, eliminating ghost meals and double-counting.
+- **Zero LLM arithmetic, real grounding.** The `:mcp` server runs on pure JVM modules (`:core:model`, `:core:nutrition`, `:core:sync`) using the exact same `nutrition_core.db` FTS5 diet-aware search, Open Food Facts client, `WeightConversion`, `PortionFit`, `AtwaterCheck`, `MetabolicEngine`, `Guardrails`, and `NutritionCalculator` as the Android app.
+- **Simulation isolation.** Booting `:mcp` from an exported `kateki-backup.zip` / `kateki-backup.json` (`--backup=...`) runs in an explicit simulation namespace so experimental commands never leak into a live phone's inbox.
+- **HTTPS + separated credentials.** Android requires HTTPS for non-local hosts (e.g. `tailscale serve` terminating TLS in front of Ktor bound to `127.0.0.1`). Sync (`/sync/*`) and MCP (`/mcp`) use separate Bearer tokens so an AI agent cannot forge snapshots or acknowledge its own commands.
+
+## Architecture Overview
+
+```
+External AI Agent (Claude Code / voice / chat)
+        │  MCP Streamable HTTP (POST /mcp, Bearer KATEKI_MCP_TOKEN)
+        ▼
+┌────────────────────────────────────────────────────────┐
+│  Kateki MCP Server (:mcp, Ktor CIO on 127.0.0.1:8787)  │
+│  ├─ :core:nutrition (nutrition_core.db FTS5 + OFF)     │
+│  ├─ :core:model (PortionFit, AtwaterCheck, Coach)      │
+│  ├─ :core:sync (SyncSnapshotV1, Commands, Overlay)     │
+│  └─ SQLite state DB (snapshot + durable inbox/receipts)│
+└────────────────────────────────────────────────────────┘
+        ▲  HTTPS via Tailscale / reverse proxy
+        │  PUT /sync/snapshot (snapshot + receipts)
+        │  GET /sync/inbox    (pending commands)
+        │  Bearer KATEKI_SYNC_TOKEN
+┌────────────────────────────────────────────────────────┐
+│  Kateki Android App (:app + :core:data)                │
+│  ├─ Opt-in Remote Sync in Settings (off by default)    │
+│  ├─ Keystore-encrypted sync token (never in backups)   │
+│  └─ Room DB (kateki.db v9 + sync_receipts table)       │
+└────────────────────────────────────────────────────────┘
+```
+
+## Sync Protocol (`:core:sync`)
+
+### Snapshot & Monotonic Versioning
+
+`SyncSnapshotV1` carries:
+- `schemaVersion = 1`
+- `deviceId` (opaque random UUID generated on device, never in backups)
+- `syncEpoch` (UUID bumped on backup restore or re-pairing; invalidates stale inbox commands)
+- `snapshotRevision` (strictly increasing `Long` within an epoch; server rejects stale revisions with `409 Conflict`)
+- `capturedAt` (ISO-8601 instant) and `zoneId` (device timezone used for `+7` pre-logging window and day calculations)
+- Clean domain snapshot: `settings` (diet preferences, plan settings, supplements — never AI keys/baseUrl or Health Connect/AppFunctions switches), `meals` (each with opaque string `id` and canonical SHA-256 `fingerprint`, without local photo URIs or raw user prompts), `presets`, `foodMemory`, `weightLogs`, `planBudgets`, `dayKinds`, `phases`, `checkInLogs`.
+- `receipts`: all newly recorded command receipts (`commandId`, `status`: `APPLIED | REJECTED | CONFLICT`, `resolvedMealId?`, `message?`, `processedAt`).
+
+### Commands & Optimistic Concurrency
+
+Every write command has a server-assigned `commandId` (UUID), an optional caller-supplied `idempotencyKey` (prevents duplicate queueing on client retries/timeouts), `syncEpoch`, and `createdAt`:
+
+1. `QueueMeal`: logs a `READY` meal on `date` (`<= today + 7` in phone's timezone) with resolved `items` (preserving exact per-100g values, source provenance, weight state, and verified micronutrients) and optional `groupId`.
+2. `ReplaceMeal`: atomically replaces a target meal — either a pending `commandId` still in the inbox, or a synced `mealId` guarded by `expectedDate` and `expectedFingerprint`. On mismatch, the phone records a terminal `CONFLICT` receipt without mutating the diary. Only `READY` meals can be replaced.
+3. `DeleteMeal`: deletes a pending `commandId` or a synced `mealId` guarded by `expectedDate` and `expectedFingerprint` (`CONFLICT` on mismatch). Only `READY` meals can be deleted.
+4. `SetDayKind`: sets `date` to `TRAINING` or `REST`.
+5. `QueueWeight`: logs a weigh-in for `date` with explicit `measuredAt` epoch milliseconds (preserving chronological ordering with Health Connect `WeightSync`).
+
+### Virtual Overlay on Reads
+
+When an agent queues a meal and immediately asks *"what macros are left for dinner?"* before the phone has pulled the inbox, the server applies unacknowledged pending commands on top of the latest `SyncSnapshotV1` using the shared pure `SyncOverlay.apply(...)` function and recomputes totals via `NutritionCalculator`. Overlaid meals are tagged `pendingSync: true` so the agent knows what is confirmed on-device vs awaiting phone sync.
+
+## MCP Tools (`POST /mcp`, Streamable HTTP)
+
+| Tool | Kind | Description |
+| --- | --- | --- |
+| `get_day` | Read | Targets (including training/rest split), logged & overlaid meals (with `mealId`, `fingerprint`, `pendingSync`), and remaining kcal/macros for a date (`YYYY-MM-DD`, up to `today + 7`). |
+| `get_coach_context` | Read | Structured 14-day diary & 28-day metabolic context (active phase, EWMA weight, adaptive TDEE, adherence, biofeedback, guardrails, weekly micronutrients, supplements, diet profile/notes) plus optional Markdown summary. |
+| `get_pantry_and_presets` | Read | Saved usuals (`food_presets`) and scanned/labeled packaged products (`user_food_memory`). |
+| `search_foods` | Grounding | Diet-aware FTS5 search over `nutrition_core.db`, presets, and personal food memory. |
+| `lookup_off` | Grounding | Open Food Facts lookup by barcode or search query. |
+| `fit_portions` | Math | Deterministic portion solver (`PortionFit`) that adjusts unpinned grams to hit target kcal/macros, returning original vs fitted grams and tolerance hit count. |
+| `queue_meal` | Write | Validates and queues a meal (today or pre-logged up to `+7` days). Grounded refs (`db:`, `preset:`, `mem:`, `off:`) resolve server-side with micronutrients and `WeightConversion`; `AI_ESTIMATE` items pass `AtwaterCheck` and never carry micronutrients. |
+| `delete_or_replace_meal` | Write | Deletes or replaces a pending inbox command (`command_id`) or a synced `READY` meal (`meal_id` + `expected_date` + `expected_fingerprint`). |
+| `set_day_kind` | Write | Sets a date to `TRAINING` or `REST`. |
+| `queue_weight` | Write | Queues a weigh-in with explicit `measured_at` timestamp. |
+| `get_sync_status` | Read | Reports snapshot freshness (`capturedAt`, `simulationMode`), pending inbox count, and command receipt status (`QUEUED`, `APPLIED`, `REJECTED`, `CONFLICT`, `resolvedMealId`). |
+
+## Running the Server
+
+### Environment Variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `KATEKI_MCP_TOKEN` | Yes (or read-only token) | Bearer token for MCP clients with full read + write access on `/mcp`. |
+| `KATEKI_MCP_READONLY_TOKEN` | No | Optional Bearer token for read-only MCP clients (write tools return an authorization error). |
+| `KATEKI_SYNC_TOKEN` | Yes (live mode) | Separate Bearer token used exclusively by the Android app on `/sync/*`. |
+| `KATEKI_NUTRITION_DB` | No | Path to `nutrition_core.db` (defaults to `core/data/src/main/assets/nutrition_core.db`). |
+| `KATEKI_STATE_DB` | No | Path to persistent SQLite state DB (defaults to `./kateki_mcp_state.db`). |
+| `KATEKI_BIND_HOST` | No | Bind host (default `127.0.0.1`). |
+| `KATEKI_PORT` | No | Listen port (default `8787`). |
+| `KATEKI_ALLOWED_ORIGINS` | No | Comma-separated allowed `Origin` headers for browser-based MCP clients (non-browser clients without `Origin` are allowed; unrecognized `Origin` headers are rejected with `403`). |
+| `KATEKI_BACKUP_FILE` | No | Optional `kateki-backup.zip` or `kateki-backup.json` path to run in isolated **simulation mode**. |
+
+### Local Run (Simulation or Live)
+
+```bash
+# Simulation mode from an exported Kateki backup (isolated state):
+KATEKI_MCP_TOKEN=dev-mcp-secret \
+  ./gradlew :mcp:run --args="--backup=/path/to/kateki-backup.zip"
+
+# Live mode (paired with Kateki Android app):
+KATEKI_MCP_TOKEN=your-mcp-secret \
+KATEKI_SYNC_TOKEN=your-sync-secret \
+  ./gradlew :mcp:run
+```
+
+### Docker Compose + Tailscale Serve (Recommended for Home Server)
+
+See [mcp/docker-compose.yml](../mcp/docker-compose.yml) and [mcp/Dockerfile](../mcp/Dockerfile):
+
+```bash
+cd mcp
+cp .env.example .env   # set KATEKI_MCP_TOKEN and KATEKI_SYNC_TOKEN
+docker compose up -d --build
+
+# Expose privately over HTTPS on your tailnet (zero public ports):
+tailscale serve --bg https / http://127.0.0.1:8787
+```
+
+Then:
+1. Point your MCP client (Claude Code, Muse, etc.) at `https://<your-host>.<your-tailnet>.ts.net/mcp` with `Authorization: Bearer <KATEKI_MCP_TOKEN>`.
+2. In Kateki Android **Settings → Agent Sync (MCP)**, enable sync, paste `https://<your-host>.<your-tailnet>.ts.net`, and enter `<KATEKI_SYNC_TOKEN>`.

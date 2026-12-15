@@ -15,6 +15,7 @@ These requests go to external services, which can see ordinary connection detail
 - **GitHub release builds:** Optional stable update checks contact GitHub’s public API. Automatic checks are off by default. Switch them off at any time under **Settings → About & updates**. Manual checks do not enable periodic checks. Downloading an APK contacts GitHub and its release asset host only when requested. No diary content, AI credentials, installation ID or analytics are sent. Update preferences and metadata are local to this installation.
 - **Project links:** Opening release notes or the optional star link hands the URL to another app. Kateki cannot see your GitHub account or whether you gave a star.
 - **Coach export:** Copying a report puts the selected summary on the Android clipboard, not on a server. Review it before sharing.
+- **Self-hosted Agent Sync (MCP, optional):** Disabled by default. If you enable **Settings → Agent sync (MCP)** and configure your own HTTPS server and Keystore-encrypted sync token, Kateki uploads a structured nutrition snapshot (meals, presets, scanned products, plan, phases, check-ins, weight log, and dietary preferences — never photos, raw prompts, AI API keys, or system integration switches) to your server and pulls validated meal/weight commands back to your phone. No developer-run server is involved.
 
 ## Optional Android Health Connect integration
 

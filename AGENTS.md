@@ -1,6 +1,6 @@
 # Kateki
 
-Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Read only what your task touches: `SPEC.md` (§2 UI, §3 features, §4 persistence, §5 `:core:ai`, §7 scope), `DESIGN.md` + `prototype/ui-mockup.html` (Sumi & Washi visual rules), `eval/README.md` (benchmarks), and `docs/releasing.md` (releases & R8 smoke test).
+Android nutrition notebook: Kotlin, Jetpack Compose, local-first, bring-your-own AI key. Read only what your task touches: `SPEC.md` (§2 UI, §3 features, §4 persistence, §5 `:core:ai`, §7 scope), `DESIGN.md` + `prototype/ui-mockup.html` (Sumi & Washi visual rules), `eval/README.md` (benchmarks), `docs/mcp-sync.md` (self-hosted MCP & sync), and `docs/releasing.md` (releases & R8 smoke test).
 
 Package root & applicationId: `dev.antomanc.kateki` (debug suffix `.debug`). Toolchain: Gradle 9.9, AGP 9.5, Kotlin 2.5, Compose BOM 2026.11, Room 3 (KSP) on bundled SQLite, DataStore; compileSdk 37.2, targetSdk 37, minSdk 34. Versions live in `gradle/libs.versions.toml`; module setup lives in `build-logic/`. Prefer current stable APIs over deprecated ones: warnings are errors.
 
@@ -15,8 +15,10 @@ Work on the milestone or task the user asked for (`SPEC.md` §7) and stop at its
 | `core:model` | pure JVM | Domain models, nutrition & Atwater math, micronutrients, metabolic trend, phases & guardrails, macro closer ranker, meal planner contracts | — |
 | `core:ai` | pure JVM | `LlmClient` adapters, `MealEstimationEngine`, `MealPlannerEngine`, `AtwaterValidator`, `ClarificationGate`, prompts | `core:model` |
 | `core:nutrition` | pure JVM | Bundled SQLite FTS5 `nutrition_core.db` reader & staples, Open Food Facts client | `core:model` |
-| `core:data` | Android lib | Room (`kateki.db`), repositories, backup/restore JSON, planner drafts DataStore, API key store, Health Connect nutrition/weight sync | `core:model`, `core:nutrition` |
+| `core:sync` | pure JVM | `SyncSnapshotV1`, inbox commands/receipts, fingerprint & overlay engine, backup v7 importer | `core:model` |
+| `core:data` | Android lib | Room (`kateki.db`), repositories, backup/restore JSON, planner drafts DataStore, API/sync token stores, Health Connect & opt-in MCP sync | `core:model`, `core:nutrition`, `core:sync` |
 | `app` | application | Compose shell (`ui/app/`, `ui/diary/`, `ui/trend/`, `ui/settings/`, `ui/plan/`, `ui/camera/`, `ui/shared/`), ViewModels, `MealEstimator`/WorkManager queue, Glance widget, Android 16+ AppFunctions, launcher/share entrypoints | all `core:*` |
+| `mcp` | pure JVM | Self-hosted Ktor MCP Streamable HTTP server & Snapshot+Inbox store (`docs/mcp-sync.md`) | `core:model`, `core:nutrition`, `core:sync` |
 | `eval` | pure JVM | `./gradlew :eval:run` harness against golden sets (`eval/README.md`) | `core:model`, `core:ai`, `core:nutrition` |
 
 UI reaches AI only through `MealEstimationEngine` / `MealPlannerEngine` and domain models; wire DTOs, Ktor, and prompt text stay inside `core:ai`.

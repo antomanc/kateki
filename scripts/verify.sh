@@ -25,7 +25,7 @@ python3 scripts/check_agent_docs.py
 
 if $quick; then
   step "quick: ktlint + detekt, pure JVM module tests"
-  ./gradlew ktlintCheck detekt :core:model:test :core:ai:test :core:nutrition:test :eval:test
+  ./gradlew ktlintCheck detekt :core:model:test :core:ai:test :core:nutrition:test :core:sync:test :mcp:test :eval:test
   printf '\nQuick gates passed. Run scripts/verify.sh without --quick before calling work done.\n'
   exit 0
 fi
