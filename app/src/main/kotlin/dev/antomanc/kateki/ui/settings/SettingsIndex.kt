@@ -46,6 +46,7 @@ internal enum class SettingsPart(
     SUPPLEMENTS(R.string.settings_supplements),
     HEALTH(R.string.settings_health),
     ASSISTANT(R.string.settings_assistant),
+    AGENT_SYNC(R.string.settings_agent_sync),
     USUALS(R.string.settings_usuals),
     PRODUCTS(R.string.settings_memory),
     BACKUP(R.string.settings_backup),

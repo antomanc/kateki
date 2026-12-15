@@ -80,6 +80,8 @@ class BackupService(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs once a restore is in: older backups carry no nutrients, which the backfill fills. */
     private val afterRestore: suspend () -> Unit = {},
+    /** Optional serialization wrapper around the entire restore (e.g. pausing remote sync). */
+    private val aroundRestore: suspend (suspend () -> BackupSummary) -> BackupSummary = { it() },
 ) {
     private val dao = database.backup()
 
@@ -121,52 +123,57 @@ class BackupService(
 
     /** Replaces meals, usuals, learned portions and settings with the backup's. */
     suspend fun restore(input: InputStream): BackupSummary =
-        withContext(dispatcher) {
-            val staged = File(photos.parentFile, "${photos.name}.restoring").apply { deleteRecursively() }
-            try {
-                val backup = unpack(input, staged)
-                val restored = mutableSetOf<String>()
+        aroundRestore {
+            withContext(dispatcher) {
+                val staged = File(photos.parentFile, "${photos.name}.restoring").apply { deleteRecursively() }
+                try {
+                    val backup = unpack(input, staged)
+                    val restored = mutableSetOf<String>()
 
-                fun local(path: String?): String? {
-                    if (path == null || !path.startsWith(PHOTOS)) return path
-                    val name = path.removePrefix(PHOTOS)
-                    if (!File(staged, name).isFile) return null
-                    restored += name
-                    return Uri.fromFile(File(photos, name)).toString()
-                }
-                val meals = backup.meals.map { it.toEntity(::local) }
-                val presets = backup.presets.map { it.toEntity(::local) }
-                val phases = backup.phases.map { it.toModel().toEntity() }
-                val checkIns = backup.checkInLogs.map { it.toModel().toEntity() }
-                database.useWriterConnection { connection ->
-                    connection.immediateTransaction {
-                        dao.clearMeals()
-                        dao.clearPresets()
-                        dao.clearMemories()
-                        dao.clearPlanBudgets()
-                        dao.clearDayKinds()
-                        dao.clearWeightLogs()
-                        dao.clearPhases()
-                        dao.clearCheckInLogs()
-                        dao.insertMeals(meals.map { it.first })
-                        dao.insertItems(meals.flatMap { it.second })
-                        dao.insertPresets(presets)
-                        dao.insertMemories(backup.foodMemory.filter { FoodMemory.isScannedKey(it.canonicalKey) }.map { it.toEntity() })
-                        dao.insertPlanBudgets(backup.budgets().map { it.toEntity() })
-                        dao.insertDayKinds(backup.kinds().map { (date, kind) -> DayKindEntity(date, kind) })
-                        dao.insertWeightLogs(backup.weightLogs.map { it.toEntity() })
-                        dao.insertPhases(phases)
-                        dao.insertCheckInLogs(checkIns)
+                    fun local(path: String?): String? {
+                        if (path == null || !path.startsWith(PHOTOS)) return path
+                        val name = path.removePrefix(PHOTOS)
+                        if (!File(staged, name).isFile) return null
+                        restored += name
+                        return Uri.fromFile(File(photos, name)).toString()
                     }
+                    val meals = backup.meals.map { it.toEntity(::local) }
+                    val presets = backup.presets.map { it.toEntity(::local) }
+                    val phases = backup.phases.map { it.toModel().toEntity() }
+                    val checkIns = backup.checkInLogs.map { it.toModel().toEntity() }
+                    database.useWriterConnection { connection ->
+                        connection.immediateTransaction {
+                            dao.clearMeals()
+                            dao.clearPresets()
+                            dao.clearMemories()
+                            dao.clearPlanBudgets()
+                            dao.clearDayKinds()
+                            dao.clearWeightLogs()
+                            dao.clearPhases()
+                            dao.clearCheckInLogs()
+                            database.syncReceipts().clearAll()
+                            dao.insertMeals(meals.map { it.first })
+                            dao.insertItems(meals.flatMap { it.second })
+                            dao.insertPresets(presets)
+                            dao.insertMemories(
+                                backup.foodMemory.filter { FoodMemory.isScannedKey(it.canonicalKey) }.map { it.toEntity() },
+                            )
+                            dao.insertPlanBudgets(backup.budgets().map { it.toEntity() })
+                            dao.insertDayKinds(backup.kinds().map { (date, kind) -> DayKindEntity(date, kind) })
+                            dao.insertWeightLogs(backup.weightLogs.map { it.toEntity() })
+                            dao.insertPhases(phases)
+                            dao.insertCheckInLogs(checkIns)
+                        }
+                    }
+                    settings.update { current -> backup.settings.applyTo(current) }
+                    photos.mkdirs()
+                    photos.listFiles()?.forEach { it.delete() }
+                    restored.forEach { name -> File(staged, name).copyTo(File(photos, name), overwrite = true) }
+                    afterRestore()
+                    BackupSummary(meals.size, presets.size, restored.size)
+                } finally {
+                    staged.deleteRecursively()
                 }
-                settings.update { current -> backup.settings.applyTo(current) }
-                photos.mkdirs()
-                photos.listFiles()?.forEach { it.delete() }
-                restored.forEach { name -> File(staged, name).copyTo(File(photos, name), overwrite = true) }
-                afterRestore()
-                BackupSummary(meals.size, presets.size, restored.size)
-            } finally {
-                staged.deleteRecursively()
             }
         }
 

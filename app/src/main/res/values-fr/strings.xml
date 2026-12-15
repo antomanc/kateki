@@ -891,4 +891,17 @@
     <string name="release_install">Installer avec Android</string>
     <string name="release_skip">Ignorer cette version</string>
     <string name="release_pending">Mise à jour disponible</string>
+    <string name="settings_agent_sync">Synchro agent (MCP)</string>
+    <string name="settings_agent_sync_body">Synchronisation optionnelle avec votre serveur MCP Kateki auto-hébergé pour permettre à des agents IA externes de lire votre journal et planifier vos repas.</string>
+    <string name="sync_server_url">URL DU SERVEUR (HTTPS)</string>
+    <string name="sync_server_url_hint">https://kateki.your-tailnet.ts.net</string>
+    <string name="sync_server_url_invalid">Saisissez une adresse HTTPS sans identifiants, requête ni fragment.</string>
+    <string name="sync_token_label">JETON DE SYNCHRONISATION</string>
+    <string name="sync_token_hint">Collez KATEKI_SYNC_TOKEN</string>
+    <string name="sync_token_saved">Enregistré chiffré sur l’appareil</string>
+    <string name="sync_now">Synchroniser maintenant</string>
+    <string name="sync_working">Synchronisation…</string>
+    <string name="sync_status_ok">Synchronisé · rév. %1$d</string>
+    <string name="sync_status_failed">Échec de synchronisation : %1$s</string>
+    <string name="sync_status_idle">Prêt à synchroniser une fois l’URL et le jeton saisis.</string>
 </resources>

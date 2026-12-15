@@ -16,14 +16,17 @@ room3 {
 dependencies {
     api(projects.core.model)
     api(projects.core.nutrition)
+    api(projects.core.sync)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.ktor.client.core)
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
     implementation(libs.datastore.preferences)
     api(libs.health.connect)
     ksp(libs.room.compiler)
 
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.turbine)
     // Real android.database exceptions: Room reads their messages to resolve upsert conflicts,
     // and the android.jar stubs drop them.

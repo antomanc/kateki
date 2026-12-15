@@ -883,4 +883,17 @@
     <string name="release_install">Installa con Android</string>
     <string name="release_skip">Salta questa versione</string>
     <string name="release_pending">Aggiornamento disponibile</string>
+    <string name="settings_agent_sync">Sincronizzazione agente (MCP)</string>
+    <string name="settings_agent_sync_body">Sincronizzazione opzionale con il tuo server MCP Kateki self-hosted per far leggere il diario e pianificare pasti a un agente AI esterno.</string>
+    <string name="sync_server_url">INDIRIZZO SERVER (HTTPS)</string>
+    <string name="sync_server_url_hint">https://kateki.your-tailnet.ts.net</string>
+    <string name="sync_server_url_invalid">Inserisci un indirizzo HTTPS senza credenziali, parametri o frammenti.</string>
+    <string name="sync_token_label">TOKEN DI SINCRONIZZAZIONE</string>
+    <string name="sync_token_hint">Incolla KATEKI_SYNC_TOKEN</string>
+    <string name="sync_token_saved">Salvato cifrato sul dispositivo</string>
+    <string name="sync_now">Sincronizza ora</string>
+    <string name="sync_working">Sincronizzo…</string>
+    <string name="sync_status_ok">Sincronizzato · rev %1$d</string>
+    <string name="sync_status_failed">Sincronizzazione non riuscita: %1$s</string>
+    <string name="sync_status_idle">Pronto a sincronizzare appena imposti URL e token.</string>
 </resources>

@@ -25,8 +25,9 @@ import kotlinx.coroutines.Dispatchers
         HealthPendingEntity::class,
         PhaseEntity::class,
         CheckInLogEntity::class,
+        SyncReceiptEntity::class,
     ],
-    version = 8,
+    version = 9,
 )
 abstract class KatekiDatabase : RoomDatabase() {
     abstract fun meals(): MealDao
@@ -48,6 +49,8 @@ abstract class KatekiDatabase : RoomDatabase() {
     abstract fun healthPending(): HealthPendingDao
 
     abstract fun phases(): PhaseDao
+
+    abstract fun syncReceipts(): SyncReceiptDao
 
     companion object {
         const val FILE_NAME = "kateki.db"
@@ -273,6 +276,26 @@ abstract class KatekiDatabase : RoomDatabase() {
                 }
             }
 
+        /** Version 9 adds `sync_receipts` for idempotent replay of optional self-hosted MCP inbox commands. */
+        val MIGRATION_8_9: Migration =
+            object : Migration(8, 9) {
+                override suspend fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `sync_receipts` (
+                            `command_id` TEXT NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `resolved_meal_id` TEXT,
+                            `message` TEXT,
+                            `processed_at` TEXT NOT NULL,
+                            `uploaded` INTEGER NOT NULL,
+                            PRIMARY KEY(`command_id`)
+                        )
+                        """.trimIndent(),
+                    )
+                }
+            }
+
         /** The app's database, on the bundled SQLite so every device runs the same engine. */
         fun open(
             context: Context,
@@ -288,6 +311,7 @@ abstract class KatekiDatabase : RoomDatabase() {
                     MIGRATION_5_6,
                     MIGRATION_6_7,
                     MIGRATION_7_8,
+                    MIGRATION_8_9,
                 ).setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()

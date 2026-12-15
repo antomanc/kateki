@@ -49,6 +49,8 @@ import dev.antomanc.kateki.ui.settings.AiSettingsViewModel
 import dev.antomanc.kateki.ui.settings.BackupSection
 import dev.antomanc.kateki.ui.settings.BackupViewModel
 import dev.antomanc.kateki.ui.settings.ReleaseSection
+import dev.antomanc.kateki.ui.settings.RemoteSyncSection
+import dev.antomanc.kateki.ui.settings.RemoteSyncViewModel
 import dev.antomanc.kateki.ui.settings.SettingsSlots
 import dev.antomanc.kateki.ui.settings.SettingsViewModel
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -152,10 +154,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Health Connect refuses reads from the background, so weigh-ins are read on every resume. */
+    private val remoteSync: RemoteSyncViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                val graph = (application as KatekiApplication).graph
+                RemoteSyncViewModel(graph.remoteSyncConfig, graph.syncTokens, graph.remoteSync)
+            }
+        }
+    }
+
+    /** Health Connect refuses reads from the background, so weigh-ins and optional MCP sync run on resume. */
     private fun syncWeightsOnResume() {
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) { (application as KatekiApplication).graph.syncHealthConnect() }
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val graph = (application as KatekiApplication).graph
+                launch { graph.syncHealthConnect() }
+                launch { graph.syncRemote() }
+            }
         }
     }
 
@@ -206,6 +221,10 @@ class MainActivity : ComponentActivity() {
                                     backup = {
                                         val backupState by backup.state.collectAsStateWithLifecycle()
                                         BackupSection(backupState, backup)
+                                    },
+                                    remoteSync = {
+                                        val syncState by remoteSync.state.collectAsStateWithLifecycle()
+                                        RemoteSyncSection(syncState, remoteSync)
                                     },
                                 ),
                         ),

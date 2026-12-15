@@ -102,6 +102,7 @@ class KatekiMigrationTest {
                 KatekiDatabase.MIGRATION_5_6,
                 KatekiDatabase.MIGRATION_6_7,
                 KatekiDatabase.MIGRATION_7_8,
+                KatekiDatabase.MIGRATION_8_9,
             ).setDriver(BundledSQLiteDriver())
             .build()
 
@@ -341,6 +342,33 @@ class KatekiMigrationTest {
             try {
                 val kept = database.backup().memories()
                 assertThat(kept.map { it.canonicalKey }).containsExactly("off_8001234567890")
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `version 9 adds sync_receipts table while preserving existing data`() =
+        runTest {
+            val file = temp.newFile("kateki.db").apply { delete() }
+            createAt(file, version = 8) { connection ->
+                connection.execSQL("INSERT INTO meals VALUES (1, 0, '$monday', 'Oats', NULL, NULL, 'READY', NULL, NULL, 0, NULL)")
+            }
+
+            val database = open(file)
+            try {
+                assertThat(database.backup().meals().map { it.meal.title }).containsExactly("Oats")
+                database.syncReceipts().upsert(
+                    SyncReceiptEntity(
+                        commandId = "cmd-1",
+                        status = "APPLIED",
+                        resolvedMealId = "1",
+                        message = null,
+                        processedAt = "2026-12-15T12:00:00Z",
+                        uploaded = false,
+                    ),
+                )
+                assertThat(database.syncReceipts().pendingUpload().map { it.commandId }).containsExactly("cmd-1")
             } finally {
                 database.close()
             }

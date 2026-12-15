@@ -48,6 +48,12 @@ import dev.antomanc.kateki.core.data.plan.RoomPlanRepository
 import dev.antomanc.kateki.core.data.secrets.ApiKeyStore
 import dev.antomanc.kateki.core.data.secrets.EncryptedFileKeyStore
 import dev.antomanc.kateki.core.data.secrets.KeystoreSecretCipher
+import dev.antomanc.kateki.core.data.sync.DataStoreRemoteSyncConfigRepository
+import dev.antomanc.kateki.core.data.sync.EncryptedFileSyncTokenStore
+import dev.antomanc.kateki.core.data.sync.KtorRemoteSyncTransport
+import dev.antomanc.kateki.core.data.sync.RemoteSyncConfigRepository
+import dev.antomanc.kateki.core.data.sync.RemoteSyncEngine
+import dev.antomanc.kateki.core.data.sync.SyncTokenStore
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.PersonalFoods
@@ -59,6 +65,7 @@ import dev.antomanc.kateki.estimation.MealEstimator
 import dev.antomanc.kateki.estimation.WorkManagerQueueScheduler
 import dev.antomanc.kateki.platform.ContentPhotoReader
 import dev.antomanc.kateki.platform.MealPhotoStore
+import dev.antomanc.kateki.sync.RemoteSyncWorker
 import dev.antomanc.kateki.updates.UpdateCenter
 import dev.antomanc.kateki.widget.TodayWidget
 import dev.antomanc.kateki.widget.publishWidgetPreview
@@ -67,6 +74,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -140,7 +148,29 @@ class AppGraph(
     }
 
     val apiKeys: ApiKeyStore = EncryptedFileKeyStore(File(context.noBackupFilesDir, "secrets"), KeystoreSecretCipher())
+    val syncTokens: SyncTokenStore =
+        EncryptedFileSyncTokenStore(File(context.noBackupFilesDir, "secrets/sync.token"), KeystoreSecretCipher())
+    val remoteSyncConfig: RemoteSyncConfigRepository =
+        DataStoreRemoteSyncConfigRepository.create(File(context.filesDir, "datastore/${DataStoreRemoteSyncConfigRepository.FILE_NAME}"))
     private val http = llmHttpClient(OkHttp.create())
+
+    /** Optional self-hosted MCP snapshot + inbox sync engine (off by default). */
+    val remoteSync =
+        RemoteSyncEngine(
+            database = database,
+            settings = settings,
+            syncConfig = remoteSyncConfig,
+            tokenStore = syncTokens,
+            transport = KtorRemoteSyncTransport(http),
+            ids = ids,
+            clock = clock,
+            onHealthChanged = ::syncHealthConnect,
+        )
+
+    /** Pulls pending MCP commands and uploads a fresh snapshot when Agent Sync is enabled. */
+    suspend fun syncRemote() {
+        remoteSync.syncNow()
+    }
 
     /** Barcode lookups (cached in Room for offline reuse) and branded search. */
     val openFoodFacts = OpenFoodFacts(OpenFoodFacts.httpClient(OkHttp.create(), userAgent = offUserAgent(context)))
@@ -169,7 +199,16 @@ class AppGraph(
     private val photoSweeper = PhotoSweeper(database, photoDirectory, clock)
 
     /** The whole notebook as one zip, out and back in; keys stay out. */
-    val backup = BackupService(database, settings, photoDirectory, appVersion(context), clock, afterRestore = ::backfillNutrients)
+    val backup =
+        BackupService(
+            database,
+            settings,
+            photoDirectory,
+            appVersion(context),
+            clock,
+            afterRestore = ::backfillNutrients,
+            aroundRestore = remoteSync::runExclusiveRestore,
+        )
 
     /** The provider adapter for a configuration; settings also use it to list models and check the key. */
     fun llmClient(setup: AiSetup): LlmClient = LlmClients.create(setup.config, setup.apiKey, http)
@@ -251,9 +290,23 @@ class AppGraph(
                 .distinctUntilChanged()
                 .collectLatest { enabled -> AppFunctionsSync.sync(context, enabled) }
         }
+        appScope.launch {
+            remoteSyncConfig.config
+                .map { it.isReady }
+                .distinctUntilChanged()
+                .collectLatest { ready -> RemoteSyncWorker.schedule(context, ready) }
+        }
+        appScope.launch {
+            widgetStates.drop(1).collectLatest {
+                delay(REMOTE_SYNC_DEBOUNCE_MS)
+                remoteSync.syncNow()
+            }
+        }
     }
 
     companion object {
+        private const val REMOTE_SYNC_DEBOUNCE_MS = 4_000L
+
         fun languageFor(locale: Locale): Language =
             when (locale.language) {
                 "it" -> Language.IT

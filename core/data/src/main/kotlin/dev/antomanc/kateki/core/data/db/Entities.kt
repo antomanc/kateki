@@ -211,3 +211,17 @@ data class CheckInLogEntity(
     val cycle: CycleStatus?,
     @ColumnInfo(name = "guardrails_json") val guardrailsJson: String,
 )
+
+/**
+ * Processed inbox command receipt from the optional self-hosted MCP sync server (version 9).
+ * Persisted atomically with the diary mutation so retries are idempotent and receipts survive restarts.
+ */
+@Entity(tableName = "sync_receipts")
+data class SyncReceiptEntity(
+    @PrimaryKey @ColumnInfo(name = "command_id") val commandId: String,
+    val status: String,
+    @ColumnInfo(name = "resolved_meal_id") val resolvedMealId: String?,
+    val message: String?,
+    @ColumnInfo(name = "processed_at") val processedAt: String,
+    val uploaded: Boolean = false,
+)

@@ -346,3 +346,21 @@ interface HealthPendingDao {
     @Query("DELETE FROM health_pending WHERE kind = :kind")
     suspend fun clear(kind: HealthRecordKind)
 }
+
+@Dao
+interface SyncReceiptDao {
+    @Query("SELECT * FROM sync_receipts WHERE command_id = :commandId")
+    suspend fun find(commandId: String): SyncReceiptEntity?
+
+    @Query("SELECT * FROM sync_receipts WHERE uploaded = 0 ORDER BY processed_at")
+    suspend fun pendingUpload(): List<SyncReceiptEntity>
+
+    @Upsert
+    suspend fun upsert(receipt: SyncReceiptEntity)
+
+    @Query("UPDATE sync_receipts SET uploaded = 1 WHERE command_id IN (:commandIds)")
+    suspend fun markUploaded(commandIds: List<String>)
+
+    @Query("DELETE FROM sync_receipts")
+    suspend fun clearAll()
+}

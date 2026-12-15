@@ -80,11 +80,12 @@ import kotlinx.coroutines.launch
 private val Gutter = 22.dp
 private val MaxContentWidth = 640.dp
 
-/** Settings sections that own their state: AI, backup and the version-specific release controls. */
+/** Settings sections that own their state: AI, optional Agent Sync, backup and release controls. */
 @Immutable
 class SettingsSlots(
     val ai: @Composable () -> Unit,
     val backup: @Composable () -> Unit,
+    val remoteSync: (@Composable () -> Unit)? = null,
     val pendingUpdate: Boolean = false,
     val release: (@Composable () -> Unit)? = null,
 )
@@ -220,6 +221,11 @@ private fun SettingsSections(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             IndexAnchor(SettingsPart.ASSISTANT, positions)
             AssistantSection(settings.appFunctions, actions::onAppFunctionsChange)
+        }
+
+        slots.remoteSync?.let {
+            IndexAnchor(SettingsPart.AGENT_SYNC, positions)
+            it()
         }
 
         if (state.presets.isNotEmpty()) {
