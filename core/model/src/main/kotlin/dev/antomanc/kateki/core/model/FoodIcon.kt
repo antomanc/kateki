@@ -122,9 +122,9 @@ enum class FoodIcon(
  * Deterministic food-to-icon resolver mirroring `scripts/data/food_icon_rules.csv`:
  * 1. User manual override for [foodKey]
  * 2. Explicit [explicitIcon] (from `nutrition_core.db`, OFF, or AI)
- * 3. Open Food Facts category tags (`en:*`)
+ * 3. Specific Open Food Facts category tags (`en:*`)
  * 4. Bilingual EN/IT name stem rules
- * 5. Category fallback
+ * 5. Broad tags and category fallback
  * 6. [FoodIcon.GENERIC]
  */
 object FoodIconResolver {
@@ -138,18 +138,33 @@ object FoodIconResolver {
     ): FoodIcon =
         foodKey?.takeIf { it.isNotBlank() }?.let { FoodIcon.fromId(overrides[it]) }
             ?: FoodIcon.fromId(explicitIcon)?.takeIf { it != FoodIcon.GENERIC }
-            ?: offTags.firstNotNullOfOrNull { OFF_TAG_MAP[it.substringAfter(':').lowercase()] }
+            ?: tagIcon(offTags, broad = false)
             ?: matchByName(name)
+            ?: tagIcon(offTags, broad = true)
             ?: category?.takeIf { it.isNotBlank() }?.let(CATEGORY_MAP::get)
             ?: FoodIcon.GENERIC
 
+    private val broadTags = setOf("beverages", "vegetables", "fruits", "meats", "seafood", "legumes", "nuts", "breakfast-cereals")
+
+    private fun tagIcon(tags: List<String>, broad: Boolean): FoodIcon? =
+        tags.firstNotNullOfOrNull {
+            val tag = it.substringAfter(':').lowercase()
+            if ((tag in broadTags) == broad) OFF_TAG_MAP[tag] else null
+        }
+
+    private val flavor = Regex("""\s+(?:con|al|alla|alle|ai|agli|allo|all')\b""", RegexOption.IGNORE_CASE)
+    private val spaces = Regex("""\s+""")
+
     private fun matchByName(name: String): FoodIcon? {
         if (name.isBlank()) return null
-        val head = name.substringBefore(',').trim()
-        return listOf(head, name).firstNotNullOfOrNull { text ->
-            NAME_RULES.firstOrNull { (regex, _) -> regex.containsMatchIn(text) }?.second
-        }
+        val text = name.trim().replace('’', '\'').replace(spaces, " ")
+        val head = text.substringBefore(',').substringBefore('·').trim()
+        val main = flavor.find(head)?.let { head.take(it.range.first) }
+        return main?.let(::matchRules) ?: matchRules(head) ?: if (head != text) matchRules(text) else null
     }
+
+    private fun matchRules(text: String): FoodIcon? =
+        NAME_RULES.firstOrNull { (regex, _) -> regex.containsMatchIn(text) }?.second
 
     private fun rule(
         pattern: String,
@@ -158,6 +173,11 @@ object FoodIconResolver {
 
     private val NAME_RULES: List<Pair<Regex, FoodIcon>> =
         listOf(
+            rule("""\b(fiocchi di latte)\b""", FoodIcon.CHEESE),
+            rule("""\b(fett[ae] biscottat[ae]|rice cakes?)\b""", FoodIcon.PRETZEL),
+            rule("""\b(ginger ale)\b""", FoodIcon.SODA),
+            rule("""\b(chill?i peppers?|peperoncin[oi])\b""", FoodIcon.CHILI),
+            rule("""^(yogurts?|yoghurts?|skyr|kefir)\b""", FoodIcon.MILK),
             rule("""\b(olive oil|olio.*oliva|olio evo|olio extravergine)""", FoodIcon.OLIVE),
             rule(
                 """\b(peanut butter|burro di arachidi|burro d'arachidi|almond butter|cashew butter|tahini|""" +
@@ -167,7 +187,7 @@ object FoodIconResolver {
             rule(
                 """\b(soymilk|soy milk|soy drink|oat milk|oat drink|almond milk|almond drink|rice milk|rice drink|""" +
                     """coconut milk|coconut drink|bevanda di soia|bevanda d'avena|bevanda di mandorla|bevanda di riso|""" +
-                    """latte di soia|latte di mandorla|latte d'avena|latte di riso|latte di cocco|plant drink)""",
+                    """latte di soia|latte di mandorl[ae]|latte di avena|latte d'avena|latte di riso|latte di cocco|plant drink)""",
                 FoodIcon.MILK,
             ),
             rule("""\b(ice creams?|gelato|sorbet|sorbetto|frozen yogurt|frozen novelt)""", FoodIcon.ICE_CREAM),
@@ -181,7 +201,7 @@ object FoodIconResolver {
                 FoodIcon.CAKE,
             ),
             rule("""\b(apple pie|pumpkin pie|cherry pie|pie crust|pies?\b|crostat)""", FoodIcon.PIE),
-            rule("""\b(cookies?|biscuits?|biscott|frollin|wafer|shortbread)""", FoodIcon.COOKIE),
+            rule("""\b(cookies?|biscuits?|biscott|cantucc|frollin|wafer|shortbread)""", FoodIcon.COOKIE),
             rule("""\b(chocolat|cioccolat|cacao|cocoa|nutella|gianduia|formulated bar|protein bar|barrett)""", FoodIcon.CHOCOLATE),
             rule("""\b(cand(?:y|ies)|caramell|gumm|marshmallow|licorice|liquirizia|lollipop|jellybean|toffees?)""", FoodIcon.CANDY),
             rule("""\b(popcorn)""", FoodIcon.POPCORN),
@@ -199,7 +219,7 @@ object FoodIconResolver {
             rule("""\b(salad\b|insalata|coleslaw)""", FoodIcon.SALAD),
             rule("""\b(baguette|ciabatta|filone)""", FoodIcon.BAGUETTE),
             rule("""\b(flatbread|pita|naan|chapati|lavash|tortilla)""", FoodIcon.FLATBREAD),
-            rule("""\b(pretzels?|taralli|grissin|crackers?|fette biscottate|gallette|rice cakes?)""", FoodIcon.PRETZEL),
+            rule("""\b(pretzels?|taralli|grissin|crackers?|gallette)""", FoodIcon.PRETZEL),
             rule("""\b(breads?|pane|rolls?|buns?|bagels?|panini|pagnotta|michetta|focaccina|wheat flour|flour|farina)""", FoodIcon.BREAD),
             rule("""\b(oatmeal|porridge|oats|avena|muesli|granola|cereals?\b|cornflakes|bran|fiocchi)""", FoodIcon.OAT_BOWL),
             rule(
@@ -213,7 +233,7 @@ object FoodIconResolver {
             rule("""\b(orange juice|apple juice|fruit juice|succo|smoothie|frullato|centrifuga|nectar|nettare)""", FoodIcon.JUICE),
             rule("""\b(beers?|birr[ae]|ale\b|lager|ipa\b|stout|cider|sidro)""", FoodIcon.BEER),
             rule(
-                """\b(wines?|vino|prosecco|champagne|spumante|spritz|aperol|vermouth|whiskey|vodka|rum|gin|liquor|""" +
+                """\b(wines?|vino|prosecco|champagne|spumante|spritz|aperol|vermouth|whiskey|vodka|rum\b|gin\b|liquor|""" +
                     """liqueur|cocktail)""",
                 FoodIcon.WINE,
             ),
@@ -224,7 +244,7 @@ object FoodIconResolver {
             rule("""\b(cherr|cilieg|amaren)""", FoodIcon.CHERRIES),
             rule("""\b(banan|plantain)""", FoodIcon.BANANA),
             rule("""\b(green apple|granny smith|mela verde)""", FoodIcon.GREEN_APPLE),
-            rule("""\b(apples?|mela|mele)""", FoodIcon.APPLE),
+            rule("""\b(apples?\b|mel[ae]\b)""", FoodIcon.APPLE),
             rule("""\b(oranges?|aranc|tangerin|mandarin|clementin|grapefruit|pompelmo)""", FoodIcon.CITRUS),
             rule("""\b(lemons?|limon|lime)""", FoodIcon.LEMON),
             rule("""\b(grapes?|uva|raisin|uvetta|sultana)""", FoodIcon.GRAPES),
@@ -242,8 +262,8 @@ object FoodIconResolver {
             rule("""\b(potato|patat|fries|chips|purè|puree)""", FoodIcon.POTATO),
             rule("""\b(carrot|carot)""", FoodIcon.CARROT),
             rule("""\b(broccoli|broccolo|cauliflower|cavolfiore|romanesco)""", FoodIcon.BROCCOLI),
-            rule("""\b(peppers?|peperon|paprika)""", FoodIcon.BELL_PEPPER),
-            rule("""\b(chili|chilli|jalapeno|jalapeño|habanero|cayenne|peperoncino|tabasco|sriracha)""", FoodIcon.CHILI),
+            rule("""\b(peppers?|peperon[ei]\b|paprika)""", FoodIcon.BELL_PEPPER),
+            rule("""\b(chili|chilli|jalapeno|jalapeño|habanero|cayenne|peperoncin[oi]|tabasco|sriracha)""", FoodIcon.CHILI),
             rule("""\b(corn|cornmeal|mais|polenta)""", FoodIcon.CORN),
             rule("""\b(cucumber|cetriol|zucchin|courgette|pickle)""", FoodIcon.CUCUMBER),
             rule("""\b(eggplant|aubergine|melanzan)""", FoodIcon.EGGPLANT),
@@ -266,7 +286,7 @@ object FoodIconResolver {
             rule("""\b(eggs?|uovo|uova|omelet|frittata|albume|tuorlo)""", FoodIcon.EGG),
             rule(
                 """\b(cheese|formaggi|parmigiano|parmesan|mozzarella|ricotta|cheddar|feta|gorgonzola|pecorino|""" +
-                    """grana|brie|gouda|provolone|cottage cheese|fiocchi di latte|mascarpone|stracchino|burrata)""",
+                    """grana|brie|gouda|provolone|cottage cheese|mascarpone|stracchino|burrata)""",
                 FoodIcon.CHEESE,
             ),
             rule("""\b(butter|burro|margarine|margarina|ghee)""", FoodIcon.BUTTER),

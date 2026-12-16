@@ -1,8 +1,13 @@
 kind,pattern,icon_id
 # ── Compound / prepared foods & exceptions (matched before single-ingredient stems) ──
+name,\b(fiocchi di latte)\b,cheese
+name,\b(fett[ae] biscottat[ae]|rice cakes?)\b,pretzel
+name,\b(ginger ale)\b,soda
+name,\b(chill?i peppers?|peperoncin[oi])\b,chili
+name,^(yogurts?|yoghurts?|skyr|kefir)\b,milk
 name,\b(olive oil|olio.*oliva|olio evo|olio extravergine)\b,olive
 name,\b(peanut butter|burro di arachidi|burro d'arachidi|almond butter|cashew butter|tahini|crema di arachidi|crema di mandorle)\b,peanuts
-name,\b(soymilk|soy milk|soy drink|oat milk|oat drink|almond milk|almond drink|rice milk|rice drink|coconut milk|coconut drink|bevanda di soia|bevanda d'avena|bevanda di mandorla|bevanda di riso|latte di soia|latte di mandorla|latte d'avena|latte di riso|latte di cocco|plant drink),milk
+name,\b(soymilk|soy milk|soy drink|oat milk|oat drink|almond milk|almond drink|rice milk|rice drink|coconut milk|coconut drink|bevanda di soia|bevanda d'avena|bevanda di mandorla|bevanda di riso|latte di soia|latte di mandorl[ae]|latte di avena|latte d'avena|latte di riso|latte di cocco|plant drink),milk
 name,\b(ice creams?|gelato|sorbet|sorbetto|frozen yogurt|frozen novelt),ice_cream
 name,\b(pancakes?|crepes?|crêpes?),pancakes
 name,\b(waffles?|gaufres?),waffle
@@ -11,7 +16,7 @@ name,\b(doughnuts?|donuts?|ciambell|bombolon),donut
 name,\b(croissants?|cornett|brioche),croissant
 name,\b(cheesecakes?|shortcakes?|tort[ae]\b|cakes?|tiramisu|tiramisù|brownies?|plumcakes?|panetton|pandor),cake
 name,\b(apple pie|pumpkin pie|cherry pie|pie crust|pies?\b|crostat),pie
-name,\b(cookies?|biscuits?|biscott|frollin|wafer|shortbread),cookie
+name,\b(cookies?|biscuits?|biscott|cantucc|frollin|wafer|shortbread),cookie
 name,\b(chocolat|cioccolat|cacao|cocoa|nutella|gianduia|formulated bar|protein bar|barrett),chocolate
 name,\b(cand(?:y|ies)|caramell|gumm|marshmallow|licorice|liquirizia|lollipop|jellybean|toffees?),candy
 name,\b(popcorn)\b,popcorn
@@ -29,7 +34,7 @@ name,\b(soup|zuppa|minestra|minestrone|vellutata|broth|brodo|stew|spezzatino|chi
 name,\b(salad\b|insalata|coleslaw)\b,salad
 name,\b(baguette|ciabatta|filone)\b,baguette
 name,\b(flatbread|pita|naan|chapati|lavash|tortilla)\b,flatbread
-name,\b(pretzels?|taralli|grissin|crackers?|fette biscottate|gallette|rice cakes?),pretzel
+name,\b(pretzels?|taralli|grissin|crackers?|gallette),pretzel
 name,\b(breads?|pane|rolls?|buns?|bagels?|panini|pagnotta|michetta|focaccina|english muffin|wheat flour|flour|farina),bread
 name,\b(oatmeal|porridge|oats|avena|muesli|granola|cereals?\b|cornflakes|bran|fiocchi)\b,oat_bowl
 name,\b(pasta|spaghetti|penne|fusilli|rigatoni|macaroni|lasagna|tagliatelle|fettuccine|linguine|noodles?|couscous|bulgur|farro|orzo|quinoa|semola|polenta)\b,pasta
@@ -38,7 +43,7 @@ name,\b(espresso|cappuccino|coffee|caffè|caffe|latte macchiato|americano|mocha)
 name,\b(matcha|green tea|black tea|herbal tea|chamomile|infuso|tisana|tea\b|tè\b|te\b)\b,tea
 name,\b(orange juice|apple juice|fruit juice|succo|smoothie|frullato|centrifuga|nectar|nettare)\b,juice
 name,\b(beers?|birr[ae]|ale\b|lager|ipa\b|stout|cider|sidro),beer
-name,\b(wines?|vino|prosecco|champagne|spumante|spritz|aperol|vermouth|whiskey|vodka|rum|gin|liquor|liqueur|cocktail),wine
+name,\b(wines?|vino|prosecco|champagne|spumante|spritz|aperol|vermouth|whiskey|vodka|rum\b|gin\b|liquor|liqueur|cocktail),wine
 name,\b(cola|soda|soft drink|lemonade|limonata|energy drink|tonic|ginger ale|sprite|fanta|pepsi),soda
 name,\b(water|acqua),water
 
@@ -68,11 +73,11 @@ name,\b(sweet potato|patata dolce|patate dolci|batata|yam)\b,sweet_potato
 name,\b(potato|potatoes|patat|fries|chips|purè|puree|hash brown)\b,potato
 name,\b(carrot|carrots|carot)\b,carrot
 name,\b(broccoli|broccolo|cauliflower|cavolfiore|romanesco)\b,broccoli
-name,\b(peppers?|peperon|paprika),bell_pepper
-name,\b(chili|chilli|jalapeno|jalapeño|habanero|cayenne|peperoncino|hot pepper|tabasco|sriracha)\b,chili
+name,\b(peppers?|peperon[ei]\b|paprika),bell_pepper
+name,\b(chili|chilli|jalapeno|jalapeño|habanero|cayenne|peperoncin[oi]|hot pepper|tabasco|sriracha)\b,chili
 name,\b(corn|cornmeal|mais|polenta),corn
 name,\b(cucumber|cetriol|zucchini|zucchin|courgette|pickle|sottacet)\b,cucumber
-name,\b(eggplant|aubergine|melanzan)\b,eggplant
+name,\b(eggplant|aubergine|melanzan[ae])\b,eggplant
 name,\b(garlic|aglio)\b,garlic
 name,\b(onion|onions|cipoll|shallot|scalogno|leek|porro|scallion|chive)\b,onion
 name,\b(mushroom|mushrooms|fungo|funghi|porcini|champignon|shiitake|portobello)\b,mushroom
@@ -85,7 +90,7 @@ name,\b(beans?|fagiol|lentil|lenticch|chickpea|ceci|cece|soy|soia|tofu|tempeh|se
 
 # ── Dairy, Eggs, Meat & Fish ──
 name,\b(eggs?|uovo|uova|omelet|frittata|albume|tuorlo),egg
-name,\b(cheese|formaggi|parmigiano|parmesan|mozzarella|ricotta|cheddar|feta|gorgonzola|pecorino|grana|brie|camembert|gouda|provolone|cottage cheese|fiocchi di latte|mascarpone|philadelphia|stracchino|crescenza|emmental|fontina|asiago|taleggio|scamorza|burrata),cheese
+name,\b(cheese|formaggi|parmigiano|parmesan|mozzarella|ricotta|cheddar|feta|gorgonzola|pecorino|grana|brie|camembert|gouda|provolone|cottage cheese|mascarpone|philadelphia|stracchino|crescenza|emmental|fontina|asiago|taleggio|scamorza|burrata),cheese
 name,\b(butter|burro|margarine|margarina|ghee|lard|strutto),butter
 name,\b(yogurt|yoghurt|skyr|kefir|milk|latte|cream|panna|whey|proteine in polvere|casein|buttermilk|pudding|budino|custard),milk
 name,\b(bacon|pancetta|guanciale|prosciutto|ham|salame|salami|mortadella|bresaola|speck|coppa|sausage|salsiccia|chorizo|pepperoni|pastrami|bologna|luncheon)\b,bacon

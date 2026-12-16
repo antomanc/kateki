@@ -166,11 +166,13 @@ class IconMatcher:
 
     def match(self, name_en: str, name_it: str | None, category: str) -> tuple[str, str]:
         """Returns (icon_id, match_kind) where match_kind is 'name', 'category', or 'generic'."""
-        head_en = name_en.split(",", 1)[0].strip()
-        haystacks = [head_en, name_en]
-        if name_it:
-            haystacks.append(name_it.split(",", 1)[0].strip())
-            haystacks.append(name_it)
+        haystacks = []
+        for name in (name_en, name_it):
+            if name:
+                text = " ".join(name.replace("’", "'").split())
+                head = text.split(",", 1)[0].split("·", 1)[0].strip()
+                main = re.split(r"\s+(?:con|al|alla|alle|ai|agli|allo|all')\b", head, maxsplit=1, flags=re.I)[0]
+                haystacks.extend(dict.fromkeys((main, head, text)))
         for text in haystacks:
             for pattern, icon_id in self.name_rules:
                 if pattern.search(text):

@@ -54,4 +54,32 @@ class FoodIconResolverTest {
     fun `unknown food falls back to neutral generic icon`() {
         assertEquals(FoodIcon.GENERIC, FoodIconResolver.resolve(name = "Xyzzy 9000"))
     }
+
+    @Test
+    fun `main food beats flavors and accidental word stems`() {
+        val cases =
+            mapOf(
+                "Cantuccio vegano alle mandorle" to FoodIcon.COOKIE,
+                "Cantuccini al cioccolato" to FoodIcon.COOKIE,
+                "Melanzane alla griglia" to FoodIcon.EGGPLANT,
+                "Peperoncini" to FoodIcon.CHILI,
+                "Peperoni" to FoodIcon.BELL_PEPPER,
+                "Ginger root" to FoodIcon.SALT,
+                "Ginger ale" to FoodIcon.SODA,
+                "Yogurt di soia alla fragola" to FoodIcon.MILK,
+                "Latte d’avena" to FoodIcon.MILK,
+                "Fiocchi di latte" to FoodIcon.CHEESE,
+                "Fette biscottate" to FoodIcon.PRETZEL,
+                "Riso con pollo" to FoodIcon.RICE,
+                "Pizza con olio extravergine di oliva" to FoodIcon.PIZZA,
+            )
+        cases.forEach { (name, expected) -> assertEquals(name, expected, FoodIconResolver.resolve(name = name)) }
+    }
+
+    @Test
+    fun `broad product tags yield to specific tags and recognizable names`() {
+        assertEquals(FoodIcon.MILK, FoodIconResolver.resolve(offTags = listOf("en:beverages", "en:plant-based-beverages")))
+        assertEquals(FoodIcon.BANANA, FoodIconResolver.resolve(name = "Banana", offTags = listOf("en:fruits")))
+        assertEquals(FoodIcon.APPLE, FoodIconResolver.resolve(offTags = listOf("en:fruits")))
+    }
 }
