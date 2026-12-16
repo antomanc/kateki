@@ -1,0 +1,4 @@
+- Local food icon DB: 87 Microsoft Fluent Emoji icons (Color, Ink, or None) mapped across all 7,463 foods, Open Food Facts tags, and per-food overrides.
+- Unified single-food editor shared by Diary and Quick-Add: grams/oz/pieces, live food & day-after macro bars, time, nutrients, and icon picker.
+- Timeline foods show per-ingredient macros, icons, and quiet italic meal labels in hour headers.
+- Settings live row preview with icon style and row element toggles.
