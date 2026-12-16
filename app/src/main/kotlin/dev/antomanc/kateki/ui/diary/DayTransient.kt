@@ -4,7 +4,6 @@ import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DayTargets
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.MealStatus
@@ -114,7 +113,7 @@ internal data class DaySnapshot(
     val loggedDates: Set<LocalDate>,
     val targets: DayTargets,
     val planDraft: MealPlanDraft?,
-    val recentFoods: ImmutableList<MealItem> = persistentListOf(),
+    val history: HistoryResults,
 ) {
     val entries = meals.toImmutableList()
     val summary = NutritionCalculator.summary(entries, targets.targets)
@@ -158,7 +157,7 @@ internal fun DaySnapshot.present(
         dayKind = targets.kind,
         presets = pantry.first,
         products = pantry.second,
-        recentFoods = recentFoods,
+        recentFoods = if (history.draft == ui.draft.ifBlank { "" }) history.items else persistentListOf(),
         searchingFoods = matches.searching && matches.text == ui.draft,
         localResults = matches.forDraft(ui, settings),
         settings = settings,

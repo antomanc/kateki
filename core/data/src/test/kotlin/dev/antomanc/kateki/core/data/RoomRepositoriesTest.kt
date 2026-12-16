@@ -61,6 +61,22 @@ class RoomRepositoriesTest {
     ) = Meal(id, LocalTime.of(hour, 30), "m$id", MealState.Ready(items, clarification, MealInput("text $id")))
 
     @Test
+    fun `search history keeps the last portion across the full diary and updates after deletion`() =
+        runTest {
+            val old = item(11, "custom:cookie", 40.0)
+            val latest = old.copy(id = 12, grams = 55.0)
+            val raw = old.copy(id = 13, weightState = WeightState.RAW)
+            diary.upsert(today.minusYears(1), meal(1, 8, listOf(old, raw)))
+            diary.upsert(today, meal(2, 10, listOf(latest)))
+            diary.upsert(today.plusDays(1), meal(3, 10, listOf(item(14, "later", 20.0))))
+            diary.foodHistory(today).test {
+                assertThat(awaitItem()).containsExactly(latest, raw).inOrder()
+                diary.delete(today, 2)
+                assertThat(awaitItem()).containsExactly(old, raw).inOrder()
+            }
+        }
+
+    @Test
     fun `replaceMeals handles multi-day batches, cross-day moves, and undo rollback atomically`() =
         runTest {
             val end = today.plusDays(7)

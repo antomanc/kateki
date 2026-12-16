@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -118,10 +117,7 @@ class DayViewModel(
                 repos.diary.loggedDates(day.minusDays(WEEK_WINDOW_DAYS), day.plusDays(WEEK_WINDOW_DAYS)),
                 repos.plan.targetsOn(day),
                 repos.planDrafts.observe(day.toString()),
-                repos.diary
-                    .mealsInRange(day.minusDays(13), day)
-                    .map(::historySuggestions)
-                    .onStart { emit(persistentListOf()) },
+                repos.diary.quickAddHistory(day, transient),
             ) { meals, logged, targets, plan, history ->
                 DaySnapshot(day, meals, day.minusDays(1) in logged, logged, targets, plan, history)
             }

@@ -8,6 +8,7 @@ import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.FoodSearch
+import dev.antomanc.kateki.core.model.MIN_FOOD_TYPO_LENGTH
 import dev.antomanc.kateki.core.model.MacroCatalog
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Micronutrients
@@ -16,6 +17,7 @@ import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.model.allows
+import dev.antomanc.kateki.core.model.isFoodTypo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -79,6 +81,29 @@ class NutritionCore(
                 }
             keys.mapValues { (_, key) -> hits[key] ?: fresh.getValue(key) }
         }
+
+    override suspend fun spellingSuggestion(word: String): String? {
+        if (word.length < MIN_FOOD_TYPO_LENGTH || !word.all(Char::isLetter)) return null
+        val term = normalizeKey(word)
+        return withConnection { db ->
+            // Virtual view of FTS terms, no additional index or persistent writes. Keep the first two letters fixed.
+            db.prepare("CREATE VIRTUAL TABLE IF NOT EXISTS temp.vocab USING fts5vocab(main, foods_fts, 'row')").use { it.step() }
+            val prefix = term.take(2)
+            db.prepare("SELECT term FROM temp.vocab WHERE term >= ? AND term < ?").use { rows ->
+                rows.bindText(1, prefix)
+                rows.bindText(2, prefix + "\uffff")
+                var candidate: String? = null
+                while (rows.step()) {
+                    val token = rows.getText(0)
+                    if (token.startsWith(term)) return@withConnection null
+                    if (!isFoodTypo(term, token)) continue
+                    if (candidate != null) return@withConnection null
+                    candidate = token
+                }
+                candidate
+            }
+        }
+    }
 
     override suspend fun find(id: String): FoodCandidate? =
         withConnection { db ->

@@ -43,6 +43,21 @@ interface MealDao {
         toKey: String,
     ): Flow<List<MealWithItems>>
 
+    // Rank ids only. Load nutrient JSON once per distinct food, never once per diary entry.
+    @Query(
+        """SELECT i.* FROM meal_items i JOIN (
+               SELECT r.id, m.date_key, m.timestamp_ms,
+                      ROW_NUMBER() OVER (
+                          PARTITION BY COALESCE(r.food_db_id, r.name), r.name COLLATE NOCASE, r.weight_state
+                          ORDER BY m.date_key DESC, m.timestamp_ms DESC, m.id DESC, r.position
+                      ) AS row_num
+               FROM meals m JOIN meal_items r ON r.meal_id = m.id
+               WHERE m.status = 'READY' AND m.date_key <= :through
+           ) h ON h.id = i.id WHERE h.row_num = 1
+           ORDER BY h.date_key DESC, h.timestamp_ms DESC, i.meal_id DESC, i.position""",
+    )
+    fun observeFoodHistory(through: String): Flow<List<MealItemEntity>>
+
     @Query("SELECT DISTINCT date_key FROM meals WHERE date_key BETWEEN :fromKey AND :toKey AND status = 'READY'")
     fun observeLoggedDates(fromKey: String, toKey: String): Flow<List<String>>
 

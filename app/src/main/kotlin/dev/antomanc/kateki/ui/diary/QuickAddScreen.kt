@@ -139,30 +139,12 @@ internal fun QuickAddScreen(
 
     val parsed = remember(state.draft) { LocalFoodQuery.parse(state.draft) }
     val queryTerm = parsed?.name ?: state.draft.trim()
+    val products = remember(state.products) { FoodNameIndex(state.products, FoodMemory::preferredName) }
     val matchingProducts =
-        remember(state.products, queryTerm, parsed?.grams) {
-            if (queryTerm.length < 2) {
-                emptyList()
-            } else {
-                val grams = parsed?.grams ?: 100.0
-                state.products
-                    .filter { it.preferredName.contains(queryTerm, ignoreCase = true) }
-                    .take(6)
-                    .map { it.toMealItem(grams) }
-            }
+        remember(products, queryTerm, parsed?.grams) {
+            products.search(queryTerm, 6).map { it.toMealItem(parsed?.grams ?: 100.0) }
         }
-    val history =
-        remember(state.recentFoods, queryTerm, parsed, state.draftPhoto) {
-            if (state.draftPhoto != null) return@remember emptyList()
-            if (queryTerm.isEmpty()) {
-                state.recentFoods
-            } else {
-                state.recentFoods
-                    .filter {
-                        it.name.contains(queryTerm, ignoreCase = true)
-                    }.map { if (parsed?.explicitGrams == true) it.copy(grams = parsed.grams) else it }
-            }
-        }
+    val history = if (state.draftPhoto == null) state.recentFoods else emptyList()
     val plateTotals =
         remember(quickAdd.plate, editingRowKey, editingGrams, state.localResults, matchingProducts, history) {
             var sum = quickAdd.plate.plateTotals()

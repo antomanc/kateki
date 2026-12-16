@@ -48,6 +48,9 @@ interface FoodSearch {
         limit: Int = DEFAULT_LIMIT,
     ): Map<String, List<FoodCandidate>>
 
+    /** Optional single-word correction for interactive lookup after a miss. Never applied to grounding. */
+    suspend fun spellingSuggestion(word: String): String? = null
+
     /** One row by id, to ground an item the model picked. */
     suspend fun find(id: String): FoodCandidate?
 

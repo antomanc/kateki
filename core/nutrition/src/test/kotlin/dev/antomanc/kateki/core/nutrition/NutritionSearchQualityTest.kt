@@ -17,6 +17,16 @@ class NutritionSearchQualityTest {
     fun close() = core.close()
 
     @Test
+    fun `interactive spelling corrects only unambiguous misses and leaves grounding unchanged`() =
+        runTest {
+            assertThat(core.spellingSuggestion("mandrole")).isEqualTo("mandorle")
+            assertThat(core.spellingSuggestion("mandorlx")).isNull()
+            assertThat(core.spellingSuggestion("pollo")).isNull()
+            assertThat(core.spellingSuggestion("mandorl")).isNull()
+            assertThat(core.search(listOf("mandrole"), DietaryProfile.OMNIVORE).getValue("mandrole")).isEmpty()
+        }
+
+    @Test
     fun `Italian culinary shorthands resolve to the expected staples`() =
         runTest {
             val evo = core.search(listOf("olio evo"), DietaryProfile.OMNIVORE).getValue("olio evo")

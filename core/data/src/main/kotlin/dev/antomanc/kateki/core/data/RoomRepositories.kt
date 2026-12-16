@@ -56,6 +56,13 @@ class RoomDiaryRepository(
             .map { rows -> rows.map { it.toModel(clock.zone) } }
             .distinctUntilChanged()
 
+    override fun foodHistory(through: LocalDate): Flow<List<MealItem>> =
+        dao
+            .observeFoodHistory(through.toKey())
+            .distinctUntilChanged()
+            .map { rows -> rows.map { it.toModel() } }
+            .flowOn(Dispatchers.Default)
+
     override fun dailyTotals(from: LocalDate, to: LocalDate): Flow<Map<LocalDate, RoundedNutrients>> =
         dao
             .observeIntakes(from.toKey(), to.toKey())

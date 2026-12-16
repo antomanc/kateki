@@ -212,7 +212,8 @@ private suspend fun FoodSearch.options(
             ) {
                 listOfNotNull(find(portion.first))
             } else {
-                search(listOf(query.name), profile, weightStateHint = effectiveHint, limit = MAX_RESULTS)[query.name].orEmpty()
+                suspend fun lookup(text: String) = search(listOf(text), profile, effectiveHint, MAX_RESULTS)[text].orEmpty()
+                lookup(query.name).ifEmpty { spellingSuggestion(query.name)?.let { lookup(it) }.orEmpty() }
             }
         val items =
             hits

@@ -30,6 +30,17 @@ interface DiaryRepository {
         to: LocalDate,
     ): Flow<Map<LocalDate, List<Meal>>>
 
+    /** Latest portion per distinct food and weight state, newest first. Used only while searching. */
+    fun foodHistory(through: LocalDate): Flow<List<MealItem>> =
+        mealsInRange(LocalDate.MIN, through).map { days ->
+            days
+                .toSortedMap(reverseOrder())
+                .values
+                .flatMap { day -> day.sortedWith(compareByDescending<Meal> { it.time }.thenByDescending { it.id }) }
+                .flatMap { it.items }
+                .distinctBy { Triple(it.foodKey, it.name.lowercase(), it.weightState) }
+        }
+
     /** Daily rounded totals for dates with at least one ready ingredient. */
     fun dailyTotals(from: LocalDate, to: LocalDate): Flow<Map<LocalDate, RoundedNutrients>> =
         mealsInRange(from, to).map { days ->
