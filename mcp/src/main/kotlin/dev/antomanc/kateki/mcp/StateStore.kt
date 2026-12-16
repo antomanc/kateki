@@ -11,6 +11,8 @@ import dev.antomanc.kateki.core.sync.SyncInboxResponse
 import dev.antomanc.kateki.core.sync.SyncJson
 import dev.antomanc.kateki.core.sync.SyncMealDraft
 import dev.antomanc.kateki.core.sync.SyncMealTarget
+import dev.antomanc.kateki.core.sync.SyncOverlay
+import dev.antomanc.kateki.core.sync.SyncOverlayState
 import dev.antomanc.kateki.core.sync.SyncReceipt
 import dev.antomanc.kateki.core.sync.SyncReceiptStatus
 import dev.antomanc.kateki.core.sync.SyncSnapshotAckResponse
@@ -66,11 +68,22 @@ data class EnqueueOutcome(
 class StateStore(
     private val dbPath: String,
     val simulationMode: Boolean = false,
-    private val clock: Clock = Clock.systemUTC(),
+    internal val clock: Clock = Clock.systemUTC(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AutoCloseable {
     private val mutex = Mutex()
     private var connection: SQLiteConnection? = null
+
+    // Accessed under mutex. Discard both caches on snapshot replacement.
+    private var cachedSnapshot: SyncSnapshotV1? = null
+        set(value) {
+            field = value
+            cachedOverlay = null
+        }
+    internal var cachedOverlay: Pair<List<SyncCommand>, SyncOverlayState>? = null
+
+    internal fun snapshot(db: SQLiteConnection): SyncSnapshotV1? =
+        cachedSnapshot ?: SnapshotQueries.loadSnapshot(db)?.also { cachedSnapshot = it }
 
     suspend fun seedSimulation(snapshot: SyncSnapshotV1) {
         require(simulationMode) { "seedSimulation can only run in simulation mode." }
@@ -82,12 +95,14 @@ class StateStore(
                 }
                 db.execSQL("DELETE FROM snapshot_state")
                 db.execSQL("DELETE FROM inbox_commands")
+                db.execSQL("DELETE FROM custom_foods")
+                cachedSnapshot = null
                 SnapshotQueries.writeSnapshotRow(db, snapshot)
             }
         }
     }
 
-    suspend fun currentSnapshot(): SyncSnapshotV1? = withDb { db -> SnapshotQueries.loadSnapshot(db) }
+    suspend fun currentSnapshot(): SyncSnapshotV1? = withDb(::snapshot)
 
     suspend fun pendingCommands(): List<SyncCommand> = withDb { db -> InboxQueries.pendingCommands(db) }
 
@@ -123,6 +138,7 @@ class StateStore(
                 if (existing != null && existing.syncEpoch != incoming.syncEpoch) {
                     InboxQueries.rejectEpochCommands(db, existing.syncEpoch, incoming.syncEpoch, Instant.now(clock).toString())
                 }
+                cachedSnapshot = null
                 SnapshotQueries.writeSnapshotRow(db, incoming)
                 upload.receipts.forEach { InboxQueries.applyReceipt(db, it) }
                 SnapshotUploadOutcome.Accepted(
@@ -136,7 +152,7 @@ class StateStore(
         }
     }
 
-    suspend fun enqueue(command: SyncCommand): EnqueueOutcome =
+    internal suspend fun enqueue(command: SyncCommand, foods: List<CustomFood> = emptyList()): EnqueueOutcome =
         withDb { db ->
             inTransaction(db) {
                 val key = command.idempotencyKey?.takeIf { it.isNotBlank() }
@@ -145,10 +161,8 @@ class StateStore(
                         return@inTransaction EnqueueOutcome(it, deduplicated = true)
                     }
                 }
-                val handledPending = tryMutateUndeliveredPending(db, command)
-                if (handledPending != null) return@inTransaction handledPending
-                InboxQueries.insertCommand(db, command, status = STATUS_QUEUED, message = null, processedAt = null)
-                EnqueueOutcome(command, deduplicated = false)
+                foods.forEach { it.insert(db, command.syncEpoch) }
+                enqueueNew(db, command)
             }
         }
 
@@ -161,63 +175,16 @@ class StateStore(
     override fun close() {
         connection?.close()
         connection = null
+        cachedSnapshot = null
     }
 
-    private fun tryMutateUndeliveredPending(
-        db: SQLiteConnection,
-        command: SyncCommand,
-    ): EnqueueOutcome? {
-        val now = Instant.now(clock).toString()
-        if (command is SyncCommand.DeleteMeal && command.target is SyncMealTarget.PendingCommand) {
-            val target = command.target as SyncMealTarget.PendingCommand
-            val reason = "Cancelled before phone sync by ${command.commandId}"
-            if (InboxQueries.cancelUndelivered(db, target.commandId, target.expectedFingerprint, reason, now)) {
-                val msg = "Cancelled pending command ${target.commandId}"
-                InboxQueries.insertCommand(db, command, SyncReceiptStatus.APPLIED.name, msg, now)
-                return EnqueueOutcome(command, deduplicated = false, cancelledPendingCommandId = target.commandId)
-            }
-        }
-        if (command is SyncCommand.ReplaceMeal && command.target is SyncMealTarget.PendingCommand) {
-            val target = command.target as SyncMealTarget.PendingCommand
-            if (InboxQueries.updateUndeliveredQueueMeal(db, target.commandId, target.expectedFingerprint, command.replacement)) {
-                val msg = "Updated pending command ${target.commandId}"
-                InboxQueries.insertCommand(db, command, SyncReceiptStatus.APPLIED.name, msg, now)
-                return EnqueueOutcome(command, deduplicated = false, cancelledPendingCommandId = target.commandId)
-            }
-        }
-        return null
-    }
-
-    private suspend fun <T> withDb(block: (SQLiteConnection) -> T): T =
+    internal suspend fun <T> withDb(block: (SQLiteConnection) -> T): T =
         withContext(dispatcher) {
             mutex.withLock {
                 val db = connection ?: SnapshotQueries.openAndMigrate(dbPath).also { connection = it }
                 block(db)
             }
         }
-
-    private fun <T> inTransaction(
-        db: SQLiteConnection,
-        block: () -> T,
-    ): T {
-        db.execSQL("BEGIN IMMEDIATE")
-        var committed = false
-        return try {
-            val result = block()
-            db.execSQL("COMMIT")
-            committed = true
-            result
-        } finally {
-            if (!committed) {
-                @Suppress("TooGenericExceptionCaught")
-                try {
-                    db.execSQL("ROLLBACK")
-                } catch (_: Exception) {
-                    // Preserve the original transaction failure.
-                }
-            }
-        }
-    }
 
     companion object {
         const val STATUS_QUEUED = "QUEUED"
@@ -266,6 +233,12 @@ internal object SnapshotQueries {
             )
             """.trimIndent(),
         )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS custom_foods (" +
+                "ref TEXT PRIMARY KEY, epoch TEXT NOT NULL, saved INTEGER NOT NULL, food_json TEXT NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS saved_foods ON custom_foods(epoch, saved)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS inbox_pending ON inbox_commands(sync_epoch, status, seq)")
         return db
     }
 
@@ -506,3 +479,90 @@ internal fun SQLiteStatement.bindAll(vararg values: Any?) {
         }
     }
 }
+
+private fun StateStore.enqueueNew(db: SQLiteConnection, command: SyncCommand): EnqueueOutcome {
+    tryMutateUndeliveredPending(db, command)?.let { return it }
+    InboxQueries.insertCommand(db, command, status = StateStore.STATUS_QUEUED, message = null, processedAt = null)
+    return EnqueueOutcome(command, deduplicated = false)
+}
+
+/** Fit against exactly the same inbox and snapshot that receive the replacement. No network under lock. */
+internal suspend fun StateStore.adjust(
+    key: String?,
+    build: (SyncOverlayState, (SyncCommand.ReplaceMeal) -> EnqueueOutcome) -> ToolCallResult,
+): ToolCallResult =
+    withDb { db ->
+        inTransaction(db) {
+            val current = overlay(db) ?: return@inTransaction McpToolExecutor.noSnapshotError()
+            val previous = key?.let { InboxQueries.findByIdempotencyKey(db, it) }
+            if (previous != null) {
+                return@inTransaction adjustmentRetry(previous, current.snapshot.syncEpoch)
+            }
+            build(current) { enqueueNew(db, it) }
+        }
+    }
+
+private fun StateStore.tryMutateUndeliveredPending(
+    db: SQLiteConnection,
+    command: SyncCommand,
+): EnqueueOutcome? {
+    val now = Instant.now(clock).toString()
+    if (command is SyncCommand.DeleteMeal && command.target is SyncMealTarget.PendingCommand) {
+        val target = command.target as SyncMealTarget.PendingCommand
+        val reason = "Cancelled before phone sync by ${command.commandId}"
+        if (InboxQueries.cancelUndelivered(db, target.commandId, target.expectedFingerprint, reason, now)) {
+            val msg = "Cancelled pending command ${target.commandId}"
+            InboxQueries.insertCommand(db, command, SyncReceiptStatus.APPLIED.name, msg, now)
+            return EnqueueOutcome(command, deduplicated = false, cancelledPendingCommandId = target.commandId)
+        }
+    }
+    if (command is SyncCommand.ReplaceMeal && command.target is SyncMealTarget.PendingCommand) {
+        val target = command.target as SyncMealTarget.PendingCommand
+        if (InboxQueries.updateUndeliveredQueueMeal(db, target.commandId, target.expectedFingerprint, command.replacement)) {
+            val msg = "Updated pending command ${target.commandId}"
+            InboxQueries.insertCommand(db, command, SyncReceiptStatus.APPLIED.name, msg, now)
+            return EnqueueOutcome(command, deduplicated = false, cancelledPendingCommandId = target.commandId)
+        }
+    }
+    return null
+}
+
+private fun <T> inTransaction(
+    db: SQLiteConnection,
+    block: () -> T,
+): T {
+    db.execSQL("BEGIN IMMEDIATE")
+    var committed = false
+    return try {
+        val result = block()
+        db.execSQL("COMMIT")
+        committed = true
+        result
+    } finally {
+        if (!committed) {
+            @Suppress("TooGenericExceptionCaught")
+            try {
+                db.execSQL("ROLLBACK")
+            } catch (_: Exception) {
+                // Preserve the original transaction failure.
+            }
+        }
+    }
+}
+
+private fun StateStore.overlay(db: SQLiteConnection): SyncOverlayState? {
+    val current = snapshot(db) ?: return null
+    val pending = InboxQueries.pendingCommands(db)
+    cachedOverlay?.let { (commands, state) -> if (commands == pending) return state }
+    val state =
+        SyncOverlay.apply(current, pending) { id ->
+            InboxQueries
+                .commandStatus(db, id)
+                ?.takeIf { it.syncEpoch == current.syncEpoch && it.status == SyncReceiptStatus.APPLIED.name }
+                ?.resolvedMealId
+        }
+    cachedOverlay = pending to state
+    return state
+}
+
+internal suspend fun StateStore.currentOverlay(): SyncOverlayState? = withDb(::overlay)

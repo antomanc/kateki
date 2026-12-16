@@ -14,6 +14,7 @@ object McpToolSchemas {
     val WRITE_TOOL_NAMES: Set<String> =
         setOf(
             "queue_meal",
+            "adjust_meal",
             "delete_or_replace_meal",
             "set_day_kind",
             "queue_weight",
@@ -59,7 +60,27 @@ object McpToolSchemas {
                 putJsonObject("properties") {
                     putJsonObject("ref") {
                         put("type", "string")
-                        put("description", "Grounded ref (`db:<id>`, `mem:<key>`, `preset:<id>`, `off:<barcode>`) or `ai`.")
+                        put("description", "Ref from search (db:, mem:, preset:, off:, custom:) or ai with per-100g macros.")
+                    }
+                    if (!includePinned) {
+                        putJsonObject("source") {
+                            put("type", "object")
+                            put("description", "Attribution for ai macros only. Never grants verified status.")
+                            putJsonObject("properties") {
+                                putJsonObject("type") {
+                                    put("type", "string")
+                                    putJsonArray("enum") { listOf("label", "web", "off", "estimate").forEach { add(JsonPrimitive(it)) } }
+                                }
+                                putJsonObject("barcode") { put("type", "string") }
+                                putJsonObject("url") { put("type", "string") }
+                                putJsonObject("note") { put("type", "string") }
+                            }
+                            putJsonArray("required") { add(JsonPrimitive("type")) }
+                        }
+                        putJsonObject("save_to_pantry") {
+                            put("type", "boolean")
+                            put("description", "Save attributed custom macros for reuse by name/barcode on this MCP server.")
+                        }
                     }
                     putJsonObject("name") { put("type", "string") }
                     putJsonObject("grams") { put("type", "number") }
@@ -91,10 +112,11 @@ object McpToolSchemas {
         tool(
             name = "get_day",
             description =
-                "Read targets (including training/rest split), logged and pending-sync meals (with mealId and fingerprint), " +
-                    "and remaining kcal/macros for a calendar date (YYYY-MM-DD, up to today + 7).",
+                "Use eaten and remaining for intake so far, planned and remainingAfterPlanned for later meals (phone time). " +
+                    "pendingSync overlaps both. Ignore legacy consumed for future dates. Use summary_only for quick checks.",
             properties =
                 buildJsonObject {
+                    putJsonObject("summary_only") { put("type", "boolean") }
                     putJsonObject("date") {
                         put("type", "string")
                         put("description", "ISO date YYYY-MM-DD. Defaults to today in the phone's timezone.")
@@ -113,11 +135,11 @@ object McpToolSchemas {
                 buildJsonObject {
                     putJsonObject("days") {
                         put("type", "integer")
-                        put("description", "Daily log window ending today (default 14, range 1..28).")
+                        put("description", "Daily log window ending today (default 7, range 1..28).")
                     }
                     putJsonObject("include_markdown") {
                         put("type", "boolean")
-                        put("description", "Include Kateki's compact CoachSummary Markdown alongside structured JSON.")
+                        put("description", "Include Kateki's compact CoachSummary Markdown alongside structured JSON (default false).")
                     }
                 },
         )
@@ -125,7 +147,7 @@ object McpToolSchemas {
     private fun getPantryAndPresetsTool() =
         tool(
             name = "get_pantry_and_presets",
-            description = "List the user's saved usual meals (presets) and scanned/labeled packaged products (personal food memory).",
+            description = "Usual foods and portions, saved presets and products. Does not indicate current stock.",
             properties = buildJsonObject {},
         )
 
@@ -134,9 +156,18 @@ object McpToolSchemas {
             name = "search_foods",
             description =
                 "Diet-aware FTS5 search over Kateki's verified nutrition_core.db (USDA/CREA/curated staples), " +
-                    "plus personal pantry and single-item presets. Returns refs (`db:`, `mem:`, `preset:`) for grounded logging.",
+                    "plus saved products and presets. Use query or queries. Check low confidence matches before logging.",
             properties =
                 buildJsonObject {
+                    putJsonObject("queries") {
+                        put("type", "array")
+                        put("maxItems", FoodQueries.MAX_BATCH)
+                        putJsonObject("items") { put("type", "string") }
+                    }
+                    putJsonObject("off_fallback") {
+                        put("type", "boolean")
+                        put("description", "Send weak searches to Open Food Facts (opt-in, up to three distinct queries).")
+                    }
                     putJsonObject("query") {
                         put("type", "string")
                         put("description", "Food query (English or Italian).")
@@ -151,10 +182,9 @@ object McpToolSchemas {
                     }
                     putJsonObject("limit") {
                         put("type", "integer")
-                        put("description", "Max DB candidates (default 8, max 20).")
+                        put("description", "Max hits per query (default 8 single, 3 batch, max 20).")
                     }
                 },
-            required = listOf("query"),
         )
 
     private fun lookupOffTool() =
@@ -211,9 +241,38 @@ internal object McpWriteToolSchemas {
     fun all(): List<JsonObject> =
         listOf(
             queueMealTool(),
+            adjustMealTool(),
             deleteOrReplaceMealTool(),
             setDayKindTool(),
             queueWeightTool(),
+        )
+
+    private fun adjustMealTool() =
+        McpToolSchemas.tool(
+            name = "adjust_meal",
+            description =
+                "Edit a READY meal by meal_id or pending command_id and fingerprint. Choose target_kcal (meal), " +
+                    "target_day_kcal (including plans), or set_grams (map from zero-based item index to grams). " +
+                    "Pin indices when fitting. Returns changes and projected totals. preview=true skips the write.",
+            properties =
+                buildJsonObject {
+                    putJsonObject("meal_id") { put("type", "string") }
+                    putJsonObject("command_id") { put("type", "string") }
+                    putJsonObject("expected_fingerprint") { put("type", "string") }
+                    putJsonObject("target_kcal") { put("type", "integer") }
+                    putJsonObject("target_day_kcal") { put("type", "integer") }
+                    putJsonObject("pinned_indices") {
+                        put("type", "array")
+                        putJsonObject("items") { put("type", "integer") }
+                    }
+                    putJsonObject("set_grams") {
+                        put("type", "object")
+                        putJsonObject("additionalProperties") { put("type", "number") }
+                    }
+                    putJsonObject("preview") { put("type", "boolean") }
+                    putJsonObject("idempotency_key") { put("type", "string") }
+                },
+            required = listOf("expected_fingerprint"),
         )
 
     private fun queueMealTool() =
@@ -222,7 +281,7 @@ internal object McpWriteToolSchemas {
             description =
                 "Validate and queue a READY meal on today or a future pre-log day (up to today + 7). " +
                     "Pass grounded refs (`db:`, `mem:`, `preset:`, `off:`) so the server resolves exact values, " +
-                    "micronutrients, and yield conversions; use `ref: 'ai'` only for ungrounded estimates (checked via Atwater).",
+                    "micronutrients, and yield conversions; use `ref: 'ai'` for label values or estimates (Atwater checked).",
             properties =
                 buildJsonObject {
                     putJsonObject("date") { put("type", "string") }

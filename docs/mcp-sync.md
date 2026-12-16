@@ -68,16 +68,52 @@ When an agent queues a meal and immediately asks *"what macros are left for dinn
 | Tool | Kind | Description |
 | --- | --- | --- |
 | `get_day` | Read | Targets (including training/rest split), logged & overlaid meals (with `mealId`, `fingerprint`, `pendingSync`), and remaining kcal/macros for a date (`YYYY-MM-DD`, up to `today + 7`). |
-| `get_coach_context` | Read | Structured 14-day diary & 28-day metabolic context (active phase, EWMA weight, adaptive TDEE, adherence, biofeedback, guardrails, weekly micronutrients, supplements, diet profile/notes) plus optional Markdown summary. |
-| `get_pantry_and_presets` | Read | Saved usuals (`food_presets`) and scanned/labeled packaged products (`user_food_memory`). |
-| `search_foods` | Grounding | Diet-aware FTS5 search over `nutrition_core.db`, presets, and personal food memory. |
+| `get_coach_context` | Read | Structured 7-day diary (override with `days`, 1–28) & 28-day metabolic context (active phase, EWMA weight, adaptive TDEE, adherence, biofeedback, guardrails, weekly micronutrients, supplements, diet profile/notes) with Markdown only when `include_markdown: true`. |
+| `get_pantry_and_presets` | Read | Usual portions, presets, scanned products and saved custom foods. These are habits, never a stock count. |
+| `search_foods` | Grounding | Search local foods, presets and saved products by name or barcode. Pass `query` or up to 12 `queries` at once. |
 | `lookup_off` | Grounding | Open Food Facts lookup by barcode or search query. |
 | `fit_portions` | Math | Deterministic portion solver (`PortionFit`) that adjusts unpinned grams to hit target kcal/macros, returning original vs fitted grams and tolerance hit count. |
 | `queue_meal` | Write | Validates and queues a meal (today or pre-logged up to `+7` days). Grounded refs (`db:`, `preset:`, `mem:`, `off:`) resolve server-side with micronutrients and `WeightConversion`; `AI_ESTIMATE` items pass `AtwaterCheck` and never carry micronutrients. |
+| `adjust_meal` | Write | Change quantities by index or fit a meal to a meal/day kcal target with optional pins. Returns a diff and projected totals. |
 | `delete_or_replace_meal` | Write | Deletes or replaces a pending inbox command (`command_id`) or a synced `READY` meal (`meal_id` + `expected_date` + `expected_fingerprint`). |
 | `set_day_kind` | Write | Sets a date to `TRAINING` or `REST`. |
 | `queue_weight` | Write | Queues a weigh-in with explicit `measured_at` timestamp. |
 | `get_sync_status` | Read | Reports snapshot freshness (`capturedAt`, `simulationMode`), pending inbox count, and command receipt status (`QUEUED`, `APPLIED`, `REJECTED`, `CONFLICT`, `resolvedMealId`). |
+
+### Short agent workflows
+
+- For a quick check, call `get_day` with `{"summary_only":true}`. This omits fingerprints and ingredients. `eaten` includes ready meals through the phone's local time, `planned` includes later meals. Timing is inferred from the diary time, so it cannot confirm that someone actually ate a meal. Per-meal `timing` is separate from processing `status` and `pendingSync`. The top-level `pendingSync` totals overlap the two time groups. Never add them again.
+- Use `remaining` for the budget left now and `remainingAfterPlanned` for the budget after all logged meals. Older clients should migrate from `consumed` to `eaten`. In full responses `consumed` now excludes later meals today. For future dates it retains the pre-log total and `consumedIncludesPlanned` is true. Coach history excludes later meals today too.
+- To edit, use the full `get_day` response. Copy the fingerprint and either `mealId` or pending `commandId`. For example, call `adjust_meal` with the following arguments, replacing the example identifiers.
+
+```json
+{
+  "meal_id": "5001",
+  "expected_fingerprint": "sha256:…",
+  "target_day_kcal": 2000,
+  "pinned_indices": [1],
+  "idempotency_key": "dinner-edit-1"
+}
+```
+
+The solver changes only that meal, counting all other ready meals including plans. Use `target_kcal` instead for a meal target, or `"set_grams":{"0":125}` without pins to set one or more exact quantities. Indices start at zero and distinguish duplicate foods. Use `delete_or_replace_meal` to add or remove ingredients. With `preview:true` nothing is queued. A stale fingerprint or infeasible fit fails without writing. Each new edit needs a fresh idempotency key. A retry reuses the original command. Check `get_sync_status` for final phone acceptance. If a pending meal was edited in place, `pendingCommandId` identifies the entry to edit next.
+
+### Food search and attribution
+
+`search_foods` accepts `{"queries":["tofu","biscotti secchi"],"limit":3}`. Batch results follow input order, including duplicates. The default limit per query is 3 for batches and 8 for single queries. `confidence` measures name token coverage or an exact barcode match, never nutritional accuracy. Check low matches before logging. With `off_fallback:true`, up to three distinct weak queries go to Open Food Facts in parallel with a 2.5-second timeout. The default keeps queries local. A missing match or a timeout leaves local results available.
+
+To reuse user-supplied macros, pass an item like this to `queue_meal` or a replacement.
+
+```json
+{
+  "ref": "ai", "name": "Soy granules", "grams": 50,
+  "kcal_per_100g": 340, "protein_per_100g": 50, "carbs_per_100g": 26, "fat_per_100g": 4,
+  "source": {"type": "label", "barcode": "1234567890123", "note": "Dry weight"},
+  "save_to_pantry": true
+}
+```
+
+`source.type` may be `label`, `web`, `off` or `estimate`. Optional fields are `barcode`, `note` and `url`. This attribution appears as `provenance` in detailed reads. The server never fetches the URL. Saving adds a reusable `custom:` ref to search and `get_pantry_and_presets.customFoods`. Attribution and saved foods live in the MCP state database within the current sync epoch. The phone receives only the opaque food key and unverified macro row, with no invented micronutrients. These entries stay separate from Android's scanned product memory and attribution is outside phone backups.
 
 ## Running the Server
 

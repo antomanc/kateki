@@ -61,50 +61,6 @@ class KatekiMcpServerTest {
             stateDbPath = stateDb.absolutePath,
         )
 
-    private fun nutritionDbPath(): String {
-        val candidates =
-            listOf(
-                File("core/data/src/main/assets/nutrition_core.db"),
-                File("../core/data/src/main/assets/nutrition_core.db"),
-            )
-        return candidates.first { it.isFile }.absolutePath
-    }
-
-    private fun sampleSnapshot(revision: Long = 1L): SyncSnapshotV1 {
-        val breakfast =
-            SyncMeal(
-                id = "5001",
-                date = "2026-12-15",
-                time = "08:00",
-                title = "Oats",
-                status = MealStatus.READY,
-                items =
-                    listOf(
-                        SyncMealItem(
-                            foodKey = "usda_oats",
-                            name = "Oats",
-                            grams = 80.0,
-                            weightState = WeightState.RAW,
-                            kcalPer100g = 389.0,
-                            proteinPer100g = 16.9,
-                            carbsPer100g = 66.3,
-                            fatPer100g = 6.9,
-                            source = NutritionSource.USDA,
-                        ),
-                    ),
-            )
-        return SyncSnapshotV1(
-            deviceId = "pixel-test",
-            syncEpoch = "epoch-A",
-            snapshotRevision = revision,
-            capturedAt = "2026-12-15T08:15:00Z",
-            zoneId = "UTC",
-            settings = SyncSettings(dietProfile = DietaryProfile.VEGAN),
-            meals = listOf(breakfast.copy(fingerprint = SyncFingerprint.of(breakfast))),
-            planBudgets = listOf(SyncPlanBudget("2026-01-01", 2_000, 140, 220, 65)),
-        )
-    }
-
     private suspend fun HttpClient.callTool(
         name: String,
         argsJson: String,
@@ -262,4 +218,48 @@ class KatekiMcpServerTest {
             assertThat(failed.isFailure).isTrue()
             simStoreOnLive.close()
         }
+}
+
+internal fun nutritionDbPath(): String {
+    val candidates =
+        listOf(
+            File("core/data/src/main/assets/nutrition_core.db"),
+            File("../core/data/src/main/assets/nutrition_core.db"),
+        )
+    return candidates.first { it.isFile }.absolutePath
+}
+
+internal fun sampleSnapshot(revision: Long = 1L): SyncSnapshotV1 {
+    val breakfast =
+        SyncMeal(
+            id = "5001",
+            date = "2026-12-15",
+            time = "08:00",
+            title = "Oats",
+            status = MealStatus.READY,
+            items =
+                listOf(
+                    SyncMealItem(
+                        foodKey = "usda_oats",
+                        name = "Oats",
+                        grams = 80.0,
+                        weightState = WeightState.RAW,
+                        kcalPer100g = 389.0,
+                        proteinPer100g = 16.9,
+                        carbsPer100g = 66.3,
+                        fatPer100g = 6.9,
+                        source = NutritionSource.USDA,
+                    ),
+                ),
+        )
+    return SyncSnapshotV1(
+        deviceId = "pixel-test",
+        syncEpoch = "epoch-A",
+        snapshotRevision = revision,
+        capturedAt = "2026-12-15T08:15:00Z",
+        zoneId = "UTC",
+        settings = SyncSettings(dietProfile = DietaryProfile.VEGAN),
+        meals = listOf(breakfast.copy(fingerprint = SyncFingerprint.of(breakfast))),
+        planBudgets = listOf(SyncPlanBudget("2026-01-01", 2_000, 140, 220, 65)),
+    )
 }

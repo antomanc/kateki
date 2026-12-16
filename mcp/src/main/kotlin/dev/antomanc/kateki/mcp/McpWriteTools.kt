@@ -39,8 +39,9 @@ internal class McpWriteTools(
 ) {
     suspend fun queueMeal(args: JsonObject): ToolCallResult {
         val snapshot = store.currentSnapshot() ?: return noSnapshotError()
+        val foods = mutableListOf<CustomFood>()
         val draft =
-            when (val res = resolveDraft(args, snapshot)) {
+            when (val res = resolveDraft(args, snapshot, foods)) {
                 is SyncValidationResult.Invalid -> return errorResult(res.reason)
                 is SyncValidationResult.Valid -> res.value
             }
@@ -52,26 +53,28 @@ internal class McpWriteTools(
                 idempotencyKey = args.str("idempotency_key"),
                 meal = draft,
             )
-        val outcome = store.enqueue(command)
-        val totals = NutritionCalculator.mealTotals(draft.items.mapIndexed { i, item -> item.toDomain(i.toLong() + 1L) })
+        val outcome = store.enqueue(command, foods)
+        val queued = (outcome.command as? SyncCommand.QueueMeal)?.meal ?: return errorResult("Idempotency key already used.")
+        val totals = NutritionCalculator.mealTotals(queued.items.mapIndexed { i, item -> item.toDomain(i.toLong() + 1L) })
         return ToolCallResult(
             buildJsonObject {
                 put("commandId", outcome.command.commandId)
                 put("status", StateStore.STATUS_QUEUED)
                 put("deduplicated", outcome.deduplicated)
                 put("simulationMode", store.simulationMode)
-                put("date", draft.date)
-                put("time", draft.time)
-                put("title", draft.title)
-                put("fingerprint", SyncFingerprint.of(draft))
+                put("date", queued.date)
+                put("time", queued.time)
+                put("title", queued.title)
+                put("fingerprint", SyncFingerprint.of(queued))
                 put("totals", macroJson(totals))
-                put("itemCount", draft.items.size)
+                put("itemCount", queued.items.size)
             },
         )
     }
 
     suspend fun deleteOrReplaceMeal(args: JsonObject): ToolCallResult {
         val snapshot = store.currentSnapshot() ?: return noSnapshotError()
+        val foods = mutableListOf<CustomFood>()
         val op = args.str("operation")?.lowercase()
         if (op != "delete" && op != "replace") return errorResult("operation must be 'delete' or 'replace'.")
         val target =
@@ -93,7 +96,7 @@ internal class McpWriteTools(
                     args["replacement"] as? JsonObject
                         ?: return errorResult("'replacement' object is required when operation = 'replace'.")
                 val draft =
-                    when (val res = resolveDraft(repObj, snapshot)) {
+                    when (val res = resolveDraft(repObj, snapshot, foods)) {
                         is SyncValidationResult.Invalid -> return errorResult(res.reason)
                         is SyncValidationResult.Valid -> res.value
                     }
@@ -106,7 +109,7 @@ internal class McpWriteTools(
                     replacement = draft,
                 )
             }
-        val outcome = store.enqueue(command)
+        val outcome = store.enqueue(command, foods)
         return ToolCallResult(
             buildJsonObject {
                 put("commandId", outcome.command.commandId)
@@ -194,18 +197,28 @@ internal class McpWriteTools(
     private suspend fun resolveDraft(
         obj: JsonObject,
         snapshot: SyncSnapshotV1,
+        foods: MutableList<CustomFood>,
     ): SyncValidationResult<SyncMealDraft> {
         val date = obj.str("date") ?: return SyncValidationResult.Invalid("Missing required 'date'.")
         val time = obj.str("time") ?: return SyncValidationResult.Invalid("Missing required 'time'.")
         val title = obj.str("title") ?: return SyncValidationResult.Invalid("Missing required 'title'.")
-        val rawItems = (obj["items"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        val rawItems = (obj["items"] as? JsonArray).orEmpty()
+        if (rawItems.size > SyncValidation.MAX_ITEMS_PER_MEAL) return SyncValidationResult.Invalid("Too many items.")
         if (rawItems.isEmpty()) return SyncValidationResult.Invalid("'items' must be a non-empty array.")
         val resolvedItems = mutableListOf<SyncMealItem>()
         for ((index, itemObj) in rawItems.withIndex()) {
-            val input = parseMealItemInput(itemObj) ?: return SyncValidationResult.Invalid("Invalid item at index $index.")
-            when (val res = resolver.resolveItem(input, snapshot)) {
-                is SyncValidationResult.Invalid -> return res
-                is SyncValidationResult.Valid -> resolvedItems += res.value
+            val input =
+                (itemObj as? JsonObject)?.let { parseMealItemInput(it) }
+                    ?: return SyncValidationResult.Invalid("Invalid item at index $index.")
+            when (val res = store.resolve(resolver, input, snapshot)) {
+                is SyncValidationResult.Invalid -> {
+                    return res
+                }
+
+                is SyncValidationResult.Valid -> {
+                    resolvedItems += attributedItem(itemObj, res.value, foods)
+                        ?: return SyncValidationResult.Invalid("Invalid source at index $index. Attribute only custom ai items.")
+                }
             }
         }
         val draft =

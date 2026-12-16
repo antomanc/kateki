@@ -13,6 +13,7 @@ import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.WeightEntry
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 /** One meal in the effective overlay view (either confirmed on the phone or pending in inbox). */
@@ -73,6 +74,7 @@ class SyncOverlayState(
         today: LocalDate,
         daysWindow: Int = CoachSummary.DAYS,
         includePendingOverlay: Boolean = true,
+        throughTime: LocalTime = LocalTime.MAX,
     ): CoachInput {
         val effectiveMeals =
             if (includePendingOverlay) {
@@ -82,7 +84,7 @@ class SyncOverlayState(
             }
         val mealsByDate =
             effectiveMeals
-                .filter { !it.date.isAfter(today) }
+                .filter { it.date < today || (it.date == today && it.meal.time <= throughTime) }
                 .groupBy { it.date }
                 .mapValues { (_, list) -> list.sortedBy { it.meal.time }.map { it.meal } }
         val phases = snapshot.phases.map { it.toDomain() }
@@ -110,9 +112,11 @@ object SyncOverlay {
     fun apply(
         snapshot: SyncSnapshotV1,
         pendingCommands: List<SyncCommand>,
+        resolvedMealId: (String) -> String? = { null },
     ): SyncOverlayState {
         val state =
             MutableOverlay(
+                resolvedMealId = resolvedMealId,
                 meals = snapshot.meals.map { it.toOverlayMeal() }.toMutableList(),
                 dayKinds = snapshot.dayKinds.associate { LocalDate.parse(it.date) to it.kind }.toMutableMap(),
                 weights =
@@ -153,7 +157,7 @@ object SyncOverlay {
             }
 
             is SyncCommand.ReplaceMeal -> {
-                val idx = findTargetIndex(state.meals, command.target)
+                val idx = state.findTargetIndex(command.target)
                 if (idx >= 0) {
                     val existing = state.meals[idx]
                     val draft = command.replacement
@@ -170,7 +174,7 @@ object SyncOverlay {
             }
 
             is SyncCommand.DeleteMeal -> {
-                val idx = findTargetIndex(state.meals, command.target)
+                val idx = state.findTargetIndex(command.target)
                 if (idx >= 0) state.meals.removeAt(idx)
             }
 
@@ -189,21 +193,25 @@ object SyncOverlay {
     }
 
     private class MutableOverlay(
+        val resolvedMealId: (String) -> String?,
         val meals: MutableList<OverlayMeal>,
         val dayKinds: MutableMap<LocalDate, DayKind>,
         val weights: MutableMap<LocalDate, WeightEntry>,
         var nextSyntheticId: Long = SYNTHETIC_ID_START,
     )
 
-    private fun findTargetIndex(
-        meals: List<OverlayMeal>,
+    private fun MutableOverlay.findTargetIndex(
         target: SyncMealTarget,
     ): Int =
         when (target) {
             is SyncMealTarget.PendingCommand -> {
+                // The original command may have synced while its follow-up was still queued.
+                val confirmed = resolvedMealId(target.commandId)
                 meals.indexOfFirst { entry ->
-                    entry.commandId == target.commandId &&
-                        (target.expectedFingerprint.isEmpty() || entry.fingerprint == target.expectedFingerprint)
+                    val original = entry.commandId == target.commandId
+                    val synced = confirmed != null && entry.mealId == confirmed && entry.meal.status == MealStatus.READY
+                    val matches = entry.fingerprint == target.expectedFingerprint || (original && target.expectedFingerprint.isEmpty())
+                    (original || synced) && matches
                 }
             }
 

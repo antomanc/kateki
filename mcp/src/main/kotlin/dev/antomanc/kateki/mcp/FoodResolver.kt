@@ -17,6 +17,8 @@ import dev.antomanc.kateki.core.sync.SyncSnapshotV1
 import dev.antomanc.kateki.core.sync.SyncValidation
 import dev.antomanc.kateki.core.sync.SyncValidationResult
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Input item supplied by an MCP tool caller; values are resolved server-side for grounded refs. */
 @Serializable
@@ -48,6 +50,8 @@ data class SearchFoodHit(
     val yieldFactor: Double? = null,
     val dietConflict: Boolean = false,
     val typicalGrams: Double? = null,
+    val provenance: JsonObject? = null,
+    val confidence: String? = null,
 )
 
 /**
@@ -60,38 +64,44 @@ class FoodResolver(
     private val barcodeLookup: BarcodeLookup,
     private val brandedSearch: BrandedFoodSearch,
 ) {
-    suspend fun search(
-        query: String,
+    internal suspend fun search(
+        queries: List<String>,
         snapshot: SyncSnapshotV1?,
-        weightStateHint: WeightState? = null,
-        limit: Int = DEFAULT_LIMIT,
-    ): List<SearchFoodHit> {
-        val clean = query.trim()
-        if (clean.isEmpty()) return emptyList()
+        saved: List<CustomFood>,
+        weightStateHint: WeightState?,
+        limit: Int,
+    ): Map<String, List<SearchFoodHit>> {
         val diet = snapshot?.settings?.dietProfile ?: DietaryProfile.OMNIVORE
-        val tokens = clean.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
-        val personalHits =
-            snapshot
-                ?.foodMemory
-                .orEmpty()
-                .filter { mem -> matchesTokens(mem.preferredName, tokens) }
-                .take(MAX_PERSONAL_HITS)
-                .map { it.toSearchHit() }
-        val presetHits =
-            snapshot
-                ?.presets
-                .orEmpty()
-                .filter { preset -> preset.items.size == 1 && matchesTokens(preset.name, tokens) }
-                .take(MAX_PRESET_HITS)
-                .map { it.toSearchHit() }
-        val dbResults =
-            foodSearch
-                .search(listOf(clean), diet = diet, weightStateHint = weightStateHint, limit = limit.coerceIn(1, MAX_LIMIT))
-                .values
-                .firstOrNull()
-                .orEmpty()
-                .map { it.toSearchHit(ref = "db:${it.id}") }
-        return (personalHits + presetHits + dbResults).take(limit.coerceIn(1, MAX_LIMIT) + personalHits.size)
+        val rows = foodSearch.search(queries, diet = diet, weightStateHint = weightStateHint, limit = limit)
+        return queries.associateWith { query ->
+            val tokens = searchTokens(query)
+            val personal =
+                saved
+                    .asSequence()
+                    .filter {
+                        it.provenance["barcode"]?.jsonPrimitive?.content == query || matchesTokens(it.item.name, tokens)
+                    }.take(MAX_PERSONAL_HITS)
+                    .map { it.hit() }
+            val memory =
+                snapshot
+                    ?.foodMemory
+                    .orEmpty()
+                    .asSequence()
+                    .filter { it.canonicalKey == "off_$query" || matchesTokens(it.preferredName, tokens) }
+                    .take(MAX_PERSONAL_HITS)
+                    .map { it.toSearchHit() }
+            val presets =
+                snapshot
+                    ?.presets
+                    .orEmpty()
+                    .asSequence()
+                    .filter { it.items.size == 1 && matchesTokens(it.name, tokens) }
+                    .take(MAX_PRESET_HITS)
+                    .map { it.toSearchHit() }
+            val db = rows[query].orEmpty().map { it.toSearchHit(ref = "db:${it.id}").scored(tokens) }
+            val exact = (personal + memory + presets).take(limit).map { it.copy(confidence = "high") }.toList()
+            (exact + db.sortedBy { it.confidence == "low" }).take(limit)
+        }
     }
 
     suspend fun lookupOff(
@@ -109,7 +119,8 @@ class FoodResolver(
             cleanQuery != null -> {
                 brandedSearch.search(cleanQuery).map { food ->
                     val ref = if (food.id.startsWith("off_")) "off:${food.id.removePrefix("off_")}" else "off:${food.id}"
-                    food.toSearchHit(ref = ref)
+                    val diet = snapshot?.settings?.dietProfile ?: DietaryProfile.OMNIVORE
+                    food.toSearchHit(ref = ref).copy(dietConflict = hasDietConflict(food, diet))
                 }
             }
 
@@ -302,8 +313,6 @@ class FoodResolver(
     ): Boolean = !diet.allows(food.dietClass)
 
     companion object {
-        private const val DEFAULT_LIMIT = 8
-        private const val MAX_LIMIT = 20
         private const val MAX_PERSONAL_HITS = 4
         private const val MAX_PRESET_HITS = 3
     }
@@ -332,7 +341,7 @@ private fun SyncFoodMemory.toSearchHit() =
     SearchFoodHit(
         ref = "mem:$canonicalKey",
         name = preferredName,
-        category = "Personal pantry",
+        category = "Usual product",
         source = NutritionSource.OFF,
         weightState = weightState,
         kcalPer100g = kcalPer100g,
@@ -362,6 +371,16 @@ private fun matchesTokens(
     name: String,
     tokens: List<String>,
 ): Boolean {
-    val lower = name.lowercase()
-    return tokens.isNotEmpty() && tokens.all { it in lower }
+    val words = searchTokens(name)
+    return tokens.isNotEmpty() && words.containsAll(tokens)
+}
+
+private val WordBoundary = Regex("[^\\p{L}\\p{N}]+")
+
+internal fun searchTokens(query: String): List<String> =
+    query.lowercase().split(WordBoundary).filter { it.length >= 2 }
+
+internal fun SearchFoodHit.scored(tokens: List<String>): SearchFoodHit {
+    val matches = matchesTokens("$name ${nameEn.orEmpty()}", tokens)
+    return copy(confidence = if (matches) "high" else "low")
 }

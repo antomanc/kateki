@@ -2,7 +2,6 @@ package dev.antomanc.kateki.mcp
 
 import dev.antomanc.kateki.core.model.CoachInput
 import dev.antomanc.kateki.core.model.CoachSummary
-import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.MealPlanNumbers
 import dev.antomanc.kateki.core.model.MealPlanProposal
 import dev.antomanc.kateki.core.model.NutritionCalculator
@@ -14,8 +13,6 @@ import dev.antomanc.kateki.core.model.remaining
 import dev.antomanc.kateki.core.sync.OverlayDayView
 import dev.antomanc.kateki.core.sync.OverlayMeal
 import dev.antomanc.kateki.core.sync.SyncJson
-import dev.antomanc.kateki.core.sync.SyncOverlay
-import dev.antomanc.kateki.core.sync.SyncOverlayState
 import dev.antomanc.kateki.core.sync.SyncSnapshotV1
 import dev.antomanc.kateki.core.sync.SyncValidationResult
 import dev.antomanc.kateki.core.sync.toDomain
@@ -28,12 +25,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -57,11 +54,12 @@ class McpToolExecutor(
             "get_day" to ::handleGetDay,
             "get_coach_context" to ::handleGetCoachContext,
             "get_pantry_and_presets" to { handleGetPantryAndPresets() },
-            "search_foods" to ::handleSearchFoods,
+            "search_foods" to FoodQueries(store, resolver)::execute,
             "lookup_off" to ::handleLookupOff,
             "fit_portions" to ::handleFitPortions,
             "get_sync_status" to ::handleGetSyncStatus,
             "queue_meal" to writer::queueMeal,
+            "adjust_meal" to MealAdjustment(store, clock)::execute,
             "delete_or_replace_meal" to writer::deleteOrReplaceMeal,
             "set_day_kind" to writer::setDayKind,
             "queue_weight" to writer::queueWeight,
@@ -80,21 +78,35 @@ class McpToolExecutor(
     }
 
     private suspend fun handleGetDay(args: JsonObject): ToolCallResult {
-        val overlay = loadOverlay() ?: return noSnapshotError()
-        val today = LocalDate.now(clock.withZone(overlay.zoneId))
+        val overlay = store.currentOverlay() ?: return noSnapshotError()
+        val now = LocalDateTime.now(clock.withZone(overlay.zoneId))
+        val today = now.toLocalDate()
         val date =
             args.str("date")?.let { raw ->
                 runCatching { LocalDate.parse(raw) }.getOrNull() ?: return errorResult("Invalid ISO date: $raw")
             } ?: today
-        return ToolCallResult(McpJsonFormatters.dayView(overlay.dayView(date, today), overlay.snapshot, store.simulationMode))
+        val view = overlay.dayView(date, today)
+        val summaryOnly = args.bool("summary_only") == true
+        val keys = if (summaryOnly) emptyList() else view.meals.flatMap { it.meal.items }.map { it.foodKey }
+        return ToolCallResult(
+            McpJsonFormatters.dayView(
+                view,
+                overlay.snapshot,
+                store.simulationMode,
+                now,
+                summaryOnly,
+                store.customFoods(overlay.snapshot.syncEpoch, keys),
+            ),
+        )
     }
 
     private suspend fun handleGetCoachContext(args: JsonObject): ToolCallResult {
-        val overlay = loadOverlay() ?: return noSnapshotError()
-        val today = LocalDate.now(clock.withZone(overlay.zoneId))
-        val days = (args.int("days") ?: CoachSummary.DAYS).coerceIn(1, MAX_COACH_DAYS)
-        val includeMarkdown = args.bool("include_markdown") ?: true
-        val input = overlay.coachInput(today = today, daysWindow = days)
+        val overlay = store.currentOverlay() ?: return noSnapshotError()
+        val now = LocalDateTime.now(clock.withZone(overlay.zoneId))
+        val today = now.toLocalDate()
+        val days = (args.int("days") ?: DEFAULT_COACH_DAYS).coerceIn(1, MAX_COACH_DAYS)
+        val includeMarkdown = args.bool("include_markdown") ?: false
+        val input = overlay.coachInput(today = today, daysWindow = days, throughTime = now.toLocalTime())
         return ToolCallResult(
             McpJsonFormatters.coachContext(
                 input = input,
@@ -108,22 +120,8 @@ class McpToolExecutor(
 
     private suspend fun handleGetPantryAndPresets(): ToolCallResult {
         val snapshot = store.currentSnapshot() ?: return noSnapshotError()
-        return ToolCallResult(McpJsonFormatters.pantryAndPresets(snapshot, store.simulationMode))
-    }
-
-    private suspend fun handleSearchFoods(args: JsonObject): ToolCallResult {
-        val query = args.str("query")?.trim()?.takeIf { it.isNotEmpty() } ?: return errorResult("Missing required 'query'.")
-        val state = args.str("weight_state")?.let { runCatching { WeightState.valueOf(it) }.getOrNull() }
-        val limit = args.int("limit") ?: DEFAULT_SEARCH_LIMIT
-        val snapshot = store.currentSnapshot()
-        val hits = resolver.search(query, snapshot, state, limit)
-        return ToolCallResult(
-            buildJsonObject {
-                put("query", query)
-                put("dietProfile", (snapshot?.settings?.dietProfile ?: DietaryProfile.OMNIVORE).name)
-                put("results", SyncJson.encodeToJsonElement(hits))
-            },
-        )
+        val saved = store.savedFoods(snapshot.syncEpoch).map { it.hit() }
+        return ToolCallResult(McpJsonFormatters.pantryAndPresets(snapshot, store.simulationMode, saved))
     }
 
     private suspend fun handleLookupOff(args: JsonObject): ToolCallResult {
@@ -143,15 +141,15 @@ class McpToolExecutor(
     }
 
     private suspend fun handleFitPortions(args: JsonObject): ToolCallResult {
-        val rawItems = (args["items"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        val rawItems = (args["items"] as? JsonArray).orEmpty()
         if (rawItems.isEmpty()) return errorResult("'items' must be a non-empty array.")
         val snapshot = store.currentSnapshot()
         val planned = mutableListOf<PlannedIngredient>()
         val refs = mutableListOf<String?>()
         for ((index, obj) in rawItems.withIndex()) {
-            val input = parseMealItemInput(obj) ?: return errorResult("Invalid item at index $index.")
+            val input = (obj as? JsonObject)?.let { parseMealItemInput(it) } ?: return errorResult("Invalid item at index $index.")
             val resolved =
-                when (val r = resolver.resolveItem(input, snapshot)) {
+                when (val r = store.resolve(resolver, input, snapshot)) {
                     is SyncValidationResult.Invalid -> return errorResult(r.reason)
                     is SyncValidationResult.Valid -> r.value
                 }
@@ -189,13 +187,8 @@ class McpToolExecutor(
         )
     }
 
-    private suspend fun loadOverlay(): SyncOverlayState? {
-        val snapshot = store.currentSnapshot() ?: return null
-        return SyncOverlay.apply(snapshot, store.pendingCommands())
-    }
-
     companion object {
-        private const val DEFAULT_SEARCH_LIMIT = 8
+        private const val DEFAULT_COACH_DAYS = 7
         private const val MAX_COACH_DAYS = 28
 
         internal fun macroJson(n: RoundedNutrients): JsonObject = macroJson(n.kcal, n.protein, n.carbs, n.fat)
@@ -235,13 +228,13 @@ class McpToolExecutor(
             )
         }
 
-        internal fun JsonObject.str(key: String): String? = this[key]?.jsonPrimitive?.takeIf { it.isString }?.content
+        internal fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-        internal fun JsonObject.int(key: String): Int? = this[key]?.jsonPrimitive?.intOrNull
+        internal fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
 
-        internal fun JsonObject.dbl(key: String): Double? = this[key]?.jsonPrimitive?.doubleOrNull
+        internal fun JsonObject.dbl(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
 
-        internal fun JsonObject.bool(key: String): Boolean? = this[key]?.jsonPrimitive?.booleanOrNull
+        internal fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
 
         internal fun todayFor(
             snapshot: SyncSnapshotV1,
@@ -260,6 +253,9 @@ internal object McpJsonFormatters {
         view: OverlayDayView,
         snapshot: SyncSnapshotV1,
         simulationMode: Boolean,
+        now: LocalDateTime,
+        summaryOnly: Boolean,
+        foods: Map<String, CustomFood>,
     ): JsonObject =
         buildJsonObject {
             put("date", view.date.toString())
@@ -269,9 +265,24 @@ internal object McpJsonFormatters {
             view.targets.kind?.let { put("dayKind", it.name) }
             val t = view.targets.targets
             put("targets", McpToolExecutor.macroJson(t.kcal, t.protein, t.carbs, t.fat))
-            put("consumed", McpToolExecutor.macroJson(view.summary.consumed))
-            put("remaining", McpToolExecutor.macroJson(view.summary.remaining))
-            putJsonArray("meals") { view.meals.forEach { add(overlayMeal(it)) } }
+            val (planned, eaten) = view.meals.partition { it.date.atTime(it.meal.time) > now }
+            val soFar = NutritionCalculator.summary(eaten.map { it.meal }, t)
+            put("asOf", now.withNano(0).toString())
+            put("zoneId", snapshot.zoneId)
+            put("eaten", McpToolExecutor.macroJson(soFar.consumed))
+            put("planned", McpToolExecutor.macroJson(NutritionCalculator.consumed(planned.map { it.meal })))
+            val pending = view.meals.filter { it.pendingSync }.map { it.meal }
+            put("pendingSync", McpToolExecutor.macroJson(NutritionCalculator.consumed(pending)))
+            put("remaining", McpToolExecutor.macroJson(soFar.remaining))
+            put("remainingAfterPlanned", McpToolExecutor.macroJson(view.summary.remaining))
+            if (!summaryOnly) {
+                // Future-only views historically expose the pre-log total under consumed.
+                put("consumed", McpToolExecutor.macroJson(if (view.isFuture) view.summary.consumed else soFar.consumed))
+                put("consumedIncludesPlanned", view.isFuture)
+            }
+            putJsonArray("meals") {
+                view.meals.forEach { add(overlayMeal(it, it.date.atTime(it.meal.time) > now, summaryOnly, foods)) }
+            }
         }
 
     fun coachContext(
@@ -299,10 +310,13 @@ internal object McpJsonFormatters {
     fun pantryAndPresets(
         snapshot: SyncSnapshotV1,
         simulationMode: Boolean,
+        saved: List<SearchFoodHit>,
     ): JsonObject =
         buildJsonObject {
             put("snapshotCapturedAt", snapshot.capturedAt)
             put("simulationMode", simulationMode)
+            put("isInventory", false)
+            put("customFoods", SyncJson.encodeToJsonElement(saved))
             putJsonArray("presets") {
                 snapshot.presets.forEach { preset ->
                     add(
@@ -323,6 +337,7 @@ internal object McpJsonFormatters {
                             put("ref", "mem:${mem.canonicalKey}")
                             put("name", mem.preferredName)
                             put("typicalGrams", mem.typicalGrams)
+                            if (mem.updatedMs > 0) put("updatedAtMs", mem.updatedMs)
                             put("weightState", mem.weightState.name)
                             put("kcalPer100g", mem.kcalPer100g)
                             put("proteinPer100g", mem.proteinPer100g)
@@ -391,7 +406,7 @@ internal object McpJsonFormatters {
             }
         }
 
-    private fun overlayMeal(entry: OverlayMeal): JsonObject =
+    private fun overlayMeal(entry: OverlayMeal, planned: Boolean, summaryOnly: Boolean, foods: Map<String, CustomFood>): JsonObject =
         buildJsonObject {
             entry.mealId?.let { put("mealId", it) }
             entry.commandId?.let { put("commandId", it) }
@@ -400,18 +415,25 @@ internal object McpJsonFormatters {
             put("time", entry.meal.time.format(timeFormat))
             put("title", entry.meal.title)
             put("status", entry.meal.status.name)
+            put("timing", if (planned) "planned" else "eaten")
             entry.meal.groupId?.let { put("groupId", it) }
-            put("fingerprint", entry.fingerprint)
             put("totals", McpToolExecutor.macroJson(entry.meal.totals))
+            if (summaryOnly) return@buildJsonObject
+            put("fingerprint", entry.fingerprint)
             putJsonArray("items") {
-                entry.meal.items.forEach { item ->
+                entry.meal.items.forEachIndexed { index, item ->
                     add(
                         buildJsonObject {
+                            put("index", index)
                             put("foodKey", item.foodKey)
                             put("name", item.name)
                             put("grams", item.grams)
                             put("weightState", item.weightState.name)
                             put("source", item.source.name)
+                            foods[item.foodKey]?.let {
+                                put("provenance", it.provenance)
+                                if (it.saved) put("ref", item.foodKey)
+                            }
                             put("isAddedFat", item.isAddedFat)
                             put("kcal", item.nutrients.kcal)
                             put("protein", item.nutrients.protein)
