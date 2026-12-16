@@ -21,6 +21,7 @@ import dev.antomanc.kateki.ui.components.DayDots
 import dev.antomanc.kateki.ui.components.DietBreakGlyph
 import dev.antomanc.kateki.ui.components.MarginNote
 import dev.antomanc.kateki.ui.components.MarginNoteModel
+import dev.antomanc.kateki.ui.format.glycogenRange
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -94,7 +95,7 @@ private fun PlanningBreak(
         MarginNote(
             MarginNoteModel(
                 level = GuardrailLevel.ADVISORY,
-                title = stringResource(R.string.diet_break_glycogen_title),
+                title = stringResource(R.string.diet_break_glycogen_title, glycogenRange()),
                 body = stringResource(R.string.diet_break_glycogen_body),
             ),
             Modifier.padding(top = 16.dp),

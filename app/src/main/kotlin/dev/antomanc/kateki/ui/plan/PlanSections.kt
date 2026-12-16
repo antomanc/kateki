@@ -31,6 +31,7 @@ import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.Sex
+import dev.antomanc.kateki.core.model.Stature
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.TrainingExperience
 import dev.antomanc.kateki.ui.components.InkIcons
@@ -39,6 +40,7 @@ import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
@@ -47,7 +49,7 @@ import java.time.LocalDate
 
 private const val MIN_AGE = 14
 private const val OLDEST_BIRTH_YEAR = 1920
-private val HeightRange = 120..230
+
 private val BodyFatRange = 3.0..65.0
 
 /**
@@ -82,7 +84,7 @@ internal fun PlanHeadline(
         val projection =
             state.projectedDate?.let { date ->
                 val target = state.settings.goal.targetWeightKg ?: return@let null
-                stringResource(R.string.plan_projection, kg1(target, formats), unbroken(formats.dayMonth(date)))
+                weightString(R.string.plan_projection, kg1(target, formats), unbroken(formats.dayMonth(date)))
             }
         Text(
             listOfNotNull(goal, projection).joinToString(" · "),
@@ -141,19 +143,19 @@ internal fun GoalFields(
     )
     weightKg?.let { weight ->
         val perWeek = weight * goal.weeklyRatePct / PERCENT
-        Hint(stringResource(R.string.plan_rate_kg, kg(perWeek, formats)), Modifier.padding(top = 6.dp))
+        Hint(weightString(R.string.plan_rate_kg, kg(perWeek, formats)), Modifier.padding(top = 6.dp))
     }
     Column {
         FieldLabel(stringResource(R.string.plan_target_weight))
         CommitNumberField(
             value = goal.targetWeightKg,
             format = { kg1(it, formats) },
-            parse = ::parseKg,
+            parse = { parseKg(it, formats.units.weight) },
             onCommit = { onChange(goal.copy(targetWeightKg = it)) },
             label = stringResource(R.string.plan_target_weight),
             decimal = true,
             allowEmpty = true,
-            suffix = "kg",
+            suffix = formats.units.weight.symbol,
             modifier = Modifier.testTag("plan_target_weight"),
         )
     }
@@ -186,15 +188,12 @@ internal fun ProfileFields(
             allowEmpty = true,
             modifier = Modifier.weight(1f).testTag("plan_birth_year"),
         )
-        IntField(
-            label = stringResource(R.string.plan_height),
-            value = profile.heightCm,
-            range = HeightRange,
-            onCommit = { onChange(profile.copy(heightCm = it)) },
-            allowEmpty = true,
-            suffix = "cm",
-            modifier = Modifier.weight(1f).testTag("plan_height"),
-        )
+        if (rememberFormats().units.height == Stature.CM) {
+            HeightInput(profile.heightCm, { onChange(profile.copy(heightCm = it)) }, Modifier.weight(1f))
+        }
+    }
+    if (rememberFormats().units.height == Stature.FEET_INCHES) {
+        HeightInput(profile.heightCm, { onChange(profile.copy(heightCm = it)) })
     }
     FieldLabel(stringResource(R.string.plan_activity))
     Column(Modifier.selectableGroup()) {

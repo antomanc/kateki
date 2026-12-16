@@ -117,7 +117,7 @@ sealed interface CloserSuggestions {
     ) : CloserSuggestions
 }
 
-/** The ingredient whose editor is open, and the grams it shows while it moves (saved when it settles). */
+/** The expanded ingredient and its live, uncommitted quantity. */
 @Immutable
 data class ExpandedItem(
     val itemId: Long,

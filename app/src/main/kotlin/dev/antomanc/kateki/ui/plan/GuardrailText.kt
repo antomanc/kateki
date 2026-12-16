@@ -8,9 +8,11 @@ import dev.antomanc.kateki.core.model.GuardrailAction
 import dev.antomanc.kateki.core.model.GuardrailKind
 import dev.antomanc.kateki.core.model.GuardrailLevel
 import dev.antomanc.kateki.core.model.GuardrailUnit
+import dev.antomanc.kateki.core.model.MacroPlanner
 import dev.antomanc.kateki.ui.components.MarginNoteModel
 import dev.antomanc.kateki.ui.format.Formats
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import kotlin.math.floor
 
 @Composable
@@ -45,7 +47,7 @@ internal fun guardrailBody(guardrail: Guardrail): String {
         }
 
         GuardrailKind.CUMULATIVE_LOSS -> {
-            stringResource(R.string.guardrail_cumulative_loss_body, observed, formats.decimal(detail ?: 0.0))
+            weightString(R.string.guardrail_cumulative_loss_body, observed, formats.mass(detail ?: 0.0))
         }
 
         GuardrailKind.METABOLIC_ADAPTATION -> {
@@ -97,21 +99,53 @@ internal fun guardrailBody(guardrail: Guardrail): String {
 /** Why the guardrail matters, for its `Perché?` sheet. */
 @Composable
 internal fun guardrailWhy(kind: GuardrailKind): String =
-    stringResource(
-        when (kind) {
-            GuardrailKind.CUT_DURATION -> R.string.guardrail_cut_duration_why
-            GuardrailKind.CUMULATIVE_LOSS -> R.string.guardrail_cumulative_loss_why
-            GuardrailKind.METABOLIC_ADAPTATION -> R.string.guardrail_adaptation_why
-            GuardrailKind.LOW_ENERGY_BMR -> R.string.guardrail_low_energy_why
-            GuardrailKind.LOW_FAT -> R.string.guardrail_low_fat_why
-            GuardrailKind.BIOFEEDBACK_FATIGUE -> R.string.guardrail_fatigue_why
-            GuardrailKind.CYCLE_SIGNAL -> R.string.guardrail_cycle_why
-            GuardrailKind.BULK_RATE_HIGH -> R.string.guardrail_bulk_rate_why
-            GuardrailKind.BULK_CEILING_REACHED -> R.string.guardrail_bulk_ceiling_why
-            GuardrailKind.SCHEDULED_DIET_BREAK -> R.string.guardrail_scheduled_break_why
-            GuardrailKind.GOAL_BMI_LOW -> R.string.guardrail_bmi_why
-        },
-    )
+    when (kind) {
+        GuardrailKind.CUT_DURATION -> {
+            stringResource(R.string.guardrail_cut_duration_why)
+        }
+
+        GuardrailKind.CUMULATIVE_LOSS -> {
+            stringResource(R.string.guardrail_cumulative_loss_why)
+        }
+
+        GuardrailKind.METABOLIC_ADAPTATION -> {
+            stringResource(R.string.guardrail_adaptation_why)
+        }
+
+        GuardrailKind.LOW_ENERGY_BMR -> {
+            stringResource(R.string.guardrail_low_energy_why)
+        }
+
+        GuardrailKind.BIOFEEDBACK_FATIGUE -> {
+            stringResource(R.string.guardrail_fatigue_why)
+        }
+
+        GuardrailKind.CYCLE_SIGNAL -> {
+            stringResource(R.string.guardrail_cycle_why)
+        }
+
+        GuardrailKind.BULK_RATE_HIGH -> {
+            stringResource(R.string.guardrail_bulk_rate_why)
+        }
+
+        GuardrailKind.BULK_CEILING_REACHED -> {
+            stringResource(R.string.guardrail_bulk_ceiling_why)
+        }
+
+        GuardrailKind.SCHEDULED_DIET_BREAK -> {
+            stringResource(R.string.guardrail_scheduled_break_why)
+        }
+
+        GuardrailKind.GOAL_BMI_LOW -> {
+            stringResource(R.string.guardrail_bmi_why)
+        }
+
+        GuardrailKind.LOW_FAT -> {
+            val formats = rememberFormats()
+            val threshold = formats.decimal2(MacroPlanner.FAT_FLOOR_G_PER_KG * formats.units.weight.kilograms)
+            weightString(R.string.guardrail_low_fat_why, threshold)
+        }
+    }
 
 /** The label of the guardrail's own action; null when it only asks to be acknowledged. */
 @Composable
@@ -155,9 +189,9 @@ internal fun metricValue(
         GuardrailUnit.WEEKS -> stringResource(R.string.unit_weeks_short, formats.integer(floor(value).toInt()))
         GuardrailUnit.PERCENT -> stringResource(R.string.unit_percent, formats.decimal(value))
         GuardrailUnit.KCAL -> stringResource(R.string.unit_kcal, formats.integer(value.toInt()))
-        GuardrailUnit.G_PER_KG -> stringResource(R.string.unit_g_per_kg, formats.decimal2(value))
+        GuardrailUnit.G_PER_KG -> weightString(R.string.unit_g_per_kg, formats.decimal2(value * formats.units.weight.kilograms))
         GuardrailUnit.PERCENT_PER_WEEK -> stringResource(R.string.unit_percent_week, formats.decimal2(value))
-        GuardrailUnit.KG -> stringResource(R.string.unit_kg, formats.decimal(value))
+        GuardrailUnit.KG -> weightString(R.string.unit_kg, formats.mass(value))
         GuardrailUnit.BMI -> formats.decimal(value)
         GuardrailUnit.SIGNALS -> formats.integer(value.toInt())
     }

@@ -114,7 +114,7 @@ internal fun ScaleWalkthrough(
                     color = colors.inkSecondary,
                 )
                 Text(
-                    "${formats.decimal(steps.scaleGrams(index, tare))} g",
+                    formats.portion(steps.scaleGrams(index, tare)),
                     style = type.headline,
                     color = colors.ink,
                     modifier = Modifier.testTag("scale_target"),
@@ -161,6 +161,6 @@ private fun ScaleIngredient(item: MealItem) {
         }
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Text(item.name + state, style = type.title, color = colors.ink)
-        Text(stringResource(R.string.prep_item, rememberFormats().decimal(item.grams)), style = type.body, color = colors.ink)
+        Text(stringResource(R.string.prep_item, rememberFormats().portion(item.grams)), style = type.body, color = colors.ink)
     }
 }

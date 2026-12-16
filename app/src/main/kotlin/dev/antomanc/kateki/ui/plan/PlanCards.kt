@@ -32,6 +32,7 @@ import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlin.math.abs
@@ -65,7 +66,7 @@ fun CheckInCard(
         when {
             due.goalReached -> {
                 val target = state.settings.goal.targetWeightKg ?: state.weightKg ?: 0.0
-                CheckInSentence(stringResource(R.string.checkin_goal_reached, kg1(target, formats), formats.integer(targets.kcal)))
+                CheckInSentence(weightString(R.string.checkin_goal_reached, kg1(target, formats), formats.integer(targets.kcal)))
             }
 
             unchanged -> {
@@ -99,7 +100,7 @@ fun CheckInCard(
         }
         state.weightKg?.let { weight ->
             Text(
-                stringResource(R.string.checkin_basis, kg1(weight, formats), formats.integer(proposal.estimatedTdee)),
+                weightString(R.string.checkin_basis, kg1(weight, formats), formats.integer(proposal.estimatedTdee)),
                 style = type.label,
                 color = colors.inkSecondary,
                 modifier = Modifier.padding(top = 6.dp),
@@ -178,7 +179,7 @@ fun PlanSummaryRow(
             val projection =
                 state.projectedDate?.let { date ->
                     state.settings.goal.targetWeightKg?.let {
-                        stringResource(
+                        weightString(
                             R.string.plan_projection,
                             kg1(it, formats),
                             unbroken(formats.dayMonth(date)),

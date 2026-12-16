@@ -6,8 +6,8 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.platform.DictationProblem
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import java.time.LocalDate
-import java.util.Locale
 
 @Composable
 fun AppMessage.text(): String =
@@ -109,7 +109,7 @@ fun AppMessage.text(): String =
         }
 
         is AppMessage.WeightLogged -> {
-            stringResource(R.string.toast_weight_logged, String.format(Locale.getDefault(), "%.1f", weightKg))
+            weightString(R.string.toast_weight_logged, rememberFormats().kilograms(weightKg))
         }
 
         is AppMessage.AdaptiveTargetsApplied -> {

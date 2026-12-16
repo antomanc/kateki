@@ -8,6 +8,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,7 @@ import dev.antomanc.kateki.ui.components.TrajectoryChartData
 import dev.antomanc.kateki.ui.components.TrajectoryChartLabels
 import dev.antomanc.kateki.ui.components.TwoColumnStepLayout
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
@@ -108,6 +110,7 @@ private fun ConfigureStep(
     actions: PlanActions,
 ) {
     val flows = actions.phases
+    val focus = LocalFocusManager.current
     Column(Modifier.padding(top = 8.dp)) {
         TwoColumnStepLayout(
             controls = {
@@ -115,7 +118,10 @@ private fun ConfigureStep(
                     SetupControls(state.draft, state.projection, plan, actions)
                     Spacer(Modifier.height(20.dp))
                     if (!state.draft.isValid) Hint(stringResource(R.string.setup_invalid), Modifier.padding(bottom = 10.dp), warning = true)
-                    WideInkButton(stringResource(R.string.setup_next), "setup_next", flows::onSetupNext, enabled = state.draft.isValid)
+                    WideInkButton(stringResource(R.string.setup_next), "setup_next", {
+                        focus.clearFocus()
+                        flows.onSetupNext()
+                    }, enabled = state.draft.isValid)
                 }
             },
             preview = {
@@ -232,11 +238,11 @@ internal fun TrajectoryPreview(
                 TrajectoryChartLabels(
                     bmrTag = stringResource(R.string.setup_bmr_tag),
                     contentDescription =
-                        stringResource(
+                        weightString(
                             R.string.setup_chart_cd,
                             phaseName(draft.strategy),
                             projection.totalWeeks,
-                            points.lastOrNull()?.let { formats.decimal(it.projectedWeightKg) }.orEmpty(),
+                            points.lastOrNull()?.let { formats.mass(it.projectedWeightKg) }.orEmpty(),
                         ),
                 ),
             selectedWeek = selectedWeek,
@@ -253,12 +259,12 @@ private const val PREVIEW_ID = "preview"
 private fun WeekReadout(point: PhaseTrajectoryPoint) {
     val formats = rememberFormats()
     val text =
-        stringResource(
+        weightString(
             R.string.setup_week_readout,
             point.weekIndex + 1,
             formats.integer(point.targetKcal),
             formats.decimal2(point.ratePct),
-            formats.decimal(point.projectedWeightKg),
+            formats.mass(point.projectedWeightKg),
         )
     Text(text, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, modifier = Modifier.testTag("setup_week_readout"))
 }

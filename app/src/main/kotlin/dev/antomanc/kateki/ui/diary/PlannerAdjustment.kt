@@ -115,7 +115,7 @@ private fun FitChanges(current: MealPlanProposal, fit: MealPlanProposal) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(before.name, style = type.small, color = colors.inkSecondary, modifier = Modifier.weight(1f))
                     Text(
-                        "${formats.decimal(before.grams)} → ${formats.decimal(after.item.grams)} g",
+                        "${formats.decimal2(formats.units.food.display(before.grams))} → ${formats.portion(after.item.grams)}",
                         style = type.label,
                         color = colors.ink,
                     )

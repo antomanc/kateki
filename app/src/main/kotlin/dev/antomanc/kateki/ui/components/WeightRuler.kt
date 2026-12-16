@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import dev.antomanc.kateki.ui.format.LocalUnits
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.coroutines.CoroutineStart
@@ -47,8 +48,8 @@ import kotlin.math.roundToInt
 private val TenthSpacing = 8.dp
 private const val TENTHS_PER_KG = 10
 private const val HALF_KG_TENTHS = 5
-private const val MIN_TENTHS = 300f
-private const val MAX_TENTHS = 2200f
+private const val MIN_TENTHS = 300.0
+private const val MAX_TENTHS = 2200.0
 private const val MAJOR_ALPHA = 0.75f
 private const val MID_ALPHA = 0.38f
 private const val MINOR_ALPHA = 0.16f
@@ -70,8 +71,11 @@ fun WeightRuler(
     val type = KatekiTheme.type
     val haptics = LocalInkHaptics.current
     val spacingPx = with(LocalDensity.current) { TenthSpacing.toPx() }
-    val initialTenths = (weightKg * TENTHS_PER_KG).roundToInt().toFloat().coerceIn(MIN_TENTHS, MAX_TENTHS)
-    val value = remember { Animatable(initialTenths).apply { updateBounds(MIN_TENTHS, MAX_TENTHS) } }
+    val unit = LocalUnits.current.weight
+    val minimum = kotlin.math.ceil(unit.display(MIN_TENTHS)).toFloat()
+    val maximum = kotlin.math.floor(unit.display(MAX_TENTHS)).toFloat()
+    val initialTenths = (unit.display(weightKg) * TENTHS_PER_KG).roundToInt().toFloat().coerceIn(minimum, maximum)
+    val value = remember(unit) { Animatable(initialTenths).apply { updateBounds(minimum, maximum) } }
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer()
     val labelStyle = remember(colors.inkSecondary, type.rulerLabel) { type.rulerLabel.copy(color = colors.inkSecondary) }
@@ -79,7 +83,7 @@ fun WeightRuler(
     val change by rememberUpdatedState(onWeightChange)
 
     LaunchedEffect(weightKg) {
-        val targetTenths = (weightKg * TENTHS_PER_KG).roundToInt().toFloat().coerceIn(MIN_TENTHS, MAX_TENTHS)
+        val targetTenths = (unit.display(weightKg) * TENTHS_PER_KG).roundToInt().toFloat().coerceIn(minimum, maximum)
         if (!value.isRunning && abs(value.value - targetTenths) >= 0.5f) {
             value.snapTo(targetTenths)
         }
@@ -91,7 +95,7 @@ fun WeightRuler(
             .drop(1)
             .collect { tenths ->
                 haptics.tick()
-                change(tenths / TENTHS_PER_KG.toDouble())
+                change(unit.toKg(tenths / TENTHS_PER_KG.toDouble()))
             }
     }
 
@@ -101,10 +105,10 @@ fun WeightRuler(
             .height(58.dp)
             .semantics {
                 val kg = value.value.roundToInt() / TENTHS_PER_KG.toDouble()
-                stateDescription = "$kg kg"
-                progressBarRangeInfo = ProgressBarRangeInfo(value.value, MIN_TENTHS..MAX_TENTHS)
+                stateDescription = "$kg ${unit.symbol}"
+                progressBarRangeInfo = ProgressBarRangeInfo(value.value, minimum..maximum)
                 setProgress(accessibilityLabel) { target ->
-                    scope.launch { value.snapTo(target.coerceIn(MIN_TENTHS, MAX_TENTHS)) }
+                    scope.launch { value.snapTo(target.coerceIn(minimum, maximum)) }
                     true
                 }
             }.focusable()
@@ -113,7 +117,7 @@ fun WeightRuler(
                 state =
                     rememberDraggableState { delta ->
                         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                            value.snapTo((value.value - delta / spacingPx).coerceIn(MIN_TENTHS, MAX_TENTHS))
+                            value.snapTo((value.value - delta / spacingPx).coerceIn(minimum, maximum))
                         }
                     },
                 onDragStarted = { value.stop() },
@@ -125,7 +129,7 @@ fun WeightRuler(
                         value.value
                             .roundToInt()
                             .toFloat()
-                            .coerceIn(MIN_TENTHS, MAX_TENTHS),
+                            .coerceIn(minimum, maximum),
                         Motion.settle(),
                     )
                 },
@@ -134,8 +138,8 @@ fun WeightRuler(
         val center = size.width / 2f
         val current = value.value
         val span = (center / spacingPx).toInt() + 2
-        val minTick = (current.toInt() - span).coerceAtLeast(MIN_TENTHS.toInt())
-        val maxTick = (current.toInt() + span).coerceAtMost(MAX_TENTHS.toInt())
+        val minTick = (current.toInt() - span).coerceAtLeast(minimum.toInt())
+        val maxTick = (current.toInt() + span).coerceAtMost(maximum.toInt())
         for (tenth in minTick..maxTick) {
             val x = center + (tenth - current) * spacingPx
             val major = tenth % TENTHS_PER_KG == 0

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MealItem
@@ -40,7 +42,8 @@ import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
-import dev.antomanc.kateki.ui.shared.NumberField
+import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.shared.PillField
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -74,15 +77,17 @@ fun MealSplit(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val batchGrams = items.sumOf { it.grams }.roundToInt().coerceAtLeast(1)
+    val formats = rememberFormats()
+    val unit = formats.units.food
+    val batch = unit.display(items.sumOf { it.grams })
     var mode by rememberSaveable(stateSaver = SplitMode.Saver) { mutableStateOf<SplitMode>(SplitMode.ByServings) }
     var servings by rememberSaveable { mutableIntStateOf(DEFAULT_SERVINGS) }
     // The weighed batch starts from the meal's own grams, and follows them when they change.
-    var total by rememberSaveable(batchGrams) { mutableIntStateOf(batchGrams) }
-    var portion by rememberSaveable(batchGrams) { mutableIntStateOf(batchGrams / DEFAULT_SERVINGS) }
+    var total by rememberSaveable(batch) { mutableStateOf(unit.input(items.sumOf { it.grams })) }
+    var portion by rememberSaveable(batch) { mutableStateOf(unit.input(items.sumOf { it.grams } / DEFAULT_SERVINGS)) }
     val share =
         when (mode) {
-            SplitMode.ByWeight -> Portions.ofWeights(portion.toDouble(), total.toDouble())
+            SplitMode.ByWeight -> Portions.ofWeights(portion.amount(), total.amount())
             SplitMode.ByServings -> Portions.ofServings(servings)
         }
     Column(modifier) {
@@ -106,8 +111,8 @@ fun MealSplit(
         Spacer(Modifier.height(14.dp))
         if (mode == SplitMode.ByWeight) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LabeledNumber(stringResource(R.string.split_total), total, { total = it }, Modifier.weight(1f))
-                LabeledNumber(stringResource(R.string.split_portion), portion, { portion = it }, Modifier.weight(1f))
+                LabeledNumber(stringResource(R.string.split_total, unit.symbol), total, { total = it }, Modifier.weight(1f))
+                LabeledNumber(stringResource(R.string.split_portion, unit.symbol), portion, { portion = it }, Modifier.weight(1f))
             }
         } else {
             ServingsStepper(servings) { servings = it }
@@ -179,13 +184,20 @@ private fun StepButton(
 @Composable
 private fun LabeledNumber(
     label: String,
-    value: Int,
-    onValue: (Int) -> Unit,
+    value: String,
+    onValue: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
         Text(label, style = KatekiTheme.type.label, color = KatekiTheme.colors.inkSecondary, maxLines = 1)
         Spacer(Modifier.height(6.dp))
-        NumberField(value, onValue)
+        PillField(
+            value,
+            { if (QuantityPattern.matches(it)) onValue(it) },
+            "",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        )
     }
 }
+
+private fun String.amount(): Double = replace(',', '.').toDoubleOrNull() ?: 0.0

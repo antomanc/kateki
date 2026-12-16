@@ -48,7 +48,7 @@ internal fun prepList(
                     WeightState.COOKED -> " ($cooked)"
                     WeightState.AS_SERVED -> ""
                 }
-            "${formats.decimal(portions.sumOf { it.grams })} g · ${item.name}$qualifier"
+            "${formats.portion(portions.sumOf { it.grams })} · ${item.name}$qualifier"
         }
 
 @Composable

@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.FoodMass
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.ui.components.InkIcons
@@ -182,7 +184,7 @@ internal fun IngredientRow(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "${formats.decimal(item.grams)} g",
+                                formats.portion(item.grams),
                                 style = type.macro,
                                 color = colors.ink,
                                 modifier =
@@ -278,11 +280,22 @@ internal fun IngredientRow(
     }
 }
 
-private val QuantityPattern = Regex("""[0-9]{0,4}([.,][0-9]{0,2})?""")
+internal val QuantityPattern = Regex("""[0-9]{0,4}([.,][0-9]{0,2})?""")
 private const val MAX_PORTION = 2000.0
 
-private fun portion(text: String): Double? =
-    text.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it <= MAX_PORTION }
+internal fun FoodMass.input(grams: Double): String =
+    display(grams)
+        .toBigDecimal()
+        .setScale(2, java.math.RoundingMode.HALF_UP)
+        .stripTrailingZeros()
+        .toPlainString()
+
+// Switching units only changes the text. Keep the unrounded mass until the next real edit.
+private fun FoodMass.quantity(text: String, baseline: Double): Double? {
+    if (text == input(baseline)) return baseline
+    val value = text.replace(',', '.').toDoubleOrNull() ?: return null
+    return (value * grams).takeIf { it > 0 && it <= MAX_PORTION }
+}
 
 @Composable
 internal fun ExactGramsField(
@@ -293,21 +306,37 @@ internal fun ExactGramsField(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val original = remember { initialGrams }
-    val start = remember { original.toBigDecimal().stripTrailingZeros().toPlainString() }
+    val defaultUnit = rememberFormats().units.food
+    val original = rememberSaveable { initialGrams }
+    var baseline by rememberSaveable { mutableStateOf(original) }
+    var unit by rememberSaveable { mutableStateOf(defaultUnit) }
+    val start = unit.input(baseline)
     val field = rememberTextFieldState(start, TextRange(0, start.length))
     val preview by rememberUpdatedState(onPreview)
+    val quantity = unit.quantity(field.text.toString(), baseline)
+    val valid = quantity != null
     LaunchedEffect(field) {
-        snapshotFlow { field.text.toString() }.drop(1).collect { text ->
-            preview(portion(text)?.takeUnless { it == original })
+        snapshotFlow { unit.quantity(field.text.toString(), baseline) }.drop(1).collect { grams ->
+            preview(grams?.takeUnless { it == original })
         }
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val valid = field.text.toString() == start || portion(field.text.toString()) != null
 
     fun submit() {
-        if (valid) onCommit()
+        if (valid) {
+            if (quantity != original) onPreview(quantity)
+            onCommit()
+        }
+    }
+
+    fun switchUnit() {
+        baseline = quantity ?: return
+        unit = if (unit == FoodMass.G) FoodMass.OZ else FoodMass.G
+        field.edit {
+            replace(0, length, unit.input(baseline))
+            selection = TextRange(0, length)
+        }
     }
 
     Row(
@@ -336,7 +365,12 @@ internal fun ExactGramsField(
                     .semantics { contentDescription = label }
                     .testTag("exact_grams_input"),
         )
-        Text("g", style = type.label, color = colors.inkSecondary)
+        Text(
+            unit.symbol,
+            style = type.label,
+            color = colors.inkSecondary,
+            modifier = Modifier.testTag("portion_unit").pressScale(enabled = valid, onClick = ::switchUnit).padding(8.dp),
+        )
         Spacer(Modifier.width(4.dp))
         Box(
             Modifier

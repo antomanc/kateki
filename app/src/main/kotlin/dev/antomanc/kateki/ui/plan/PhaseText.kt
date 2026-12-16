@@ -175,4 +175,4 @@ internal fun signedKcal(
 internal fun signedKg(
     kg: Double,
     formats: Formats,
-): String = if (kg < 0) "−" + formats.decimal2(abs(kg)) else "+" + formats.decimal2(kg)
+): String = if (kg < 0) "−" + formats.rate(abs(kg)) else "+" + formats.rate(kg)

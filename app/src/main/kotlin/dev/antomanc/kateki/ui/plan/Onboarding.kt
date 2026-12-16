@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.MacroPlanner
+import dev.antomanc.kateki.core.model.MeasurementUnits
 import dev.antomanc.kateki.core.model.PhaseStrategy
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.ui.components.InkButton
@@ -50,6 +52,8 @@ import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.turnPage
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
+import dev.antomanc.kateki.ui.settings.UnitChoices
 import dev.antomanc.kateki.ui.shared.ChoiceRow
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
@@ -109,13 +113,16 @@ fun OnboardingContent(
     onFinish: (openSettings: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     initialStep: OnboardingStep = OnboardingStep.PROFILE,
+    onUnitsChange: (MeasurementUnits) -> Unit = {},
 ) {
     var setup by rememberSaveable(stateSaver = OnboardingState.Saver) {
         mutableStateOf(OnboardingState(initialStep, state.weightKg ?: MacroPlanner.FALLBACK_WEIGHT_KG))
     }
     val step = setup.step
     val weightKg = setup.weightKg
+    val focus = LocalFocusManager.current
     val next = {
+        focus.clearFocus()
         val (after, save) = setup.next()
         save?.let(actions::onWeightChange)
         setup = after
@@ -134,12 +141,13 @@ fun OnboardingContent(
             OnboardingStep.PROFILE -> {
                 StepTitle(stringResource(R.string.onboarding_profile_title))
                 Hint(stringResource(R.string.onboarding_profile_body), Modifier.padding(top = 6.dp))
+                UnitChoices(onUnitsChange)
                 FieldLabel(stringResource(R.string.plan_weight))
-                Text(kg1(weightKg, rememberFormats()) + " kg", style = KatekiTheme.type.macro, color = KatekiTheme.colors.ink)
+                BodyWeightValue(weightKg, { setup = setup.withWeight(it) })
                 WeightRuler(
                     weightKg = weightKg,
                     onWeightChange = { setup = setup.withWeight(it) },
-                    accessibilityLabel = stringResource(R.string.onboarding_weight_cd),
+                    accessibilityLabel = weightString(R.string.onboarding_weight_cd),
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 ProfileFields(state.settings.profile, state.today, actions::onProfileChange)

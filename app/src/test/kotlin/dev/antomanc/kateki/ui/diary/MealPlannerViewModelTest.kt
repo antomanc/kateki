@@ -107,22 +107,6 @@ class MealPlannerViewModelTest {
             override fun stop() = Unit
         }
 
-    private val granola =
-        BrandedProduct(
-            FoodCandidate(
-                "off_8001",
-                "Granola",
-                "Granola",
-                "Test",
-                WeightState.AS_SERVED,
-                Nutrients(450.0, 10.0, 60.0, 18.0),
-                null,
-                DietClass.PLANT,
-                NutritionSource.OFF,
-            ),
-            servingGrams = 40.0,
-        )
-
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -404,6 +388,24 @@ class MealPlannerViewModelTest {
             plan.onPlannerTargetModeChange(MealPlanTargetMode.CUSTOM)
             advanceUntilIdle()
             assertThat(open.customKcal).isEqualTo(proposal.totals.kcal.toString())
+        }
+
+    @Test
+    fun dismissingPlannerSavesTheDisplayedFractionalPortion() =
+        runTest(dispatcher) {
+            subscribe()
+            openPlanned()
+            val id =
+                proposal.items
+                    .first()
+                    .item.id
+            plan.onPlannerItemClick(id)
+            plan.onPlannerGramsChange(id, 82.75)
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+            val item = requireNotNull(saved()?.proposal).items.first()
+            assertThat(item.item.grams).isEqualTo(82.75)
+            assertThat(item.pinned).isTrue()
         }
 
     @Test
@@ -765,3 +767,19 @@ class MealPlannerViewModelTest {
             assertThat(deleted).isEmpty()
         }
 }
+
+private val granola =
+    BrandedProduct(
+        FoodCandidate(
+            "off_8001",
+            "Granola",
+            "Granola",
+            "Test",
+            WeightState.AS_SERVED,
+            Nutrients(450.0, 10.0, 60.0, 18.0),
+            null,
+            DietClass.PLANT,
+            NutritionSource.OFF,
+        ),
+        servingGrams = 40.0,
+    )

@@ -24,6 +24,28 @@ class QuantityEditorTest {
     private var draft: Double? = null
     private var commits = 0
 
+    @Test
+    fun switchingUnitsAloneNeverPreviewsRoundedGrams() {
+        val input = open()
+        val toggle = compose.onNodeWithTag("portion_unit")
+        toggle.performClick()
+        toggle.performClick()
+        input.performImeAction()
+        assertThat(draft).isNull()
+        assertThat(commits).isEqualTo(1)
+    }
+
+    @Test
+    fun enteredOuncesSurviveSwitchingBackToGrams() {
+        val input = open()
+        val toggle = compose.onNodeWithTag("portion_unit")
+        toggle.performClick()
+        input.performTextReplacement("2,5")
+        toggle.performClick()
+        input.performImeAction()
+        assertThat(draft).isWithin(0.000001).of(70.8738078125)
+    }
+
     private fun open() =
         compose.run {
             setContent {

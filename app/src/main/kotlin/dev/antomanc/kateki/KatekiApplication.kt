@@ -96,7 +96,11 @@ class AppGraph(
     val clock: Clock = Clock.systemDefaultZone(),
 ) {
     private val preferences =
-        DataStoreSettingsRepository.create(File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"))
+        DataStoreSettingsRepository.create(
+            File(context.filesDir, "datastore/${DataStoreSettingsRepository.FILE_NAME}"),
+            context.resources.configuration.locales[0]
+                .country,
+        )
     val settings: SettingsRepository = preferences
 
     /** Today's and future days' meal plans, in their own preferences file: on this device only, outside backups. */

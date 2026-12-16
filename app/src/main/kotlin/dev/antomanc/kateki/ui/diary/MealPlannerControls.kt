@@ -332,7 +332,7 @@ private fun ScannedRow(
     val item = product.item
     val meta =
         listOf(
-            "${formats.integer(item.grams.roundToInt())} ${stringResource(R.string.unit_g)}",
+            formats.portion(item.grams),
             "${formats.integer(item.nutrients.kcal.roundToInt())} ${stringResource(R.string.kcal_unit)}",
             item.source.badge(),
         ).joinToString(" · ")

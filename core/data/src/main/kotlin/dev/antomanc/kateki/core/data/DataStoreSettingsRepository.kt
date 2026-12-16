@@ -16,6 +16,7 @@ import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.MeasurementUnits
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanSettings
 import dev.antomanc.kateki.core.model.Sex
@@ -47,6 +48,9 @@ class DataStoreSettingsRepository(
             val current = prefs.toSettings()
             val next = transform(current)
             prefs[THEME] = next.theme.name
+            prefs[WEIGHT_UNIT] = next.units.weight.name
+            prefs[HEIGHT_UNIT] = next.units.height.name
+            prefs[FOOD_UNIT] = next.units.food.name
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
@@ -77,6 +81,16 @@ class DataStoreSettingsRepository(
     private fun Preferences.toSettings() =
         UserSettings(
             theme = enumOr(this[THEME], defaults.theme),
+            units =
+                if (asMap().isEmpty()) {
+                    defaults.units
+                } else {
+                    MeasurementUnits(
+                        weight = enumOr(this[WEIGHT_UNIT], MeasurementUnits().weight),
+                        height = enumOr(this[HEIGHT_UNIT], MeasurementUnits().height),
+                        food = enumOr(this[FOOD_UNIT], MeasurementUnits().food),
+                    )
+                },
             diet =
                 DietPreferences(
                     profile = enumOr(this[DIET], defaults.diet.profile),
@@ -205,9 +219,15 @@ class DataStoreSettingsRepository(
                 onboardingDone = false,
             )
 
-        fun create(file: File): DataStoreSettingsRepository =
-            DataStoreSettingsRepository(PreferenceDataStoreFactory.create(produceFile = { file }))
+        fun create(file: File, country: String = ""): DataStoreSettingsRepository =
+            DataStoreSettingsRepository(
+                PreferenceDataStoreFactory.create(produceFile = { file }),
+                DEFAULTS.copy(units = MeasurementUnits.forRegion(country)),
+            )
 
+        private val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
+        private val HEIGHT_UNIT = stringPreferencesKey("height_unit")
+        private val FOOD_UNIT = stringPreferencesKey("food_unit")
         private val THEME = stringPreferencesKey("theme")
         private val DIET = stringPreferencesKey("diet_profile")
         private val NOTES = stringPreferencesKey("diet_notes")

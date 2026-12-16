@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.ui.format.Formats
+import dev.antomanc.kateki.ui.format.weightString
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -64,7 +65,7 @@ internal fun goalLine(
     if (goal.direction == GoalDirection.MAINTAIN) return stringResource(R.string.plan_goal_maintain)
     val lose = goal.direction == GoalDirection.LOSE
     return if (weeklyRateKg != null) {
-        stringResource(if (lose) R.string.plan_goal_lose else R.string.plan_goal_gain, kg(abs(weeklyRateKg), formats))
+        weightString(if (lose) R.string.plan_goal_lose else R.string.plan_goal_gain, kg(abs(weeklyRateKg), formats))
     } else {
         stringResource(if (lose) R.string.plan_goal_lose_pct else R.string.plan_goal_gain_pct, formats.decimal2(goal.weeklyRatePct))
     }
@@ -106,13 +107,13 @@ internal fun checkInLine(
 internal fun kg(
     value: Double,
     formats: Formats,
-): String = formats.decimal2(value)
+): String = formats.rate(value)
 
 /** Kilograms with one decimal: "74,8". */
 internal fun kg1(
     value: Double,
     formats: Formats,
-): String = formats.decimal(value)
+): String = formats.mass(value)
 
 /** A date such as "29 gen" with a no-break space, so a wrapped line never leaves the month alone. */
 internal fun unbroken(text: String): String = text.replace(' ', '\u00A0')

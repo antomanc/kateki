@@ -60,7 +60,7 @@ internal fun ScaleResults(
                 ) {
                     Text(item.name, style = type.rowTitle, color = colors.ink)
                     Text(
-                        "$state${formats.decimal(item.grams)} g · $kcal kcal",
+                        "$state${formats.portion(item.grams)} · $kcal kcal",
                         style = type.label,
                         color = colors.inkSecondary,
                     )

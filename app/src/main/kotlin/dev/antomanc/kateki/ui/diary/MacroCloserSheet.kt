@@ -178,7 +178,7 @@ private fun closerMeta(
     val formats = rememberFormats()
     val portion =
         when (val p = suggestion.portion) {
-            is CloserPortion.Grams -> "${formats.integer(p.grams)} ${stringResource(R.string.unit_g)}"
+            is CloserPortion.Grams -> formats.portion(p.grams.toDouble())
             is CloserPortion.Serving -> stringResource(if (p.share < 1.0) R.string.closer_serving_half else R.string.closer_serving_whole)
         }
     val source =

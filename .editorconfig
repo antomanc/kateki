@@ -14,4 +14,5 @@ ktlint_function_naming_ignore_when_annotated_with = Composable
 ktlint_standard_function-expression-body = disabled
 ktlint_standard_class-signature = disabled
 ktlint_standard_function-signature = disabled
-compose_allowed_composition_locals = LocalKatekiColors,LocalKatekiTypography,LocalReducedMotion,LocalInkHaptics
+# Like locale, unit preferences apply to number formatting across every display.
+compose_allowed_composition_locals = LocalKatekiColors,LocalKatekiTypography,LocalReducedMotion,LocalInkHaptics,LocalUnits

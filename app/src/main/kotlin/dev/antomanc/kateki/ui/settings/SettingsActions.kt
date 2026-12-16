@@ -3,6 +3,7 @@ package dev.antomanc.kateki.ui.settings
 import androidx.compose.runtime.Immutable
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodMemory
+import dev.antomanc.kateki.core.model.MeasurementUnits
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.ThemePreference
@@ -23,6 +24,8 @@ data class SettingsUiState(
 
 /** Preference changes from the settings tab, and the usuals it manages. */
 interface SettingsActions {
+    fun onUnitsChange(units: MeasurementUnits)
+
     fun onThemeChange(theme: ThemePreference)
 
     fun onDietProfileChange(profile: DietaryProfile)

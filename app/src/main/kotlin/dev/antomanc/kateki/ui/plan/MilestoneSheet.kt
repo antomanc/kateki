@@ -29,7 +29,9 @@ import dev.antomanc.kateki.ui.components.StepBack
 import dev.antomanc.kateki.ui.components.StepSheet
 import dev.antomanc.kateki.ui.components.TrajectoryChartData
 import dev.antomanc.kateki.ui.components.TrajectoryChartLabels
+import dev.antomanc.kateki.ui.format.glycogenRange
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
 
@@ -76,7 +78,7 @@ private fun RecapStep(
                 Text(phaseName(phase.strategy), style = KatekiTheme.type.title, color = KatekiTheme.colors.ink)
                 deltaKg?.let { kgDelta ->
                     Text(
-                        stringResource(
+                        weightString(
                             R.string.milestone_headline,
                             signedKg(kgDelta, formats),
                             pluralStringResource(R.plurals.weeks, weeks, weeks),
@@ -125,7 +127,7 @@ private fun recapRows(state: MilestoneState.Recap): List<LedgerRow> {
         rows +=
             LedgerRow(
                 label = stringResource(R.string.milestone_row_weight),
-                value = "${kg1(startKg, formats)} → ${kg1(endKg, formats)} kg",
+                value = "${kg1(startKg, formats)} → ${kg1(endKg, formats)} ${formats.units.weight.symbol}",
             )
     }
     closure.avgAdherencePct?.let { pct ->
@@ -181,7 +183,7 @@ private fun NextPhaseStep(
             MarginNote(
                 MarginNoteModel(
                     level = GuardrailLevel.INFO,
-                    body = stringResource(R.string.milestone_glycogen_note),
+                    body = stringResource(R.string.milestone_glycogen_note, glycogenRange()),
                 ),
                 Modifier.padding(top = 12.dp),
             )

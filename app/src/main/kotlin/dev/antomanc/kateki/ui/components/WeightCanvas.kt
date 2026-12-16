@@ -24,6 +24,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.core.model.WeightTrendPoint
+import dev.antomanc.kateki.ui.format.axisWeight
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiColors
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -132,7 +133,7 @@ fun WeightCanvas(
 
         for (kg in axis.ticks) {
             drawLine(colors.hairline, Offset(plot.left, y(kg)), Offset(plot.right, y(kg)), strokeWidth = 1.dp.toPx())
-            val layout = axisLabels.measure(String.format(formats.locale, "%.${axis.decimals}f", kg))
+            val layout = axisLabels.measure(formats.axisWeight(kg, axis.decimals))
             drawText(layout, topLeft = Offset(plot.right + 6.dp.toPx(), y(kg) - layout.size.height / 2f))
         }
         clipRect(plot.left, 0f, plot.right, size.height) {

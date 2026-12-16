@@ -34,7 +34,7 @@
     <string name="sheet_refine_send">Aplicar correção</string>
     <string name="item_remove">Remover</string>
     <string name="meal_delete">Excluir refeição</string>
-    <string name="item_grams_ruler">Gramas de %1$s</string>
+    <string name="item_grams_ruler">Quantidade de %1$s</string>
     <string name="state_raw">cru</string>
     <string name="state_cooked">cozido</string>
     <string name="source_preset">habitual</string>
@@ -190,8 +190,8 @@
     <string name="split_servings">porções iguais</string>
     <string name="split_fewer">Menos porções</string>
     <string name="split_more">Mais porções</string>
-    <string name="split_total">Receita inteira, g</string>
-    <string name="split_portion">Sua porção, g</string>
+    <string name="split_total">Receita inteira, %1$s</string>
+    <string name="split_portion">Sua porção, %1$s</string>
     <string name="split_preview">Sua porção: %d kcal</string>
     <string name="split_invalid">A porção não pode pesar mais que a receita.</string>
     <string name="split_confirm">Dividir e salvar</string>
@@ -216,7 +216,7 @@
     <string name="empty_copy_today">Copiar hoje</string>
     <string name="empty_copy_previous_day">Copiar dia anterior</string>
     <string name="toast_day_copied">Refeições de ontem copiadas</string>
-    <string name="item_grams_input">Gramas exatas de %1$s</string>
+    <string name="item_grams_input">Quantidade de %1$s</string>
     <string name="meal_time_edit">Editar o horário da refeição</string>
     <string name="meal_time_done">Pronto</string>
     <string name="toast_time_updated">Horário atualizado: %1$s</string>
@@ -263,19 +263,19 @@
     <string name="weekday_sun">D</string>
 
     <!-- Fase 4: EWMA weight trend, Adaptive TDEE and weekly overview. -->
-    <string name="toast_weight_logged">Peso registrado: %1$s kg</string>
+    <string name="toast_weight_logged">Peso registrado: %1$s %2$s</string>
     <string name="toast_adaptive_applied">Meta atualizada: %1$s kcal</string>
     <string name="trend_title">Tendência</string>
     <string name="trend_ewma_label">Peso de tendência</string>
     <string name="trend_no_weight">Nenhuma pesagem ainda</string>
-    <string name="trend_weekly_delta">%1$s kg / semana</string>
+    <string name="trend_weekly_delta">%1$s %2$s / semana</string>
     <string name="trend_today_scale">Balança</string>
-    <string name="trend_weight_ruler_cd">Peso corporal em quilogramas</string>
+    <string name="trend_weight_ruler_cd">Peso corporal em %1$s</string>
     <string name="trend_log_weight">Registrar peso</string>
     <string name="trend_weight_section">Tendência do peso</string>
     <string name="trend_chart_empty">Registre pelo menos 2 pesagens para desenhar sua linha de tendência.</string>
     <string name="trend_chart_cd">Gráfico da tendência do peso com %1$d leituras</string>
-    <string name="trend_chart_readout">Balança %1$s · tendência %2$s kg</string>
+    <string name="trend_chart_readout">Balança %1$s · tendência %2$s %3$s</string>
     <string name="trend_tdee_section">Gasto estimado</string>
     <string name="trend_kcal_per_day">kcal / dia</string>
     <string name="trend_confidence_high">Calibrado</string>
@@ -305,12 +305,12 @@
     <string name="plan_today_kcal">%1$s kcal hoje</string>
     <string name="plan_average_kcal">%1$s kcal por dia</string>
     <string name="plan_macros">P %1$d · C %2$d · G %3$d g</string>
-    <string name="plan_goal_lose">Perder %1$s kg por semana</string>
-    <string name="plan_goal_gain">Ganhar %1$s kg por semana</string>
+    <string name="plan_goal_lose">Perder %1$s %2$s por semana</string>
+    <string name="plan_goal_gain">Ganhar %1$s %2$s por semana</string>
     <string name="plan_goal_maintain">Manter seu peso</string>
     <string name="plan_goal_lose_pct">Perder %1$s %% por semana</string>
     <string name="plan_goal_gain_pct">Ganhar %1$s %% por semana</string>
-    <string name="plan_projection">%1$s kg por volta de %2$s</string>
+    <string name="plan_projection">%1$s %3$s por volta de %2$s</string>
     <string name="plan_mode">Como é atualizado</string>
     <string name="plan_mode_guided">Guiado</string>
     <string name="plan_mode_manual">Manual</string>
@@ -321,7 +321,7 @@
     <string name="goal_gain">Ganhar</string>
     <string name="plan_rate">Ritmo semanal, percentual do peso corporal</string>
     <string name="plan_rate_value">%1$s %%</string>
-    <string name="plan_rate_kg">≈ %1$s kg por semana com o seu peso</string>
+    <string name="plan_rate_kg">≈ %1$s %2$s por semana com o seu peso</string>
     <string name="plan_target_weight">Peso-alvo (opcional)</string>
     <string name="plan_body">Seu corpo</string>
     <string name="plan_body_body">Para a estimativa inicial do que você queima. Fica neste celular.</string>
@@ -332,7 +332,7 @@
     <string name="plan_birth_year">Ano de nascimento</string>
     <string name="plan_height">Altura</string>
     <string name="plan_weight">Peso</string>
-    <string name="plan_weight_from_log">%1$s kg, das suas pesagens</string>
+    <string name="plan_weight_from_log">%1$s %2$s, das suas pesagens</string>
     <string name="plan_weight_none">Nenhuma pesagem ainda: registre uma em Tendência.</string>
     <string name="plan_activity">Atividade diária</string>
     <string name="activity_sedentary">Sedentária</string>
@@ -344,7 +344,7 @@
     <string name="activity_high">Alta</string>
     <string name="activity_high_body">6 ou mais treinos por semana, ou trabalho físico</string>
     <string name="plan_macros_title">Macros</string>
-    <string name="plan_protein_per_kg">Proteínas por kg de peso corporal</string>
+    <string name="plan_protein_per_kg">Proteínas por %1$s de peso corporal</string>
     <string name="plan_protein_value">%1$s g</string>
     <string name="plan_style">O resto da energia</string>
     <string name="style_balanced">Equilibrado</string>
@@ -366,8 +366,8 @@
     <string name="plan_warning_profile">Preencha seu corpo abaixo para obter uma estimativa inicial.</string>
     <string name="checkin_title">Revisão semanal</string>
     <string name="checkin_on_track">Tudo certo: %1$s kcal continuam.</string>
-    <string name="checkin_goal_reached">Você chegou a %1$s kg. Manutenção a partir de agora: %2$s kcal.</string>
-    <string name="checkin_basis">Peso de tendência %1$s kg · gasto %2$s kcal</string>
+    <string name="checkin_goal_reached">Você chegou a %1$s %3$s. Manutenção a partir de agora: %2$s kcal.</string>
+    <string name="checkin_basis">Peso de tendência %1$s %3$s · gasto %2$s kcal</string>
     <string name="checkin_apply">Aplicar</string>
     <string name="checkin_keep">Manter como está</string>
     <string name="checkin_ok">OK</string>
@@ -386,7 +386,7 @@
     <string name="onboarding_next">Avançar</string>
     <string name="onboarding_skip">Pular</string>
     <string name="onboarding_back">Voltar</string>
-    <string name="onboarding_weight_cd">Seu peso em quilogramas</string>
+    <string name="onboarding_weight_cd">Seu peso em %1$s</string>
     <plurals name="checkin_weighins">
         <item quantity="one">%d pesagem</item>
         <item quantity="other">%d pesagens</item>
@@ -522,7 +522,7 @@
     <string name="planner_empty_day">Diga o que você tem, quanto quer e o que evitar, ou fotografe a geladeira e escaneie um produto: a refeição segue os números deste dia.</string>
     <string name="planner_no_items">Sem ingredientes: diga o que adicionar.</string>
     <string name="planner_remove_product">Remover %1$s</string>
-    <string name="planner_pin">Travar %1$s nesses gramas</string>
+    <string name="planner_pin">Fixar quantidade de %1$s</string>
     <string name="planner_unpin">Destravar %1$s</string>
     <string name="planner_pinned_state">travado</string>
     <string name="planner_free_state">livre</string>
@@ -579,8 +579,8 @@
     <string name="setup_goal_weight">Peso-alvo</string>
     <string name="setup_goal_weeks">Duração</string>
     <string name="setup_until">Até</string>
-    <string name="setup_target_delta">%1$s kg (%2$s kg · −%3$s %%)</string>
-    <string name="setup_target_weight_cd">Peso-alvo em quilogramas</string>
+    <string name="setup_target_delta">%1$s %4$s (%2$s %4$s · −%3$s %%)</string>
+    <string name="setup_target_weight_cd">Peso-alvo em %1$s</string>
     <string name="setup_duration_label">Duração prevista</string>
     <string name="setup_weeks_suffix">sem.</string>
     <string name="setup_intensity">Intensidade da curva</string>
@@ -601,13 +601,13 @@
     <string name="setup_breaks_every">A cada %1$d sem.</string>
     <string name="setup_scheduled_breaks_body">Pausas opcionais de 1 semana em manutenção já incluídas na projeção.</string>
     <string name="setup_anchor_weight">Peso-âncora</string>
-    <string name="setup_anchor_weight_cd">Peso-âncora em quilogramas</string>
+    <string name="setup_anchor_weight_cd">Peso-âncora em %1$s</string>
     <string name="setup_band">Faixa de tolerância</string>
     <string name="setup_band_value">±%1$s %%</string>
-    <string name="setup_band_range">Faixa %1$s – %2$s kg</string>
+    <string name="setup_band_range">Faixa %1$s – %2$s %3$s</string>
     <string name="setup_maintenance_explain">Dentro da faixa você come no gasto estimado. Fora, o check-in ajusta 100–200 kcal até voltar.</string>
     <string name="setup_bulk_rate_title">Ritmo calibrado</string>
-    <string name="setup_bulk_rate_summary">+%1$s %%/sem · ≈ +%2$s kg/sem · ~+%3$s kcal/dia</string>
+    <string name="setup_bulk_rate_summary">+%1$s %%/sem · ≈ +%2$s %4$s/sem · ~+%3$s kcal/dia</string>
     <string name="setup_ceiling_weight">Peso-teto (opcional)</string>
     <string name="setup_optional_profile">Adicionar experiência e % gordura para refinar ›</string>
     <string name="setup_duration">~%1$s · por volta de %2$s</string>
@@ -619,8 +619,8 @@
     <string name="setup_start_today">Começar hoje</string>
     <string name="setup_start_on">Começar na próxima %1$s</string>
     <string name="setup_bmr_tag">TMB</string>
-    <string name="setup_chart_cd">Projeção de %1$s em %2$d semanas até %3$s kg</string>
-    <string name="setup_week_readout">Sem. %1$d · %2$s kcal · %3$s %%/sem · %4$s kg</string>
+    <string name="setup_chart_cd">Projeção de %1$s em %2$d semanas até %3$s %4$s</string>
+    <string name="setup_week_readout">Sem. %1$d · %2$s kcal · %3$s %%/sem · %4$s %5$s</string>
     <string name="checkin_signals_title">Como foi a semana?</string>
     <string name="checkin_signals_body">Biofeedback opcional para perceber fadiga ou estresse hormonal cedo.</string>
     <string name="checkin_signals_skip">Pular sinais</string>
@@ -642,7 +642,7 @@
     <string name="cycle_irregular">Irregular</string>
     <string name="cycle_absent">Ausente</string>
     <string name="checkin_ledger_title">Resumo da semana</string>
-    <string name="checkin_ledger_summary">O peso variou %1$s kg/sem (esperado %2$s kg/sem).</string>
+    <string name="checkin_ledger_summary">O peso variou %1$s %3$s/sem (esperado %2$s %3$s/sem).</string>
     <string name="checkin_ledger_tdee">Gasto estimado</string>
     <string name="checkin_ledger_rate">Ritmo da fase · %1$s %%/sem</string>
     <string name="checkin_ledger_taper">Suavização desde %1$s %%</string>
@@ -672,7 +672,7 @@
     <string name="diet_break_duration">Duração</string>
     <string name="diet_break_kcal_jump">%1$s → %2$s kcal (%3$s)</string>
     <string name="diet_break_carbs_note">+%1$d g de carboidratos para repor glicogênio mantendo proteína e gordura.</string>
-    <string name="diet_break_glycogen_title">Espere +0,5–1,5 kg na balança</string>
+    <string name="diet_break_glycogen_title">Espere +%1$s na balança</string>
     <string name="diet_break_glycogen_body">Carboidratos extras puxam água e glicogênio para o músculo, não gordura. O Kateki sabe disso e estabiliza seu gasto.</string>
     <string name="diet_break_resume_note">Seu cut retorna por volta de %1$s sem perder progresso.</string>
     <string name="diet_break_start">Iniciar pausa</string>
@@ -685,7 +685,7 @@
     <string name="diet_break_ending_title">Pausa terminando</string>
     <string name="milestone_title">Fase concluída</string>
     <string name="milestone_seal_cd">Selo de fase concluída</string>
-    <string name="milestone_headline">%1$s kg em %2$s</string>
+    <string name="milestone_headline">%1$s %3$s em %2$s</string>
     <string name="milestone_chart_cd">Histórico de peso e calorias de %1$s</string>
     <string name="milestone_row_weight">Peso</string>
     <string name="milestone_row_adherence">Adesão média</string>
@@ -697,7 +697,7 @@
     <string name="milestone_next_maintenance_body">Consolide por 4–8 semanas no gasto para estabilizar fome, hormônios e desempenho.</string>
     <string name="milestone_next_later">Decidir depois</string>
     <string name="milestone_next_later_body">Arquive esta fase e fique no gasto estimado sem fase ativa.</string>
-    <string name="milestone_glycogen_note">Ao voltar à manutenção, o peso sobe ~0,5–1,5 kg por glicogênio e água: é esperado, não gordura.</string>
+    <string name="milestone_glycogen_note">Ao voltar à manutenção, o peso sobe ~%1$s por glicogênio e água: é esperado, não gordura.</string>
     <string name="milestone_finish">Arquivar e continuar</string>
     <string name="guardrail_why">Por quê? ›</string>
     <string name="guardrail_dismiss">Entendi</string>
@@ -711,7 +711,7 @@
     <string name="guardrail_cut_duration_body">Você está em déficit há %1$s (guia %2$s). Uma pausa de 1–2 semanas protege a recuperação.</string>
     <string name="guardrail_cut_duration_why">Mais de 12–16 semanas contínuas em déficit reduzem T3, leptina e desempenho, elevando fome e rebote.</string>
     <string name="guardrail_cumulative_loss_title">10% de peso perdido</string>
-    <string name="guardrail_cumulative_loss_body">Você perdeu %1$s (%2$s kg) desde o início. Considere 4–8 semanas de manutenção para consolidar.</string>
+    <string name="guardrail_cumulative_loss_body">Você perdeu %1$s (%2$s %3$s) desde o início. Considere 4–8 semanas de manutenção para consolidar.</string>
     <string name="guardrail_cumulative_loss_why">Perder mais de ~10% do peso inicial sem pausa eleva muito a fadiga metabólica e psicológica.</string>
     <string name="guardrail_adaptation_title">Adaptação metabólica alta</string>
     <string name="guardrail_adaptation_body">Seu gasto caiu ~%1$s kcal (%2$s além da perda de peso, limite %3$s). Uma pausa ajuda a recuperar NEAT e hormônios.</string>
@@ -723,7 +723,7 @@
     <string name="guardrail_low_fat_title">Gorduras abaixo do mínimo</string>
     <string name="guardrail_low_fat_body">As gorduras estão em %1$s (recomendado ao menos %2$s) para proteger os hormônios esteroides.</string>
     <string name="guardrail_low_fat_share_body">Gorduras estão em %1$s das calorias (recomendado ao menos %2$s) para saúde hormonal.</string>
-    <string name="guardrail_low_fat_why">Meta-análises mostram que dietas muito pobres em gordura (&lt;20% kcal ou &lt;0,65 g/kg) reduzem significativamente a testosterona.</string>
+    <string name="guardrail_low_fat_why">Meta-análises mostram que dietas muito pobres em gordura (&lt;20%% kcal ou &lt;%1$s g/%2$s) reduzem significativamente a testosterona.</string>
     <string name="guardrail_fatigue_title">Fadiga persistente nos sinais</string>
     <string name="guardrail_fatigue_body">%1$s sinais baixos esta semana e %2$s na anterior. Uma pausa de 1–2 semanas ajuda na recuperação.</string>
     <string name="guardrail_fatigue_why">O consenso IOC RED-S 2023 aponta sintomas multissistêmicos recorrentes como o alerta mais precoce e confiável.</string>
@@ -752,9 +752,9 @@
     <string name="unit_weeks_short">%1$s sem.</string>
     <string name="unit_percent">%1$s %%</string>
     <string name="unit_kcal">%1$s kcal</string>
-    <string name="unit_g_per_kg">%1$s g/kg</string>
+    <string name="unit_g_per_kg">%1$s g/%2$s</string>
     <string name="unit_percent_week">%1$s %%/sem</string>
-    <string name="unit_kg">%1$s kg</string>
+    <string name="unit_kg">%1$s %2$s</string>
     <plurals name="weeks">
         <item quantity="one">%d semana</item>
         <item quantity="other">%d semanas</item>
@@ -772,8 +772,8 @@
     <string name="diary_chip_bulk">Bulk · sem. %1$d</string>
     <string name="diary_phase_chip_cd">Fase ativa %1$s, abrir Tendência</string>
     <string name="trend_break_eyebrow">PAUSA DA DIETA · DIA %1$d DE %2$d</string>
-    <string name="trend_hero_of_kg">de %1$s kg</string>
-    <string name="trend_hero_ceiling">teto %1$s kg</string>
+    <string name="trend_hero_of_kg">de %1$s %2$s</string>
+    <string name="trend_hero_ceiling">teto %1$s %2$s</string>
     <string name="trend_band_inside">na faixa</string>
     <string name="trend_band_outside">fora da faixa</string>
     <string name="trend_taper_line">Ritmo atual %1$s %%/sem → suaviza para %2$s %%</string>
@@ -858,7 +858,7 @@
     <string name="prep_next">Próximo</string>
     <string name="prep_finish">Concluir</string>
     <string name="prep_back">Voltar</string>
-    <string name="prep_item">Adicione %1$s g</string>
+    <string name="prep_item">Adicione %1$s</string>
     <string name="fit_axes">%1$d de %2$d na faixa</string>
     <string name="week_coverage">Médias diárias · %1$d/7 dias completos</string>
     <string name="week_partial">Registro parcial</string>
@@ -896,4 +896,8 @@
     <string name="sync_status_ok">Sincronizado · rev %1$d</string>
     <string name="sync_status_failed">Falha na sincronização: %1$s</string>
     <string name="sync_status_idle">Pronto para sincronizar assim que URL e token forem definidos.</string>
+    <string name="settings_units">Unidades de medida</string>
+    <string name="food_mass">Peso dos alimentos</string>
+    <string name="height_feet">Pés</string>
+    <string name="height_inches">Polegadas</string>
 </resources>

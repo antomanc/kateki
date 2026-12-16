@@ -65,6 +65,7 @@ import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.toSignalLevel
 import dev.antomanc.kateki.ui.format.Formats
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.plan.CheckInCard
 import dev.antomanc.kateki.ui.plan.PhaseHeroState
 import dev.antomanc.kateki.ui.plan.PlanSummaryRow
@@ -194,8 +195,12 @@ private fun HeroBigFigure(
                 val moved = hero.changeKg?.let { signedOneDecimal(it, formats) } ?: "0,0"
                 val ofGoal =
                     hero.goalChangeKg
-                        ?.let { unbroken("kg " + stringResource(R.string.trend_hero_of_kg, kg1(abs(it), formats))) }
-                        ?: "kg"
+                        ?.let {
+                            unbroken(
+                                "${formats.units.weight.symbol} " + weightString(R.string.trend_hero_of_kg, kg1(abs(it), formats)),
+                            )
+                        }
+                        ?: formats.units.weight.symbol
                 moved to ofGoal
             }
 
@@ -208,9 +213,9 @@ private fun HeroBigFigure(
                 val weight = hero.trendKg?.let { kg1(it, formats) } ?: "—"
                 val status =
                     when (hero.insideBand) {
-                        true -> unbroken("kg · " + stringResource(R.string.trend_band_inside))
-                        false -> unbroken("kg · " + stringResource(R.string.trend_band_outside))
-                        null -> "kg"
+                        true -> unbroken("${formats.units.weight.symbol} · " + stringResource(R.string.trend_band_inside))
+                        false -> unbroken("${formats.units.weight.symbol} · " + stringResource(R.string.trend_band_outside))
+                        null -> formats.units.weight.symbol
                     }
                 weight to status
             }
@@ -219,8 +224,12 @@ private fun HeroBigFigure(
                 val moved = hero.changeKg?.let { signedOneDecimal(it, formats) } ?: "+0,0"
                 val ceiling =
                     hero.ceilingKg
-                        ?.let { unbroken("kg · " + stringResource(R.string.trend_hero_ceiling, kg1(it, formats))) }
-                        ?: "kg"
+                        ?.let {
+                            unbroken(
+                                "${formats.units.weight.symbol} · " + weightString(R.string.trend_hero_ceiling, kg1(it, formats)),
+                            )
+                        }
+                        ?: formats.units.weight.symbol
                 moved to ceiling
             }
         }
@@ -285,7 +294,7 @@ private fun heroDetailLine(
 
         is PhaseHeroState.Maintaining -> {
             hero.band?.let { band ->
-                stringResource(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats))
+                weightString(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats))
             }
         }
 
@@ -437,7 +446,7 @@ internal fun TrendWeightAndEnergySection(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    stringResource(R.string.trend_chart_readout, formats.kilograms(pt.rawKg), formats.kilograms(pt.ewmaKg)),
+                    weightString(R.string.trend_chart_readout, formats.kilograms(pt.rawKg), formats.kilograms(pt.ewmaKg)),
                     style = type.label,
                     color = colors.inkSecondary,
                     modifier = Modifier.weight(1f),
@@ -657,7 +666,14 @@ private fun PastPhaseRow(
     val weeks = (ChronoUnit.DAYS.between(phase.startDate, endDate).toInt() / DAYS_IN_WEEK).coerceAtLeast(1)
     val startKg = phase.startWeightKg
     val endKg = phase.endWeightKg
-    val weightSummary = if (startKg != null && endKg != null) "${kg1(startKg, formats)} → ${kg1(endKg, formats)} kg" else null
+    val weightSummary =
+        if (startKg != null &&
+            endKg != null
+        ) {
+            "${kg1(startKg, formats)} → ${kg1(endKg, formats)} ${formats.units.weight.symbol}"
+        } else {
+            null
+        }
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         PhaseGlyph(phase.strategy, Modifier.padding(end = 12.dp))
         Column(Modifier.weight(1f)) {

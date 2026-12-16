@@ -26,7 +26,7 @@
 ## Why Kateki
 
 - **Log in three seconds — online or offline.** Type *"chickpea curry with rice, one bowl"*, dictate, photograph a plate, scan a barcode (with label-photo fallback), or type *"125 g tofu"* to log straight from the on-device database with **0 tokens**. Inline one-tap clarifications appear only when an ambiguity meaningfully moves your day.
-- **Grounded food math, not LLM guesses.** Most AI food loggers ask a model for calories and print whatever it guesses. In Kateki, the model identifies foods and grams while calories, macros, and **34 micronutrients** come from verified tables (USDA FoodData Central, curated staples, Open Food Facts). Totals are computed deterministically in Kotlin, checked against Atwater factors, and editable to the gram on a tactile ruler.
+- **Grounded food math, not LLM guesses.** Most AI food loggers ask a model for calories and print whatever it guesses. In Kateki, the model identifies foods and grams while calories, macros, and **34 micronutrients** come from verified tables (USDA FoodData Central, curated staples, Open Food Facts). Totals are computed deterministically in Kotlin, checked against Atwater factors, and editable in grams or ounces.
 - **MacroFactor-class adaptive coaching, zero subscription.** Smooths weigh-ins into an EWMA trend, solves your real daily expenditure (TDEE), and runs science-based diet phases (Inverse Cut, Linear Cut, Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk) with first-class Diet Breaks, 7 hormonal & metabolic guardrails, and a 30-second weekly check-in.
 - **Connect your own AI agent (self-hosted MCP).** Run the bundled `:mcp` server (Docker + Tailscale) to connect Claude Code or your personal voice/chat assistant to Kateki over Streamable HTTP. Your agent reads your real 28-day TDEE, phase, micronutrients, and pantry, looks up online restaurant menus, grounds every item in Kateki's real `nutrition_core.db` + Open Food Facts + `PortionFit` solver, and queues pre-logged days straight onto your phone — keeping your phone 100% local-first.
 - **Yours forever.** 100% GPL-3.0, zero Google Play Services, no account, no ads, no telemetry. Bring your own AI key (Gemini — including its free tier — Claude, OpenAI, OpenRouter, or any self-hosted Ollama/vLLM server), or use Kateki completely offline.
@@ -59,9 +59,9 @@ https://github.com/user-attachments/assets/daa45567-bb28-41d3-a963-e4d370474186
     <td width="33%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/meal_sumi.png">
-        <img src="docs/screenshots/meal_washi.png" alt="A meal opened, showing USDA and CREA badges, micronutrients, and the gram ruler">
+        <img src="docs/screenshots/meal_washi.png" alt="A meal opened, showing ingredient quantities, sources and macros">
       </picture>
-      <p><b>Verify &amp; fix to the gram.</b> Every ingredient shows its source (<code>USDA</code>, <code>CREA</code>, <code>OFF</code>) and raw/cooked state. Slide the tactile gram ruler or refine in words.</p>
+      <p><b>Verify &amp; fix to the gram.</b> Every ingredient shows its source (<code>USDA</code>, <code>CREA</code>, <code>OFF</code>) and raw/cooked state. Tap a quantity to type its replacement or refine in words.</p>
     </td>
     <td width="33%" valign="top">
       <picture>
@@ -124,7 +124,7 @@ For the full architecture, FTS5 ranking design, and benchmark tables, see [`docs
 ## Features
 
 - **Fast logging:** text, dictation, plate photo, gallery pick, Share to Kateki, on-device barcode scan (with nutrition-label photo fallback), offline weighed search, usual meals, repeat, batch portions, and peer meal sittings
-- **Grounded nutrition:** on-device SQLite FTS5 database (USDA + curated plant-based staples), Open Food Facts cache, deterministic Kotlin totals, tactile gram ruler, and conversational refine (*"it was breast, not thigh"*)
+- **Grounded nutrition:** on-device SQLite FTS5 database (USDA + curated plant-based staples), Open Food Facts cache, deterministic Kotlin totals, direct quantity editing, and conversational refine (*"it was breast, not thigh"*)
 - **Pre-logging, Meal Planner & Macro Closer:** navigate up to 7 days ahead to pre-log meals, toggle Training/Rest days, follow the *Weigh* cooking walkthrough with cumulative scale & tare, use *Plan a meal* with pinned ingredients and live tradeoff previews, or tap the hero macros for the 0-token *Macro Closer*
 - **Science-based phases & adaptive TDEE:** EWMA weight trend, adaptive TDEE, Inverse/Linear/Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk, first-class Diet Breaks, 3-level hormonal & metabolic guardrails, weekly biofeedback, 30-second weekly check-in ritual, interactive weekly kcal/macro explorer, and phase archive
 - **34 micronutrients & AI coach export:** per-meal and weekly nutrient averages against EFSA references (with scheduled supplements), plus one-tap 14-day Markdown export for any AI coach
@@ -164,7 +164,7 @@ Kateki requires **Android 14+**.
 
 ## Get started
 
-Try it immediately without an API key: type **125 g tofu** into Today, tap a matching food from the local database, and adjust its grams on the ruler.
+Try it immediately without an API key: type **125 g tofu** into Today, tap a matching food from the local database, and tap its amount to edit it. You can also enter **4 oz tofu**. In Settings, choose kg or lb for weight, cm or ft/in for height, and g or oz for food independently.
 
 For natural-language meals, plate photos, and AI meal planning, open **Settings → AI model** and configure a provider:
 

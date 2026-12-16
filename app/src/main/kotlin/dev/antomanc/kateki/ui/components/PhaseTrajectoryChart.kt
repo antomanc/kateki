@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.core.model.PhaseTrajectoryPoint
 import dev.antomanc.kateki.ui.format.Formats
+import dev.antomanc.kateki.ui.format.axisWeight
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiColors
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -200,7 +201,7 @@ private fun DrawScope.drawWeightLane(
 
     for (kg in axis.ticks) {
         drawLine(colors.hairline, Offset(lane.left, y.of(kg)), Offset(lane.right, y.of(kg)), strokeWidth = 1.dp.toPx())
-        val layout = ink.axisLabels.measure(String.format(ink.formats.locale, "%.${axis.decimals}f", kg))
+        val layout = ink.axisLabels.measure(ink.formats.axisWeight(kg, axis.decimals))
         drawText(layout, topLeft = Offset(lane.right + 6.dp.toPx(), y.of(kg) - layout.size.height / 2f))
     }
     data.maintenanceBand?.let { (low, high) ->

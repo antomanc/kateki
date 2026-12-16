@@ -40,11 +40,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.BodyMass
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
@@ -205,6 +207,7 @@ internal fun <T : Any> CommitNumberField(
     fun commit() {
         val text = state.text.toString()
         when {
+            text == currentShown -> Unit
             text.isBlank() && allowEmpty -> onCommit(null)
             parse(text) != null -> onCommit(parse(text))
             else -> state.setTextAndPlaceCursorAtEnd(currentShown)
@@ -224,6 +227,7 @@ internal fun <T : Any> CommitNumberField(
             modifier
                 .onFocusChanged { focus ->
                     if (focused && !focus.isFocused) commit()
+                    if (!focused && focus.isFocused) state.edit { selection = TextRange(0, length) }
                     focused = focus.isFocused
                 }.semantics {
                     contentDescription = label
@@ -294,4 +298,8 @@ private fun isSeparator(char: Char) = char == '.' || char == ','
 private val PlausibleKg = 30.0..300.0
 
 /** Kilograms typed with either decimal separator, within a plausible human range. */
-internal fun parseKg(text: String): Double? = text.replace(',', '.').toDoubleOrNull()?.takeIf { it in PlausibleKg }
+internal fun parseKg(text: String, unit: BodyMass = BodyMass.KG): Double? =
+    text.replace(',', '.').toDoubleOrNull()?.let(unit::toKg)?.takeIf {
+        it in
+            PlausibleKg
+    }

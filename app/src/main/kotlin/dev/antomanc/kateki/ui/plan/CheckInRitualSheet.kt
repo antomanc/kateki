@@ -32,6 +32,7 @@ import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.StepBack
 import dev.antomanc.kateki.ui.components.StepSheet
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.toImmutableList
@@ -150,7 +151,7 @@ private fun LedgerStep(
         StepHeading(stringResource(R.string.checkin_ledger_title))
         ledger.actualWeeklyKg?.let { actual ->
             Hint(
-                stringResource(
+                weightString(
                     R.string.checkin_ledger_summary,
                     signedKg(actual, formats),
                     signedKg(ledger.expectedWeeklyKg, formats),

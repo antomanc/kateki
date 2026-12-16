@@ -39,6 +39,7 @@ import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -101,7 +102,7 @@ fun PlanSheetContent(
         FieldLabel(stringResource(R.string.plan_weight))
         val formats = rememberFormats()
         Text(
-            state.weightKg?.let { stringResource(R.string.plan_weight_from_log, kg1(it, formats)) }
+            state.weightKg?.let { weightString(R.string.plan_weight_from_log, kg1(it, formats)) }
                 ?: stringResource(R.string.plan_weight_none),
             style = KatekiTheme.type.small,
             color = KatekiTheme.colors.ink,
@@ -198,11 +199,11 @@ private fun ColumnScope.InlineMaintenanceEditor(
     val anchor = phase.targetWeightKg ?: phase.startWeightKg ?: weightKg ?: return
     val bandPct = phase.bandPct ?: PhasePresets.DEFAULT_MAINTENANCE_BAND_PCT
     FieldLabel(stringResource(R.string.setup_anchor_weight))
-    Text(stringResource(R.string.unit_kg, kg1(anchor, formats)), style = KatekiTheme.type.macro, color = KatekiTheme.colors.ink)
+    BodyWeightValue(anchor, { onChange(it, bandPct) }, weightString(R.string.unit_kg, kg1(anchor, formats)))
     WeightRuler(
         weightKg = anchor,
         onWeightChange = { onChange(it, bandPct) },
-        accessibilityLabel = stringResource(R.string.setup_anchor_weight_cd),
+        accessibilityLabel = weightString(R.string.setup_anchor_weight_cd),
         modifier = Modifier.padding(top = 6.dp).testTag("plan_maintenance_anchor"),
     )
     FieldLabel(stringResource(R.string.setup_band))
@@ -215,7 +216,7 @@ private fun ColumnScope.InlineMaintenanceEditor(
     )
     PhaseEngine.maintenanceBand(phase)?.let { band ->
         Hint(
-            stringResource(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats)),
+            weightString(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats)),
             Modifier.padding(top = 6.dp),
         )
     }
@@ -250,7 +251,7 @@ private fun phaseStatusSubtitle(
 
         is PhaseHeroState.Maintaining -> {
             hero.band?.let { band ->
-                stringResource(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats))
+                weightString(R.string.setup_band_range, kg1(band.lowKg, formats), kg1(band.highKg, formats))
             } ?: stringResource(R.string.phase_week_only, hero.week)
         }
 
@@ -301,11 +302,11 @@ private fun MacroFields(
                 }
             }
         }
-        FieldLabel(stringResource(R.string.plan_protein_per_kg))
+        FieldLabel(weightString(R.string.plan_protein_per_kg))
         OptionPills(
             options = PlanSettings.PROTEIN_PRESETS.toImmutableList(),
             selected = state.settings.proteinPerKg,
-            label = { stringResource(R.string.plan_protein_value, formats.decimal(it)) },
+            label = { stringResource(R.string.plan_protein_value, formats.decimal2(it * formats.units.weight.kilograms)) },
             onSelect = actions::onProteinPerKgChange,
             tagPrefix = "plan_protein",
         )

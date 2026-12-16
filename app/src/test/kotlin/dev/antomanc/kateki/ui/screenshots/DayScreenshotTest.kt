@@ -15,6 +15,7 @@ import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealSittings
 import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.MeasurementUnits
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -514,6 +515,16 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun imperialProfile() =
+        capture(
+            "onboarding_imperial_360",
+            dark = false,
+            onboardingDay.copy(settings = onboardingDay.settings.copy(units = MeasurementUnits.forRegion("US"))),
+            plan = onboardingFilled,
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun onboardingWashi() = capture("onboarding_360", dark = false, onboardingDay, plan = onboardingBlank)
 
     @Test
@@ -923,6 +934,8 @@ internal object NoPlannerActions : PlannerActions {
 }
 
 internal object NoSettingsActions : SettingsActions {
+    override fun onUnitsChange(units: MeasurementUnits) = Unit
+
     override fun onThemeChange(theme: ThemePreference) = Unit
 
     override fun onDietProfileChange(profile: DietaryProfile) = Unit

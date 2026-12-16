@@ -10,11 +10,13 @@ import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
+import dev.antomanc.kateki.core.model.BodyMass
 import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.GuardrailKind
 import dev.antomanc.kateki.core.model.MacroStyle
+import dev.antomanc.kateki.core.model.MeasurementUnits
 import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
@@ -33,6 +35,23 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 class DataStoreSettingsRepositoryTest {
+    @Test
+    fun mixedUnitsSurviveSettingsUpdatesAndLegacyUsersStayMetric() =
+        runTest {
+            val file = folder.root.resolve("units.preferences_pb")
+            val store = PreferenceDataStoreFactory.create(produceFile = { file })
+            val us = MeasurementUnits.forRegion("US")
+            val defaults = DataStoreSettingsRepository.DEFAULTS.copy(units = us)
+            val repo = DataStoreSettingsRepository(store, defaults)
+            assertThat(repo.settings.first().units).isEqualTo(us)
+            store.edit { it[stringPreferencesKey("theme")] = ThemePreference.SYSTEM.name }
+            assertThat(repo.settings.first().units).isEqualTo(MeasurementUnits())
+            val mixed = us.copy(weight = BodyMass.KG)
+            repo.update { it.copy(units = mixed) }
+            repo.update { it.copy(theme = ThemePreference.SUMI) }
+            assertThat(DataStoreSettingsRepository(store).settings.first().units).isEqualTo(mixed)
+        }
+
     @get:Rule
     val folder = TemporaryFolder()
 

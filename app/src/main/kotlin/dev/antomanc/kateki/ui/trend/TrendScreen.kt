@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -74,6 +75,8 @@ import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.Formats
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
+import dev.antomanc.kateki.ui.plan.BodyWeightValue
 import dev.antomanc.kateki.ui.plan.PlanActions
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.shared.ToastHost
@@ -332,10 +335,10 @@ private fun Hairline() {
 private fun signedKg(
     delta: Double,
     formats: Formats,
-): String = (if (delta >= 0.0) "+" else "−") + formats.decimal2(abs(delta))
+): String = (if (delta >= 0.0) "+" else "−") + formats.rate(abs(delta))
 
 @Composable
-private fun WeightHeaderAndRuler(
+internal fun WeightHeaderAndRuler(
     snapshot: MetabolicSnapshot,
     todayKg: Double?,
     draftKg: Double,
@@ -345,9 +348,11 @@ private fun WeightHeaderAndRuler(
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
+    val focus = LocalFocusManager.current
     val saveLabel = stringResource(if (todayKg != null) R.string.trend_update_weight else R.string.trend_log_weight)
-    val trendLabel = snapshot.latestEwmaKg?.let { "${formats.kilograms(it)} kg" } ?: stringResource(R.string.trend_no_weight)
-    val saved = todayKg != null && abs(draftKg - todayKg) < SAME_READING_KG
+    val trendLabel =
+        snapshot.latestEwmaKg?.let { "${formats.kilograms(it)} ${formats.units.weight.symbol}" } ?: stringResource(R.string.trend_no_weight)
+    val saved = todayKg != null && abs(formats.units.weight.display(draftKg - todayKg)) < SAME_READING_KG
 
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -356,7 +361,7 @@ private fun WeightHeaderAndRuler(
                 Text(trendLabel, style = type.title, color = colors.ink)
                 snapshot.weeklyWeightDeltaKg?.let {
                     Text(
-                        stringResource(R.string.trend_weekly_delta, signedKg(it, formats)),
+                        weightString(R.string.trend_weekly_delta, signedKg(it, formats)),
                         style = type.label,
                         color = colors.inkSecondary,
                     )
@@ -374,7 +379,7 @@ private fun WeightHeaderAndRuler(
                             modifier = Modifier.padding(end = 4.dp).size(12.dp),
                         )
                     }
-                    Text("${formats.kilograms(draftKg)} kg", style = type.macro, color = colors.ink)
+                    BodyWeightValue(draftKg, onDraftChange)
                 }
             }
         }
@@ -382,12 +387,15 @@ private fun WeightHeaderAndRuler(
         WeightRuler(
             weightKg = draftKg,
             onWeightChange = onDraftChange,
-            accessibilityLabel = stringResource(R.string.trend_weight_ruler_cd),
+            accessibilityLabel = weightString(R.string.trend_weight_ruler_cd),
         )
         Spacer(Modifier.height(10.dp))
         InkButton(
             label = saveLabel,
-            onClick = onSave,
+            onClick = {
+                focus.clearFocus()
+                onSave()
+            },
             modifier = Modifier.testTag("trend_save_weight_button"),
             kind = if (saved) InkButtonKind.SECONDARY else InkButtonKind.PRIMARY,
         )

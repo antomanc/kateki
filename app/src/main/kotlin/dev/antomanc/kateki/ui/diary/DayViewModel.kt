@@ -429,7 +429,7 @@ class DayViewModel(
     }
 
     /**
-     * The screen is gone for good: grams a editor showed (a meal's, or the plan's) are still saved,
+     * The screen is gone for good: grams an editor showed (a meal's, or the plan's) are still saved,
      * and any unsent planner photo is deleted. [viewModelScope] is cancelled by now, so all of it
      * runs in the app's scope.
      */

@@ -97,6 +97,7 @@ internal class MealPlannerFlow(
         openJob?.cancel()
         turnId++
         planJob?.cancel()
+        if (next is DayOverlay.None && next.selectedMealId == null) edit { it.withQuantityCommitted() }
         left.photoUri?.let(::deletePhoto)
     }
 

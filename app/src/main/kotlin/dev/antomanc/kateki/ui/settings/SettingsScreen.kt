@@ -186,6 +186,10 @@ private fun SettingsSections(
             showCheck = false,
         )
 
+        IndexAnchor(SettingsPart.UNITS, positions)
+        SectionTitle(stringResource(R.string.settings_units))
+        UnitChoices(actions::onUnitsChange)
+
         IndexAnchor(SettingsPart.DIET, positions)
         SectionTitle(stringResource(R.string.settings_diet))
         Text(stringResource(R.string.settings_diet_body), style = type.small, color = colors.inkSecondary)

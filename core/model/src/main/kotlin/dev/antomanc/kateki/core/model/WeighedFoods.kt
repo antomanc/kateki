@@ -15,18 +15,19 @@ fun Nutrients.isLocalAddedFat(name: String): Boolean =
 
 /**
  * A strict scale entry, not a natural-language parser. Match an entire line or nothing:
- * "125 g Tofu + Avena 42,5g". Only explicit grams; never infer density, brand or preparation.
+ * "125 g Tofu + Avena 42,5g". Only explicit masses; never infer density, brand or preparation.
  */
 data class WeighedFood(val name: String, val grams: Double) {
     companion object {
+        private const val GRAMS_PER_KG = 1000.0
         private const val MAX_GRAMS = 3_000.0
         private const val MAX_TEXT = 1_024
         private const val MAX_ENTRIES = 16
         private val separators = Regex("[+;\\n]")
-        private val quantity = Regex("""(?:^|\s)(\d{1,4}(?:[.,]\d)?)\s*g(?=\s|$)""", RegexOption.IGNORE_CASE)
+        private val quantity = Regex("""(?:^|\s)(\d{1,4}(?:[.,]\d{1,2})?)\s*(g|oz|lbs?)(?=\s|$)""", RegexOption.IGNORE_CASE)
 
         fun parse(text: String): List<WeighedFood>? {
-            if (text.length > MAX_TEXT || !text.contains('g', ignoreCase = true)) return null
+            if (text.length > MAX_TEXT) return null
             val parts = text.split(separators)
             if (parts.size > MAX_ENTRIES) return null
             return parts.map { parsePart(it) ?: return null }
@@ -35,7 +36,13 @@ data class WeighedFood(val name: String, val grams: Double) {
         private fun parsePart(part: String): WeighedFood? {
             val trimmed = part.trim().replace('\u00a0', ' ').replace('\u202f', ' ')
             val match = quantity.findAll(trimmed).singleOrNull() ?: return null
-            val grams = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+            val quantity = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+            val grams =
+                when (match.groupValues[2].lowercase()) {
+                    "oz" -> quantity * FoodMass.OZ.grams
+                    "lb", "lbs" -> quantity * BodyMass.LB.kilograms * GRAMS_PER_KG
+                    else -> quantity
+                }
             val name = trimmed.removeRange(match.range).trim()
             val validPosition = match.range.first == 0 || match.range.last == trimmed.lastIndex
             val validWeight = grams > 0.0 && grams <= MAX_GRAMS

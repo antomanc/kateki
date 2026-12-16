@@ -154,7 +154,7 @@ interface PlannerActions {
         grams: Double?,
     )
 
-    /** The editor settled: the grams are kept and the item is pinned, so refinements leave it alone. */
+    /** Quantity confirmed: the grams are kept and the item is pinned, so refinements leave it alone. */
     fun onPlannerGramsSettle(itemId: Long)
 
     fun onPlannerTogglePin(itemId: Long)

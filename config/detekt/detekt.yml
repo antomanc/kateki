@@ -68,3 +68,5 @@ Compose:
       - LocalKatekiTypography
       - LocalReducedMotion
       - LocalInkHaptics
+      # Unit formatting follows the same scope as the display locale.
+      - LocalUnits

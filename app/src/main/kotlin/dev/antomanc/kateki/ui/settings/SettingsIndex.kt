@@ -42,6 +42,7 @@ internal enum class SettingsPart(
 ) {
     AI(R.string.ai_title),
     THEME(R.string.settings_theme),
+    UNITS(R.string.settings_units),
     DIET(R.string.settings_diet),
     SUPPLEMENTS(R.string.settings_supplements),
     HEALTH(R.string.settings_health),

@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
+import dev.antomanc.kateki.core.model.MeasurementUnits
 import dev.antomanc.kateki.core.model.SupplementHistory
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.UserSettings
@@ -51,6 +52,8 @@ class SettingsViewModel(
         combine(settings.settings, presets.presets, foodMemory.memories, active) { current, usuals, memories, shown ->
             SettingsUiState(current, usuals.toImmutableList(), memories.toImmutableList(), shown?.toast)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState(initialSettings))
+
+    override fun onUnitsChange(units: MeasurementUnits) = update { it.copy(units = units) }
 
     override fun onThemeChange(theme: ThemePreference) = update { it.copy(theme = theme) }
 

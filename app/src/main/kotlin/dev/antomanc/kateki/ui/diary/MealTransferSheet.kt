@@ -453,7 +453,7 @@ private fun transferContextLine(
         }
 
         is TransferSubject.SingleItem -> {
-            "${subject.item.name} · ${formats.decimal(subject.item.grams)} g"
+            "${subject.item.name} · ${formats.portion(subject.item.grams)}"
         }
     }
 

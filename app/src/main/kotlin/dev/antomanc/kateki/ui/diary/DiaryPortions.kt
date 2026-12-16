@@ -43,7 +43,7 @@ internal fun DiaryAmounts(
             OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
         }
         if (meal.items.isNotEmpty()) {
-            Text("${formats.decimal(meal.items.sumOf { it.grams })} g", style = type.label, color = colors.inkSecondary)
+            Text(formats.portion(meal.items.sumOf { it.grams }), style = type.label, color = colors.inkSecondary)
         }
     }
 }
@@ -81,7 +81,7 @@ private fun IngredientWeights(
             ) {
                 Text(item.name, style = type.small, color = colors.inkSecondary, modifier = Modifier.weight(1f))
                 item.weightState.badge()?.let { Text(it, style = type.label, color = colors.inkSecondary) }
-                Text("${formats.decimal(item.grams)} g", style = type.labelMedium, color = colors.ink)
+                Text(formats.portion(item.grams), style = type.labelMedium, color = colors.ink)
             }
         }
     }

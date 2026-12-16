@@ -38,12 +38,14 @@ import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.WeightTrendPoint
 import dev.antomanc.kateki.ui.components.LocalInkHaptics
+import dev.antomanc.kateki.ui.format.Formats
+import dev.antomanc.kateki.ui.format.axisWeight
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.theme.KatekiColors
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.ImmutableList
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlin.math.abs
 
 private const val RAW_DOT_ALPHA = 0.45f
@@ -103,6 +105,8 @@ internal fun TrendChart(
     val haptics = LocalInkHaptics.current
     var selected by remember(points) { mutableStateOf<Int?>(null) }
 
+    val formats = rememberFormats()
+
     fun pick(index: Int) {
         if (index != selected) haptics.tick()
         selected = index
@@ -126,7 +130,7 @@ internal fun TrendChart(
                     }
                 },
         ) {
-            drawChart(points, selected, colors, measurer, labelStyle)
+            drawChart(points, selected, colors, measurer, labelStyle, formats)
         }
     }
 }
@@ -145,7 +149,7 @@ private fun ChartReadout(point: WeightTrendPoint) {
             modifier = Modifier.testTag("trend_readout_date"),
         )
         Text(
-            stringResource(
+            weightString(
                 R.string.trend_chart_readout,
                 formats.kilograms(point.rawKg),
                 formats.kilograms(point.ewmaKg),
@@ -163,6 +167,7 @@ private fun DrawScope.drawChart(
     colors: KatekiColors,
     measurer: TextMeasurer,
     labelStyle: TextStyle,
+    formats: Formats,
 ) {
     val axis =
         WeightAxis.of(
@@ -185,7 +190,7 @@ private fun DrawScope.drawChart(
     for (kg in axis.ticks) {
         val y = yFor(kg)
         drawLine(colors.hairline, Offset(plot.left, y), Offset(plot.right, y), strokeWidth = 1.dp.toPx())
-        val layout = measurer.measure(String.format(Locale.getDefault(), "%.${axis.decimals}f", kg), labelStyle)
+        val layout = measurer.measure(formats.axisWeight(kg, axis.decimals), labelStyle)
         drawText(layout, topLeft = Offset(plot.right + 6.dp.toPx(), y - layout.size.height / 2f))
     }
 

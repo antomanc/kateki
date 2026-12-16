@@ -29,6 +29,7 @@ import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.WeightRuler
 import dev.antomanc.kateki.ui.format.rememberFormats
+import dev.antomanc.kateki.ui.format.weightString
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -149,7 +150,7 @@ private fun ColumnScope.LinearCutControls(
         modifier = Modifier.testTag("setup_rate_linear"),
     )
     val perWeek = draft.startWeightKg * draft.startRatePct / PERCENT
-    Hint(stringResource(R.string.plan_rate_kg, kg(perWeek, formats)), Modifier.padding(top = 4.dp))
+    Hint(weightString(R.string.plan_rate_kg, kg(perWeek, formats)), Modifier.padding(top = 4.dp))
     if (projection.totalWeeks > PhaseSetupDraft.BREAK_OFFER_WEEKS || draft.breakEveryWeeks != null) {
         ScheduledBreakPicker(draft, onDraft)
     }
@@ -205,20 +206,20 @@ private fun ColumnScope.CutGoalControls(
         val delta = target - draft.startWeightKg
         val pct = if (draft.startWeightKg > 0.0) delta / draft.startWeightKg * PERCENT else 0.0
         FieldLabel(stringResource(R.string.setup_until))
-        Text(
-            stringResource(
+        BodyWeightValue(
+            target,
+            { onDraft(draft.copy(targetWeightKg = it)) },
+            weightString(
                 R.string.setup_target_delta,
                 kg1(target, formats),
                 signedKg(delta, formats),
                 formats.decimal(abs(pct)),
             ),
-            style = KatekiTheme.type.macro,
-            color = KatekiTheme.colors.ink,
         )
         WeightRuler(
             weightKg = target,
             onWeightChange = { onDraft(draft.copy(targetWeightKg = it)) },
-            accessibilityLabel = stringResource(R.string.setup_target_weight_cd),
+            accessibilityLabel = weightString(R.string.setup_target_weight_cd),
             modifier = Modifier.padding(top = 6.dp).testTag("setup_target_ruler"),
         )
     } else {
@@ -264,11 +265,11 @@ private fun ColumnScope.MaintenanceControls(
     val formats = rememberFormats()
     val anchor = draft.targetWeightKg ?: draft.startWeightKg
     FieldLabel(stringResource(R.string.setup_anchor_weight))
-    Text(stringResource(R.string.unit_kg, kg1(anchor, formats)), style = KatekiTheme.type.macro, color = KatekiTheme.colors.ink)
+    BodyWeightValue(anchor, { onDraft(draft.copy(targetWeightKg = it)) }, weightString(R.string.unit_kg, kg1(anchor, formats)))
     WeightRuler(
         weightKg = anchor,
         onWeightChange = { onDraft(draft.copy(targetWeightKg = it)) },
-        accessibilityLabel = stringResource(R.string.setup_anchor_weight_cd),
+        accessibilityLabel = weightString(R.string.setup_anchor_weight_cd),
         modifier = Modifier.padding(top = 6.dp).testTag("setup_anchor_ruler"),
     )
     FieldLabel(stringResource(R.string.setup_band))
@@ -282,7 +283,7 @@ private fun ColumnScope.MaintenanceControls(
     val band = PhaseEngine.maintenanceBand(draft.toPhase(PREVIEW_ID, java.time.LocalDate.of(2026, 1, 1), null))
     band?.let {
         Hint(
-            stringResource(R.string.setup_band_range, kg1(it.lowKg, formats), kg1(it.highKg, formats)),
+            weightString(R.string.setup_band_range, kg1(it.lowKg, formats), kg1(it.highKg, formats)),
             Modifier.padding(top = 6.dp),
         )
     }
@@ -312,7 +313,7 @@ private fun ColumnScope.BulkControls(
     val surplus = PhaseEngine.dailyEnergyKcal(PhaseKind.BULK, draft.startRatePct, draft.startWeightKg).toInt()
     FieldLabel(stringResource(R.string.setup_bulk_rate_title))
     Hint(
-        stringResource(
+        weightString(
             R.string.setup_bulk_rate_summary,
             formats.decimal2(draft.startRatePct),
             kg(perWeek, formats),
@@ -327,12 +328,12 @@ private fun ColumnScope.BulkControls(
     CommitNumberField(
         value = draft.targetWeightKg,
         format = { kg1(it, formats) },
-        parse = ::parseKg,
+        parse = { parseKg(it, formats.units.weight) },
         onCommit = { onDraft(draft.copy(targetWeightKg = it)) },
         label = stringResource(R.string.setup_ceiling_weight),
         decimal = true,
         allowEmpty = true,
-        suffix = "kg",
+        suffix = formats.units.weight.symbol,
         modifier = Modifier.testTag("setup_ceiling_weight"),
     )
 }
