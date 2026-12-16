@@ -30,7 +30,7 @@ UI reaches AI only through `MealEstimationEngine` / `MealPlannerEngine` and doma
 - Visual tokens come from `ThemeTokens` (Washi light, Sumi dark; never `#000000`). Use 2dp/4dp spacing, hairlines and whitespace over drop shadows/cards, `InkButton`/`PressScale` on tappable surfaces, bundled fonts (`res/font/`: Newsreader, Inter, JetBrains Mono), `fontFeatureSettings = "tnum"` on numeric text, and the shared no-bounce spring or `(0.22, 1, 0.36, 1)` easing (instant under `LocalReducedMotion`).
 - Strings live in `app/src/main/res/values/strings.xml` plus `values-it`, `values-es`, `values-fr`, `values-de`, and `values-pt-rBR` with identical keys and format arguments (`python3 scripts/check_strings.py`).
 - The Glance widget uses `ThemeTokens` and `HeroLine` bitmaps for custom fonts (`WidgetScreenshotTest`).
-- Visual changes require `./gradlew recordRoborazziDebug` (covering `360×800dp` and `720×840dp` in Washi & Sumi with `LocalReducedMotion = true`), inspecting the PNGs, and naming changed goldens. When the day screen, meal sheet, or widget changes visibly, also run `ReadmeScreenshotTest` outputs through `uv run scripts/readme_images.py`.
+- Intentional visual changes require `./gradlew recordRoborazziDebug` (covering `360×800dp` and `720×840dp` in Washi & Sumi with `LocalReducedMotion = true`), inspecting the PNGs, and naming changed goldens; for small changes verify only the affected screen's goldens instead of the full suite. When the day screen, meal sheet, or widget changes visibly, also run `ReadmeScreenshotTest` outputs through `uv run scripts/readme_images.py`.
 
 ## AI and data
 
@@ -46,7 +46,7 @@ UI reaches AI only through `MealEstimationEngine` / `MealPlannerEngine` and doma
 
 ## Checks & code
 
-- Run `scripts/verify.sh` (`check_strings.py`, `check_agent_docs.py`, `ktlintCheck detekt`, `testDebugUnitTest`, `verifyRoborazziDebug`, `assembleDebug`) before finishing (`--quick` for fast inner loop). Limited RAM: run one Gradle build at a time per checkout.
+- Scale checks to the change: for small, focused edits run `./gradlew ktlintCheck detekt` (or `ktlintFormat`) plus the targeted test class/module (`--tests ...`); run the full `scripts/verify.sh` (`check_strings.py`, `check_agent_docs.py`, `ktlintCheck detekt`, `testDebugUnitTest`, `verifyRoborazziDebug`, `assembleDebug`) only for larger or cross-module changes and before releases. Limited RAM: run one Gradle build at a time per checkout.
 - Run `./gradlew ktlintFormat` to fix style; detekt 2 loads Compose rules and any rule override in `config/detekt/detekt.yml` or `.editorconfig` must state its reason.
-- If a test contradicts the task, stop and report it; never weaken assertions, skip tests, or re-record snapshots just to get green.
+- If a test contradicts the task, stop and report it; never weaken assertions, skip tests, or re-record snapshots just to get green without an intended visual change.
 - ViewModels expose a single `StateFlow<XxxUiState>` and function events, staying under 500 lines (move repository work to helpers like `DayEdits`). Handle errors explicitly, propagate `CancellationException`, leave no `TODO` stubs or commented-out blocks, and prefer small, single-task commits (using an independent `code-review` or fresh-context review when a diff is non-trivial).
