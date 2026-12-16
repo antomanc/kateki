@@ -31,6 +31,9 @@ data class FoodCandidate(
     val dietConflict: Boolean = false,
     val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
     val icon: String? = null,
+    /** Local search synonyms. Never substitute one for the full label when logging. */
+    val aliasesIt: List<String> = emptyList(),
+    val translated: Boolean = false,
 ) {
     fun name(italian: Boolean): String = if (italian) nameIt ?: nameEn else nameEn
 }

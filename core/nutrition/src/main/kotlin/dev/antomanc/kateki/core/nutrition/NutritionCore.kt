@@ -116,7 +116,7 @@ class NutritionCore(
         }
 
     /**
-     * The staples (curated rows and the USDA foods with an Italian name) [diet] allows, densest
+     * The staples (curated rows and the hand-selected USDA foods) [diet] allows, densest
      * in [focus] per kcal first. Drinks, sweets, fats, sauces and condiments are left out, and so
      * are foods weighed raw before cooking: what is offered is eaten as it is.
      */
@@ -242,7 +242,7 @@ class NutritionCore(
         val placeholders = categories.joinToString(",") { "?" }
         val sql =
             "SELECT $COLUMNS, 0.0 AS score FROM foods f WHERE f.category IN ($placeholders) " +
-                "ORDER BY CASE WHEN f.source = 'CURATED' THEN 0 WHEN f.name_it IS NOT NULL THEN 1 ELSE 2 END, " +
+                "ORDER BY CASE WHEN f.source = 'CURATED' THEN 0 WHEN f.staple = 1 THEN 1 ELSE 2 END, " +
                 "f.id LIMIT $CATEGORY_POOL_LIMIT"
         return prepare(sql).use { statement ->
             categories.forEachIndexed { index, category -> statement.bindText(index + 1, category) }
@@ -269,12 +269,14 @@ class NutritionCore(
                 dietClass = DietClass.valueOf(getText(10)),
                 source = NutritionSource.valueOf(getText(11)),
                 icon = if (isNull(12)) null else getText(12),
+                translated = !isNull(2) && getLong(13) == 0L,
+                aliasesIt = getText(14).takeIf { it.isNotEmpty() }?.split('|').orEmpty(),
             )
         return FoodMatch(candidate, relevance = -getDouble(SCORE_COLUMN))
     }
 
     private companion object {
-        const val SCORE_COLUMN = 13
+        const val SCORE_COLUMN = 15
         const val MIN_POOL = 6
         const val CATEGORY_POOL_LIMIT = 120
         const val CACHE_SIZE = 48
@@ -384,7 +386,7 @@ class NutritionCore(
 
         const val COLUMNS =
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +
-                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source, f.icon"
+                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source, f.icon, f.staple, f.aliases_it"
 
         const val NUTRIENTS =
             "SELECT f.id, n.key, fn.amount FROM food_nutrients fn JOIN foods f ON f.rowid = fn.food " +
@@ -393,7 +395,7 @@ class NutritionCore(
         /** Staples come eaten as they are: raw only where raw is how they are eaten. */
         const val STAPLES =
             "SELECT $COLUMNS, 0.0 FROM foods f " +
-                "WHERE (f.source = 'CURATED' OR f.name_it IS NOT NULL) AND f.diet_class IN ({diet}) " +
+                "WHERE (f.source = 'CURATED' OR f.staple = 1) AND f.diet_class IN ({diet}) " +
                 "AND f.kcal_100g >= 20 " +
                 "AND f.category NOT IN ('Beverages', 'Sweets', 'Spices and Herbs', 'Fats and Oils', 'Sauces') " +
                 "AND (f.weight_state != 'RAW' OR f.category IN " +
@@ -407,7 +409,7 @@ class NutritionCore(
          * cut "Apples, raw" from a query for "apple" in favour of shorter composite names.
          */
         const val SEARCH =
-            "SELECT $COLUMNS, bm25(foods_fts, 2.0, 1.0) AS score FROM foods_fts " +
+            "SELECT $COLUMNS, bm25(foods_fts, 2.0, 1.0, 0.7) AS score FROM foods_fts " +
                 "JOIN foods f ON f.rowid = foods_fts.rowid WHERE foods_fts MATCH ? ORDER BY score LIMIT 400"
     }
 }

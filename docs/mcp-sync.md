@@ -100,7 +100,7 @@ The solver changes only that meal, counting all other ready meals including plan
 
 ### Food search and attribution
 
-`search_foods` accepts `{"queries":["tofu","biscotti secchi"],"limit":3}`. Batch results follow input order, including duplicates. The default limit per query is 3 for batches and 8 for single queries. `confidence` measures name token coverage or an exact barcode match, never nutritional accuracy. Check low matches before logging. With `off_fallback:true`, up to three distinct weak queries go to Open Food Facts in parallel with a 2.5-second timeout. The default keeps queries local. A missing match or a timeout leaves local results available.
+`search_foods` accepts `{"queries":["tofu","biscotti secchi"],"limit":3}`. Batch results follow input order, including duplicates. Catalog hits retain `nameEn` and the stable database ref. A machine-translated Italian label sets `nameTranslated: true`. A synonym that explains a match appears as `matchedAlias`. Use the full name and weight state when checking a result. Deploy the server and its version 4 nutrition asset together. The default limit per query is 3 for batches and 8 for single queries. `confidence` measures name token coverage or an exact barcode match, never nutritional accuracy. Check low matches before logging. With `off_fallback:true`, up to three distinct weak queries go to Open Food Facts in parallel with a 2.5-second timeout. The default keeps queries local. A missing match or a timeout leaves local results available.
 
 To reuse user-supplied macros, pass an item like this to `queue_meal` or a replacement.
 

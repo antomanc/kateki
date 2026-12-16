@@ -13,3 +13,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.ktor.client.mock)
 }
+
+// Integration tests open this file directly, outside the JVM test classpath.
+tasks.named<Test>("test") {
+    inputs.file(rootDir.resolve("core/data/src/main/assets/nutrition_core.db"))
+}

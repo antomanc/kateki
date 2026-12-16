@@ -23,6 +23,10 @@ python3 scripts/check_strings.py
 step "agent docs: AGENTS.md budget, model-agnostic, valid pointers"
 python3 scripts/check_agent_docs.py
 
+step "offline food translations"
+python3 scripts/test_translate_usda.py
+python3 scripts/translate_usda.py --check
+
 if $quick; then
   step "quick: ktlint + detekt, pure JVM module tests"
   ./gradlew ktlintCheck detekt :core:model:test :core:ai:test :core:nutrition:test :core:sync:test :mcp:test :eval:test

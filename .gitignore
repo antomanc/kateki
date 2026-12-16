@@ -30,3 +30,4 @@ scripts/.cache/
 /eval/golden_meals.json
 /eval/photos/
 /eval/sets/
+scripts/__pycache__/

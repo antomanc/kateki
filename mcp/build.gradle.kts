@@ -26,3 +26,8 @@ dependencies {
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.mock)
 }
+
+// Integration tests open this file directly, outside the JVM test classpath.
+tasks.named<Test>("test") {
+    inputs.file(rootDir.resolve("core/data/src/main/assets/nutrition_core.db"))
+}

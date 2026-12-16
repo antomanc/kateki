@@ -21,7 +21,7 @@ internal data class FoodMatch(
  *   head beats the same word deep in a composite dish;
  * - few words the query did not ask for, and fewer still that mean a processed form (canned,
  *   powder, mix) or a brand in capitals;
- * - the everyday staples that carry an Italian name, then curated rows, then the state hint.
+ * - hand-selected staples, then curated rows, then the state hint.
  * Foods the diet rules out are flagged and ranked after the rest, never removed. Rows with the
  * same name (USDA lists some twice) appear once.
  */
@@ -36,6 +36,7 @@ internal object FoodRanking {
     private const val PROCESSED_PENALTY = 0.35
     private const val BRAND_PENALTY = 0.8
     private const val STAPLE_BONUS = 0.5
+    private const val ALIAS_PENALTY = 0.2
     private const val ITALIAN_NAME_BONUS = 0.05
     private const val CURATED_BONUS = 0.1
     private const val STATE_HINT_BONUS = 0.25
@@ -179,7 +180,10 @@ internal object FoodRanking {
         val english = nameScore(candidate.nameEn, terms, stems)
         val italian = candidate.nameIt?.let { nameScore(it, terms, stems) + ITALIAN_NAME_BONUS } ?: Double.NEGATIVE_INFINITY
         var score = maxOf(english, italian)
-        if (candidate.nameIt != null) score += STAPLE_BONUS
+        for (alias in candidate.aliasesIt) {
+            score = maxOf(score, nameScore(alias, terms, stems) - ALIAS_PENALTY)
+        }
+        if (candidate.nameIt != null && !candidate.translated) score += STAPLE_BONUS
         if (candidate.source == NutritionSource.CURATED || candidate.source == NutritionSource.CREA) score += CURATED_BONUS
         if (hint != null && candidate.weightState == hint) score += STATE_HINT_BONUS
         if (!allowed) score -= DIET_CONFLICT_PENALTY

@@ -52,6 +52,8 @@ data class SearchFoodHit(
     val typicalGrams: Double? = null,
     val provenance: JsonObject? = null,
     val confidence: String? = null,
+    val matchedAlias: String? = null,
+    val nameTranslated: Boolean? = null,
 )
 
 /**
@@ -98,7 +100,12 @@ class FoodResolver(
                     .filter { it.items.size == 1 && matchesTokens(it.name, tokens) }
                     .take(MAX_PRESET_HITS)
                     .map { it.toSearchHit() }
-            val db = rows[query].orEmpty().map { it.toSearchHit(ref = "db:${it.id}").scored(tokens) }
+            val db =
+                rows[query].orEmpty().map { food ->
+                    val hit = food.toSearchHit(ref = "db:${food.id}").scored(tokens)
+                    val alias = food.aliasesIt.firstOrNull { searchTokens(it) == tokens && tokens.isNotEmpty() }
+                    if (hit.confidence == "low" && alias != null) hit.copy(matchedAlias = alias, confidence = "high") else hit
+                }
             val exact = (personal + memory + presets).take(limit).map { it.copy(confidence = "high") }.toList()
             (exact + db.sortedBy { it.confidence == "low" }).take(limit)
         }
@@ -325,6 +332,7 @@ private fun FoodCandidate.toSearchHit(
     ref = ref,
     name = nameIt ?: nameEn,
     nameEn = nameEn,
+    nameTranslated = true.takeIf { translated },
     category = category,
     source = source,
     weightState = weightState,
@@ -381,6 +389,12 @@ internal fun searchTokens(query: String): List<String> =
     query.lowercase().split(WordBoundary).filter { it.length >= 2 }
 
 internal fun SearchFoodHit.scored(tokens: List<String>): SearchFoodHit {
-    val matches = matchesTokens("$name ${nameEn.orEmpty()}", tokens)
+    // A lone word in a translated label ("biscotti" in "Biscotti alla melassa") is a lead only.
+    val matches =
+        if (nameTranslated == true && tokens.size == 1) {
+            searchTokens(name) == tokens || matchesTokens(nameEn.orEmpty(), tokens)
+        } else {
+            matchesTokens(name, tokens) || matchesTokens(nameEn.orEmpty(), tokens)
+        }
     return copy(confidence = if (matches) "high" else "low")
 }

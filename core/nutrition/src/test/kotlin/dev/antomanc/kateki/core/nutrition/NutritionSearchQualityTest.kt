@@ -17,6 +17,30 @@ class NutritionSearchQualityTest {
     fun close() = core.close()
 
     @Test
+    fun `Italian aliases resolve to the original row and cooked state`() =
+        runTest {
+            val queries = listOf("cocomero", "rughetta", "soia verde", "cuscus cotto", "granulare di soia")
+            val hits = core.search(queries, DietaryProfile.VEGAN)
+            assertThat(hits.getValue("cocomero").first().id).isEqualTo("usda_167765")
+            assertThat(hits.getValue("rughetta").first().nameIt).isEqualTo("Rucola")
+            assertThat(hits.getValue("soia verde").first().id).isEqualTo("cur_edamame")
+            assertThat(hits.getValue("cuscus cotto").first().weightState).isEqualTo(WeightState.COOKED)
+            assertThat(hits.getValue("granulare di soia").first().id).isEqualTo("cur_textured_soy")
+        }
+
+    @Test
+    fun `translated labels do not promote new staples or replace English source names`() =
+        runTest {
+            val food = checkNotNull(core.find("usda_2747665"))
+            assertThat(food.nameEn).isEqualTo("Radishes, red, raw")
+            assertThat(food.nameIt?.lowercase()).contains("ravanell")
+            assertThat(food.translated).isTrue()
+            assertThat(checkNotNull(core.find("usda_167765")).translated).isFalse()
+            val found = core.search(listOf("ravanelli rossi"), DietaryProfile.VEGAN).getValue("ravanelli rossi")
+            assertThat(found).contains(food)
+        }
+
+    @Test
     fun `interactive spelling corrects only unambiguous misses and leaves grounding unchanged`() =
         runTest {
             assertThat(core.spellingSuggestion("mandrole")).isEqualTo("mandorle")

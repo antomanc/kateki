@@ -85,6 +85,24 @@ class AgentWorkflowTest {
     }
 
     @Test
+    fun `Italian synonym keeps the canonical label and translated hits include the source name`() =
+        runBlocking {
+            val alias = call("search_foods", """{"query":"cocomero","limit":1}""")["results"]!!.jsonArray.first().jsonObject
+            assertThat(alias.str("ref")).isEqualTo("db:usda_167765")
+            assertThat(alias.str("matchedAlias")).isEqualTo("cocomero")
+            assertThat(alias.str("confidence")).isEqualTo("high")
+            assertThat(alias.str("name")).isEqualTo("Anguria")
+            val partial = call("search_foods", """{"query":"friarielli"}""")["results"]!!.jsonArray
+            val tips = partial.map { it.jsonObject }.first { it.str("ref") == "db:usda_170381" }
+            assertThat(tips.str("confidence")).isEqualTo("low")
+            val hits = call("search_foods", """{"query":"ravanelli rossi"}""")["results"]!!.jsonArray
+            val translated = hits.map { it.jsonObject }.first { it.str("ref") == "db:usda_2747665" }
+            assertThat(translated.str("nameEn")).isEqualTo("Radishes, red, raw")
+            assertThat(translated.getValue("nameTranslated").jsonPrimitive.content).isEqualTo("true")
+            assertThat(translated.str("confidence")).isEqualTo("high")
+        }
+
+    @Test
     fun `midday totals and coach exclude dinner independently of pending sync`() =
         runBlocking {
             call("queue_meal", dinner)

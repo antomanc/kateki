@@ -43,7 +43,7 @@ DATA = ROOT / "scripts" / "data"
 CACHE = ROOT / "scripts" / ".cache"
 OUTPUT = ROOT / "core" / "data" / "src" / "main" / "assets" / "nutrition_core.db"
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 FDC_BASE = "https://fdc.nal.usda.gov/fdc-datasets/"
 DATASETS = {
@@ -156,6 +156,8 @@ class Food:
     diet_class: str
     source: str
     icon: str = "generic"
+    staple: bool = False
+    aliases_it: str = ""
 
 
 @dataclass(frozen=True)
@@ -305,7 +307,31 @@ def load_json(name: str) -> dict:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-def build(crea_path: Path | None) -> list[Food]:
+def fingerprint(name: str) -> str:
+    return hashlib.sha256(name.encode()).hexdigest()[:16]
+
+
+def localize(foods: dict[str, Food], path: Path) -> None:
+    """Apply display/search text only, after deduplication, classification and nutrient calculations."""
+    for food in foods.values():
+        food.staple = bool(food.name_it)
+    seen = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        key = f"usda_{row['fdc_id']}"
+        food = foods.get(key)
+        if not food or key in seen or food.staple or fingerprint(food.name_en) != row["hash"]:
+            raise ValueError(f"Unknown, duplicate, curated or stale Italian translation: {key}")
+        seen.add(key)
+        name = row["name_it"]
+        aliases = row.get("aliases", [])
+        if not name.strip() or name.startswith("?") or any("|" in text or not text.strip() for text in [name, *aliases]):
+            raise ValueError(f"Invalid translation: {key}")
+        food.name_it = name
+        food.aliases_it = "|".join(aliases)
+
+
+def build(crea_path: Path | None, *, source_only: bool = False) -> list[Food]:
     usda = {**usda_rows("sr_legacy"), **usda_rows("foundation")}
     italian = {str(row["fdc_id"]): row for row in load_json("usda_italian_names.json")["names"]}
     foods: dict[str, Food] = {}
@@ -368,6 +394,13 @@ def build(crea_path: Path | None) -> list[Food]:
     matcher = load_icon_matcher()
     for food in foods.values():
         food.icon, _ = matcher.match(food.name_en, food.name_it, food.category)
+    if source_only:
+        for food in foods.values():
+            food.staple = bool(food.name_it)
+        return sorted(foods.values(), key=lambda f: f.id)
+    localize(foods, DATA / "usda_it.jsonl")
+    for key, aliases in load_json("food_aliases_it.json").items():
+        foods[key].aliases_it = "|".join(aliases)
     return sorted(foods.values(), key=lambda f: f.id)
 
 
@@ -391,10 +424,12 @@ def write(foods: list[Food], output: Path) -> None:
             yield_factor REAL,
             diet_class TEXT NOT NULL CHECK (diet_class IN ('PLANT', 'VEGETARIAN', 'PESCATARIAN', 'OMNIVORE')),
             source TEXT NOT NULL CHECK (source IN ('CREA', 'USDA', 'CURATED')),
-            icon TEXT NOT NULL DEFAULT 'generic'
+            icon TEXT NOT NULL DEFAULT 'generic',
+            staple INTEGER NOT NULL CHECK (staple IN (0,1)),
+            aliases_it TEXT NOT NULL
         );
         CREATE VIRTUAL TABLE foods_fts USING fts5(
-            name_it, name_en,
+            name_it, name_en, aliases_it,
             content = 'foods', content_rowid = 'rowid',
             tokenize = 'unicode61 remove_diacritics 2',
             prefix = '2 3'
@@ -416,9 +451,9 @@ def write(foods: list[Food], output: Path) -> None:
         """
     )
     db.executemany(
-        "INSERT INTO foods VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO foods VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [(f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal, f.protein, f.carbs, f.fat,
-          f.yield_factor, f.diet_class, f.source, f.icon) for f in foods],
+          f.yield_factor, f.diet_class, f.source, f.icon, f.staple, f.aliases_it) for f in foods],
     )
     codes = {key: code for code, key in enumerate(NUTRIENTS, start=1)}
     db.executemany("INSERT INTO nutrients VALUES (?, ?, ?)", [(codes[k], k, unit) for k, (unit, _) in NUTRIENTS.items()])
@@ -427,10 +462,10 @@ def write(foods: list[Food], output: Path) -> None:
         "INSERT INTO food_nutrients VALUES (?, ?, ?)",
         [(rowids[f.id], codes[k], v) for f in foods for k, v in sorted(f.nutrients.items())],
     )
-    db.execute("INSERT INTO foods_fts (rowid, name_it, name_en) SELECT rowid, coalesce(name_it, ''), name_en FROM foods")
+    db.execute("INSERT INTO foods_fts (rowid, name_it, name_en, aliases_it) SELECT rowid, coalesce(name_it, ''), name_en, aliases_it FROM foods")
     db.execute("INSERT INTO foods_fts (foods_fts) VALUES ('optimize')")
     sources = {"usda_foundation": DATASETS["foundation"][0], "usda_sr_legacy": DATASETS["sr_legacy"][0],
-               "curated": "plant_based_staples.json", "italian_names": "usda_italian_names.json"}
+               "italian_overlay": "usda_it.jsonl", "curated": "plant_based_staples.json", "italian_names": "usda_italian_names.json"}
     db.executemany("INSERT INTO meta VALUES (?, ?)", sorted(sources.items()))
     db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     db.commit()
@@ -445,7 +480,8 @@ def update_icons_in_place(output: Path) -> None:
     cols = {row[1] for row in db.execute("PRAGMA table_info(foods)")}
     if "icon" not in cols:
         db.execute("ALTER TABLE foods ADD COLUMN icon TEXT NOT NULL DEFAULT 'generic'")
-    rows = db.execute("SELECT rowid, name_en, name_it, category FROM foods").fetchall()
+    italian = "CASE WHEN staple THEN name_it END" if "staple" in cols else "name_it"
+    rows = db.execute(f"SELECT rowid, name_en, {italian}, category FROM foods").fetchall()
     by_kind = {"name": 0, "category": 0, "generic": 0}
     updates: list[tuple[str, int]] = []
     unmatched_heads: dict[str, int] = {}
@@ -457,7 +493,6 @@ def update_icons_in_place(output: Path) -> None:
             head = name_en.split(",", 1)[0].strip().lower()
             unmatched_heads[head] = unmatched_heads.get(head, 0) + 1
     db.executemany("UPDATE foods SET icon = ? WHERE rowid = ?", updates)
-    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     db.commit()
     db.execute("VACUUM")
     db.close()
@@ -476,12 +511,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--crea", type=Path, help="CREA table as CSV (see the module docstring)")
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--source-only", action="store_true", help="Build translation input without generated names or aliases")
     parser.add_argument("--update-icons", action="store_true", help="Assign icon column in-place from food_icon_rules.csv")
     args = parser.parse_args()
     if args.update_icons:
         update_icons_in_place(args.output)
         return
-    foods = build(args.crea)
+    if args.source_only and args.output.resolve() == OUTPUT:
+        parser.error("--source-only requires a separate --output")
+    foods = build(args.crea, source_only=args.source_only)
     write(foods, args.output)
     counts: dict[str, int] = {}
     for food in foods:
