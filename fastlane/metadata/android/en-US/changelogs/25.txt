@@ -1,0 +1,4 @@
+- Hourly diary timeline with 7-day strip, inline gram edits, multi-select bulk actions, and 1-tap hour grid.
+- Full-screen Quick-Add unifying 0-token food search (with category browse & Plate staging), live day/meal macro bars, AI estimates, usuals, and meal ideas.
+- Fixed bottom action dock in meal sheet; full-screen onboarding and phase flows.
+- 2-level Settings hub with configurable timeline hours, row density, and Quick-Add live bar.
