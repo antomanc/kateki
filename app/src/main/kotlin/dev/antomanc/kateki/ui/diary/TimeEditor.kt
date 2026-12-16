@@ -56,7 +56,6 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
-import dev.antomanc.kateki.ui.components.TimeRuler
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -78,6 +77,10 @@ private val QuickTimeSlots =
         LocalTime.of(16, 30) to "1630",
         LocalTime.of(20, 0) to "2000",
     )
+
+private val GridHours = (6..23).toList()
+private val QuarterMinutes = listOf(0, 15, 30, 45)
+private const val HOURS_PER_ROW = 6
 
 private val TwoDigitsOnly =
     InputTransformation.maxLengthReject(TIME_DIGITS).then {
@@ -185,15 +188,72 @@ internal fun TimePickerSection(
                 modifier = Modifier.testTag("time_chip_now"),
             )
         }
-        TimeRuler(
-            time = normalizedTime,
-            onTimeChange = {
+        QuickHourGrid(
+            selectedHour = normalizedTime.hour,
+            onSelectHour = { hour ->
                 editingExact = false
-                onTimeChange(it)
+                onTimeChange(LocalTime.of(hour, normalizedTime.minute))
             },
-            accessibilityLabel = stringResource(R.string.time_ruler_cd),
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            QuarterMinutes.forEach { minute ->
+                val label = String.format(Locale.US, ":%02d", minute)
+                TimeQuickChip(
+                    label = label,
+                    selected = normalizedTime.minute == minute,
+                    onClick = {
+                        editingExact = false
+                        onTimeChange(LocalTime.of(normalizedTime.hour, minute))
+                    },
+                    modifier = Modifier.weight(1f).testTag("time_minute_$minute"),
+                )
+            }
+        }
+    }
+}
+
+/** Fast 6-column hour grid (`06`–`23`): 1 tap picks an hour with zero ruler scrubbing. */
+@Composable
+internal fun QuickHourGrid(
+    selectedHour: Int?,
+    onSelectHour: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        GridHours.chunked(HOURS_PER_ROW).forEach { rowHours ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                rowHours.forEach { hour ->
+                    val selected = hour == selectedHour
+                    val label = String.format(Locale.US, "%02d:00", hour)
+                    val shortLabel = String.format(Locale.US, "%02d", hour)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 40.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (selected) colors.fill else Color.Transparent)
+                            .border(1.dp, if (selected) colors.accent else colors.rule, RoundedCornerShape(9.dp))
+                            .semantics { this.selected = selected }
+                            .pressScale(role = Role.RadioButton, onClickLabel = label) { onSelectHour(hour) }
+                            .testTag("hour_grid_$hour"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            shortLabel,
+                            style = if (selected) type.labelMedium else type.label,
+                            color = if (selected) colors.ink else colors.inkSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

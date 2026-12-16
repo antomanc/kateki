@@ -189,7 +189,7 @@ private fun AiSummary(
 }
 
 @Composable
-private fun providerName(provider: AiProvider): String =
+internal fun providerName(provider: AiProvider): String =
     stringResource(
         when (provider) {
             AiProvider.ANTHROPIC -> R.string.provider_anthropic

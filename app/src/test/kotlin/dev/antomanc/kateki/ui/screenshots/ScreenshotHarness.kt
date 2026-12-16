@@ -124,6 +124,7 @@ abstract class ScreenshotHarness {
         trend: TrendUiState = TrendUiState(today),
         scrubChart: Boolean = false,
         plan: PlanUiState = demoPlan,
+        openHubTag: String? = null,
         clickTag: String? = null,
         clickTimes: Int = 1,
         scrollToClick: Boolean = false,
@@ -150,6 +151,9 @@ abstract class ScreenshotHarness {
             }
         }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
+        openHubTag?.let { hub ->
+            compose.onNodeWithTag(hub).performScrollTo().performClick()
+        }
         clickTag?.let { tag ->
             if (scrollToClick) compose.onNodeWithTag(tag).performScrollTo()
             repeat(clickTimes) { compose.onNodeWithTag(tag).performClick() }

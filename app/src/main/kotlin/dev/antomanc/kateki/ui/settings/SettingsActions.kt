@@ -1,6 +1,7 @@
 package dev.antomanc.kateki.ui.settings
 
 import androidx.compose.runtime.Immutable
+import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.MeasurementUnits
@@ -27,6 +28,8 @@ interface SettingsActions {
     fun onUnitsChange(units: MeasurementUnits)
 
     fun onThemeChange(theme: ThemePreference)
+
+    fun onDiaryDisplayChange(display: DiaryDisplayPreferences) {}
 
     fun onDietProfileChange(profile: DietaryProfile)
 

@@ -7,15 +7,12 @@ import dev.antomanc.kateki.core.data.plan.targetsOn
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MacroFocus
-import dev.antomanc.kateki.core.model.Meal
-import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
-import dev.antomanc.kateki.core.model.MealState
-import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,25 +68,64 @@ class DayViewModel(
         SittingEdits(transient, repos, portions, ids, date, { state.value }, viewModelScope, toaster, ::leaveOverlay)
     private val transferFlow =
         MealTransferEdits(transient, repos, portions, ids, clock, date, today, { state.value }, viewModelScope, toaster)
+    private val timelineFlow =
+        TimelineSelectionEdits(
+            transient,
+            repos,
+            portions,
+            ids,
+            date,
+            ::now,
+            { state.value },
+            transferFlow,
+            viewModelScope,
+            toaster,
+            ::leaveOverlay,
+        )
+    private val submissions =
+        DaySubmissions(
+            transient,
+            repos,
+            services,
+            edits,
+            dock,
+            sittingFlow,
+            ids,
+            date,
+            today,
+            ::now,
+            { state.value },
+            viewModelScope,
+            toaster,
+        ) { outcome, keepQuiet -> report(outcome, keepQueuedQuiet = keepQuiet) }
     private val plannerFlow: MealPlannerFlow =
         MealPlannerFlow(transient, repos, services, edits, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
     private val scan =
         BarcodeScan(transient, services, edits, clock, viewModelScope, toaster, plannerFlow) { day, time ->
-            sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
+            if (transient.value.cameraTarget is CameraTarget.QuickAdd) {
+                null
+            } else {
+                sittingFlow.claimTargetForNewMeal(
+                    day,
+                    day == today.value,
+                    time,
+                )
+            }
         }
     override val planner: PlannerActions get() = plannerFlow
     override val sittings: SittingActions get() = sittingFlow
     override val transfer: TransferActions get() = transferFlow
+    override val timeline: TimelineActions get() = timelineFlow
 
     private val daySnapshot =
         date.flatMapLatest { day ->
             combine(
                 repos.diary.meals(day),
-                repos.diary.loggedDates(day.minusDays(RECENT_DAYS), day.minusDays(1)),
+                repos.diary.loggedDates(day.minusDays(WEEK_WINDOW_DAYS), day.plusDays(WEEK_WINDOW_DAYS)),
                 repos.plan.targetsOn(day),
                 repos.planDrafts.observe(day.toString()),
             ) { meals, logged, targets, plan ->
-                DaySnapshot(day, meals, day.minusDays(1) in logged, targets, plan)
+                DaySnapshot(day, meals, day.minusDays(1) in logged, logged, targets, plan)
             }
         }
 
@@ -124,80 +160,33 @@ class DayViewModel(
 
     private fun now(): LocalTime = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
 
-    private fun toast(
-        message: AppMessage,
-        action: ToastAction? = null,
-        undoable: Undoable? = null,
-    ) = toaster.show(message, action, undoable)
+    private fun toast(message: AppMessage, action: ToastAction? = null, undoable: Undoable? = null) =
+        toaster.show(message, action, undoable)
 
-    /** Viewed day as the planner sees it; null while a past day (or nothing yet) is on screen. */
     private fun plannerDay(): PlannerDay? {
         val ui = state.value
         if (!ui.isLoaded || ui.date.isBefore(today.value) || date.value != ui.date) return null
-        return PlannerDay(ui.date, ui.summary, ui.meals, now())
+        return PlannerDay(ui.date, ui.summary, ui.meals, transient.value.targetTimeOr(now()))
     }
 
     private fun leaveOverlay(next: DayOverlay) {
+        if (transient.value.overlay is DayOverlay.QuickAdd && next !is DayOverlay.QuickAdd) dock.stopDictation()
+        timelineFlow.commitInlineEditIfNeeded()
         plannerFlow.beforeLeaving(next)
         scan.close()
         closer.close()
         entryEdits.cancelRefine()
+        if (next is DayOverlay.None) transient.update { it.copy(quickAddTime = null) }
         sheet.leave(next)
     }
 
     override fun onDraftChange(text: String) = transient.update { it.copy(draft = text) }
 
-    /** Sends the draft on the currently viewed day: words, a photo, or both. */
-    override fun onLogLocal(text: String, item: MealItem) {
-        val day = date.value
-        val current = state.value
-        if (day != current.date || current.draft != text || item !in current.localResults) return
-        val ui = transient.value
-        if (ui.draft != text || ui.draftPhoto != null || ui.composer != ComposerState.Idle) return
-        if (!transient.compareAndSet(ui, ui.copy(draft = ""))) return
-        val time = now()
-        viewModelScope.launch {
-            val joined = sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
-            val ready = MealState.Ready(listOf(item.copy(id = ids.next())))
-            val meal = Meal(ids.next(), joined?.entryTime ?: time, item.name, ready, groupId = joined?.groupId)
-            repos.diary.upsert(day, meal)
-            if (joined != null) {
-                sittingFlow.notifyJoined(day, meal.id, joined)
-            } else {
-                toast(AppMessage.PresetAdded(item.name), ToastAction.UNDO, Undoable.DirectAdd(day, meal.id))
-            }
-        }
-    }
+    override fun onLogLocal(text: String, item: MealItem) = submissions.logLocal(text, item)
 
-    override fun onSubmit() {
-        val text = transient.value.draft.trim()
-        val photo = transient.value.draftPhoto
-        if (text.isEmpty() && photo == null) return
-        dock.stopDictation()
-        transient.update { it.copy(draft = "", draftPhoto = null) }
-        val day = date.value
-        val time = now()
-        val input = MealInput(text, photoUri = photo)
-        viewModelScope.launch {
-            val assignment = sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
-            val pending =
-                Meal(
-                    ids.next(),
-                    assignment?.entryTime ?: time,
-                    text,
-                    MealState.Pending(input),
-                    photo = photo,
-                    groupId = assignment?.groupId,
-                )
-            sittingFlow.notifyJoined(day, pending.id, assignment)
-            report(services.estimator.submit(day, pending), keepQueuedQuiet = assignment != null)
-        }
-    }
+    override fun onSubmit() = submissions.submit()
 
-    private fun report(
-        outcome: EstimateOutcome,
-        keepQueuedQuiet: Boolean = false,
-    ) {
+    private fun report(outcome: EstimateOutcome, keepQueuedQuiet: Boolean = false) {
         when (outcome) {
             EstimateOutcome.Ready, EstimateOutcome.AlreadyInFlight, EstimateOutcome.Settled -> Unit
             EstimateOutcome.Queued -> if (!keepQueuedQuiet) toast(AppMessage.Queued)
@@ -214,7 +203,10 @@ class DayViewModel(
 
     override fun onDictationDenied() = toast(AppMessage.MicrophoneDenied)
 
-    override fun onOpenCamera() = leaveOverlay(DayOverlay.Camera())
+    override fun onOpenCamera() {
+        val target = transient.value.quickAdd?.let(CameraTarget::QuickAdd) ?: CameraTarget.Dock
+        leaveOverlay(DayOverlay.Camera(target = target))
+    }
 
     override fun onPhotoTaken(uri: String) =
         if (transient.value.cameraTarget is CameraTarget.Planner) plannerFlow.photoTaken(uri) else dock.photoTaken(uri)
@@ -223,37 +215,43 @@ class DayViewModel(
 
     override fun onRemovePhoto() = dock.removePhoto()
 
-    /** No camera, but the sheet opens anyway: its gallery works without the permission. */
     override fun onCameraDenied() {
-        if (transient.value.planner != null) plannerFlow.onPlannerOpenCamera() else leaveOverlay(DayOverlay.Camera())
+        val qa = transient.value.quickAdd
+        when {
+            transient.value.planner != null -> plannerFlow.onPlannerOpenCamera()
+            qa != null -> leaveOverlay(DayOverlay.Camera(target = CameraTarget.QuickAdd(qa)))
+            else -> leaveOverlay(DayOverlay.Camera())
+        }
         toast(AppMessage.CameraDenied)
     }
 
-    /** The camera read a barcode; [BarcodeScan] decides whether to look it up. */
-    override fun onBarcode(code: String) = scan.onCode(code, date.value, now(), italian = language == Language.IT)
+    override fun onBarcode(code: String) =
+        scan.onCode(code, date.value, transient.value.targetTimeOr(now()), italian = language == Language.IT)
 
     override fun onScanLabel() = scan.startLabelScan()
 
     override fun onKeepScanning() = scan.keepScanning()
 
-    override fun onLabelPhotoTaken(
-        uri: String,
-        label: BarcodeScanState.ScanningLabel,
-    ) = scan.onLabelPhoto(uri, label, date.value, now(), italian = language == Language.IT)
+    override fun onLabelPhotoTaken(uri: String, label: BarcodeScanState.ScanningLabel) =
+        scan.onLabelPhoto(uri, label, date.value, transient.value.targetTimeOr(now()), italian = language == Language.IT)
 
     override fun onMealClick(mealId: Long, itemId: Long?) {
+        timelineFlow.commitInlineEditIfNeeded()
         val meal = state.value.meals.firstOrNull { it.id == mealId } ?: return
         sheet.openMeal(meal, itemId, state.value.sittingForMeal(mealId), date.value, ::failed, ::report, ::leaveOverlay)
     }
 
-    /** Closes what is open; a camera opened from the planner goes back to it. */
-    override fun onDismissSheet() =
-        leaveOverlay((transient.value.cameraTarget as? CameraTarget.Planner)?.planner ?: DayOverlay.None())
+    override fun onDismissSheet() {
+        val next =
+            when (val target = transient.value.cameraTarget) {
+                is CameraTarget.Planner -> target.planner
+                is CameraTarget.QuickAdd -> target.quickAdd
+                else -> DayOverlay.None()
+            }
+        leaveOverlay(next)
+    }
 
-    override fun onClarificationAnswer(
-        mealId: Long,
-        optionIndex: Int,
-    ) {
+    override fun onClarificationAnswer(mealId: Long, optionIndex: Int) {
         val day = date.value
         viewModelScope.launch {
             val option = edits.answerClarification(day, mealId, optionIndex) ?: return@launch
@@ -307,17 +305,7 @@ class DayViewModel(
 
     override fun onRefine(instruction: String) = entryEdits.refine(instruction, date.value, ::failed)
 
-    override fun onQuickAdd(presetId: Long) {
-        val day = date.value
-        val time = now()
-        viewModelScope.launch {
-            val (preset, meal, assignment) =
-                edits.addPreset(presetId, day, time) { sittingFlow.claimTargetForNewMeal(day, day == today.value, time) }
-                    ?: return@launch
-            transient.update { it.copy(draft = "") }
-            if (assignment != null) sittingFlow.notifyJoined(day, meal.id, assignment) else toast(AppMessage.PresetAdded(preset.name))
-        }
-    }
+    override fun onQuickAdd(presetId: Long) = submissions.quickAddPreset(presetId)
 
     override fun onDeletePreset(presetId: Long) {
         viewModelScope.launch {
@@ -333,7 +321,9 @@ class DayViewModel(
     /** Opens the unified "What to eat" sheet on Quick macros; past days open nothing. */
     override fun onOpenMacroCloser() {
         if (date.value.isBefore(today.value)) return
+        val savedTime = transient.value.quickAddTime ?: transient.value.quickAdd?.targetTime
         leaveOverlay(DayOverlay.None())
+        if (savedTime != null) transient.update { it.copy(quickAddTime = savedTime) }
         closer.open(state.value.summary)
     }
 
@@ -342,12 +332,13 @@ class DayViewModel(
     override fun onLogCloserSuggestion(index: Int) {
         val day = date.value
         if (day.isBefore(today.value)) return
-        closer.log(index, day, now(), state.value.summary, ::leaveOverlay)
+        closer.log(index, day, transient.value.targetTimeOr(now()), state.value.summary, ::leaveOverlay)
     }
 
-    /** Moves to [next], closing what was open over the day left behind. */
     private fun changeDay(next: LocalDate) {
         if (next == date.value) return
+        timelineFlow.commitInlineEditIfNeeded()
+        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
         sittingFlow.resetDockTarget()
         leaveOverlay(DayOverlay.None())
         date.value = next
@@ -359,7 +350,7 @@ class DayViewModel(
         if (date.value.isBefore(today.value.plusDays(DayUiState.MAX_FUTURE_DAYS))) changeDay(date.value.plusDays(1))
     }
 
-    override fun onOpenDiaryDate(date: LocalDate) = changeDay(date.coerceAtMost(today.value))
+    override fun onOpenDiaryDate(date: LocalDate) = changeDay(date.coerceAtMost(today.value.plusDays(DayUiState.MAX_FUTURE_DAYS)))
 
     override fun onJumpToToday() = changeDay(today.value)
 
@@ -435,11 +426,13 @@ class DayViewModel(
      */
     override fun onCleared() {
         val ui = transient.value
+        val inline = ui.inlineGramEdit
         val expanded = ui.mealDetail?.expandedItem
         val mealId = expanded?.mealId?.takeIf { it != 0L } ?: ui.mealDetail?.anchorMealId
         val plan = ui.planner?.let { open -> open.withQuantityCommitted().draft.takeIf { it != open.draft } }
         val plannerPhoto = ui.planner?.photoUri ?: (ui.cameraTarget as? CameraTarget.Planner)?.planner?.photoUri
         services.background.launch {
+            if (inline?.draftGrams != null) portions.saveGrams(inline.mealId, inline.itemId, inline.draftGrams)
             if (mealId != null && expanded?.draftGrams != null) portions.saveGrams(mealId, expanded.itemId, expanded.draftGrams)
             plan?.let { repos.planDrafts.save(it) }
             plannerPhoto?.let { services.photos.delete(it) }
@@ -449,8 +442,6 @@ class DayViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
-
-        /** Look back one day to offer "Copy yesterday" on an empty day. */
-        const val RECENT_DAYS = 1L
+        const val WEEK_WINDOW_DAYS = 14L
     }
 }

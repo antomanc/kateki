@@ -13,8 +13,10 @@ import dev.antomanc.kateki.core.model.TodayMealSummary
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -27,28 +29,38 @@ internal data class Transient(
     val toast: ActiveToast? = null,
     val quickLog: QuickLog? = null,
     val dockTarget: DockTarget = DockTarget.Auto,
+    val selectedMealIds: ImmutableSet<Long> = persistentSetOf(),
+    val inlineGramEdit: InlineGramEdit? = null,
+    val quickMoveHourOpen: Boolean = false,
+    val quickAddTime: LocalTime? = null,
 ) {
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
 
-    /** Changes the open food sheet; does nothing while closed. */
     fun withMealDetail(transform: (DayOverlay.MealDetail) -> DayOverlay.MealDetail): Transient =
         mealDetail?.let { copy(overlay = transform(it)) } ?: this
 
+    val quickAdd: DayOverlay.QuickAdd? get() = overlay as? DayOverlay.QuickAdd
+
+    fun withQuickAdd(transform: (DayOverlay.QuickAdd) -> DayOverlay.QuickAdd): Transient =
+        quickAdd?.let { copy(overlay = transform(it)) } ?: this
+
     val planner: DayOverlay.MealPlanner? get() = overlay as? DayOverlay.MealPlanner
 
-    /** Changes the open planner; does nothing while it is closed. */
     fun withPlanner(transform: (DayOverlay.MealPlanner) -> DayOverlay.MealPlanner): Transient =
         planner?.let { copy(overlay = transform(it)) } ?: this
 
-    /** Where the open camera's photo and products go; null while the camera is closed. */
     val cameraTarget: CameraTarget? get() = (overlay as? DayOverlay.Camera)?.target
 
-    /** The open camera's scan state; null while the camera is closed. */
     val scanState: BarcodeScanState? get() = (overlay as? DayOverlay.Camera)?.scanState
 
-    /** Changes the camera's scan state; does nothing once the camera has closed. */
     fun withScan(transform: (BarcodeScanState) -> BarcodeScanState): Transient =
         (overlay as? DayOverlay.Camera)?.let { copy(overlay = it.copy(scanState = transform(it.scanState))) } ?: this
+
+    fun targetTimeOr(fallback: LocalTime): LocalTime =
+        quickAdd?.targetTime
+            ?: (cameraTarget as? CameraTarget.QuickAdd)?.quickAdd?.targetTime
+            ?: quickAddTime
+            ?: fallback
 }
 
 /** The toast on screen and what its undo reverses; they appear and go together. */
@@ -57,31 +69,45 @@ internal data class ActiveToast(
     val undoable: Undoable? = null,
 )
 
-/** The meals with the editor's unsaved grams in place, so the totals follow the editor live. */
-internal fun List<Meal>.withDraft(overlay: DayOverlay): List<Meal> {
+/** The meals with the editor's unsaved grams in place, so totals follow the editor live. */
+internal fun List<Meal>.withDraft(
+    overlay: DayOverlay,
+    inlineEdit: InlineGramEdit? = null,
+): List<Meal> {
+    val inlineGrams = inlineEdit?.draftGrams
+    if (inlineEdit != null && inlineGrams != null) {
+        return replaceItemGrams(inlineEdit.mealId, inlineEdit.itemId, inlineGrams)
+    }
     val detail = overlay as? DayOverlay.MealDetail ?: return this
     val expanded = detail.expandedItem ?: return this
     val grams = expanded.draftGrams ?: return this
     val targetMealId = expanded.mealId.takeIf { it != 0L } ?: detail.anchorMealId
-    return map { meal ->
-        val matchesMeal = meal.id == targetMealId || (expanded.mealId == 0L && meal.items.any { it.id == expanded.itemId })
-        if (!matchesMeal || meal.items.none { it.id == expanded.itemId }) {
+    return replaceItemGrams(targetMealId, expanded.itemId, grams, allowAnyMeal = expanded.mealId == 0L)
+}
+
+private fun List<Meal>.replaceItemGrams(
+    targetMealId: Long,
+    itemId: Long,
+    grams: Double,
+    allowAnyMeal: Boolean = false,
+): List<Meal> =
+    map { meal ->
+        val matchesMeal = meal.id == targetMealId || allowAnyMeal
+        if (!matchesMeal || meal.items.none { it.id == itemId }) {
             meal
         } else {
-            meal.withItems(meal.items.map { if (it.id == expanded.itemId) it.copy(grams = grams) else it })
+            meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = grams) else it })
         }
     }
-}
 
 internal data class DaySnapshot(
     val day: LocalDate,
     val meals: List<Meal>,
     val hasPreviousDayMeals: Boolean,
+    val loggedDates: Set<LocalDate>,
     val targets: DayTargets,
-    /** The meal plan saved for this day; only today or future days ever have one. */
     val planDraft: MealPlanDraft?,
 ) {
-    // Typing, dictating and clock ticks change the UI, not the underlying meals.
     val entries = meals.toImmutableList()
     val summary = NutritionCalculator.summary(entries, targets.targets)
 }
@@ -107,8 +133,14 @@ internal fun DaySnapshot.present(
     transferTargetSittings: List<MealSitting>,
     target: (List<Meal>) -> MealSitting?,
 ): DayUiState {
-    val rows = entries.withDraft(ui.overlay)
+    val rows = entries.withDraft(ui.overlay, ui.inlineGramEdit)
     val totals = if (rows === entries) summary else NutritionCalculator.summary(rows, targets.targets)
+    val validIds = rows.mapTo(HashSet()) { it.id }
+    val activeSelection = ui.selectedMealIds.filterTo(LinkedHashSet()) { it in validIds }.toImmutableSet()
+    val validInline =
+        ui.inlineGramEdit?.takeIf { edit ->
+            rows.any { meal -> meal.id == edit.mealId && meal.items.any { it.id == edit.itemId } }
+        }
     return DayUiState(
         date = day,
         today = today,
@@ -121,6 +153,7 @@ internal fun DaySnapshot.present(
         localResults = matches.forDraft(ui, settings),
         settings = settings,
         hasPreviousDayMeals = hasPreviousDayMeals,
+        loggedDates = loggedDates.toImmutableSet(),
         draft = ui.draft,
         draftPhoto = ui.draftPhoto,
         composer = ui.composer,
@@ -129,6 +162,9 @@ internal fun DaySnapshot.present(
         quickLog = ui.quickLog,
         plannerEntry = PlannerEntry.of(planDraft),
         dockTargetSitting = target(rows),
+        selectedMealIds = activeSelection,
+        inlineGramEdit = validInline,
+        quickMoveHourOpen = ui.quickMoveHourOpen && activeSelection.isNotEmpty(),
     )
 }
 

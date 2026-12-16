@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.model.Biofeedback
 import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.DayKind
+import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodMemory
@@ -41,6 +42,7 @@ import dev.antomanc.kateki.ui.diary.PlannerActions
 import dev.antomanc.kateki.ui.diary.PlannerTargetField
 import dev.antomanc.kateki.ui.diary.QuickLog
 import dev.antomanc.kateki.ui.diary.SittingActions
+import dev.antomanc.kateki.ui.diary.TimelineActions
 import dev.antomanc.kateki.ui.diary.TransferActions
 import dev.antomanc.kateki.ui.diary.TransferMode
 import dev.antomanc.kateki.ui.plan.CheckInChoice
@@ -370,13 +372,15 @@ class DayScreenshotTest : ScreenshotHarness() {
             ),
         )
 
-    @Test
-    @Config(qualifiers = COMPACT)
-    fun composerWashi() = capture("composer_360", dark = false, state(), openComposer = true)
+    private val quickAddEmpty = state { copy(overlay = DayOverlay.QuickAdd(LocalTime.of(20, 0))) }
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun composerSumi() = capture("composer_360", dark = true, state(), openComposer = true)
+    fun composerWashi() = capture("composer_360", dark = false, quickAddEmpty, openComposer = true)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun composerSumi() = capture("composer_360", dark = true, quickAddEmpty, openComposer = true)
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -398,7 +402,14 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = UNFOLDED)
     fun settings720Sumi() = capture("settings_720", dark = true, state(), tab = KatekiTab.SETTINGS)
 
-    private val photoDraft = state { copy(draftPhoto = "demo:pesto", draft = "piatto fondo, un filo d'olio") }
+    private val photoDraft =
+        state {
+            copy(
+                draftPhoto = "demo:pesto",
+                draft = "piatto fondo, un filo d'olio",
+                overlay = DayOverlay.QuickAdd(LocalTime.of(13, 0)),
+            )
+        }
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -408,7 +419,14 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Config(qualifiers = COMPACT)
     fun photoDraftSumi() = capture("photo_draft_360", dark = true, photoDraft)
 
-    private val listening = state { copy(composer = ComposerState.Dictating(baseText = ""), draft = "tofu affumicato con zucchine") }
+    private val listening =
+        state {
+            copy(
+                composer = ComposerState.Dictating(baseText = ""),
+                draft = "tofu affumicato con zucchine",
+                overlay = DayOverlay.QuickAdd(LocalTime.of(13, 0)),
+            )
+        }
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -421,7 +439,14 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = COMPACT)
     fun settingsHealthWashi() =
-        capture("settings_health_360", dark = false, state(), tab = KatekiTab.SETTINGS, scrollTo = "Peso (letto e scritto)")
+        capture(
+            "settings_health_360",
+            dark = false,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            openHubTag = "settings_hub_sync",
+            scrollTo = "Peso (letto e scritto)",
+        )
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -439,6 +464,7 @@ class DayScreenshotTest : ScreenshotHarness() {
             dark = false,
             state(),
             tab = KatekiTab.SETTINGS,
+            openHubTag = "settings_hub_data",
             scrollTo = "Backup salvato: 124 pasti.",
             backup = BackupState.Exported(BackupSummary(meals = 124, presets = 6, photos = 31)),
         )
@@ -451,17 +477,34 @@ class DayScreenshotTest : ScreenshotHarness() {
             dark = true,
             state(),
             tab = KatekiTab.SETTINGS,
+            openHubTag = "settings_hub_data",
             scrollTo = "Questo file non è un backup di Kateki, o viene da una versione più recente.",
             backup = BackupState.Failed(restoring = true, notABackup = true),
         )
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsOtherAppsWashi() = capture("settings_other_apps_360", dark = false, state(), tab = KatekiTab.SETTINGS, scrollTo = "Tameki")
+    fun settingsOtherAppsWashi() =
+        capture(
+            "settings_other_apps_360",
+            dark = false,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            openHubTag = "settings_hub_data",
+            scrollTo = "Tameki",
+        )
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsOtherAppsSumi() = capture("settings_other_apps_360", dark = true, state(), tab = KatekiTab.SETTINGS, scrollTo = "Tameki")
+    fun settingsOtherAppsSumi() =
+        capture(
+            "settings_other_apps_360",
+            dark = true,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            openHubTag = "settings_hub_data",
+            scrollTo = "Tameki",
+        )
 
     /** Claude with a saved key that checked out; the half-typed model is completed from the list. */
     private val claudeReady =
@@ -477,16 +520,40 @@ class DayScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = COMPACT)
     fun settingsAiWashi() =
-        capture("settings_ai_360", dark = false, state(), tab = KatekiTab.SETTINGS, ai = claudeReady, clickTag = "ai_summary")
+        capture(
+            "settings_ai_360",
+            dark = false,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            ai = claudeReady,
+            openHubTag = "settings_hub_ai",
+            clickTag = "ai_summary",
+        )
 
     @Test
     @Config(qualifiers = COMPACT)
     fun settingsAiSumi() =
-        capture("settings_ai_360", dark = true, state(), tab = KatekiTab.SETTINGS, ai = claudeReady, clickTag = "ai_summary")
+        capture(
+            "settings_ai_360",
+            dark = true,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            ai = claudeReady,
+            openHubTag = "settings_hub_ai",
+            clickTag = "ai_summary",
+        )
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsAiSummaryWashi() = capture("settings_ai_summary_360", dark = false, state(), tab = KatekiTab.SETTINGS, ai = claudeReady)
+    fun settingsAiSummaryWashi() =
+        capture(
+            "settings_ai_summary_360",
+            dark = false,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            ai = claudeReady,
+            openHubTag = "settings_hub_ai",
+        )
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -496,6 +563,7 @@ class DayScreenshotTest : ScreenshotHarness() {
             dark = false,
             state(),
             tab = KatekiTab.SETTINGS,
+            openHubTag = "settings_hub_ai",
             ai =
                 AiSettingsState(
                     provider = AiProvider.CUSTOM,
@@ -737,6 +805,8 @@ internal object NoTransferActions : TransferActions {
 
     override fun onOpenForMeal(mealId: Long) = Unit
 
+    override fun onOpenForMeals(mealIds: Set<Long>) = Unit
+
     override fun onOpenForItem(
         mealId: Long,
         itemId: Long,
@@ -759,10 +829,70 @@ internal object NoTransferActions : TransferActions {
     override fun onConfirm() = Unit
 }
 
+internal object NoTimelineActions : TimelineActions {
+    override fun onOpenQuickAdd(
+        targetTime: LocalTime,
+        focusInput: Boolean,
+    ) = Unit
+
+    override fun onQuickAddTimeChange(targetTime: LocalTime) = Unit
+
+    override fun onQuickAddStateFilter(state: dev.antomanc.kateki.core.model.WeightState?) = Unit
+
+    override fun onCycleQuickAddTelemetry() = Unit
+
+    override fun onQuickAddStageItem(item: MealItem) = Unit
+
+    override fun onQuickAddRemoveStaged(entryId: Long) = Unit
+
+    override fun onQuickAddClearPlate() = Unit
+
+    override fun onQuickAddCommitPlate() = Unit
+
+    override fun onQuickAddLogSingle(item: MealItem) = Unit
+
+    override fun onStartInlineGramEdit(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
+
+    override fun onInlineGramChange(
+        mealId: Long,
+        itemId: Long,
+        grams: Double?,
+    ) = Unit
+
+    override fun onCommitInlineGramEdit(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
+
+    override fun onCancelInlineGramEdit() = Unit
+
+    override fun onToggleSelectMeal(mealId: Long) = Unit
+
+    override fun onToggleSelectHour(hour: Int) = Unit
+
+    override fun onToggleSelectAll() = Unit
+
+    override fun onClearSelection() = Unit
+
+    override fun onToggleQuickMoveHour(open: Boolean) = Unit
+
+    override fun onBulkMoveTime(targetTime: LocalTime) = Unit
+
+    override fun onBulkOpenTransfer() = Unit
+
+    override fun onBulkSaveAsPreset() = Unit
+
+    override fun onBulkDeleteSelected() = Unit
+}
+
 internal object NoActions : DayActions {
     override val planner: PlannerActions = NoPlannerActions
     override val sittings: SittingActions = NoSittingActions
     override val transfer: TransferActions = NoTransferActions
+    override val timeline: TimelineActions = NoTimelineActions
 
     override fun onDraftChange(text: String) = Unit
 
@@ -937,6 +1067,8 @@ internal object NoSettingsActions : SettingsActions {
     override fun onUnitsChange(units: MeasurementUnits) = Unit
 
     override fun onThemeChange(theme: ThemePreference) = Unit
+
+    override fun onDiaryDisplayChange(display: DiaryDisplayPreferences) = Unit
 
     override fun onDietProfileChange(profile: DietaryProfile) = Unit
 

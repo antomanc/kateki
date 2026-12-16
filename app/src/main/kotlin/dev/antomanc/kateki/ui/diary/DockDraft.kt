@@ -66,7 +66,12 @@ internal class DockDraft(
     fun photoTaken(uri: String) {
         val replaced = transient.value.draftPhoto
         transient.update { ui ->
-            ui.copy(draftPhoto = uri, overlay = if (ui.overlay is DayOverlay.Camera) DayOverlay.None() else ui.overlay)
+            val nextOverlay =
+                when (val open = ui.overlay) {
+                    is DayOverlay.Camera -> (open.target as? CameraTarget.QuickAdd)?.quickAdd ?: DayOverlay.None()
+                    else -> open
+                }
+            ui.copy(draftPhoto = uri, overlay = nextOverlay)
         }
         replaced?.let(::delete)
     }

@@ -7,10 +7,15 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.MealPlanTarget
 
-/** Where the camera's photo or scanned product goes: the dock, or the planner it was opened from. */
+/** Where the camera's photo or scanned product goes: the dock, Quick-Add, or the planner it was opened from. */
 @Immutable
 sealed interface CameraTarget {
     data object Dock : CameraTarget
+
+    /** The camera was opened from [quickAdd]: returns there with the photo or logs barcodes at its target time. */
+    data class QuickAdd(
+        val quickAdd: DayOverlay.QuickAdd,
+    ) : CameraTarget
 
     /** The camera covers [planner], which it gives back, with what it found, when it closes. */
     data class Planner(

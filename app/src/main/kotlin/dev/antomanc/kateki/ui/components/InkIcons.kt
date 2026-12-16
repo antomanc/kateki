@@ -35,6 +35,8 @@ object InkIcons {
 
     val ChevronLeft = icon("chevron_left", "M15 18l-6-6 6-6")
     val ChevronRight = icon("chevron_right", "M9 18l6-6-6-6")
+    val ChevronDown = icon("chevron_down", "M6 9l6 6 6-6")
+    val ArrowLeft = icon("arrow_left", "M19 12H5", "M12 19l-7-7 7-7")
     val Settings =
         icon(
             "settings",
@@ -107,6 +109,27 @@ object InkIcons {
         )
     val Clock = icon("clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7v5l3.5 2")
     val More = icon("more", "M5 12h.01", "M12 12h.01", "M19 12h.01", strokeWidth = 2.4f)
+    val Sparkles = icon("sparkles", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z")
+    val Sun =
+        icon(
+            "sun",
+            "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z",
+            "M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+        )
+    val Leaf =
+        icon(
+            "leaf",
+            "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z",
+            "M2 21c0-3 1.9-5.5 5.1-6.7",
+        )
+    val Download = icon("download", "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2", "M12 3v12", "M7 10l5 5 5-5")
+    val CheckBox =
+        icon(
+            "checkbox",
+            "M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4z",
+            "M8.5 12l2.3 2.3 4.7-4.8",
+        )
+    val Bolt = icon("bolt", "M13 2.5L4.5 13.5H12l-1 8L19.5 10.5H12l1-8z")
 }
 
 /** The star, filled: "saved as preset". */

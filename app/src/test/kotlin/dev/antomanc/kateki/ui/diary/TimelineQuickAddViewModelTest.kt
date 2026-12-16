@@ -1,0 +1,314 @@
+package dev.antomanc.kateki.ui.diary
+
+import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.ai.Language
+import dev.antomanc.kateki.core.ai.fake.FakeMealEstimationEngine
+import dev.antomanc.kateki.core.data.InMemoryDiaryRepository
+import dev.antomanc.kateki.core.data.InMemoryFoodMemoryRepository
+import dev.antomanc.kateki.core.data.InMemoryPresetRepository
+import dev.antomanc.kateki.core.data.InMemorySettingsRepository
+import dev.antomanc.kateki.core.model.DietClass
+import dev.antomanc.kateki.core.model.DietPreferences
+import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodCandidate
+import dev.antomanc.kateki.core.model.FoodSearch
+import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
+import dev.antomanc.kateki.core.model.Nutrients
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.model.SequentialIds
+import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.estimation.MealEstimator
+import dev.antomanc.kateki.platform.Dictation
+import dev.antomanc.kateki.platform.DictationEvent
+import dev.antomanc.kateki.platform.MealPhotos
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TimelineQuickAddViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val clock = Clock.fixed(Instant.parse("2026-12-04T16:05:00Z"), ZoneId.of("Europe/Rome"))
+    private val today = LocalDate.of(2026, 12, 4)
+    private val settings = UserSettings(ThemePreference.WASHI, DietPreferences(DietaryProfile.VEGAN))
+    private val ids = SequentialIds(start = 2_000)
+    private val diary = InMemoryDiaryRepository()
+    private val presets = InMemoryPresetRepository()
+    private lateinit var viewModel: DayViewModel
+
+    private val silence =
+        object : Dictation {
+            override fun listen(): Flow<DictationEvent> = emptyFlow()
+
+            override fun stop() = Unit
+        }
+
+    private val chickpeas =
+        FoodCandidate(
+            id = "cur_chickpeas",
+            nameEn = "Chickpeas cooked",
+            nameIt = "Ceci cotti",
+            category = "Legumes",
+            weightState = WeightState.COOKED,
+            per100g = Nutrients(164.0, 8.9, 27.4, 2.6),
+            yieldFactor = null,
+            dietClass = DietClass.PLANT,
+            source = NutritionSource.CURATED,
+        )
+
+    private val catalog =
+        object : FoodSearch {
+            override suspend fun search(
+                queries: List<String>,
+                diet: DietaryProfile,
+                weightStateHint: WeightState?,
+                limit: Int,
+            ) = queries.associateWith { q ->
+                if (q.contains("legum", ignoreCase = true) || q.contains("ceci", ignoreCase = true)) {
+                    listOf(chickpeas)
+                } else {
+                    emptyList()
+                }
+            }
+
+            override suspend fun find(id: String) = chickpeas.takeIf { it.id == id }
+        }
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+        val settingsRepository = InMemorySettingsRepository(settings)
+        val engine = FakeMealEstimationEngine(Language.IT, ids)
+        viewModel =
+            DayViewModel(
+                repos =
+                    DayRepositories(
+                        diary,
+                        presets,
+                        settingsRepository,
+                        InMemoryFoodMemoryRepository(),
+                        search = catalog,
+                    ),
+                services =
+                    DayServices(
+                        engine = engine,
+                        estimator = MealEstimator(diary, settingsRepository, engine) {},
+                        dictation = silence,
+                        barcodes = { error("No barcodes here") },
+                        labels = { error("No label scans here") },
+                        productCache = { _, _ -> },
+                        photos = MealPhotos {},
+                        background = CoroutineScope(dispatcher),
+                    ),
+                ids = ids,
+                clock = clock,
+                language = Language.IT,
+                initialSettings = settings,
+            )
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.subscribe() {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+    }
+
+    @Test
+    fun `local food query parses Italian weight phrases, plain terms, and rejects compound meals`() {
+        val phrase = LocalFoodQuery.parse("150 grammi di legumi")
+        assertThat(phrase?.name).isEqualTo("legumi")
+        assertThat(phrase?.grams).isWithin(0.01).of(150.0)
+        assertThat(phrase?.explicitGrams).isTrue()
+
+        val shortPhrase = LocalFoodQuery.parse("150g di legumi")
+        assertThat(shortPhrase?.name).isEqualTo("legumi")
+        assertThat(shortPhrase?.grams).isWithin(0.01).of(150.0)
+
+        val apostrophe = LocalFoodQuery.parse("15g d'olio")
+        assertThat(apostrophe?.name).isEqualTo("olio")
+        assertThat(apostrophe?.grams).isWithin(0.01).of(15.0)
+
+        val countNotGrams = LocalFoodQuery.parse("2 uova")
+        assertThat(countNotGrams?.name).isEqualTo("2 uova")
+        assertThat(countNotGrams?.explicitGrams).isFalse()
+        assertThat(countNotGrams?.grams).isWithin(0.01).of(100.0)
+
+        val plain = LocalFoodQuery.parse("legumi cotti")
+        assertThat(plain?.name).isEqualTo("legumi cotti")
+        assertThat(plain?.grams).isWithin(0.01).of(100.0)
+        assertThat(plain?.explicitGrams).isFalse()
+        assertThat(plain?.stateHint).isEqualTo(WeightState.COOKED)
+
+        val trailing = LocalFoodQuery.parse("tofu 125,5g")
+        assertThat(trailing?.name).isEqualTo("tofu")
+        assertThat(trailing?.grams).isWithin(0.01).of(125.5)
+
+        assertThat(LocalFoodQuery.parse("100g tofu + 20g olio")).isNull()
+    }
+
+    @Test
+    fun `quick add plate stages items and commits them at the chosen hour`() =
+        runTest(dispatcher) {
+            subscribe()
+            val dinnerTime = LocalTime.of(20, 0)
+            viewModel.timeline.onOpenQuickAdd(dinnerTime)
+            viewModel.onDraftChange("150 grammi di legumi")
+            advanceUntilIdle()
+
+            val firstMatch =
+                viewModel.state.value.localResults
+                    .first()
+            assertThat(firstMatch.grams).isWithin(0.01).of(150.0)
+            viewModel.timeline.onQuickAddStageItem(firstMatch)
+            viewModel.timeline.onQuickAddStageItem(firstMatch.copy(name = "Lenticchie cotte", grams = 100.0))
+            advanceUntilIdle()
+
+            val overlay = viewModel.state.value.overlay as DayOverlay.QuickAdd
+            assertThat(overlay.plate).hasSize(2)
+            assertThat(viewModel.state.value.draft).isEmpty()
+
+            viewModel.timeline.onQuickAddCommitPlate()
+            advanceUntilIdle()
+
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.None::class.java)
+            val logged = diary.meals(today).first()
+            assertThat(logged).hasSize(2)
+            assertThat(logged.map { it.time }).containsExactly(dinnerTime, dinnerTime)
+            assertThat(logged.map { it.title }).containsExactly("Ceci cotti", "Lenticchie cotte")
+
+            val toastId =
+                viewModel.state.value.toast!!
+                    .id
+            viewModel.onToastAction(toastId)
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first()).isEmpty()
+        }
+
+    @Test
+    fun `inline timeline gram edit updates totals live and commits to repository`() =
+        runTest(dispatcher) {
+            subscribe()
+            val item =
+                MealItem(
+                    id = 10,
+                    name = "Avena",
+                    grams = 50.0,
+                    per100g = Nutrients(380.0, 13.0, 66.0, 7.0),
+                    source = NutritionSource.CURATED,
+                    weightState = WeightState.RAW,
+                    foodKey = "cur_oats",
+                )
+            val meal = Meal(1, LocalTime.of(8, 0), "Avena", MealState.Ready(listOf(item)))
+            diary.upsert(today, meal)
+            advanceUntilIdle()
+
+            assertThat(viewModel.state.value.summary.consumed.kcal).isEqualTo(190)
+
+            viewModel.timeline.onStartInlineGramEdit(meal.id, item.id)
+            viewModel.timeline.onInlineGramChange(meal.id, item.id, 100.0)
+            advanceUntilIdle()
+
+            assertThat(viewModel.state.value.summary.consumed.kcal).isEqualTo(380)
+
+            viewModel.timeline.onCommitInlineGramEdit(meal.id, item.id)
+            advanceUntilIdle()
+
+            assertThat(viewModel.state.value.inlineGramEdit).isNull()
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items
+                    .single()
+                    .grams,
+            ).isWithin(0.01).of(100.0)
+        }
+
+    private fun sampleMeal(
+        id: Long,
+        hour: Int,
+        name: String,
+        per100g: Nutrients,
+    ): Meal =
+        Meal(
+            id = id,
+            time = LocalTime.of(hour, 0),
+            title = name,
+            state =
+                MealState.Ready(
+                    listOf(
+                        MealItem(
+                            id = id + 10,
+                            name = name,
+                            grams = 150.0,
+                            per100g = per100g,
+                            source = NutritionSource.CURATED,
+                            weightState = WeightState.COOKED,
+                            foodKey = "cur_${name.lowercase()}",
+                        ),
+                    ),
+                ),
+        )
+
+    @Test
+    fun `multi select moves meals to another hour, saves usual, and deletes with undo`() =
+        runTest(dispatcher) {
+            subscribe()
+            val m1 = sampleMeal(1, 8, "Yogurt", Nutrients(60.0, 4.0, 4.0, 2.0))
+            val m2 = sampleMeal(2, 13, "Ceci", Nutrients(164.0, 8.9, 27.4, 2.6))
+            diary.upsert(today, m1)
+            diary.upsert(today, m2)
+            advanceUntilIdle()
+
+            viewModel.timeline.onToggleSelectMeal(m1.id)
+            viewModel.timeline.onToggleSelectMeal(m2.id)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.selectedMealIds).containsExactly(m1.id, m2.id)
+
+            viewModel.timeline.onBulkMoveTime(LocalTime.of(20, 0))
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first().map { it.time }).containsExactly(LocalTime.of(20, 0), LocalTime.of(20, 0))
+
+            viewModel.timeline.onToggleSelectAll()
+            viewModel.timeline.onBulkSaveAsPreset()
+            advanceUntilIdle()
+            assertThat(presets.presets.first()).hasSize(1)
+
+            viewModel.timeline.onToggleSelectAll()
+            viewModel.timeline.onBulkDeleteSelected()
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first()).isEmpty()
+
+            val toastId =
+                viewModel.state.value.toast!!
+                    .id
+            viewModel.onToastAction(toastId)
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first()).hasSize(2)
+        }
+}

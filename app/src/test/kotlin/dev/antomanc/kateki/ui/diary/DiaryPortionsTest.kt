@@ -83,13 +83,21 @@ class DiaryPortionsTest : ScreenshotHarness() {
     }
 
     @Test
-    fun todayAmountOpensMealDirectlyAndFuturePreloggedRowOpensChosenRuler() {
+    fun timelineDensityControlsInlineIngredientsAndGramChipStartsInlineEdit() {
         var opened: Pair<Long, Long?>? = null
+        var inlineEdited: Pair<Long, Long>? = null
         val actions =
             object : DayActions by NoActions {
                 override fun onMealClick(mealId: Long, itemId: Long?) {
                     opened = mealId to itemId
                 }
+
+                override val timeline: TimelineActions =
+                    object : TimelineActions by NoActions.timeline {
+                        override fun onStartInlineGramEdit(mealId: Long, itemId: Long) {
+                            inlineEdited = mealId to itemId
+                        }
+                    }
             }
         var currentState by mutableStateOf(state(listOf(pasta)))
         compose.setContent {
@@ -97,13 +105,31 @@ class DiaryPortionsTest : ScreenshotHarness() {
                 KatekiTheme(dark = false) { DayScreen(currentState, actions, DayLinks({}), camera = {}) }
             }
         }
-        compose.onNodeWithText("195 g").assertDoesNotExist()
-        compose.onNodeWithText("215 g").performClick()
-        assertThat(opened).isEqualTo(pasta.id to null)
-
-        currentState = state(listOf(pasta)) { copy(date = today.plusDays(1)) }
+        // Default WITH_MACROS shows ingredients inline on today; tapping the gram chip opens 1-tap inline edit.
         compose.onNodeWithText("195 g").assertIsDisplayed().performClick()
+        assertThat(inlineEdited).isEqualTo(pasta.id to pasta.items.first().id)
+
+        // Tapping the ingredient row itself opens MealSheet focused on that ingredient.
+        compose.onNodeWithTag("diary_ingredient_${pasta.id}_${pasta.items.first().id}").performClick()
         assertThat(opened).isEqualTo(pasta.id to pasta.items.first().id)
+
+        // FOLDED hides multi-item ingredients on today, while future days still start expanded.
+        currentState =
+            state(listOf(pasta)) {
+                copy(
+                    settings =
+                        settings.copy(
+                            diaryDisplay =
+                                settings.diaryDisplay.copy(
+                                    density = dev.antomanc.kateki.core.model.TimelineDensity.FOLDED,
+                                ),
+                        ),
+                )
+            }
+        compose.onNodeWithText("195 g").assertDoesNotExist()
+
+        currentState = currentState.copy(date = today.plusDays(1))
+        compose.onNodeWithText("195 g").assertIsDisplayed()
     }
 
     @Test

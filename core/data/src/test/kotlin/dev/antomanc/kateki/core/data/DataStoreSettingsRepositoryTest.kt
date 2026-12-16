@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.BodyMass
 import dev.antomanc.kateki.core.model.BodyProfile
+import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.GuardrailKind
@@ -21,10 +22,13 @@ import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanMode
 import dev.antomanc.kateki.core.model.PlanSettings
+import dev.antomanc.kateki.core.model.QuickAddTelemetryMode
 import dev.antomanc.kateki.core.model.Sex
 import dev.antomanc.kateki.core.model.Supplement
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TimelineDensity
+import dev.antomanc.kateki.core.model.TimelineHoursMode
 import dev.antomanc.kateki.core.model.TrainingExperience
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -284,5 +288,23 @@ class DataStoreSettingsRepositoryTest {
                     .first()
                     .plan.dismissedGuardrails,
             ).isEmpty()
+        }
+
+    @Test
+    fun `diary display preferences are written and read back`() =
+        runTest {
+            val file = folder.root.resolve("diary-display.preferences_pb")
+            val store = PreferenceDataStoreFactory.create(produceFile = { file })
+            val repo = DataStoreSettingsRepository(store)
+            val custom =
+                DiaryDisplayPreferences(
+                    hoursMode = TimelineHoursMode.ALL_HOURS,
+                    density = TimelineDensity.FOLDED,
+                    quickAddTelemetry = QuickAddTelemetryMode.MEAL_ONLY,
+                )
+
+            repo.update { it.copy(diaryDisplay = custom) }
+
+            assertThat(DataStoreSettingsRepository(store).settings.first().diaryDisplay).isEqualTo(custom)
         }
 }

@@ -169,7 +169,8 @@ components:
 Kateki means "record of nourishment", and the screen behaves like a well-kept notebook and travel journal: ink on paper in daylight (Washi), warm off-white on charcoal at night (Sumi). Nothing on the page is trapped in Material cards or heavy boxes. Hierarchy comes from type size, ink weight, tonal washes on charts, and space.
 
 **Calm means high signal with zero noise — never austerity, hidden controls, or guessing.** Each room of the app has a clear job:
-- **Diario (Act):** low friction, one-handed, sub-3-second meal logging answering one question at a glance (*how much is left today?*). One large serif numeral for remaining kcal, one segmented ink bar, read-only macro telemetry, one clear entry to *What to eat* (`Cosa mangiare`), a calm modeless meal list, and one canonical Food Sheet.
+- **Diario (Act):** low friction, one-handed, sub-3-second meal logging built around two clean surfaces: an hourly timeline (7-day week strip, compact editorial hero + sticky budget bar, 1-tap inline gram editing, multi-select bulk actions, and compact `MealSheet` inspector with a fixed bottom thumb-zone action dock) and a full-screen `QuickAddScreen` combining 0-token database search + Plate staging, live dual-layer telemetry bars, AI free-form estimation, usuals, and *What to eat* (`Rapido` / `Componi`).
+- **Impostazioni (Organize):** a calm 2-level hub with thin-stroke `InkIcons` and live status subtitles, pushing into focused sub-pages instead of a single long scroll.
 - **Andamento (Understand):** rich and visual. The user comes here specifically to read their multi-month journey — its own Display hero numeral, interactive weight & energy charts with tonal regions, visible phase progress, biofeedback trends, and proactive science-based guardrails.
 - **Phase Setup & Check-in (Decide):** guided, tactile, transparent multi-step flows (`StepSheet`) where trajectories, numbers, and recommendations are felt before committing.
 

@@ -94,7 +94,7 @@ class NotebookInteractionTest : ScreenshotHarness() {
     }
 
     @Test
-    fun `settings index follows the actual sections at large text and reaches backup and back`() {
+    fun `settings hub navigates to backup and appearance at large text and back`() {
         compose.setContent {
             CompositionLocalProvider(
                 LocalReducedMotion provides true,
@@ -109,18 +109,14 @@ class NotebookInteractionTest : ScreenshotHarness() {
                 }
             }
         }
-        val index = compose.onNodeWithTag("settings_index")
-        val anchor = index.getBoundsInRoot()
-        index.performClick()
-        compose.onNodeWithTag("index_PRODUCTS").assertDoesNotExist()
-        compose.onNodeWithTag("index_USUALS").assertExists()
-        compose.onNodeWithTag("index_BACKUP").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_hub_diary").assertIsDisplayed()
+        compose.onNodeWithTag("settings_hub_data").performScrollTo().performClick()
         compose.onNodeWithText("Backup").assertIsDisplayed()
-        assertThat(index.getBoundsInRoot()).isEqualTo(anchor)
-        index.performClick()
-        compose.onNodeWithTag("index_THEME").performScrollTo().performClick()
+        compose.onNodeWithTag("settings_sub_back").performClick()
+        compose.onNodeWithTag("settings_hub_appearance").performScrollTo().performClick()
         compose.onNodeWithText("Theme").assertIsDisplayed()
-        assertThat(index.getBoundsInRoot()).isEqualTo(anchor)
+        compose.onNodeWithTag("settings_sub_back").performClick()
+        compose.onNodeWithTag("settings_hub_diary").assertIsDisplayed()
     }
 
     @Test
@@ -149,9 +145,23 @@ class NotebookInteractionTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = "it-w360dp-h800dp-xxhdpi")
-    fun settingsIndex() = capture("settings_index_360", dark = false, state(), tab = KatekiTab.SETTINGS, clickTag = "settings_index")
+    fun settingsDiarySubpage() =
+        capture(
+            "settings_diary_360",
+            dark = false,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            clickTag = "settings_hub_diary",
+        )
 
     @Test
     @Config(qualifiers = "it-w720dp-h840dp-xxhdpi")
-    fun settingsIndexExpanded() = capture("settings_index_720", dark = true, state(), tab = KatekiTab.SETTINGS, clickTag = "settings_index")
+    fun settingsDiarySubpageExpanded() =
+        capture(
+            "settings_diary_720",
+            dark = true,
+            state(),
+            tab = KatekiTab.SETTINGS,
+            clickTag = "settings_hub_diary",
+        )
 }

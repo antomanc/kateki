@@ -189,41 +189,6 @@ fun MealSheetContent(
                     )
                 }
             }
-            if (singleMeal != null) {
-                Spacer(Modifier.height(12.dp))
-                val moreOpen = detail.activePanel == MealPanel.More
-                MealActionsRow(
-                    isSaved = isSaved,
-                    moreOpen = moreOpen,
-                    enabled = !isRefining,
-                    onSave = actions::onSaveAsPreset,
-                    onTransfer = actions.transfer::onOpenForOpen,
-                    onMore = { actions.onTogglePanel(MealPanel.More) },
-                    onDelete = actions::onDeleteOpen,
-                    modifier = Modifier.padding(horizontal = Gutter - 8.dp),
-                )
-                AnimatedVisibility(
-                    visible = moreOpen,
-                    enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
-                    exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
-                ) {
-                    // The scroll range only includes the full panel once expansion finishes.
-                    if (moreOpen && transition.currentState == EnterExitState.Visible) {
-                        val still = LocalReducedMotion.current
-                        LaunchedEffect(Unit) {
-                            if (still) scroll.scrollTo(scroll.maxValue) else scroll.animateScrollTo(scroll.maxValue, Motion.settle())
-                        }
-                    }
-                    MoreActionsPanel(
-                        previousSitting = previousSitting,
-                        enabled = !isRefining,
-                        onAddToSitting = { actions.sittings.onAddToSitting(sitting.key) },
-                        onStartSplit = { actions.onStartSplit(singleMeal.id) },
-                        onJoinPrevious = { actions.sittings.onJoinPreviousSitting(singleMeal.id) },
-                        modifier = Modifier.padding(start = Gutter, end = Gutter, top = 4.dp),
-                    )
-                }
-            }
             AnimatedVisibility(
                 visible = detail.activePanel == MealPanel.Splitting,
                 enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
@@ -242,30 +207,59 @@ fun MealSheetContent(
                 }
             }
         }
+        // Fixed thumb-zone action dock: stays at the exact same position regardless of ingredient count.
         val refineMeal = singleMeal ?: sitting.meals.firstOrNull { it.id == detail.refineMealId }
-        if (refineMeal != null) {
+        if (singleMeal != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
-            if (sitting.isGroup) {
-                RefineTargetHeader(
-                    title = refineMeal.title.ifBlank { stringResource(R.string.meal_photo_title) },
+            val moreOpen = detail.activePanel == MealPanel.More
+            AnimatedVisibility(
+                visible = moreOpen,
+                enter = fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+                exit = fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+            ) {
+                MoreActionsPanel(
+                    previousSitting = previousSitting,
                     enabled = !isRefining,
-                    onClear = { actions.onStartRefine(null) },
-                    modifier = Modifier.padding(start = Gutter, end = Gutter - 12.dp, top = 6.dp),
+                    onAddToSitting = { actions.timeline.onOpenQuickAdd(singleMeal.time) },
+                    onStartSplit = { actions.onStartSplit(singleMeal.id) },
+                    onJoinPrevious = { actions.sittings.onJoinPreviousSitting(singleMeal.id) },
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 6.dp, bottom = 4.dp),
                 )
             }
+            MealActionsRow(
+                isSaved = isSaved,
+                moreOpen = moreOpen,
+                enabled = !isRefining,
+                onSave = actions::onSaveAsPreset,
+                onTransfer = actions.transfer::onOpenForOpen,
+                onMore = { actions.onTogglePanel(MealPanel.More) },
+                onDelete = actions::onDeleteOpen,
+                modifier = Modifier.padding(horizontal = Gutter - 8.dp, vertical = 2.dp),
+            )
+            key(singleMeal.id, detail.correctionRevision) {
+                RefineField(
+                    meal = singleMeal,
+                    refining = isRefining,
+                    inSitting = false,
+                    onRefine = actions::onRefine,
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 4.dp, bottom = 14.dp),
+                )
+            }
+        } else if (refineMeal != null) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+            RefineTargetHeader(
+                title = refineMeal.title.ifBlank { stringResource(R.string.meal_photo_title) },
+                enabled = !isRefining,
+                onClear = { actions.onStartRefine(null) },
+                modifier = Modifier.padding(start = Gutter, end = Gutter - 12.dp, top = 6.dp),
+            )
             key(refineMeal.id, detail.correctionRevision) {
                 RefineField(
                     meal = refineMeal,
                     refining = isRefining,
-                    inSitting = sitting.isGroup,
+                    inSitting = true,
                     onRefine = actions::onRefine,
-                    modifier =
-                        Modifier.padding(
-                            start = Gutter,
-                            end = Gutter,
-                            top = if (sitting.isGroup) 4.dp else 10.dp,
-                            bottom = 14.dp,
-                        ),
+                    modifier = Modifier.padding(start = Gutter, end = Gutter, top = 4.dp, bottom = 14.dp),
                 )
             }
         } else if (sitting.isGroup) {
@@ -274,7 +268,7 @@ fun MealSheetContent(
                 isSaved = isSaved,
                 hasReady = sitting.readyMeals.isNotEmpty(),
                 enabled = !isRefining,
-                onAdd = { actions.sittings.onAddToSitting(sitting.key) },
+                onAdd = { actions.timeline.onOpenQuickAdd(sitting.startTime) },
                 onSave = actions::onSaveAsPreset,
                 onTransfer = actions.transfer::onOpenForOpen,
                 onDelete = actions::onDeleteOpen,

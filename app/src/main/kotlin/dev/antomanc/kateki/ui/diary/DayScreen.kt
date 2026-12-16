@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.diary
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -34,10 +35,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +46,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -72,13 +74,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DayKind
-import dev.antomanc.kateki.core.model.MealSitting
-import dev.antomanc.kateki.ui.components.HeadingPeek
+import dev.antomanc.kateki.ui.components.InkFullScreen
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkScrim
 import dev.antomanc.kateki.ui.components.InkSheet
@@ -96,16 +98,17 @@ import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.math.abs
 
 private val CompactGutter = 22.dp
 private val WideGutter = 24.dp
-private val DockClearance = 132.dp
-private val DockClearanceWithBanner = 176.dp
+private val DockClearance = 104.dp
 private const val LEFT_PANE_WEIGHT = 0.45f
 private const val RIGHT_PANE_WEIGHT = 0.55f
 private val DaySwipeThreshold = 72.dp
 private const val DAY_SWIPE_HORIZONTAL_RATIO = 1.5f
+private const val DISABLED_ALPHA = 0.35f
 
 /** What the day screen reaches outside itself: settings, plan, trend phase chip, check-in pill and Level 3 limit. */
 @Immutable
@@ -119,7 +122,7 @@ class DayLinks(
     val level3Notice: (@Composable (Modifier) -> Unit)? = null,
 )
 
-/** The day: hero, diary and dock. Splits 40/60 from the medium width class up (unfolded foldables, tablets). */
+/** The day: week strip, compact/sticky hero, hourly timeline, and Quick-Add. Splits 45/55 from 600dp up. */
 @Composable
 fun DayScreen(
     state: DayUiState,
@@ -131,8 +134,14 @@ fun DayScreen(
 ) {
     val wide =
         currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    BackHandler(enabled = state.isSelecting || state.inlineGramEdit != null) {
+        if (state.inlineGramEdit != null) {
+            actions.timeline.onCancelInlineGramEdit()
+        } else {
+            actions.timeline.onClearSelection()
+        }
+    }
     Box(modifier.fillMaxSize().background(KatekiTheme.colors.canvas)) {
-        // Blank paper until real data arrives, so the odometer never rolls from the empty placeholder.
         if (!state.isLoaded) return@Box
         if (wide) WideDay(state, actions, links, camera) else CompactDay(state, actions, links, camera, renderSheets)
     }
@@ -146,15 +155,54 @@ private fun CompactDay(
     camera: @Composable () -> Unit,
     renderSheets: Boolean = true,
 ) {
+    val listState = rememberLazyListState()
+    val showStickyBudget by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    var expandedRanges by remember(state.date) { mutableStateOf(emptySet<String>()) }
+    var expandedFoldedMeals by remember(state.date) { mutableStateOf(emptySet<Long>()) }
+    val slots =
+        remember(state.meals, state.settings.diaryDisplay.hoursMode, state.isToday, state.now.hour, expandedRanges) {
+            buildTimelineSlots(
+                meals = state.meals,
+                mode = state.settings.diaryDisplay.hoursMode,
+                isToday = state.isToday,
+                nowHour = state.now.hour,
+                expandedRanges = expandedRanges,
+            )
+        }
+
     Box(
         Modifier
             .fillMaxSize()
-            .dayHorizontalSwipe(state.canGoForward, actions::onPreviousDay, actions::onNextDay),
+            .dayHorizontalSwipe(state.canGoForward && !state.isSelecting, actions::onPreviousDay, actions::onNextDay),
     ) {
         Column(Modifier.fillMaxSize()) {
-            val dockClearance = if (state.dockTargetSitting != null) DockClearanceWithBanner else DockClearance
-            DayHeader(state, actions, links, CompactGutter, Modifier.statusBarsPadding())
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = dockClearance)) {
+            if (state.isSelecting) {
+                SelectionTopBar(
+                    selectedCount = state.selectedMealIds.size,
+                    onClear = actions.timeline::onClearSelection,
+                    onSelectAll = actions.timeline::onToggleSelectAll,
+                    modifier = Modifier.statusBarsPadding(),
+                )
+            } else {
+                DayHeader(state, actions, links, CompactGutter, Modifier.statusBarsPadding())
+            }
+            WeekStrip(
+                selectedDate = state.date,
+                today = state.today,
+                loggedDates = state.loggedDates,
+                gutter = CompactGutter,
+                onSelectDate = actions::onOpenDiaryDate,
+            )
+            StickyBudgetBar(
+                visible = showStickyBudget && !state.isSelecting,
+                summary = state.summary,
+                gutter = CompactGutter,
+            )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = DockClearance),
+            ) {
                 item(key = "hero") {
                     val sittings = remember(state.meals) { state.sittings.toImmutableList() }
                     val openIdeas =
@@ -187,14 +235,46 @@ private fun CompactDay(
                         onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                         level3Notice = if (state.isToday) links.level3Notice else null,
                     )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(KatekiTheme.colors.hairline))
                 }
                 if (state.isToday && links.onOpenCheckIn == null) {
                     item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
                 }
-                diary(state, actions)
+                if (state.meals.isEmpty()) {
+                    item(key = "empty") {
+                        val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
+                        EmptyDay(
+                            state.date,
+                            state.today,
+                            state.hasPreviousDayMeals,
+                            actions::onCopyPreviousDay,
+                            if (showOffline) actions::onOpenMacroCloser else null,
+                        )
+                    }
+                }
+                hourlyTimeline(
+                    state = state,
+                    actions = actions,
+                    slots = slots,
+                    expandedFoldedMeals = expandedFoldedMeals,
+                    onToggleFoldedMeal = { id ->
+                        expandedFoldedMeals = if (id in expandedFoldedMeals) expandedFoldedMeals - id else expandedFoldedMeals + id
+                    },
+                    onExpandRange = { key -> expandedRanges = expandedRanges + key },
+                )
             }
         }
-        Dock(state, actions, showUsuals = true)
+        if (state.isSelecting) {
+            BulkSelectionBar(
+                onMoveHour = { actions.timeline.onToggleQuickMoveHour(true) },
+                onTransfer = actions.timeline::onBulkOpenTransfer,
+                onSavePreset = actions.timeline::onBulkSaveAsPreset,
+                onDelete = actions.timeline::onBulkDeleteSelected,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        } else {
+            DayBottomBar(state, actions, showUsuals = true)
+        }
         if (renderSheets) DaySheets(state, actions, links, camera)
         if (renderSheets || state.overlay is DayOverlay.None) {
             DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
@@ -209,15 +289,35 @@ private fun WideDay(
     links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
+    var expandedRanges by remember(state.date) { mutableStateOf(emptySet<String>()) }
+    var expandedFoldedMeals by remember(state.date) { mutableStateOf(emptySet<Long>()) }
+    val slots =
+        remember(state.meals, state.settings.diaryDisplay.hoursMode, state.isToday, state.now.hour, expandedRanges) {
+            buildTimelineSlots(
+                meals = state.meals,
+                mode = state.settings.diaryDisplay.hoursMode,
+                isToday = state.isToday,
+                nowHour = state.now.hour,
+                expandedRanges = expandedRanges,
+            )
+        }
+
     Row(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .weight(LEFT_PANE_WEIGHT)
                 .fillMaxHeight()
-                .dayHorizontalSwipe(state.canGoForward, actions::onPreviousDay, actions::onNextDay),
+                .dayHorizontalSwipe(state.canGoForward && !state.isSelecting, actions::onPreviousDay, actions::onNextDay),
         ) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
                 DayHeader(state, actions, links, WideGutter, Modifier.statusBarsPadding())
+                WeekStrip(
+                    selectedDate = state.date,
+                    today = state.today,
+                    loggedDates = state.loggedDates,
+                    gutter = WideGutter,
+                    onSelectDate = actions::onOpenDiaryDate,
+                )
                 val sittings = remember(state.meals) { state.sittings.toImmutableList() }
                 val openIdeas =
                     if (state.isTodayOrFuture) {
@@ -265,23 +365,60 @@ private fun WideDay(
         Box(Modifier.width(1.dp).fillMaxHeight().background(KatekiTheme.colors.hairline))
         Box(Modifier.weight(RIGHT_PANE_WEIGHT).fillMaxHeight()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                val dockClearance = if (state.dockTargetSitting != null) DockClearanceWithBanner else DockClearance
-                DiaryTitle(state.sittings.size, Modifier.padding(start = CompactGutter, end = CompactGutter, top = 18.dp, bottom = 6.dp))
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = dockClearance)) {
-                    diary(state, actions)
+                if (state.isSelecting) {
+                    SelectionTopBar(
+                        selectedCount = state.selectedMealIds.size,
+                        onClear = actions.timeline::onClearSelection,
+                        onSelectAll = actions.timeline::onToggleSelectAll,
+                    )
+                } else {
+                    DiaryTitle(
+                        state.meals.size,
+                        Modifier.padding(start = CompactGutter, end = CompactGutter, top = 16.dp, bottom = 6.dp),
+                    )
+                }
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
+                    if (state.meals.isEmpty()) {
+                        item(key = "empty") {
+                            val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
+                            EmptyDay(
+                                state.date,
+                                state.today,
+                                state.hasPreviousDayMeals,
+                                actions::onCopyPreviousDay,
+                                if (showOffline) actions::onOpenMacroCloser else null,
+                            )
+                        }
+                    }
+                    hourlyTimeline(
+                        state = state,
+                        actions = actions,
+                        slots = slots,
+                        expandedFoldedMeals = expandedFoldedMeals,
+                        onToggleFoldedMeal = { id ->
+                            expandedFoldedMeals = if (id in expandedFoldedMeals) expandedFoldedMeals - id else expandedFoldedMeals + id
+                        },
+                        onExpandRange = { key -> expandedRanges = expandedRanges + key },
+                    )
                 }
             }
-            Dock(state, actions, showUsuals = false)
+            if (state.isSelecting) {
+                BulkSelectionBar(
+                    onMoveHour = { actions.timeline.onToggleQuickMoveHour(true) },
+                    onTransfer = actions.timeline::onBulkOpenTransfer,
+                    onSavePreset = actions.timeline::onBulkSaveAsPreset,
+                    onDelete = actions.timeline::onBulkDeleteSelected,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            } else {
+                DayBottomBar(state, actions, showUsuals = false)
+            }
             DaySheets(state, actions, links, camera)
             DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
-/**
- * Horizontal day navigation that yields to child horizontal gestures (such as [SwipeToRemove]):
- * if any child consumes the drag, this gesture steps aside.
- */
 private fun Modifier.dayHorizontalSwipe(
     canGoForward: Boolean,
     onPreviousDay: () -> Unit,
@@ -317,55 +454,6 @@ private fun Modifier.dayHorizontalSwipe(
         }
     }
 
-private fun LazyListScope.diary(
-    state: DayUiState,
-    actions: DayActions,
-) {
-    if (state.meals.isEmpty()) {
-        item(key = "empty") {
-            val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
-            EmptyDay(
-                state.date,
-                state.today,
-                state.hasPreviousDayMeals,
-                actions::onCopyPreviousDay,
-                if (showOffline) actions::onOpenMacroCloser else null,
-            )
-        }
-        return
-    }
-    val sittings = state.sittings
-    itemsIndexed(sittings, key = { _, sitting -> sitting.key }) { index, sitting ->
-        if (sitting.isGroup) {
-            MealSittingBlock(
-                sitting = sitting,
-                selectedSitting = sitting.key == state.selectedSittingKey,
-                selectedMealId = state.selectedMealId,
-                showDivider = index > 0,
-                onSittingClick = { actions.sittings.onSittingClick(sitting.key) },
-                onMealClick = actions::onMealClick,
-                prelogged = state.isFuture,
-                onClarificationAnswer = actions::onClarificationAnswer,
-                onDeleteMeal = actions::onDeleteMeal,
-                modifier = Modifier.animateItem(),
-            )
-        } else {
-            val meal = sitting.meals.single()
-            MealRow(
-                meal = meal,
-                selected = meal.id == state.selectedMealId,
-                showDivider = index > 0,
-                onClick = { actions.onMealClick(meal.id) },
-                onEdit = { actions.onMealClick(meal.id, it) },
-                prelogged = state.isFuture,
-                onClarificationAnswer = { option -> actions.onClarificationAnswer(meal.id, option) },
-                onDelete = { actions.onDeleteMeal(meal.id) },
-                modifier = Modifier.animateItem(),
-            )
-        }
-    }
-}
-
 @Composable
 private fun EmptyDay(
     date: LocalDate,
@@ -388,10 +476,10 @@ private fun EmptyDay(
             today.plusDays(1) -> R.string.empty_copy_today
             else -> R.string.empty_copy_previous_day
         }
-    Column(Modifier.padding(horizontal = CompactGutter, vertical = 18.dp)) {
+    Column(Modifier.padding(horizontal = CompactGutter, vertical = 12.dp)) {
         Text(
             stringResource(if (onOffline != null && !hasPreviousDayMeals) R.string.local_example else emptyText),
-            style = type.body,
+            style = type.small,
             color = colors.inkSecondary,
         )
         if (!hasPreviousDayMeals && onOffline != null) {
@@ -399,18 +487,18 @@ private fun EmptyDay(
                 stringResource(R.string.local_choose),
                 style = type.labelMedium,
                 color = colors.ink,
-                modifier = Modifier.pressScale(onClick = onOffline).padding(vertical = 16.dp).testTag("offline_first_meal"),
+                modifier = Modifier.pressScale(onClick = onOffline).padding(vertical = 10.dp).testTag("offline_first_meal"),
             )
         }
         if (hasPreviousDayMeals) {
             val label = stringResource(copyLabel)
             Row(
                 Modifier
-                    .padding(top = 14.dp)
+                    .padding(top = 10.dp)
                     .clip(CircleShape)
                     .border(1.dp, colors.rule, CircleShape)
                     .pressScale(onClickLabel = label, onClick = onCopyPreviousDay)
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
                     .testTag("copy_yesterday_button"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -452,7 +540,6 @@ internal fun DayHeader(
     val training = dayKindLabel(DayKind.TRAINING)
     val rest = dayKindLabel(DayKind.REST)
     val density = LocalDensity.current
-    // Pick a rhythm for the calendar, not just for the short label currently on screen.
     val titleWidth =
         remember(text, formats, relative, type) {
             val week = (0L..6L).map { formats.weekday(state.today.plusDays(it)) }
@@ -481,8 +568,9 @@ internal fun DayHeader(
             }
         } ?: 0.dp
     val controls = phaseWidth + if (state.dayKind != null) kindWidth else 0.dp
-    BoxWithConstraints(modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 10.dp)) {
-        val dateRoom = maxWidth - 96.dp
+    BoxWithConstraints(modifier.fillMaxWidth().padding(start = gutter, end = gutter - 12.dp, top = 8.dp)) {
+        val headerWidth = maxWidth
+        val dateRoom = headerWidth - 96.dp
         val required = with(density) { (titleWidth + suffixWidth).toDp() } + 10.dp
         val secondRow = controls > 0.dp && controls + with(density) { titleWidth.toDp() } + 4.dp > dateRoom
         val stacked = required + (if (secondRow) 0.dp else controls) > dateRoom
@@ -506,6 +594,13 @@ internal fun DayHeader(
                     DateHeading(state.date, state.today, stacked, abbreviate = with(density) { titleWidth.toDp() } > dateRoom)
                 }
                 if (!secondRow) chips()
+                if (state.meals.isNotEmpty() && !secondRow && headerWidth >= 320.dp) {
+                    HeaderButton(
+                        InkIcons.CheckBox,
+                        stringResource(R.string.timeline_select_mode),
+                        onClick = { actions.timeline.onToggleSelectMeal(state.meals.first().id) },
+                    )
+                }
                 HeaderButton(InkIcons.ChevronLeft, stringResource(R.string.day_previous), onClick = actions::onPreviousDay)
                 HeaderButton(
                     InkIcons.ChevronRight,
@@ -616,31 +711,25 @@ private fun HeaderButton(
 ) {
     val colors = KatekiTheme.colors
     Box(
-        Modifier.size(48.dp).pressScale(enabled = enabled, onClickLabel = description, onClick = onClick),
+        Modifier.size(44.dp).pressScale(enabled = enabled, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = description,
             tint = if (enabled) colors.inkSecondary else colors.inkSecondary.copy(alpha = DISABLED_ALPHA),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(19.dp),
         )
     }
 }
 
-private const val DISABLED_ALPHA = 0.35f
-
 @Composable
-private fun BoxScope.Dock(
+private fun BoxScope.DayBottomBar(
     state: DayUiState,
     actions: DayActions,
     showUsuals: Boolean,
 ) {
-    // While the composer is open the page behind it is veiled and inert; a tap closes it.
-    var composing by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
     val context = LocalContext.current
-    val formats = rememberFormats()
     val microphone =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) actions.onDictate() else actions.onDictationDenied()
@@ -660,38 +749,115 @@ private fun BoxScope.Dock(
         val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (allowed || state.isDictating) actions.onDictate() else microphone.launch(Manifest.permission.RECORD_AUDIO)
     }
-    val fieldFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
+
     LaunchedEffect(state.quickLog) {
         when (state.quickLog) {
-            QuickLog.WRITE -> {
-                fieldFocus.requestFocus()
-                keyboard?.show()
-            }
-
-            QuickLog.DICTATE -> {
-                dictate()
-            }
-
-            QuickLog.CAMERA -> {
-                openCamera()
-            }
-
-            null -> {
-                return@LaunchedEffect
-            }
+            QuickLog.WRITE -> actions.timeline.onOpenQuickAdd(state.now, focusInput = true)
+            QuickLog.DICTATE -> dictate()
+            QuickLog.CAMERA -> openCamera()
+            null -> return@LaunchedEffect
         }
         actions.onQuickLogHandled()
     }
+
+    // Keep the inline dock active when a share/draft/dictation is already in flight on the diary.
+    val inlineDockActive = state.draft.isNotEmpty() || state.draftPhoto != null || state.isDictating
+    if (inlineDockActive) {
+        InlineLegacyDock(state, actions, showUsuals, dictate, openCamera)
+    } else {
+        FloatingQuickAddPill(
+            onOpen = { actions.timeline.onOpenQuickAdd(state.now, focusInput = true) },
+            onDictate = dictate,
+            onCamera = openCamera,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+        )
+    }
+}
+
+@Composable
+private fun FloatingQuickAddPill(
+    onOpen: () -> Unit,
+    onDictate: () -> Unit,
+    onCamera: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Box(
+        modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, colors.canvas.copy(alpha = 0.85f), colors.canvas)))
+            .padding(start = 12.dp, end = 12.dp, top = 22.dp, bottom = 10.dp),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(CircleShape)
+                .background(colors.field)
+                .border(1.dp, colors.rule, CircleShape)
+                .padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pressScale(onClickLabel = stringResource(R.string.timeline_quick_add_bar), onClick = onOpen)
+                    .testTag("quick_add_pill"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(InkIcons.Plus, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+                Text(
+                    stringResource(R.string.timeline_quick_add_bar),
+                    style = type.body,
+                    color = colors.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .pressScale(onClickLabel = stringResource(R.string.dock_dictate), onClick = onDictate),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(InkIcons.Mic, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+            }
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .pressScale(onClickLabel = stringResource(R.string.dock_camera), onClick = onCamera),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(InkIcons.Camera, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.InlineLegacyDock(
+    state: DayUiState,
+    actions: DayActions,
+    showUsuals: Boolean,
+    dictate: () -> Unit,
+    openCamera: () -> Unit,
+) {
+    var composing by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val formats = rememberFormats()
+    val fieldFocus = remember { FocusRequester() }
     val reading = rememberReading(state)
     val filteredPresets =
         remember(state.presets, state.draft, showUsuals, reading) {
             if (reading == null && showUsuals) filterPresets(state.presets, state.draft) else null
         }
-    val targetSitting = state.dockTargetSitting
     val placeholder =
         when {
-            targetSitting != null -> stringResource(R.string.dock_placeholder_sitting, formats.time(targetSitting.startTime))
             state.isToday -> stringResource(R.string.dock_placeholder)
             state.isFuture -> stringResource(R.string.dock_placeholder_future, formats.dayMonth(state.date))
             else -> stringResource(R.string.dock_placeholder_day, formats.dayMonth(state.date))
@@ -720,15 +886,6 @@ private fun BoxScope.Dock(
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         onOpenChange = { composing = it },
         fieldFocus = fieldFocus,
-        banner =
-            targetSitting?.let { sitting ->
-                {
-                    DockTargetChip(
-                        sitting = sitting,
-                        onDetach = actions.sittings::onDetachDockTarget,
-                    )
-                }
-            },
         suggestions =
             if (reading is LocalDraft.Exact) {
                 { LocalReading(reading.totals, remaining = state.summary.remainingKcal - reading.totals.kcal) }
@@ -757,10 +914,6 @@ private fun BoxScope.Dock(
     )
 }
 
-/**
- * Toasts live in the pane with the diary and the sheets and draw above both, so a confirmation
- * shows where the hand is (on the editor in an open sheet, on a swiped row), just above the dock.
- */
 @Composable
 fun DayToast(
     state: DayUiState,
@@ -788,7 +941,47 @@ internal fun DaySheets(
     links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
     val dismiss = stringResource(R.string.sheet_close)
+    val microphone =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) actions.onDictate() else actions.onDictationDenied()
+        }
+    val cameraPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) actions.onOpenCamera() else actions.onCameraDenied()
+        }
+    val openCamera = {
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            actions.onOpenCamera()
+        } else {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+    val dictate = {
+        val allowed = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (allowed || state.isDictating) actions.onDictate() else microphone.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    // 1. Single full-screen Quick-Add workspace (0-token DB + live visual bars + Plate + AI).
+    val currentQuickAdd = state.overlay as? DayOverlay.QuickAdd
+    val shownQuickAdd = rememberLastShown(currentQuickAdd)
+    InkFullScreen(
+        visible = currentQuickAdd != null,
+        onDismiss = actions::onDismissSheet,
+    ) {
+        shownQuickAdd?.let { qa ->
+            QuickAddScreen(
+                state = state,
+                quickAdd = qa,
+                actions = actions,
+                onDictate = dictate,
+                onCamera = openCamera,
+            )
+        }
+    }
+
+    // 2. Compact Meal Inspector & Transfer picker (fixed thumb-zone action dock).
     val currentLayer =
         when (val overlay = state.overlay) {
             is DayOverlay.MealDetail -> {
@@ -846,6 +1039,8 @@ internal fun DaySheets(
             }
         }
     }
+
+    // 3. Full-screen Meal Ideas (MacroCloser + AI Meal Planner) — no sheet scroll/keyboard conflicts!
     val ideasLayer =
         when (val overlay = state.overlay) {
             is DayOverlay.MacroCloser -> MealIdeasLayer.CloserLayer(overlay)
@@ -853,11 +1048,9 @@ internal fun DaySheets(
             else -> null
         }
     val shownIdeas = rememberLastShown(ideasLayer)
-    InkSheet(
+    InkFullScreen(
         visible = ideasLayer != null,
         onDismiss = actions::onDismissSheet,
-        dismissLabel = dismiss,
-        topInset = HeadingPeek,
     ) {
         shownIdeas?.let {
             MealIdeasSheetContent(
@@ -871,57 +1064,34 @@ internal fun DaySheets(
             )
         }
     }
+
+    // 4. Lightweight 1-sec hour grid picker for bulk "Move time" in multi-select mode.
+    InkSheet(
+        visible = state.quickMoveHourOpen,
+        onDismiss = { actions.timeline.onToggleQuickMoveHour(false) },
+        dismissLabel = dismiss,
+    ) {
+        QuickHourPickerSheetContent(
+            title = stringResource(R.string.timeline_pick_hour_title),
+            selectedHour = null,
+            onSelectHour = { hour -> actions.timeline.onBulkMoveTime(LocalTime.of(hour, 0)) },
+            onClose = { actions.timeline.onToggleQuickMoveHour(false) },
+        )
+    }
+
     InkSheet(visible = state.overlay is DayOverlay.Camera, onDismiss = actions::onDismissSheet, dismissLabel = dismiss, topInset = 48.dp) {
         camera()
     }
 }
 
-/** Calm paper-and-ink pill above the dock saying the next submission joins [sitting]; tapping detaches to a new meal. */
-@Composable
-private fun DockTargetChip(
-    sitting: MealSitting,
-    onDetach: () -> Unit,
-) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val formats = rememberFormats()
-    val label = stringResource(R.string.dock_target_sitting, formats.time(sitting.startTime))
-    val detachLabel = stringResource(R.string.dock_target_detach)
-    Box(
-        Modifier
-            .height(48.dp)
-            .padding(start = 4.dp)
-            .pressScale(role = Role.Button, onClickLabel = detachLabel, onClick = onDetach)
-            .testTag("dock_target_detach"),
-        contentAlignment = Alignment.BottomStart,
-    ) {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(colors.sheet)
-                .border(1.dp, colors.rule, CircleShape)
-                .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
-                .testTag("dock_target_chip"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(5.dp))
-            Text(label, style = type.label, color = colors.ink, maxLines = 1)
-            Spacer(Modifier.width(6.dp))
-            Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))
-        }
-    }
-}
-
-/** Content rendered inside the food/transfer [InkSheet], kept together across crossfades and close animations. */
 private sealed interface MealSheetLayer {
     val key: String
 
     data class FoodLayer(
-        val sitting: MealSitting,
+        val sitting: dev.antomanc.kateki.core.model.MealSitting,
         val detail: DayOverlay.MealDetail,
         val isSaved: Boolean,
-        val previousSitting: MealSitting?,
+        val previousSitting: dev.antomanc.kateki.core.model.MealSitting?,
     ) : MealSheetLayer {
         override val key: String get() = "food:${sitting.key}"
     }
@@ -933,7 +1103,6 @@ private sealed interface MealSheetLayer {
     }
 }
 
-/** Keeps showing the last thing a sheet showed while the sheet animates out. */
 @Composable
 private fun <T : Any> rememberLastShown(open: T?): T? {
     val holder = remember { LastShown<T>() }

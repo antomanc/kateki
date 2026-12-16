@@ -15,10 +15,12 @@ import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.core.model.Targets
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -30,6 +32,18 @@ import java.time.LocalTime
 sealed interface DayOverlay {
     data class None(
         val selectedMealId: Long? = null,
+    ) : DayOverlay
+
+    /**
+     * Unified full-screen Quick-Add workspace pinned to [targetTime]: 0-token database search with
+     * MacroFactor-style [plate] basket, live dual-layer macro telemetry, AI free-form, Usuals,
+     * MacroCloser (`Rapido`), and AI Meal Planner (`Componi`).
+     */
+    data class QuickAdd(
+        val targetTime: LocalTime,
+        val stateFilter: WeightState? = null,
+        val plate: ImmutableList<PlateEntry> = persistentListOf(),
+        val focusInput: Boolean = true,
     ) : DayOverlay
 
     data class Camera(
@@ -117,6 +131,13 @@ sealed interface CloserSuggestions {
     ) : CloserSuggestions
 }
 
+/** One item staged in Quick-Add's plate/basket before logging to the target hour. */
+@Immutable
+data class PlateEntry(
+    val id: Long,
+    val item: MealItem,
+)
+
 /** The expanded ingredient and its live, uncommitted quantity. */
 @Immutable
 data class ExpandedItem(
@@ -124,6 +145,14 @@ data class ExpandedItem(
     val draftGrams: Double? = null,
     val mealId: Long = 0L,
     val editingExactGrams: Boolean = false,
+)
+
+/** Active 1-tap inline gram editor directly inside the diary timeline. */
+@Immutable
+data class InlineGramEdit(
+    val mealId: Long,
+    val itemId: Long,
+    val draftGrams: Double? = null,
 )
 
 /** The one panel open inside the food sheet: time editor, nutrients, batch split, or secondary actions. */
@@ -233,7 +262,17 @@ data class DayUiState(
     val products: ImmutableList<FoodMemory> = persistentListOf(),
     val localResults: ImmutableList<MealItem> = persistentListOf(),
     val now: LocalTime = LocalTime.NOON,
+    /** Surrounding dates that already have logged/pre-logged meals, for dots in the week strip. */
+    val loggedDates: ImmutableSet<LocalDate> = persistentSetOf(),
+    /** Selected meals during timeline multi-select mode. */
+    val selectedMealIds: ImmutableSet<Long> = persistentSetOf(),
+    /** Active 1-tap inline gram edit directly on the timeline. */
+    val inlineGramEdit: InlineGramEdit? = null,
+    /** Whether the fast hour-picker sheet is open for moving multi-selected meals. */
+    val quickMoveHourOpen: Boolean = false,
 ) {
+    val isSelecting: Boolean get() = selectedMealIds.isNotEmpty()
+
     val sittings: List<MealSitting> by lazy { MealSittings.group(meals) }
 
     val isToday: Boolean get() = date == today
@@ -267,10 +306,11 @@ data class DayUiState(
                         is TransferSubject.SingleMeal -> subject.meal.id
                         is TransferSubject.SingleItem -> subject.mealId
                         is TransferSubject.Sitting -> subject.sitting.primaryId
+                        is TransferSubject.MealBatch -> subject.meals.firstOrNull()?.id
                     }
                 }
 
-                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> {
+                is DayOverlay.QuickAdd, is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> {
                     null
                 }
             }
@@ -288,6 +328,7 @@ data class DayUiState(
                         is TransferSubject.Sitting -> subject.sitting.key
                         is TransferSubject.SingleMeal -> subject.sourceSittingKey ?: sittingForMeal(subject.meal.id)?.key
                         is TransferSubject.SingleItem -> subject.sourceSittingKey ?: sittingForMeal(subject.mealId)?.key
+                        is TransferSubject.MealBatch -> null
                     }
                 }
 
@@ -295,7 +336,7 @@ data class DayUiState(
                     overlay.selectedMealId?.let { sittingForMeal(it)?.key }
                 }
 
-                is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> {
+                is DayOverlay.QuickAdd, is DayOverlay.Camera, is DayOverlay.MacroCloser, is DayOverlay.MealPlanner -> {
                     null
                 }
             }
@@ -461,6 +502,71 @@ interface SittingActions {
     fun onJoinPreviousSitting(mealId: Long)
 }
 
+/** Timeline Quick-Add (with plate basket), inline gram editing, and multi-select bulk actions. */
+interface TimelineActions {
+    fun onOpenQuickAdd(
+        targetTime: LocalTime,
+        focusInput: Boolean = true,
+    )
+
+    fun onQuickAddTimeChange(targetTime: LocalTime)
+
+    fun onQuickAddStateFilter(state: WeightState?)
+
+    fun onCycleQuickAddTelemetry()
+
+    /** Adds [item] to Quick-Add's staging plate/basket and clears the search bar for the next food. */
+    fun onQuickAddStageItem(item: MealItem)
+
+    /** Removes a staged entry from Quick-Add's plate. */
+    fun onQuickAddRemoveStaged(entryId: Long)
+
+    /** Clears Quick-Add's staging plate. */
+    fun onQuickAddClearPlate()
+
+    /** Logs all items staged in Quick-Add's plate to [DayOverlay.QuickAdd.targetTime] and closes Quick-Add. */
+    fun onQuickAddCommitPlate()
+
+    /** Logs a single 0-token database item directly at Quick-Add's target time and closes Quick-Add. */
+    fun onQuickAddLogSingle(item: MealItem)
+
+    fun onStartInlineGramEdit(
+        mealId: Long,
+        itemId: Long,
+    )
+
+    fun onInlineGramChange(
+        mealId: Long,
+        itemId: Long,
+        grams: Double?,
+    )
+
+    fun onCommitInlineGramEdit(
+        mealId: Long,
+        itemId: Long,
+    )
+
+    fun onCancelInlineGramEdit()
+
+    fun onToggleSelectMeal(mealId: Long)
+
+    fun onToggleSelectHour(hour: Int)
+
+    fun onToggleSelectAll()
+
+    fun onClearSelection()
+
+    fun onToggleQuickMoveHour(open: Boolean)
+
+    fun onBulkMoveTime(targetTime: LocalTime)
+
+    fun onBulkOpenTransfer()
+
+    fun onBulkSaveAsPreset()
+
+    fun onBulkDeleteSelected()
+}
+
 /** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */
 interface DayActions :
     MealActions,
@@ -476,6 +582,9 @@ interface DayActions :
 
     /** Unified Copy / Move intents across meals, sittings, and single items. */
     val transfer: TransferActions
+
+    /** Timeline Quick-Add, plate basket, inline gram edits, and multi-selection bulk intents. */
+    val timeline: TimelineActions
 
     fun onDraftChange(text: String)
 

@@ -1,5 +1,13 @@
 package dev.antomanc.kateki.ui.diary
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +60,8 @@ import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
@@ -93,38 +103,13 @@ fun Hero(
                 .toImmutableList()
         }
     val selectedSegmentId = readySittings.firstOrNull { it.key == selectedSittingKey }?.primaryId
-    Column(modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 8.dp, bottom = if (wide) 12.dp else 4.dp)) {
-        RemainingBudget(summary.remainingKcal, wide)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            // The target opens the plan; the row keeps a 48dp touch height around the small text,
-            // which sits at its foot so it reads as the bar's legend rather than floating above it.
-            Row(
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .pressScale(onClickLabel = stringResource(R.string.hero_open_plan), onClick = onTargetClick)
-                    .padding(bottom = 6.dp)
-                    .testTag("hero_target"),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OdometerNumber(summary.consumed.kcal, type.labelMedium, colors.ink)
-                    Text(" ", style = type.label)
-                    Text(
-                        stringResource(R.string.kcal_of_target, formats.integer(target)),
-                        style = type.label,
-                        color = colors.inkSecondary,
-                    )
-                    Spacer(Modifier.width(3.dp))
-                    Icon(
-                        InkIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = colors.inkSecondary,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(2.dp))
+    Column(modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 8.dp, bottom = if (wide) 12.dp else 8.dp)) {
+        CompactBudgetHeader(
+            summary = summary,
+            wide = wide,
+            onTargetClick = onTargetClick,
+        )
+        Spacer(Modifier.height(6.dp))
         InkProgressBar(
             segments = segments,
             selectedMealId = selectedSegmentId,
@@ -137,7 +122,7 @@ fun Hero(
             consumed = summary.consumed,
             targets = summary.targets,
             labels = macroLabels(),
-            modifier = Modifier.heightIn(min = 48.dp).testTag("hero_macros"),
+            modifier = Modifier.heightIn(min = 42.dp).testTag("hero_macros"),
         )
         if (onOpenCheckIn != null || onOpenIdeas != null) {
             val steps =
@@ -237,6 +222,146 @@ private fun IdeasEntryPill(
             Spacer(Modifier.width(8.dp))
             Text(label, style = KatekiTheme.type.small, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+@Composable
+private fun CompactBudgetHeader(
+    summary: DaySummary,
+    wide: Boolean,
+    onTargetClick: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val remaining = summary.remainingKcal
+    val unit = stringResource(if (remaining < 0) R.string.kcal_over else R.string.kcal_left)
+    val numeralStyle = type.displayWide
+    val targetBlock: @Composable (Alignment.Horizontal) -> Unit = { align ->
+        Column(
+            Modifier
+                .heightIn(min = if (wide) 36.dp else 48.dp)
+                .pressScale(onClickLabel = stringResource(R.string.hero_open_plan), onClick = onTargetClick)
+                .padding(bottom = 2.dp)
+                .testTag("hero_target"),
+            horizontalAlignment = align,
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            if (!wide) {
+                Text(unit, style = type.small, color = colors.inkSecondary, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OdometerNumber(summary.consumed.kcal, type.labelMedium, colors.ink)
+                Text(" ", style = type.label)
+                Text(
+                    stringResource(R.string.kcal_of_target, formats.integer(summary.targets.kcal)),
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(3.dp))
+                Icon(
+                    InkIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = colors.inkSecondary,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
+        }
+    }
+    if (wide) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                OdometerNumber(abs(remaining), numeralStyle, colors.ink)
+                Text(
+                    unit,
+                    style = type.small,
+                    color = colors.inkSecondary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            targetBlock(Alignment.Start)
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            OdometerNumber(abs(remaining), numeralStyle, colors.ink)
+            targetBlock(Alignment.End)
+        }
+    }
+}
+
+/** Razor-thin sticky summary bar that glides in when scrolling past the diary hero on compact displays. */
+@Composable
+internal fun StickyBudgetBar(
+    visible: Boolean,
+    summary: DaySummary,
+    gutter: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val remaining = summary.remainingKcal
+    val suffix = stringResource(if (remaining < 0) R.string.quick_add_over_short else R.string.quick_add_left_short)
+    val still = LocalReducedMotion.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (still) EnterTransition.None else fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
+        exit = if (still) ExitTransition.None else fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+        modifier = modifier,
+    ) {
+        Column(Modifier.fillMaxWidth().background(colors.canvas).testTag("sticky_budget_bar")) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = gutter, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OdometerNumber(abs(remaining), type.labelMedium, if (remaining < 0) colors.error else colors.ink)
+                    Text(suffix, style = type.label, color = colors.inkSecondary)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompactMacroToken(
+                        stringResource(R.string.macro_protein_letter),
+                        summary.consumed.protein,
+                        summary.targets.protein,
+                        colors.protein,
+                    )
+                    CompactMacroToken(
+                        stringResource(R.string.macro_carbs_letter),
+                        summary.consumed.carbs,
+                        summary.targets.carbs,
+                        colors.carbs,
+                    )
+                    CompactMacroToken(stringResource(R.string.macro_fat_letter), summary.consumed.fat, summary.targets.fat, colors.fat)
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        }
+    }
+}
+
+@Composable
+private fun CompactMacroToken(
+    letter: String,
+    consumed: Int,
+    target: Int,
+    tint: androidx.compose.ui.graphics.Color,
+) {
+    val type = KatekiTheme.type
+    val colors = KatekiTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(letter, style = type.labelMedium, color = tint)
+        Text("$consumed/$target", style = type.label, color = colors.inkSecondary)
     }
 }
 

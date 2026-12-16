@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,6 +26,7 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.CheckInStatus
 import dev.antomanc.kateki.core.model.GuardrailLevel
 import dev.antomanc.kateki.ui.components.HeadingPeek
+import dev.antomanc.kateki.ui.components.InkFullScreen
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.MarginNote
 import dev.antomanc.kateki.ui.components.turnPage
@@ -219,14 +221,9 @@ fun KatekiApp(
                 }
                 PlanSheets(
                     plan,
-                    settings,
                     planOpen = shown == AppOverlay.Plan,
                     onPlanDismiss = { overlay = AppOverlay.None },
-                    showOnboarding = onboarding,
-                ) { openSettings ->
-                    plan.actions.onFinishOnboarding()
-                    if (openSettings) onTabSelect(KatekiTab.SETTINGS)
-                }
+                )
                 trend.nutrients?.let { report ->
                     InkSheet(
                         visible = shown == AppOverlay.Nutrients && tab == KatekiTab.TREND,
@@ -239,6 +236,27 @@ fun KatekiApp(
                 }
                 PlanToast(plan, Modifier.align(Alignment.BottomCenter))
             }
+            // Full-screen phase rituals and first-launch onboarding own the entire viewport (no sheet peeking).
+            PlanFlowHost(plan.state, plan.actions)
+            InkFullScreen(
+                visible = onboarding,
+                onDismiss = { plan.actions.onFinishOnboarding() },
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    OnboardingContent(
+                        state = plan.state,
+                        actions = plan.actions,
+                        diet = settings.state.settings.diet.profile,
+                        onDietChange = settings.actions::onDietProfileChange,
+                        onUnitsChange = settings.actions::onUnitsChange,
+                        onFinish = { openSettings ->
+                            plan.actions.onFinishOnboarding()
+                            if (openSettings) onTabSelect(KatekiTab.SETTINGS)
+                        },
+                        modifier = Modifier.widthIn(max = 560.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -246,31 +264,12 @@ fun KatekiApp(
 @Composable
 private fun PlanSheets(
     plan: PlanTab,
-    settings: SettingsTab,
     planOpen: Boolean,
     onPlanDismiss: () -> Unit,
-    showOnboarding: Boolean,
-    onFinishOnboarding: (openSettings: Boolean) -> Unit,
 ) {
     val dismiss = stringResource(R.string.sheet_close)
     InkSheet(visible = planOpen, onDismiss = onPlanDismiss, dismissLabel = dismiss, topInset = HeadingPeek) {
         PlanSheetContent(plan.state, plan.actions)
-    }
-    PlanFlowHost(plan.state, plan.actions)
-    InkSheet(
-        visible = showOnboarding,
-        onDismiss = { onFinishOnboarding(false) },
-        dismissLabel = dismiss,
-        topInset = HeadingPeek,
-    ) {
-        OnboardingContent(
-            state = plan.state,
-            actions = plan.actions,
-            diet = settings.state.settings.diet.profile,
-            onDietChange = settings.actions::onDietProfileChange,
-            onUnitsChange = settings.actions::onUnitsChange,
-            onFinish = onFinishOnboarding,
-        )
     }
 }
 

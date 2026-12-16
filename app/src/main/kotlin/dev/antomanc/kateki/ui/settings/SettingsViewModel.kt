@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.antomanc.kateki.core.data.FoodMemoryRepository
 import dev.antomanc.kateki.core.data.PresetRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
+import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MeasurementUnits
@@ -56,6 +57,8 @@ class SettingsViewModel(
     override fun onUnitsChange(units: MeasurementUnits) = update { it.copy(units = units) }
 
     override fun onThemeChange(theme: ThemePreference) = update { it.copy(theme = theme) }
+
+    override fun onDiaryDisplayChange(display: DiaryDisplayPreferences) = update { it.copy(diaryDisplay = display) }
 
     override fun onDietProfileChange(profile: DietaryProfile) = update { it.copy(diet = it.diet.copy(profile = profile)) }
 

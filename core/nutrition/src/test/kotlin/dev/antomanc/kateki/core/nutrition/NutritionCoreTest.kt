@@ -168,4 +168,19 @@ class NutritionCoreTest {
             assertThat(fat.map { it.category }).doesNotContain("Fats and Oils")
             assertThat(fat.map { it.id }).contains("usda_170567")
         }
+
+    @Test
+    fun `category browse fallback returns legumes for broad, modified, and accented queries`() =
+        runTest {
+            val itResults = core.search(listOf("legumi"), DietaryProfile.VEGAN, limit = 16).getValue("legumi")
+            val itCooked = core.search(listOf("legumi cotti"), DietaryProfile.VEGAN, limit = 16).getValue("legumi cotti")
+            val frResults = core.search(listOf("légumineuses"), DietaryProfile.OMNIVORE, limit = 16).getValue("légumineuses")
+
+            assertThat(itResults).isNotEmpty()
+            assertThat(itResults.all { it.dietClass == DietClass.PLANT }).isTrue()
+            assertThat(itResults.any { it.category.contains("Legume", ignoreCase = true) }).isTrue()
+            assertThat(itCooked).isNotEmpty()
+            assertThat(itCooked.any { it.category.contains("Legume", ignoreCase = true) }).isTrue()
+            assertThat(frResults).isNotEmpty()
+        }
 }

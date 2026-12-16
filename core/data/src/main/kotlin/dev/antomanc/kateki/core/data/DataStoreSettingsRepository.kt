@@ -14,6 +14,7 @@ import dev.antomanc.kateki.core.model.ActivityLevel
 import dev.antomanc.kateki.core.model.AiConfig
 import dev.antomanc.kateki.core.model.AiProvider
 import dev.antomanc.kateki.core.model.BodyProfile
+import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.MeasurementUnits
@@ -51,6 +52,9 @@ class DataStoreSettingsRepository(
             prefs[WEIGHT_UNIT] = next.units.weight.name
             prefs[HEIGHT_UNIT] = next.units.height.name
             prefs[FOOD_UNIT] = next.units.food.name
+            prefs[TIMELINE_HOURS_MODE] = next.diaryDisplay.hoursMode.name
+            prefs[TIMELINE_DENSITY] = next.diaryDisplay.density.name
+            prefs[QUICK_ADD_TELEMETRY] = next.diaryDisplay.quickAddTelemetry.name
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
@@ -105,6 +109,12 @@ class DataStoreSettingsRepository(
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
             plan = toPlan(),
             supplements = decodeSupplements(this[SUPPLEMENTS]),
+            diaryDisplay =
+                DiaryDisplayPreferences(
+                    hoursMode = enumOr(this[TIMELINE_HOURS_MODE], defaults.diaryDisplay.hoursMode),
+                    density = enumOr(this[TIMELINE_DENSITY], defaults.diaryDisplay.density),
+                    quickAddTelemetry = enumOr(this[QUICK_ADD_TELEMETRY], defaults.diaryDisplay.quickAddTelemetry),
+                ),
         )
 
     private fun writePlan(
@@ -228,6 +238,9 @@ class DataStoreSettingsRepository(
         private val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
         private val HEIGHT_UNIT = stringPreferencesKey("height_unit")
         private val FOOD_UNIT = stringPreferencesKey("food_unit")
+        private val TIMELINE_HOURS_MODE = stringPreferencesKey("timeline_hours_mode")
+        private val TIMELINE_DENSITY = stringPreferencesKey("timeline_density")
+        private val QUICK_ADD_TELEMETRY = stringPreferencesKey("quick_add_telemetry")
         private val THEME = stringPreferencesKey("theme")
         private val DIET = stringPreferencesKey("diet_profile")
         private val NOTES = stringPreferencesKey("diet_notes")

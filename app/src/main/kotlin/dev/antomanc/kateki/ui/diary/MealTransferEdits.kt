@@ -133,6 +133,38 @@ internal class MealTransferEdits(
         }
     }
 
+    override fun onOpenForMeals(mealIds: Set<Long>) {
+        if (mealIds.isEmpty()) return
+        val sourceDay = date.value
+        scope.launch {
+            val freshMeals =
+                repos.diary
+                    .meals(sourceDay)
+                    .first()
+                    .filter { it.id in mealIds }
+                    .sortedBy { it.time }
+            if (freshMeals.isEmpty()) return@launch
+            val subject =
+                if (freshMeals.size == 1) {
+                    TransferSubject.SingleMeal(
+                        meal = freshMeals.single(),
+                        sourceDate = sourceDay,
+                        sourceSittingKey = null,
+                        returnTo = DayOverlay.None(),
+                    )
+                } else {
+                    TransferSubject.MealBatch(
+                        meals = freshMeals,
+                        canMove = freshMeals.none { it.status == MealStatus.PENDING },
+                        sourceDate = sourceDay,
+                        returnTo = DayOverlay.None(),
+                    )
+                }
+            transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
+            openTransfer(subject)
+        }
+    }
+
     private fun openTransfer(subject: TransferSubject) {
         val currentToday = today.value
         val isFromPast = subject.sourceDate.isBefore(currentToday)
@@ -161,8 +193,7 @@ internal class MealTransferEdits(
         transient.update { ui ->
             val transfer = ui.overlay as? DayOverlay.MealTransfer ?: return@update ui
             val subject = transfer.subject
-            if (transfer.mode == mode) return@update ui
-            if (mode == TransferMode.MOVE && subject is TransferSubject.Sitting && !subject.canMove) return@update ui
+            if (transfer.mode == mode || (mode == TransferMode.MOVE && !canMoveSubject(subject))) return@update ui
             val currentToday = today.value
             val next =
                 when (mode) {
@@ -177,19 +208,11 @@ internal class MealTransferEdits(
                     }
 
                     TransferMode.COPY -> {
-                        val isFromPast = subject.sourceDate.isBefore(currentToday)
-                        val defaultDates =
-                            if (transfer.selectedDates.isEmpty() && isFromPast) {
-                                persistentSetOf(currentToday)
-                            } else {
-                                transfer.selectedDates
-                            }
-                        val defaultTime =
-                            if (transfer.selectedDates.isEmpty() && isFromPast) now() else transfer.targetTime
+                        val copyPast = transfer.selectedDates.isEmpty() && subject.sourceDate.isBefore(currentToday)
                         transfer.copy(
                             mode = mode,
-                            selectedDates = defaultDates,
-                            targetTime = defaultTime,
+                            selectedDates = if (copyPast) persistentSetOf(currentToday) else transfer.selectedDates,
+                            targetTime = if (copyPast) now() else transfer.targetTime,
                             weekStart = initialWeekStart(subject.sourceDate, currentToday, TransferMode.COPY),
                         )
                     }
@@ -198,13 +221,21 @@ internal class MealTransferEdits(
         }
     }
 
+    private fun canMoveSubject(subject: TransferSubject): Boolean =
+        when (subject) {
+            is TransferSubject.Sitting -> subject.canMove
+            is TransferSubject.MealBatch -> subject.canMove
+            is TransferSubject.SingleMeal, is TransferSubject.SingleItem -> true
+        }
+
     override fun onToggleDate(date: LocalDate) {
         val maxDate = today.value.plusDays(DayUiState.MAX_FUTURE_DAYS)
         if (date.isAfter(maxDate)) return
         transient.update { ui ->
             val transfer = ui.overlay as? DayOverlay.MealTransfer ?: return@update ui
             val subject = transfer.subject
-            if (transfer.mode == TransferMode.MOVE && subject !is TransferSubject.SingleItem && date == subject.sourceDate) {
+            val allowsSameDayMove = subject is TransferSubject.SingleItem || subject is TransferSubject.MealBatch
+            if (transfer.mode == TransferMode.MOVE && !allowsSameDayMove && date == subject.sourceDate) {
                 return@update ui
             }
             val nextDates =
@@ -279,64 +310,67 @@ internal class MealTransferEdits(
 
     private suspend fun buildTransferOutcome(transfer: DayOverlay.MealTransfer): TransferOutcome? =
         when (val subject = transfer.subject) {
-            is TransferSubject.SingleMeal -> {
-                when (transfer.mode) {
-                    TransferMode.COPY -> {
-                        copyMeal(subject, transfer.selectedDates.sorted(), transfer.targetTime, ids, today.value)
-                    }
+            is TransferSubject.SingleMeal -> buildMealOutcome(subject, transfer)
+            is TransferSubject.Sitting -> buildSittingOutcome(subject, transfer)
+            is TransferSubject.SingleItem -> buildItemOutcome(subject, transfer)
+            is TransferSubject.MealBatch -> buildBatchOutcome(subject, transfer)
+        }
 
-                    TransferMode.MOVE -> {
-                        moveMeal(
-                            subject,
-                            transfer.selectedDates.single(),
-                            transfer.targetTime,
-                            repos.diary,
-                            ids,
-                            today.value,
-                        )
-                    }
-                }
+    private suspend fun buildMealOutcome(
+        subject: TransferSubject.SingleMeal,
+        transfer: DayOverlay.MealTransfer,
+    ): TransferOutcome? =
+        when (transfer.mode) {
+            TransferMode.COPY -> copyMeal(subject, transfer.selectedDates.sorted(), transfer.targetTime, ids, today.value)
+            TransferMode.MOVE -> moveMeal(subject, transfer.selectedDates.single(), transfer.targetTime, repos.diary, ids, today.value)
+        }
+
+    private suspend fun buildSittingOutcome(
+        subject: TransferSubject.Sitting,
+        transfer: DayOverlay.MealTransfer,
+    ): TransferOutcome? =
+        when (transfer.mode) {
+            TransferMode.COPY -> copySitting(subject, transfer.selectedDates.sorted(), transfer.targetTime, ids, today.value)
+            TransferMode.MOVE -> moveSitting(subject, transfer.selectedDates.single(), transfer.targetTime, repos.diary, ids, today.value)
+        }
+
+    private suspend fun buildItemOutcome(
+        subject: TransferSubject.SingleItem,
+        transfer: DayOverlay.MealTransfer,
+    ): TransferOutcome? =
+        when (transfer.mode) {
+            TransferMode.COPY -> {
+                copyItem(
+                    subject,
+                    transfer.selectedDates.sorted(),
+                    transfer.targetTime,
+                    transfer.itemDestination,
+                    repos.diary,
+                    ids,
+                    today.value,
+                )
             }
 
-            is TransferSubject.Sitting -> {
-                when (transfer.mode) {
-                    TransferMode.COPY -> {
-                        copySitting(subject, transfer.selectedDates.sorted(), transfer.targetTime, ids, today.value)
-                    }
-
-                    TransferMode.MOVE -> {
-                        moveSitting(subject, transfer.selectedDates.single(), transfer.targetTime, repos.diary, ids, today.value)
-                    }
-                }
+            TransferMode.MOVE -> {
+                moveItem(
+                    subject,
+                    transfer.selectedDates.single(),
+                    transfer.targetTime,
+                    transfer.itemDestination,
+                    repos.diary,
+                    ids,
+                    today.value,
+                )
             }
+        }
 
-            is TransferSubject.SingleItem -> {
-                when (transfer.mode) {
-                    TransferMode.COPY -> {
-                        copyItem(
-                            subject,
-                            transfer.selectedDates.sorted(),
-                            transfer.targetTime,
-                            transfer.itemDestination,
-                            repos.diary,
-                            ids,
-                            today.value,
-                        )
-                    }
-
-                    TransferMode.MOVE -> {
-                        moveItem(
-                            subject,
-                            transfer.selectedDates.single(),
-                            transfer.targetTime,
-                            transfer.itemDestination,
-                            repos.diary,
-                            ids,
-                            today.value,
-                        )
-                    }
-                }
-            }
+    private suspend fun buildBatchOutcome(
+        subject: TransferSubject.MealBatch,
+        transfer: DayOverlay.MealTransfer,
+    ): TransferOutcome? =
+        when (transfer.mode) {
+            TransferMode.COPY -> copyBatch(subject, transfer.selectedDates.sorted(), transfer.targetTime, ids, today.value)
+            TransferMode.MOVE -> moveBatch(subject, transfer.selectedDates.single(), transfer.targetTime, repos.diary, ids, today.value)
         }
 }
 

@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.text.Normalizer
 
 /**
  * Read-only search over `nutrition_core.db` (SPEC §4.2), on the bundled SQLite, which ships
@@ -195,12 +196,33 @@ class NutritionCore(
             addAll(match(FtsQuery.all(listOf(core.first()))))
         }
 
-        // Tier 4: OR fallback over core terms (never raw/cooked alone).
-        if (pool.isEmpty()) {
-            val fallbackTerms = core.ifEmpty { expanded }
-            if (fallbackTerms.size > 1) addAll(match(FtsQuery.any(fallbackTerms)))
-        }
+        // Tier 4 & 5: OR fallback over core terms, then category browse fallback ("legumi", "verdure", etc.).
+        if (pool.isEmpty()) addAll(matchFallbacks(core, expanded, terms))
         return pool.values.toList() to expanded
+    }
+
+    private fun SQLiteConnection.matchFallbacks(
+        core: List<String>,
+        expanded: List<String>,
+        terms: List<String>,
+    ): List<FoodMatch> {
+        val fallbackTerms = core.ifEmpty { expanded }
+        val orRows = if (fallbackTerms.size > 1) match(FtsQuery.any(fallbackTerms)) else emptyList()
+        if (orRows.isNotEmpty()) return orRows
+        val categories = categoryMatches(core).ifEmpty { categoryMatches(terms) }
+        return if (categories.isNotEmpty()) matchCategories(categories) else emptyList()
+    }
+
+    private fun SQLiteConnection.matchCategories(categories: List<String>): List<FoodMatch> {
+        val placeholders = categories.joinToString(",") { "?" }
+        val sql =
+            "SELECT $COLUMNS, 0.0 AS score FROM foods f WHERE f.category IN ($placeholders) " +
+                "ORDER BY CASE WHEN f.source = 'CURATED' THEN 0 WHEN f.name_it IS NOT NULL THEN 1 ELSE 2 END, " +
+                "f.id LIMIT $CATEGORY_POOL_LIMIT"
+        return prepare(sql).use { statement ->
+            categories.forEachIndexed { index, category -> statement.bindText(index + 1, category) }
+            buildList { while (statement.step()) add(statement.toMatch()) }
+        }
     }
 
     private fun SQLiteConnection.match(expression: String): List<FoodMatch> =
@@ -228,9 +250,111 @@ class NutritionCore(
     private companion object {
         const val SCORE_COLUMN = 12
         const val MIN_POOL = 6
+        const val CATEGORY_POOL_LIMIT = 120
         const val CACHE_SIZE = 48
         const val MAX_CACHED_ROWS = 30
         const val MAX_CACHED_CHARS = 160
+
+        private val COMBINING_MARKS = Regex("\\p{M}+")
+
+        private val CATEGORY_ALIASES: Map<String, List<String>> =
+            mapOf(
+                "legumi" to listOf("Legumes", "Legumes and Legume Products"),
+                "legume" to listOf("Legumes", "Legumes and Legume Products"),
+                "legumes" to listOf("Legumes", "Legumes and Legume Products"),
+                "legumbre" to listOf("Legumes", "Legumes and Legume Products"),
+                "legumbres" to listOf("Legumes", "Legumes and Legume Products"),
+                "legumineuse" to listOf("Legumes", "Legumes and Legume Products"),
+                "legumineuses" to listOf("Legumes", "Legumes and Legume Products"),
+                "leguminosa" to listOf("Legumes", "Legumes and Legume Products"),
+                "leguminosas" to listOf("Legumes", "Legumes and Legume Products"),
+                "hulsenfrucht" to listOf("Legumes", "Legumes and Legume Products"),
+                "hulsenfruchte" to listOf("Legumes", "Legumes and Legume Products"),
+                "verdure" to listOf("Vegetables and Vegetable Products"),
+                "verdura" to listOf("Vegetables and Vegetable Products"),
+                "ortaggi" to listOf("Vegetables and Vegetable Products"),
+                "ortaggio" to listOf("Vegetables and Vegetable Products"),
+                "vegetable" to listOf("Vegetables and Vegetable Products"),
+                "vegetables" to listOf("Vegetables and Vegetable Products"),
+                "veggie" to listOf("Vegetables and Vegetable Products"),
+                "veggies" to listOf("Vegetables and Vegetable Products"),
+                "gemuse" to listOf("Vegetables and Vegetable Products"),
+                "frutta" to listOf("Fruits and Fruit Juices"),
+                "fruit" to listOf("Fruits and Fruit Juices"),
+                "fruits" to listOf("Fruits and Fruit Juices"),
+                "fruta" to listOf("Fruits and Fruit Juices"),
+                "obst" to listOf("Fruits and Fruit Juices"),
+                "pesce" to listOf("Finfish and Shellfish Products"),
+                "pesci" to listOf("Finfish and Shellfish Products"),
+                "fish" to listOf("Finfish and Shellfish Products"),
+                "seafood" to listOf("Finfish and Shellfish Products"),
+                "pescado" to listOf("Finfish and Shellfish Products"),
+                "poisson" to listOf("Finfish and Shellfish Products"),
+                "fisch" to listOf("Finfish and Shellfish Products"),
+                "latticini" to listOf("Dairy and Egg Products"),
+                "dairy" to listOf("Dairy and Egg Products"),
+                "lacteo" to listOf("Dairy and Egg Products"),
+                "lacteos" to listOf("Dairy and Egg Products"),
+                "cereali" to listOf("Cereal Grains and Pasta", "Breakfast Cereals"),
+                "cereale" to listOf("Cereal Grains and Pasta", "Breakfast Cereals"),
+                "grain" to listOf("Cereal Grains and Pasta", "Breakfast Cereals"),
+                "grains" to listOf("Cereal Grains and Pasta", "Breakfast Cereals"),
+                "cereal" to listOf("Cereal Grains and Pasta", "Breakfast Cereals"),
+                "cereals" to listOf("Cereal Grains and Pasta", "Breakfast Cereals"),
+                "noci" to listOf("Nut and Seed Products"),
+                "semi" to listOf("Nut and Seed Products"),
+                "nut" to listOf("Nut and Seed Products"),
+                "nuts" to listOf("Nut and Seed Products"),
+                "seed" to listOf("Nut and Seed Products"),
+                "seeds" to listOf("Nut and Seed Products"),
+                "carne" to listOf("Beef Products", "Pork Products", "Poultry Products", "Lamb, Veal, and Game Products"),
+                "meat" to listOf("Beef Products", "Pork Products", "Poultry Products", "Lamb, Veal, and Game Products"),
+                "pollame" to listOf("Poultry Products"),
+                "poultry" to listOf("Poultry Products"),
+                "soia" to listOf("Soy products", "Plant proteins", "Plant drinks"),
+                "oli" to listOf("Fats and Oils"),
+                "oil" to listOf("Fats and Oils"),
+                "oils" to listOf("Fats and Oils"),
+                "grassi" to listOf("Fats and Oils"),
+                "dolci" to listOf("Sweets"),
+                "sweet" to listOf("Sweets"),
+                "sweets" to listOf("Sweets"),
+                "snack" to listOf("Snacks"),
+                "snacks" to listOf("Snacks"),
+                "bevande" to listOf("Beverages", "Plant drinks"),
+                "drink" to listOf("Beverages", "Plant drinks"),
+                "drinks" to listOf("Beverages", "Plant drinks"),
+            )
+
+        private fun normalizeKey(token: String): String =
+            COMBINING_MARKS.replace(Normalizer.normalize(token.lowercase(), Normalizer.Form.NFD), "")
+
+        private fun categoryMatches(terms: List<String>): List<String> {
+            if (terms.isEmpty()) return emptyList()
+            val normalized = terms.map(::normalizeKey)
+            val joined = normalized.joinToString(" ")
+            return when {
+                joined == "frutta secca" || joined == "frutos secos" || joined == "fruto seco" -> {
+                    listOf("Nut and Seed Products")
+                }
+
+                joined == "bevande vegetali" || joined == "latte vegetale" -> {
+                    listOf("Plant drinks")
+                }
+
+                joined == "proteine vegetali" -> {
+                    listOf("Plant proteins", "Soy products", "Legumes")
+                }
+
+                normalized.size == 1 -> {
+                    CATEGORY_ALIASES[normalized.single()].orEmpty()
+                }
+
+                else -> {
+                    emptyList()
+                }
+            }
+        }
 
         const val COLUMNS =
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +

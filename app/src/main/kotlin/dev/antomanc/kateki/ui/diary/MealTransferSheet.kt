@@ -81,7 +81,12 @@ internal fun MealTransferSheetContent(
     val maxDate = remember(today) { today.plusDays(DayUiState.MAX_FUTURE_DAYS) }
     val maxWeekStart = remember(today) { maxDate.minusDays(DAYS_PER_WEEK - 1L) }
     val weekDays = remember(transfer.weekStart) { (0L until DAYS_PER_WEEK).map { transfer.weekStart.plusDays(it) } }
-    val canMove = (transfer.subject as? TransferSubject.Sitting)?.canMove ?: true
+    val canMove =
+        when (val subject = transfer.subject) {
+            is TransferSubject.Sitting -> subject.canMove
+            is TransferSubject.MealBatch -> subject.canMove
+            else -> true
+        }
     val contextLine = transferContextLine(transfer.subject, formats)
 
     Column(modifier.navigationBarsPadding()) {
@@ -127,6 +132,7 @@ internal fun MealTransferSheetContent(
                     val sameDayBlocked =
                         transfer.mode == TransferMode.MOVE &&
                             transfer.subject !is TransferSubject.SingleItem &&
+                            transfer.subject !is TransferSubject.MealBatch &&
                             day == transfer.subject.sourceDate
                     TransferDayCell(
                         date = day,
@@ -454,6 +460,12 @@ private fun transferContextLine(
 
         is TransferSubject.SingleItem -> {
             "${subject.item.name} · ${formats.portion(subject.item.grams)}"
+        }
+
+        is TransferSubject.MealBatch -> {
+            val count = pluralStringResource(R.plurals.sitting_entry_count, subject.meals.size, subject.meals.size)
+            val totalKcal = subject.meals.sumOf { it.totalKcalRounded }
+            "$count · ${stringResource(R.string.transfer_kcal, formats.integer(totalKcal))}"
         }
     }
 

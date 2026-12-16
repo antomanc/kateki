@@ -42,9 +42,9 @@ class FoodMemoryScreenshotTest : ScreenshotHarness() {
         state(),
         tab = KatekiTab.SETTINGS,
         memories = memories,
+        openHubTag = "settings_hub_pantry",
         clickTag = if (expanded) "saved_products_toggle" else null,
         scrollToClick = expanded,
-        scrollTo = "Backup",
     )
 
     @Test

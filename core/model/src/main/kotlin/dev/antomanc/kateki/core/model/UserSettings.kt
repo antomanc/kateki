@@ -3,6 +3,46 @@ package dev.antomanc.kateki.core.model
 /** Light (Washi), dark (Sumi), or follow the system. */
 enum class ThemePreference { SYSTEM, WASHI, SUMI }
 
+/** How empty hours appear on the diary timeline. */
+enum class TimelineHoursMode {
+    /** Consecutive empty hours fold into an expandable range while keeping the current hour exposed. */
+    COLLAPSE_EMPTY,
+
+    /** Show every hour from 06:00 to 23:00 as a thin slot with a direct `+` trigger. */
+    ALL_HOURS,
+}
+
+/** How much detail each food shows directly on the diary timeline. */
+enum class TimelineDensity {
+    /** Ingredients visible inline with per-ingredient P·C·F macros and 1-tap gram chips. */
+    WITH_MACROS,
+
+    /** Ingredients visible inline with name, 1-tap gram chip, and kcal only. */
+    COMPACT,
+
+    /** Multi-ingredient meals fold to one line and expand inline on tap. */
+    FOLDED,
+}
+
+/** What the live visual progress strip in Quick-Add emphasises. */
+enum class QuickAddTelemetryMode {
+    /** Show both remaining-after-meal figures and the meal's own addition on dual-layer bars. */
+    BOTH,
+
+    /** Show only what remains in the day after logging the plate. */
+    REMAINING,
+
+    /** Show only the plate/meal totals against the daily targets. */
+    MEAL_ONLY,
+}
+
+/** Local display choices for the diary timeline and Quick-Add workspace. */
+data class DiaryDisplayPreferences(
+    val hoursMode: TimelineHoursMode = TimelineHoursMode.COLLAPSE_EMPTY,
+    val density: TimelineDensity = TimelineDensity.WITH_MACROS,
+    val quickAddTelemetry: QuickAddTelemetryMode = QuickAddTelemetryMode.BOTH,
+)
+
 data class UserSettings(
     val theme: ThemePreference,
     val diet: DietPreferences,
@@ -25,4 +65,5 @@ data class UserSettings(
     /** Taken on a schedule and counted in the nutrient panel; never in a meal or in Health Connect. */
     val supplements: List<Supplement> = emptyList(),
     val units: MeasurementUnits = MeasurementUnits(),
+    val diaryDisplay: DiaryDisplayPreferences = DiaryDisplayPreferences(),
 )

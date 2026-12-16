@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import dev.antomanc.kateki.ui.diary.DayActions
 import dev.antomanc.kateki.ui.diary.DayLinks
 import dev.antomanc.kateki.ui.diary.DayOverlay
@@ -69,7 +68,7 @@ class MealEditInteractionTest : ScreenshotHarness() {
                 DayScreen(day, actions, DayLinks(openSettings = {}), {})
             }
         }
-        compose.onNodeWithTag("meal_more_button").performScrollTo().performClick()
+        compose.onNodeWithTag("meal_more_button").assertIsDisplayed().performClick()
         compose.onNodeWithTag("meal_join_previous").assertIsDisplayed()
     }
 }

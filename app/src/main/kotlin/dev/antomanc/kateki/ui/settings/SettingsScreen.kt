@@ -1,8 +1,19 @@
 package dev.antomanc.kateki.ui.settings
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -26,27 +38,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
@@ -55,7 +65,10 @@ import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Preset
+import dev.antomanc.kateki.core.model.QuickAddTelemetryMode
 import dev.antomanc.kateki.core.model.ThemePreference
+import dev.antomanc.kateki.core.model.TimelineDensity
+import dev.antomanc.kateki.core.model.TimelineHoursMode
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
@@ -75,10 +88,21 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
-import kotlinx.coroutines.launch
 
 private val Gutter = 22.dp
 private val MaxContentWidth = 640.dp
+private const val SLIDE_SHARE = 5
+
+/** Level-2 destinations reachable from the Settings hub. */
+enum class SettingsSection {
+    DIARY,
+    APPEARANCE,
+    DIET,
+    PANTRY,
+    AI,
+    SYNC,
+    DATA,
+}
 
 /** Settings sections that own their state: AI, optional Agent Sync, backup and release controls. */
 @Immutable
@@ -90,54 +114,71 @@ class SettingsSlots(
     val release: (@Composable () -> Unit)? = null,
 )
 
-/** The settings tab, one scrolling column (centred and capped in width on the inner display). */
+/** Two-level Settings hub with thin-stroke [InkIcons], live status subtitles, and dedicated sub-pages. */
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
     actions: SettingsActions,
     slots: SettingsSlots,
     modifier: Modifier = Modifier,
+    initialSection: SettingsSection? = null,
 ) {
     val colors = KatekiTheme.colors
-    val scroll = rememberScrollState()
-    val positions = remember { mutableStateMapOf<SettingsPart, Int>() }
-    val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val still = LocalReducedMotion.current
-    var indexOpen by remember { mutableStateOf(false) }
-    val jump: (Int) -> Unit = { offset ->
-        indexOpen = false
+    var section by rememberSaveable(initialSection) { mutableStateOf(initialSection) }
+
+    BackHandler(enabled = section != null) {
         focus.clearFocus()
-        scope.launch {
-            if (still) scroll.scrollTo(offset) else scroll.animateScrollTo(offset, Motion.ease(320))
-        }
+        section = null
     }
+
     Box(modifier.fillMaxSize().background(colors.canvas), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
                 .widthIn(max = MaxContentWidth)
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = Gutter)
-                .then(if (indexOpen) Modifier.semantics { hideFromAccessibility() } else Modifier),
+                .navigationBarsPadding(),
         ) {
-            SettingsHeading {
-                focus.clearFocus()
-                indexOpen = true
-            }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(scroll)
-                    .padding(bottom = 20.dp),
-            ) {
-                SettingsSections(state, actions, slots, positions, jump)
+            AnimatedContent(
+                targetState = section,
+                transitionSpec = {
+                    if (still) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val enteringSub = targetState != null
+                        val dir = if (enteringSub) 1 else -1
+                        (fadeIn(Motion.settle()) + slideInHorizontally(Motion.settle()) { dir * it / SLIDE_SHARE }) togetherWith
+                            (fadeOut(Motion.settle()) + slideOutHorizontally(Motion.settle()) { -dir * it / SLIDE_SHARE })
+                    }
+                },
+                label = "settings_level",
+                modifier = Modifier.weight(1f),
+            ) { active ->
+                if (active == null) {
+                    SettingsHub(
+                        state = state,
+                        slots = slots,
+                        onOpen = { next ->
+                            focus.clearFocus()
+                            section = next
+                        },
+                    )
+                } else {
+                    SettingsSubPage(
+                        section = active,
+                        state = state,
+                        actions = actions,
+                        slots = slots,
+                        onBack = {
+                            focus.clearFocus()
+                            section = null
+                        },
+                    )
+                }
             }
         }
-        SettingsIndex(visible = indexOpen, positions = positions, onClose = { indexOpen = false }, onJump = jump)
-        // Renaming or deleting a usual, or editing or forgetting a portion, confirms (and undoes) here.
         ToastHost(
             toast = state.toast,
             onTimeout = actions::onToastTimeout,
@@ -149,30 +190,343 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsSections(
+private fun SettingsHub(
     state: SettingsUiState,
-    actions: SettingsActions,
     slots: SettingsSlots,
-    positions: SnapshotStateMap<SettingsPart, Int>,
-    jump: (Int) -> Unit,
+    onOpen: (SettingsSection) -> Unit,
 ) {
     val settings = state.settings
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    Column {
-        if (slots.pendingUpdate) {
-            InkButton(
-                stringResource(R.string.release_pending),
-                onClick = { positions[SettingsPart.RELEASE]?.let(jump) },
-                modifier = Modifier.fillMaxWidth(),
-                kind = InkButtonKind.SECONDARY,
+
+    Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) {
+        Text(
+            stringResource(R.string.settings_title),
+            style = type.titleItalic,
+            color = colors.ink,
+            modifier = Modifier.padding(top = 18.dp, bottom = 10.dp).semantics { heading() },
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
+        ) {
+            if (slots.pendingUpdate) {
+                InkButton(
+                    stringResource(R.string.release_pending),
+                    onClick = { onOpen(SettingsSection.DATA) },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    kind = InkButtonKind.SECONDARY,
+                )
+            }
+
+            HubGroupHeader(stringResource(R.string.settings_group_diary))
+            val hoursSummary =
+                stringResource(
+                    if (settings.diaryDisplay.hoursMode == TimelineHoursMode.COLLAPSE_EMPTY) {
+                        R.string.settings_timeline_hours_collapse
+                    } else {
+                        R.string.settings_timeline_hours_all
+                    },
+                )
+            val densitySummary =
+                stringResource(
+                    when (settings.diaryDisplay.density) {
+                        TimelineDensity.WITH_MACROS -> R.string.settings_timeline_density_macros
+                        TimelineDensity.COMPACT -> R.string.settings_timeline_density_compact
+                        TimelineDensity.FOLDED -> R.string.settings_timeline_density_folded
+                    },
+                )
+            HubRow(
+                icon = InkIcons.Clock,
+                title = stringResource(R.string.settings_hub_diary),
+                subtitle = "$hoursSummary · $densitySummary",
+                onClick = { onOpen(SettingsSection.DIARY) },
+                modifier = Modifier.testTag("settings_hub_diary"),
+            )
+            val themeLabel =
+                stringResource(
+                    when (settings.theme) {
+                        ThemePreference.SYSTEM -> R.string.theme_system
+                        ThemePreference.WASHI -> R.string.theme_washi
+                        ThemePreference.SUMI -> R.string.theme_sumi
+                    },
+                )
+            val unitsSummary = "${settings.units.weight.name.lowercase()}, ${settings.units.food.symbol}"
+            HubRow(
+                icon = InkIcons.Sun,
+                title = stringResource(R.string.settings_hub_appearance),
+                subtitle = "$themeLabel · $unitsSummary",
+                onClick = { onOpen(SettingsSection.APPEARANCE) },
+                modifier = Modifier.testTag("settings_hub_appearance"),
+            )
+
+            HubGroupHeader(stringResource(R.string.settings_group_nutrition))
+            val dietLabel =
+                stringResource(
+                    when (settings.diet.profile) {
+                        DietaryProfile.OMNIVORE -> R.string.diet_omnivore
+                        DietaryProfile.VEGETARIAN -> R.string.diet_vegetarian
+                        DietaryProfile.VEGAN -> R.string.diet_vegan
+                        DietaryProfile.PESCATARIAN -> R.string.diet_pescatarian
+                    },
+                )
+            val activeSupps = settings.supplements.count { it.isActive }
+            val dietSub =
+                if (activeSupps > 0) {
+                    "$dietLabel · ${stringResource(R.string.settings_supplements)}: $activeSupps"
+                } else {
+                    dietLabel
+                }
+            HubRow(
+                icon = InkIcons.Leaf,
+                title = stringResource(R.string.settings_hub_diet),
+                subtitle = dietSub,
+                onClick = { onOpen(SettingsSection.DIET) },
+                modifier = Modifier.testTag("settings_hub_diet"),
+            )
+            val usualsCount = state.presets.size
+            val productsCount = state.memories.size
+            val pantrySub =
+                "${stringResource(R.string.settings_usuals)}: $usualsCount · ${stringResource(R.string.settings_memory)}: $productsCount"
+            HubRow(
+                icon = InkIcons.Star,
+                title = stringResource(R.string.settings_hub_pantry),
+                subtitle = pantrySub,
+                onClick = { onOpen(SettingsSection.PANTRY) },
+                modifier = Modifier.testTag("settings_hub_pantry"),
+            )
+
+            HubGroupHeader(stringResource(R.string.settings_group_ai_sync))
+            val aiSub =
+                settings.ai?.let { "${providerName(it.provider)} · ${it.model}" }
+                    ?: stringResource(R.string.settings_ai_not_set)
+            HubRow(
+                icon = InkIcons.Sparkles,
+                title = stringResource(R.string.ai_title),
+                subtitle = aiSub,
+                onClick = { onOpen(SettingsSection.AI) },
+                modifier = Modifier.testTag("settings_hub_ai"),
+            )
+            val syncSub =
+                when {
+                    settings.healthConnect || settings.healthWeight -> stringResource(R.string.settings_sync_summary_hc)
+                    settings.appFunctions -> stringResource(R.string.settings_assistant)
+                    else -> stringResource(R.string.settings_sync_summary_off)
+                }
+            HubRow(
+                icon = InkIcons.Repeat,
+                title = stringResource(R.string.settings_hub_sync),
+                subtitle = syncSub,
+                onClick = { onOpen(SettingsSection.SYNC) },
+                modifier = Modifier.testTag("settings_hub_sync"),
+            )
+
+            HubGroupHeader(stringResource(R.string.settings_group_data))
+            HubRow(
+                icon = InkIcons.Download,
+                title = stringResource(R.string.settings_hub_data),
+                subtitle = stringResource(R.string.settings_backup),
+                onClick = { onOpen(SettingsSection.DATA) },
+                showDivider = false,
+                modifier = Modifier.testTag("settings_hub_data"),
             )
         }
-        // A provider error opens this tab; keep the setup action at the top.
-        IndexAnchor(SettingsPart.AI, positions)
-        slots.ai()
+    }
+}
 
-        IndexAnchor(SettingsPart.THEME, positions)
+@Composable
+private fun HubGroupHeader(label: String) {
+    Text(
+        label.uppercase(),
+        style = KatekiTheme.type.badge,
+        color = KatekiTheme.colors.inkSecondary,
+        modifier = Modifier.padding(top = 18.dp, bottom = 6.dp),
+    )
+}
+
+@Composable
+private fun HubRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showDivider: Boolean = true,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .pressScale(onClickLabel = title, onClick = onClick)
+                .padding(vertical = 11.dp, horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.field)
+                    .border(1.dp, colors.hairline, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = type.body, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = type.label, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(InkIcons.ChevronRight, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+        }
+        if (showDivider) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        }
+    }
+}
+
+@Composable
+private fun SettingsSubPage(
+    section: SettingsSection,
+    state: SettingsUiState,
+    actions: SettingsActions,
+    slots: SettingsSlots,
+    onBack: () -> Unit,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val settings = state.settings
+    val title =
+        stringResource(
+            when (section) {
+                SettingsSection.DIARY -> R.string.settings_hub_diary
+                SettingsSection.APPEARANCE -> R.string.settings_hub_appearance
+                SettingsSection.DIET -> R.string.settings_hub_diet
+                SettingsSection.PANTRY -> R.string.settings_hub_pantry
+                SettingsSection.AI -> R.string.ai_title
+                SettingsSection.SYNC -> R.string.settings_hub_sync
+                SettingsSection.DATA -> R.string.settings_hub_data
+            },
+        )
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 10.dp, end = Gutter, top = 8.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .pressScale(onClickLabel = stringResource(R.string.flow_back), onClick = onBack)
+                    .testTag("settings_sub_back"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(InkIcons.ArrowLeft, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
+            }
+            Text(title, style = type.titleItalic, color = colors.ink, modifier = Modifier.weight(1f).semantics { heading() })
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Gutter, vertical = 10.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            when (section) {
+                SettingsSection.DIARY -> DiaryDisplaySection(settings, actions)
+                SettingsSection.APPEARANCE -> AppearanceAndUnitsSection(settings, actions)
+                SettingsSection.DIET -> DietAndSupplementsSection(settings, actions)
+                SettingsSection.PANTRY -> PantrySection(state, actions)
+                SettingsSection.AI -> slots.ai()
+                SettingsSection.SYNC -> SyncSection(settings, actions, slots)
+                SettingsSection.DATA -> DataAndAppSection(slots)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiaryDisplaySection(
+    settings: UserSettings,
+    actions: SettingsActions,
+) {
+    val display = settings.diaryDisplay
+    val type = KatekiTheme.type
+    val colors = KatekiTheme.colors
+    Column {
+        Text(
+            stringResource(R.string.settings_timeline_hours),
+            style = type.label,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+        )
+        SegmentedSwitch(
+            segments =
+                persistentListOf(
+                    Segment(stringResource(R.string.settings_timeline_hours_collapse)),
+                    Segment(stringResource(R.string.settings_timeline_hours_all)),
+                ),
+            selectedIndex = display.hoursMode.ordinal,
+            onSelect = { idx -> actions.onDiaryDisplayChange(display.copy(hoursMode = TimelineHoursMode.entries[idx])) },
+            showCheck = false,
+            modifier = Modifier.testTag("settings_hours_mode"),
+        )
+
+        Text(
+            stringResource(R.string.settings_timeline_density),
+            style = type.label,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+        )
+        SegmentedSwitch(
+            segments =
+                persistentListOf(
+                    Segment(stringResource(R.string.settings_timeline_density_macros)),
+                    Segment(stringResource(R.string.settings_timeline_density_compact)),
+                    Segment(stringResource(R.string.settings_timeline_density_folded)),
+                ),
+            selectedIndex = display.density.ordinal,
+            onSelect = { idx -> actions.onDiaryDisplayChange(display.copy(density = TimelineDensity.entries[idx])) },
+            showCheck = false,
+            modifier = Modifier.testTag("settings_timeline_density"),
+        )
+
+        Text(
+            stringResource(R.string.settings_quick_add_telemetry),
+            style = type.label,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+        )
+        SegmentedSwitch(
+            segments =
+                persistentListOf(
+                    Segment(stringResource(R.string.quick_add_telemetry_both)),
+                    Segment(stringResource(R.string.quick_add_telemetry_remaining)),
+                    Segment(stringResource(R.string.quick_add_telemetry_meal)),
+                ),
+            selectedIndex = display.quickAddTelemetry.ordinal,
+            onSelect = { idx -> actions.onDiaryDisplayChange(display.copy(quickAddTelemetry = QuickAddTelemetryMode.entries[idx])) },
+            showCheck = false,
+            modifier = Modifier.testTag("settings_telemetry_mode"),
+        )
+    }
+}
+
+@Composable
+private fun AppearanceAndUnitsSection(
+    settings: UserSettings,
+    actions: SettingsActions,
+) {
+    Column {
         SectionTitle(stringResource(R.string.settings_theme))
         SegmentedSwitch(
             segments =
@@ -185,12 +539,19 @@ private fun SettingsSections(
             onSelect = { actions.onThemeChange(ThemePreference.entries[it]) },
             showCheck = false,
         )
-
-        IndexAnchor(SettingsPart.UNITS, positions)
         SectionTitle(stringResource(R.string.settings_units))
         UnitChoices(actions::onUnitsChange)
+    }
+}
 
-        IndexAnchor(SettingsPart.DIET, positions)
+@Composable
+private fun DietAndSupplementsSection(
+    settings: UserSettings,
+    actions: SettingsActions,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Column {
         SectionTitle(stringResource(R.string.settings_diet))
         Text(stringResource(R.string.settings_diet_body), style = type.small, color = colors.inkSecondary)
         Column(Modifier.padding(top = 6.dp).selectableGroup()) {
@@ -211,45 +572,54 @@ private fun SettingsSections(
             onValueChange = actions::onDietNotesChange,
             placeholder = stringResource(R.string.settings_diet_notes_hint),
         )
-
-        IndexAnchor(SettingsPart.SUPPLEMENTS, positions)
         SupplementsSection(
             settings.supplements.filter { it.isActive }.toImmutableList(),
             actions::onSaveSupplement,
             actions::onDeleteSupplement,
         )
+    }
+}
 
-        IndexAnchor(SettingsPart.HEALTH, positions)
-        HealthSection(settings, actions)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            IndexAnchor(SettingsPart.ASSISTANT, positions)
-            AssistantSection(settings.appFunctions, actions::onAppFunctionsChange)
-        }
-
-        slots.remoteSync?.let {
-            IndexAnchor(SettingsPart.AGENT_SYNC, positions)
-            it()
-        }
-
+@Composable
+private fun PantrySection(
+    state: SettingsUiState,
+    actions: SettingsActions,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Column {
         if (state.presets.isNotEmpty()) {
-            IndexAnchor(SettingsPart.USUALS, positions)
             UsualsManagementSection(state.presets, actions::onRenamePreset, actions::onDeletePreset)
+        } else {
+            SectionTitle(stringResource(R.string.settings_usuals))
+            Text(stringResource(R.string.settings_usuals_body), style = type.small, color = colors.inkSecondary)
         }
-
         if (state.memories.isNotEmpty()) {
-            IndexAnchor(SettingsPart.PRODUCTS, positions)
             FoodMemorySection(state.memories, actions::onDeleteMemory)
         }
+    }
+}
 
-        IndexAnchor(SettingsPart.BACKUP, positions)
-        slots.backup()
-
-        slots.release?.let {
-            IndexAnchor(SettingsPart.RELEASE, positions)
-            it()
+@Composable
+private fun SyncSection(
+    settings: UserSettings,
+    actions: SettingsActions,
+    slots: SettingsSlots,
+) {
+    Column {
+        HealthSection(settings, actions)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            AssistantSection(settings.appFunctions, actions::onAppFunctionsChange)
         }
-        IndexAnchor(SettingsPart.APPS, positions)
+        slots.remoteSync?.invoke()
+    }
+}
+
+@Composable
+private fun DataAndAppSection(slots: SettingsSlots) {
+    Column {
+        slots.backup()
+        slots.release?.invoke()
         OtherAppsSection()
     }
 }
@@ -349,11 +719,6 @@ private fun DietOption(
     ChoiceRow(label, selected, showDivider, onSelect)
 }
 
-/**
- * Health Connect, two switches: meals mirrored out (write-only), and body weight synced both ways.
- * Turning one on checks that Health Connect is there and asks for its permissions; a refusal
- * leaves it off and says why.
- */
 @Composable
 private fun HealthSection(
     settings: UserSettings,
@@ -388,7 +753,6 @@ private fun HealthSection(
     }
 }
 
-/** Opt-in switch for Android AppFunctions (Android 16+), letting on-device assistants query and log locally. */
 @Composable
 private fun AssistantSection(
     enabled: Boolean,
@@ -449,7 +813,6 @@ private fun HealthSwitch(
     )
 }
 
-/** The usual being renamed, kept across a fold or a rotation. */
 private val UsualEditSaver: Saver<UsualEditState, Any> =
     listSaver(
         save = { state ->

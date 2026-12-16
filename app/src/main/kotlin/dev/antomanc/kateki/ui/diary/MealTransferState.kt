@@ -51,6 +51,18 @@ sealed interface TransferSubject {
         override val sourceSittingKey: String?,
         override val returnTo: DayOverlay,
     ) : TransferSubject
+
+    /** Multiple meals picked via timeline multi-select for batch copy or move. */
+    data class MealBatch(
+        val meals: List<Meal>,
+        val canMove: Boolean,
+        override val sourceDate: LocalDate,
+        override val returnTo: DayOverlay = DayOverlay.None(),
+    ) : TransferSubject {
+        override val originalTime: LocalTime
+            get() = meals.minOfOrNull { it.time.truncatedTo(ChronoUnit.MINUTES) } ?: LocalTime.NOON
+        override val sourceSittingKey: String? get() = null
+    }
 }
 
 /** Where a single copied/moved item lands on a single selected destination day. */
@@ -76,6 +88,8 @@ interface TransferActions {
         mealId: Long,
         itemId: Long,
     )
+
+    fun onOpenForMeals(mealIds: Set<Long>)
 
     fun onBack()
 
