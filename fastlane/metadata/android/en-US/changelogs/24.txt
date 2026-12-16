@@ -1,0 +1,3 @@
+- Choose kg or lb for body weight, cm or feet and inches for height, and g or oz for food. Set each independently during setup or in Settings.
+- Tap an ingredient amount in the diary or meal planner and type to replace it. Macros update as you type. Tap the unit to switch between grams and ounces for that edit.
+- Tap your body weight to type it, or keep using the ruler. Local food entries now accept oz and lb.
