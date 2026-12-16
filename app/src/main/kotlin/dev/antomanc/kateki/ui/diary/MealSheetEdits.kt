@@ -306,7 +306,9 @@ internal class MealEntryEdits(
         day: LocalDate,
         learnGestures: suspend () -> Unit,
     ) {
-        if (editableDetail() == null) return
+        // The timeline swipes one food out with no sheet open, so only a running correction
+        // blocks the write; the transient update below no-ops when no detail is open.
+        if (transient.value.mealDetail?.isRefining == true) return
         scope.launch {
             val removed = edits.removeItem(day, mealId, itemId) ?: return@launch
             transient.update { ui ->

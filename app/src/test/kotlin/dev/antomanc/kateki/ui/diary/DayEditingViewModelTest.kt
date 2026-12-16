@@ -541,4 +541,30 @@ class DayEditingViewModelTest {
             assertThat(diary.meals(yesterday).first()).isEmpty()
             assertThat(diary.meals(today).first().any { it.id == snack.id }).isTrue()
         }
+
+    @Test
+    fun `removing an item from the timeline works with no sheet open`() =
+        runTest(dispatcher) {
+            subscribe()
+            val mealId = logTofu()
+            val oil =
+                state.meals
+                    .single()
+                    .items
+                    .last()
+
+            viewModel.onRemoveItem(mealId, oil.id)
+            advanceUntilIdle()
+
+            assertThat(
+                diary
+                    .meals(today)
+                    .first()
+                    .single()
+                    .items,
+            ).doesNotContain(oil)
+            assertThat(state.meals.single().items).doesNotContain(oil)
+            assertThat(state.toast?.message).isEqualTo(AppMessage.ItemRemoved(oil.name))
+            assertThat(state.toast?.action).isEqualTo(ToastAction.UNDO)
+        }
 }
