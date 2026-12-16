@@ -1,0 +1,1 @@
+Fixes a 2.0 regression: swiping a food on the day timeline now removes that single food, with undo, instead of sliding the row away while keeping it in the meal.
