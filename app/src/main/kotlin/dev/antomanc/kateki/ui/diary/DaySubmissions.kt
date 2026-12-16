@@ -1,5 +1,7 @@
 package dev.antomanc.kateki.ui.diary
 
+import dev.antomanc.kateki.core.ai.EstimationException
+import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
@@ -8,6 +10,7 @@ import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -69,20 +72,21 @@ internal class DaySubmissions(
         val photo = ui.draftPhoto
         if (text.isEmpty() && photo == null) return
         dock.stopDictation()
-        val fromQuickAdd = ui.overlay is DayOverlay.QuickAdd
+        if (ui.quickAdd != null) {
+            preview(transient.value, MealInput(text, photoUri = photo))
+            return
+        }
         val time = ui.targetTimeOr(now())
         transient.update {
             it.copy(
                 draft = "",
                 draftPhoto = null,
-                quickAddTime = if (fromQuickAdd) null else it.quickAddTime,
-                overlay = if (fromQuickAdd) DayOverlay.None() else it.overlay,
             )
         }
         val day = date.value
         val input = MealInput(text, photoUri = photo)
         scope.launch {
-            val assignment = if (fromQuickAdd) null else sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
+            val assignment = sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
             val pending =
                 Meal(
                     ids.next(),
@@ -94,6 +98,37 @@ internal class DaySubmissions(
                 )
             sittingFlow.notifyJoined(day, pending.id, assignment)
             report(services.estimator.submit(day, pending), assignment != null)
+        }
+    }
+
+    private fun preview(ui: Transient, input: MealInput) {
+        val qa = ui.quickAdd ?: return
+        if (qa.estimateRequest != null) return
+        val request = ids.next()
+        if (!transient.compareAndSet(ui, ui.withQuickAdd { it.copy(estimateRequest = request) })) return
+        scope.launch {
+            val pending = Meal(request, qa.targetTime, ui.draft, MealState.Pending(input), photo = ui.draftPhoto)
+            val (meal, outcome) = services.estimator.estimated(pending)
+            val entries = meal.items.map { PlateEntry(ids.next(), it, meal) }
+            val current = transient.value
+            if (current.quickAdd?.estimateRequest != request) return@launch
+            val valid = current.draft == ui.draft && current.draftPhoto == ui.draftPhoto
+            val success = valid && entries.isNotEmpty()
+            transient.update { state ->
+                val next = if (success) state.copy(draft = "", draftPhoto = null) else state
+                next.withQuickAdd {
+                    it.copy(estimateRequest = null, plate = if (success) (it.plate + entries).toImmutableList() else it.plate)
+                }
+            }
+            if (valid && !success) {
+                val failure =
+                    when (outcome) {
+                        EstimateOutcome.Queued -> EstimationException("Offline", EstimationErrorReason.OFFLINE)
+                        is EstimateOutcome.Failed -> outcome.error
+                        else -> EstimationException("Empty estimate")
+                    }
+                report(EstimateOutcome.Failed(failure), false)
+            }
         }
     }
 

@@ -54,12 +54,14 @@ internal class TimelineSelectionEdits(
     override fun onOpenQuickAdd(
         targetTime: LocalTime,
         focusInput: Boolean,
+        anchorId: Long?,
     ) {
         commitInlineEditIfNeeded()
         val normalized = targetTime.truncatedTo(ChronoUnit.MINUTES)
         val resumePlate = transient.value.resumablePlate
+        val resumeAnchor = transient.value.resumeAnchor.takeIf { resumePlate.isNotEmpty() && !focusInput }
         val effectiveTime =
-            if (resumePlate.isNotEmpty() && transient.value.resumablePlateTime != null && !focusInput) {
+            if (transient.value.resumablePlateTime != null && !focusInput && anchorId == null) {
                 transient.value.resumablePlateTime!!
             } else {
                 normalized
@@ -74,17 +76,23 @@ internal class TimelineSelectionEdits(
                 resumablePlateTime = null,
             )
         }
-        leaveOverlay(DayOverlay.QuickAdd(targetTime = effectiveTime, focusInput = focusInput, plate = resumePlate))
+        leaveOverlay(
+            DayOverlay.QuickAdd(
+                targetTime = effectiveTime,
+                focusInput = focusInput,
+                plate = resumePlate,
+                anchorId =
+                    anchorId ?: resumeAnchor,
+            ),
+        )
     }
 
     override fun onQuickAddTimeChange(targetTime: LocalTime) {
         val normalized = targetTime.truncatedTo(ChronoUnit.MINUTES)
+
+        fun retime(qa: DayOverlay.QuickAdd) = if (normalized == qa.targetTime) qa else qa.copy(targetTime = normalized, anchorId = null)
         transient.update { ui ->
-            ui
-                .copy(
-                    quickAddTime = normalized,
-                    quickAddBack = ui.quickAddBack?.copy(targetTime = normalized),
-                ).withQuickAdd { it.copy(targetTime = normalized) }
+            ui.copy(quickAddTime = normalized, quickAddBack = ui.quickAddBack?.let(::retime)).withQuickAdd(::retime)
         }
     }
 
@@ -130,6 +138,18 @@ internal class TimelineSelectionEdits(
         }
     }
 
+    override fun onPlateGrams(entryId: Long, grams: Double) {
+        fun adjust(qa: DayOverlay.QuickAdd) =
+            qa.copy(
+                plate =
+                    qa.plate
+                        .map {
+                            if (it.id == entryId) it.copy(item = it.item.copy(grams = grams)) else it
+                        }.toImmutableList(),
+            )
+        transient.update { ui -> ui.copy(quickAddBack = ui.quickAddBack?.let(::adjust)).withQuickAdd(::adjust) }
+    }
+
     override fun onQuickAddRemoveStaged(entryId: Long) {
         transient.update { ui ->
             ui
@@ -155,12 +175,25 @@ internal class TimelineSelectionEdits(
         }
     }
 
+    private fun plateMeal(batch: List<PlateEntry>, targetTime: LocalTime, group: String?): Meal {
+        val estimate = batch.first().estimate
+        val items = batch.map { it.item }
+        val ready = estimate?.state as? MealState.Ready
+        val state =
+            ready?.copy(items = items, clarification = ready.clarification.takeIf { items == ready.items })
+                ?: MealState.Ready(items)
+        return Meal(ids.next(), targetTime, estimate?.title ?: items.first().name, state, photo = estimate?.photo, groupId = group)
+    }
+
     override fun onQuickAddCommitPlate() {
         val qa = transient.value.quickAdd ?: transient.value.quickAddBack ?: return
-        if (qa.plate.isEmpty()) return
+        if (qa.plate.isEmpty() || qa.estimateRequest != null) return
         val day = date.value
         val targetTime = qa.targetTime
         val entries = qa.plate
+        val anchor = qa.anchorId?.let { id -> uiState().meals.find { it.id == id } }
+        val grouped = entries.mealBatches()
+        val group = anchor?.groupId ?: if (anchor != null || grouped.size > 1) "g-${ids.next()}" else null
         transient.update {
             it.copy(
                 draft = "",
@@ -171,14 +204,12 @@ internal class TimelineSelectionEdits(
                 resumablePlateTime = null,
             )
         }
-        val meals =
-            entries.map { entry ->
-                val item = entry.item.copy(id = ids.next())
-                Meal(ids.next(), targetTime, item.name, MealState.Ready(listOf(item)))
-            }
+        val meals = grouped.map { plateMeal(it, targetTime, group) }
         leaveOverlay(DayOverlay.None(selectedMealId = meals.firstOrNull()?.id))
         scope.launch {
-            repos.diary.replaceMeals(emptyList(), meals.map { DatedMeal(day, it) })
+            val promoted = anchor?.takeIf { it.groupId == null }?.let { DatedMeal(day, it) }
+            val updates = listOfNotNull(promoted?.let { DatedMeal(day, it.meal.copy(groupId = group)) })
+            repos.diary.replaceMeals(emptyList(), updates + meals.map { DatedMeal(day, it) })
             val label =
                 if (meals.size == 1) {
                     meals.single().title
@@ -188,22 +219,8 @@ internal class TimelineSelectionEdits(
             toaster.show(
                 AppMessage.PresetAdded(label),
                 ToastAction.UNDO,
-                Undoable.Transfer(meals.map { it.id }, emptyList()),
+                Undoable.Transfer(meals.map { it.id }, listOfNotNull(promoted)),
             )
-        }
-    }
-
-    override fun onQuickAddLogSingle(item: MealItem) {
-        val day = date.value
-        val targetTime = transient.value.targetTimeOr(now())
-        val mealId = ids.next()
-        val readyItem = item.copy(id = ids.next())
-        val meal = Meal(mealId, targetTime, readyItem.name, MealState.Ready(listOf(readyItem)))
-        transient.update { it.copy(draft = "", draftPhoto = null, quickAddTime = null) }
-        leaveOverlay(DayOverlay.None(selectedMealId = mealId))
-        scope.launch {
-            repos.diary.upsert(day, meal)
-            toaster.show(AppMessage.PresetAdded(readyItem.name), ToastAction.UNDO, Undoable.DirectAdd(day, mealId))
         }
     }
 

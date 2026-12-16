@@ -69,6 +69,7 @@ fun MealPlannerSheetContent(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     isToday: Boolean = true,
+    toPlate: Boolean = false,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -107,6 +108,7 @@ fun MealPlannerSheetContent(
                 enabled = !planning,
                 onSave = plan::onPlannerSaveAsPreset,
                 onLog = plan::onPlannerLogMeal,
+                toPlate = toPlate,
                 modifier = Modifier.padding(start = PlannerGutter - 8.dp, end = PlannerGutter, top = 10.dp),
             )
         }

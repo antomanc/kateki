@@ -922,10 +922,10 @@
     <string name="timeline_bulk_usual">Habitude</string>
     <string name="timeline_bulk_delete">Supprimer</string>
     <string name="timeline_pick_hour_title">Déplacer à l’heure</string>
-    <string name="quick_add_placeholder">Chercher ou décrire un repas…</string>
+    <string name="quick_add_placeholder">Rechercher, décrire…</string>
     <string name="quick_add_time_title">Heure du repas</string>
     <string name="quick_add_ai_estimate">Estimer avec l’IA : « %1$s »</string>
-    <string name="quick_add_ai_hint">Estimation libre du repas</string>
+    <string name="quick_add_ai_hint">Vérifiez votre assiette avant de valider</string>
     <string name="quick_add_filter_all">Tous</string>
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Produits enregistrés</string>
@@ -980,4 +980,6 @@
     <string name="quick_add_componi_subtitle">Créer un repas avec l’IA</string>
     <string name="quick_add_componi_resume">Reprendre l’ébauche · %1$s kcal</string>
     <string name="quick_add_plate_commit_short">Enregistrer</string>
+    <string name="quick_add_history">Récents et fréquents</string>
+    <string name="portion_pieces">pcs</string>
 </resources>

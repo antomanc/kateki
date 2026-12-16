@@ -914,10 +914,10 @@
     <string name="timeline_bulk_usual">Favorit</string>
     <string name="timeline_bulk_delete">Löschen</string>
     <string name="timeline_pick_hour_title">Auf Uhrzeit verschieben</string>
-    <string name="quick_add_placeholder">Suchen oder Mahlzeit beschreiben…</string>
+    <string name="quick_add_placeholder">Suchen, beschreiben…</string>
     <string name="quick_add_time_title">Mahlzeit-Uhrzeit</string>
     <string name="quick_add_ai_estimate">Mit KI schätzen: „%1$s“</string>
-    <string name="quick_add_ai_hint">Freitext-Schätzung</string>
+    <string name="quick_add_ai_hint">Vor dem Eintragen auf dem Teller prüfen</string>
     <string name="quick_add_filter_all">Alle</string>
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Gespeicherte Produkte</string>
@@ -972,4 +972,6 @@
     <string name="quick_add_componi_subtitle">Mahlzeit mit KI erstellen</string>
     <string name="quick_add_componi_resume">Entwurf fortsetzen · %1$s kcal</string>
     <string name="quick_add_plate_commit_short">Loggen</string>
+    <string name="quick_add_history">Zuletzt und häufig</string>
+    <string name="portion_pieces">Stk.</string>
 </resources>

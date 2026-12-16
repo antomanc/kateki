@@ -86,4 +86,63 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = COMPACT)
     fun timelineSelectSumi() = capture("timeline_select_360", dark = true, timelineSelecting)
+
+    private val history =
+        state {
+            copy(
+                recentFoods = persistentListOf(demo[0].items.first(), demo[1].items.first(), demo[2].items.first()),
+                overlay = DayOverlay.QuickAdd(LocalTime.NOON, focusInput = false, anchorId = demo.first().id),
+            )
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun historyWashi() = capture("history_360", dark = false, history)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun historySumi() = capture("history_720", dark = true, history)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun orangeCount() =
+        capture(
+            "orange_count_360",
+            dark = false,
+            state {
+                copy(
+                    draft = "2 arance",
+                    overlay = DayOverlay.QuickAdd(LocalTime.NOON),
+                    localResults =
+                        persistentListOf(
+                            MealItem(
+                                5,
+                                "usda_169097",
+                                "Arancia",
+                                262.0,
+                                Nutrients(47.0, 0.9, 11.8, 0.1),
+                                WeightState.RAW,
+                                NutritionSource.USDA,
+                            ),
+                        ),
+                )
+            },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun editQuantity() =
+        capture(
+            "quantity_360",
+            dark = true,
+            state {
+                val meal = demo.last()
+                copy(
+                    date = today.plusDays(1),
+                    inlineGramEdit =
+                        dev.antomanc.kateki.ui.diary
+                            .InlineGramEdit(meal.id, meal.items.first().id),
+                )
+            },
+        )
 }

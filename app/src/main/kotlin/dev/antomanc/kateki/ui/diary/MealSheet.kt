@@ -220,13 +220,14 @@ fun MealSheetContent(
                 MoreActionsPanel(
                     previousSitting = previousSitting,
                     enabled = !isRefining,
-                    onAddToSitting = { actions.timeline.onOpenQuickAdd(singleMeal.time) },
                     onStartSplit = { actions.onStartSplit(singleMeal.id) },
                     onJoinPrevious = { actions.sittings.onJoinPreviousSitting(singleMeal.id) },
                     modifier = Modifier.padding(start = Gutter, end = Gutter, top = 6.dp, bottom = 4.dp),
                 )
             }
-            MealActionsRow(
+            SittingActionsRow(
+                hasReady = true,
+                onAdd = { actions.timeline.onOpenQuickAdd(singleMeal.time, focusInput = false, anchorId = singleMeal.id) },
                 isSaved = isSaved,
                 moreOpen = moreOpen,
                 enabled = !isRefining,
@@ -268,7 +269,7 @@ fun MealSheetContent(
                 isSaved = isSaved,
                 hasReady = sitting.readyMeals.isNotEmpty(),
                 enabled = !isRefining,
-                onAdd = { actions.timeline.onOpenQuickAdd(sitting.startTime) },
+                onAdd = { actions.timeline.onOpenQuickAdd(sitting.endTime, focusInput = false, anchorId = sitting.primaryId) },
                 onSave = actions::onSaveAsPreset,
                 onTransfer = actions.transfer::onOpenForOpen,
                 onDelete = actions::onDeleteOpen,
@@ -622,7 +623,6 @@ private fun NonReadyEntryRow(
 private fun MoreActionsPanel(
     previousSitting: MealSitting?,
     enabled: Boolean,
-    onAddToSitting: () -> Unit,
     onStartSplit: () -> Unit,
     onJoinPrevious: () -> Unit,
     modifier: Modifier = Modifier,
@@ -634,12 +634,6 @@ private fun MoreActionsPanel(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        QuietActionChip(
-            label = stringResource(R.string.sheet_action_add_food),
-            enabled = enabled,
-            onClick = onAddToSitting,
-            icon = InkIcons.Plus,
-        )
         QuietActionChip(
             label = stringResource(R.string.sheet_action_split_batch),
             enabled = enabled,
@@ -659,61 +653,6 @@ private fun MoreActionsPanel(
     }
 }
 
-/**
- * Single-meal footer actions: save usual, copy/move across days, More (add to meal, split batch,
- * join previous sitting), and delete.
- */
-@Composable
-private fun MealActionsRow(
-    isSaved: Boolean,
-    moreOpen: Boolean,
-    enabled: Boolean,
-    onSave: () -> Unit,
-    onTransfer: () -> Unit,
-    onMore: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KatekiTheme.colors
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        SheetAction(
-            icon = if (isSaved) InkIcons.StarFilled else InkIcons.Star,
-            label = stringResource(R.string.sheet_action_preset),
-            description = stringResource(if (isSaved) R.string.sheet_saved_preset else R.string.sheet_save_preset),
-            tint = if (isSaved) colors.accent else colors.ink,
-            enabled = enabled && !isSaved,
-            onClick = onSave,
-        )
-        SheetAction(
-            icon = InkIcons.Copy,
-            label = stringResource(R.string.sheet_action_copy),
-            description = stringResource(R.string.sheet_copy_move),
-            tint = colors.ink,
-            enabled = enabled,
-            onClick = onTransfer,
-            modifier = Modifier.testTag("meal_transfer_button"),
-        )
-        SheetAction(
-            icon = InkIcons.More,
-            label = stringResource(R.string.sheet_action_more),
-            description = stringResource(R.string.sheet_action_more),
-            tint = colors.ink,
-            enabled = enabled,
-            selected = moreOpen,
-            onClick = onMore,
-            modifier = Modifier.testTag("meal_more_button"),
-        )
-        SheetAction(
-            icon = InkIcons.Trash,
-            label = null,
-            description = stringResource(R.string.meal_delete),
-            tint = colors.inkSecondary,
-            enabled = enabled,
-            onClick = onDelete,
-        )
-    }
-}
-
 @Composable
 private fun SittingActionsRow(
     isSaved: Boolean,
@@ -724,6 +663,8 @@ private fun SittingActionsRow(
     onTransfer: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    moreOpen: Boolean = false,
+    onMore: (() -> Unit)? = null,
 ) {
     val colors = KatekiTheme.colors
     Row(
@@ -754,7 +695,7 @@ private fun SittingActionsRow(
         }
         SheetAction(
             icon = if (isSaved) InkIcons.StarFilled else InkIcons.Star,
-            label = stringResource(R.string.sheet_action_preset),
+            label = if (onMore == null) stringResource(R.string.sheet_action_preset) else null,
             description = stringResource(if (isSaved) R.string.sheet_saved_preset else R.string.sheet_save_preset),
             tint = if (isSaved) colors.accent else colors.ink,
             enabled = enabled && hasReady && !isSaved,
@@ -762,13 +703,25 @@ private fun SittingActionsRow(
         )
         SheetAction(
             icon = InkIcons.Copy,
-            label = stringResource(R.string.sheet_action_copy),
+            label = if (onMore == null) stringResource(R.string.sheet_action_copy) else null,
             description = stringResource(R.string.sheet_copy_move),
             tint = colors.ink,
             enabled = enabled && hasReady,
             onClick = onTransfer,
-            modifier = Modifier.testTag("sitting_transfer_button"),
+            modifier = Modifier.testTag(if (onMore == null) "sitting_transfer_button" else "meal_transfer_button"),
         )
+        if (onMore != null) {
+            SheetAction(
+                icon = InkIcons.More,
+                label = null,
+                description = stringResource(R.string.sheet_action_more),
+                tint = colors.ink,
+                enabled = enabled,
+                selected = moreOpen,
+                onClick = onMore,
+                modifier = Modifier.testTag("meal_more_button"),
+            )
+        }
         SheetAction(
             icon = InkIcons.Trash,
             label = null,
@@ -799,7 +752,7 @@ private fun SheetAction(
             .pressScale(enabled = enabled, onClickLabel = description, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(horizontal = 8.dp)
-            .widthIn(min = 36.dp),
+            .widthIn(min = 32.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

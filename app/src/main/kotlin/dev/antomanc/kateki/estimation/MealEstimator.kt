@@ -183,7 +183,7 @@ class MealEstimator(
         return outcome
     }
 
-    private suspend fun estimated(pending: Meal): Pair<Meal, EstimateOutcome> {
+    internal suspend fun estimated(pending: Meal): Pair<Meal, EstimateOutcome> {
         val input = pending.input
         if (input == null) {
             val error = nothingToEstimate()

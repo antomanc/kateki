@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -103,15 +104,7 @@ class DayViewModel(
         MealPlannerFlow(transient, repos, services, edits, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
     private val scan =
         BarcodeScan(transient, services, edits, clock, viewModelScope, toaster, plannerFlow) { day, time ->
-            if (transient.value.cameraTarget is CameraTarget.QuickAdd) {
-                null
-            } else {
-                sittingFlow.claimTargetForNewMeal(
-                    day,
-                    day == today.value,
-                    time,
-                )
-            }
+            sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
         }
     override val planner: PlannerActions get() = plannerFlow
     override val sittings: SittingActions get() = sittingFlow
@@ -125,8 +118,12 @@ class DayViewModel(
                 repos.diary.loggedDates(day.minusDays(WEEK_WINDOW_DAYS), day.plusDays(WEEK_WINDOW_DAYS)),
                 repos.plan.targetsOn(day),
                 repos.planDrafts.observe(day.toString()),
-            ) { meals, logged, targets, plan ->
-                DaySnapshot(day, meals, day.minusDays(1) in logged, logged, targets, plan)
+                repos.diary
+                    .mealsInRange(day.minusDays(13), day)
+                    .map(::historySuggestions)
+                    .onStart { emit(persistentListOf()) },
+            ) { meals, logged, targets, plan, history ->
+                DaySnapshot(day, meals, day.minusDays(1) in logged, logged, targets, plan, history)
             }
         }
 
@@ -208,6 +205,7 @@ class DayViewModel(
     override fun onDictationDenied() = toast(AppMessage.MicrophoneDenied)
 
     override fun onOpenCamera() {
+        if (transient.value.quickAdd?.estimateRequest != null) return
         val target = transient.value.quickAdd?.let(CameraTarget::QuickAdd) ?: CameraTarget.Dock
         leaveOverlay(DayOverlay.Camera(target = target))
     }
@@ -268,7 +266,11 @@ class DayViewModel(
                     val closingQa = ui.quickAdd
                     if (closingQa != null && closingQa.plate.isNotEmpty()) {
                         transient.update {
-                            it.copy(resumablePlate = closingQa.plate, resumablePlateTime = closingQa.targetTime)
+                            it.copy(
+                                resumablePlate = closingQa.plate,
+                                resumablePlateTime = closingQa.targetTime,
+                                resumeAnchor = closingQa.anchorId,
+                            )
                         }
                     }
                     DayOverlay.None()

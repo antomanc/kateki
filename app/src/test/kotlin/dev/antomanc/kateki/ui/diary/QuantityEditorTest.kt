@@ -46,6 +46,19 @@ class QuantityEditorTest {
         assertThat(draft).isWithin(0.000001).of(70.8738078125)
     }
 
+    @Test
+    fun piecesConvertToEdibleGramsBeforeConfirmation() {
+        var saved = 0.0
+        compose.setContent {
+            KatekiTheme(dark = false) {
+                ExactGramsField(262.0, "Arance", { draft = it }, { saved = it }, pieceGrams = 131.0)
+            }
+        }
+        compose.onNodeWithContentDescription("Arance").performTextReplacement("3")
+        compose.onNodeWithContentDescription("Arance").performImeAction()
+        assertThat(saved).isEqualTo(393.0)
+    }
+
     private fun open() =
         compose.run {
             setContent {

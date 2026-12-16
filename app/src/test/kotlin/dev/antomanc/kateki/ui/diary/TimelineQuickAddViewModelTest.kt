@@ -94,7 +94,12 @@ class TimelineQuickAddViewModelTest {
                 }
             }
 
-            override suspend fun find(id: String) = chickpeas.takeIf { it.id == id }
+            override suspend fun find(id: String) =
+                if (id == "usda_169097") {
+                    chickpeas.copy(id = id, nameIt = "Arancia", nameEn = "Orange", per100g = Nutrients(47.0, 0.9, 11.8, 0.1))
+                } else {
+                    chickpeas.takeIf { it.id == id }
+                }
         }
 
     @Before
@@ -197,6 +202,8 @@ class TimelineQuickAddViewModelTest {
             assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.None::class.java)
             val logged = diary.meals(today).first()
             assertThat(logged).hasSize(2)
+            assertThat(logged.first().groupId).isNotNull()
+            assertThat(logged.last().groupId).isEqualTo(logged.first().groupId)
             assertThat(logged.map { it.time }).containsExactly(dinnerTime, dinnerTime)
             assertThat(logged.map { it.title }).containsExactly("Ceci cotti", "Lenticchie cotte")
 
@@ -350,5 +357,103 @@ class TimelineQuickAddViewModelTest {
             assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.None::class.java)
             assertThat(viewModel.state.value.resumablePlate).hasSize(1)
             assertThat(viewModel.state.value.resumablePlateTime).isEqualTo(dinnerTime)
+        }
+
+    @Test
+    fun `adding to lunch targets the selected meal even with identical times and undo restores it`() =
+        runTest(dispatcher) {
+            subscribe()
+            val lunch = sampleMeal(1, 13, "Ceci", chickpeas.per100g)
+            val separate = sampleMeal(2, 13, "Pane", chickpeas.per100g)
+            diary.upsert(today, lunch)
+            diary.upsert(today, separate)
+            advanceUntilIdle()
+            viewModel.timeline.onOpenQuickAdd(lunch.time, focusInput = false, anchorId = lunch.id)
+            viewModel.timeline.onQuickAddStageItems(List(3) { separate.items.single() })
+            viewModel.onDismissSheet()
+            viewModel.timeline.onOpenQuickAdd(lunch.time, focusInput = false)
+            viewModel.timeline.onQuickAddCommitPlate()
+            advanceUntilIdle()
+            val sitting = viewModel.state.value.sittingForMeal(lunch.id)!!
+            assertThat(sitting.meals).hasSize(4)
+            assertThat(sitting.totals.kcal).isEqualTo(lunch.totals.kcal * 4)
+            assertThat(
+                viewModel.state.value
+                    .sittingForMeal(separate.id)!!
+                    .isGroup,
+            ).isFalse()
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first()).containsExactly(lunch, separate)
+        }
+
+    @Test
+    fun `AI estimates join the plate and retain input and clarification after confirmation`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.timeline.onOpenQuickAdd(LocalTime.NOON)
+            viewModel.onDraftChange("porridge")
+            viewModel.onSubmit()
+            viewModel.onSubmit()
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first()).isEmpty()
+            val plate = (viewModel.state.value.overlay as DayOverlay.QuickAdd).plate
+            assertThat(plate).isNotEmpty()
+            viewModel.timeline.onQuickAddCommitPlate()
+            advanceUntilIdle()
+            val meal = diary.meals(today).first().single()
+            assertThat(meal.items).containsExactlyElementsIn(plate.map { it.item })
+            assertThat(meal.clarification).isNotNull()
+            assertThat(meal.input?.text).isEqualTo("porridge")
+        }
+
+    @Test
+    fun `counts use food specific edible mass only for known whole foods`() {
+        assertThat(CountedFood.portion("2 arance")).isEqualTo("usda_169097" to 262.0)
+        assertThat(CountedFood.portion("1,5 banane")?.second).isEqualTo(177.0)
+        assertThat(CountedFood.portion("2 uova")?.second).isEqualTo(100.0)
+        assertThat(CountedFood.portion("2 arance e miele")).isNull()
+        assertThat(CountedFood.portion("2 succhi")).isNull()
+    }
+
+    @Test
+    fun `two oranges resolve locally and the reviewed quantity is reused from history`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.timeline.onOpenQuickAdd(LocalTime.NOON)
+            viewModel.onDraftChange("2 arance")
+            advanceUntilIdle()
+            val item =
+                viewModel.state.value.localResults
+                    .single()
+            assertThat(item.grams).isEqualTo(262.0)
+            viewModel.timeline.onQuickAddStageItem(item)
+            advanceUntilIdle()
+            val entry = (viewModel.state.value.overlay as DayOverlay.QuickAdd).plate.single()
+            viewModel.timeline.onPlateGrams(entry.id, 240.0)
+            viewModel.timeline.onQuickAddCommitPlate()
+            advanceUntilIdle()
+            assertThat(
+                viewModel.state.value.recentFoods
+                    .single()
+                    .grams,
+            ).isEqualTo(240.0)
+        }
+
+    @Test
+    fun `a late estimate cannot overwrite another plate`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.timeline.onOpenQuickAdd(LocalTime.NOON)
+            viewModel.onDraftChange("porridge")
+            viewModel.onSubmit()
+            viewModel.onDismissSheet()
+            viewModel.timeline.onOpenQuickAdd(LocalTime.of(20, 0))
+            advanceUntilIdle()
+            assertThat((viewModel.state.value.overlay as DayOverlay.QuickAdd).plate).isEmpty()
+            assertThat(diary.meals(today).first()).isEmpty()
         }
 }

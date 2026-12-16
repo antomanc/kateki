@@ -185,7 +185,7 @@ private fun CompactDay(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().imePadding(),
                     contentPadding = PaddingValues(bottom = DockClearance),
                 ) {
                     item(key = "hero") {
@@ -322,11 +322,11 @@ private fun WideDay(
                     )
                 } else {
                     DiaryTitle(
-                        state.meals.size,
+                        state.sittings.size,
                         Modifier.padding(start = CompactGutter, end = CompactGutter, top = 16.dp, bottom = 6.dp),
                     )
                 }
-                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = DockClearance)) {
+                LazyColumn(Modifier.weight(1f).imePadding(), contentPadding = PaddingValues(bottom = DockClearance)) {
                     if (state.meals.isEmpty()) {
                         item(key = "empty") {
                             val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
@@ -669,6 +669,48 @@ private fun BoxScope.DayBottomBar(
     actions: DayActions,
     showUsuals: Boolean,
 ) {
+    val edit = state.inlineGramEdit
+    if (edit != null) {
+        val item =
+            state.meals
+                .find { it.id == edit.mealId }
+                ?.items
+                ?.find { it.id == edit.itemId } ?: return
+        androidx.compose.runtime.key(edit.mealId, edit.itemId) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .imePadding()
+                    .background(KatekiTheme.colors.sheet)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        item.name,
+                        style = KatekiTheme.type.body,
+                        color = KatekiTheme.colors.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${item.nutrients.rounded().kcal} ${stringResource(R.string.kcal_unit)}",
+                        style = KatekiTheme.type.label,
+                        color = KatekiTheme.colors.inkSecondary,
+                    )
+                }
+                ExactGramsField(
+                    initialGrams = item.grams,
+                    pieceGrams = CountedFood.gramsFor(item.foodKey),
+                    label = stringResource(R.string.item_grams_input, item.name),
+                    onPreview = { actions.timeline.onInlineGramChange(edit.mealId, item.id, it) },
+                    onCommit = { actions.timeline.onCommitInlineGramEdit(edit.mealId, item.id) },
+                )
+            }
+        }
+        return
+    }
     val context = LocalContext.current
     val microphone =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -701,7 +743,8 @@ private fun BoxScope.DayBottomBar(
     }
 
     // Keep the inline dock active when a share/draft/dictation is already in flight on the diary.
-    val inlineDockActive = state.draft.isNotEmpty() || state.draftPhoto != null || state.isDictating
+    val hasDraft = state.draft.isNotEmpty() || state.draftPhoto != null || state.isDictating
+    val inlineDockActive = hasDraft && state.overlay is DayOverlay.None && state.resumablePlate.isEmpty()
     if (inlineDockActive) {
         InlineLegacyDock(state, actions, showUsuals, dictate, openCamera)
     } else {
@@ -714,8 +757,14 @@ private fun BoxScope.DayBottomBar(
                 )
             },
             onClearPlate = actions.timeline::onQuickAddClearPlate,
-            onDictate = dictate,
-            onCamera = openCamera,
+            onDictate = {
+                actions.timeline.onOpenQuickAdd(state.resumablePlateTime ?: state.now, focusInput = false)
+                dictate()
+            },
+            onCamera = {
+                actions.timeline.onOpenQuickAdd(state.resumablePlateTime ?: state.now, focusInput = false)
+                openCamera()
+            },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
         )
     }
@@ -736,7 +785,7 @@ private fun FloatingQuickAddPill(
     val hasPlate = resumablePlate.isNotEmpty()
     val plateKcal =
         remember(resumablePlate) {
-            resumablePlate.fold(0.0) { acc, e -> acc + e.item.nutrients.kcal }.toInt()
+            resumablePlate.plateTotals().kcal
         }
     Box(
         modifier
@@ -840,7 +889,10 @@ private fun BoxScope.InlineLegacyDock(
     InputDock(
         value = state.draft,
         onValueChange = actions::onDraftChange,
-        onSend = actions::onSubmit,
+        onSend = {
+            actions.timeline.onOpenQuickAdd(state.resumablePlateTime ?: state.now, focusInput = false)
+            actions.onSubmit()
+        },
         onDictate = dictate,
         onCamera = openCamera,
         labels =

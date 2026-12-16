@@ -169,7 +169,7 @@ components:
 Kateki means "record of nourishment", and the screen behaves like a well-kept notebook and travel journal: ink on paper in daylight (Washi), warm off-white on charcoal at night (Sumi). Nothing on the page is trapped in Material cards or heavy boxes. Hierarchy comes from type size, ink weight, tonal washes on charts, and space.
 
 **Calm means high signal with zero noise — never austerity, hidden controls, or guessing.** Each room of the app has a clear job:
-- **Diario (Act):** low friction, one-handed, sub-3-second meal logging built around two clean surfaces: a compact chronological meal ledger (7-day week strip, compact editorial hero + zero-shift overlaid sticky budget bar, exact timestamps with a bare `+` beside each meal, optional unfolded ingredients with fixed-width underlined gram editing, multi-select bulk actions, and compact `MealSheet` inspector with a fixed bottom thumb-zone action dock) and a full-screen unified `QuickAddScreen` session combining local database search + Plate staging, a compact paper-ground remaining-budget strip, `Stima con IA ›`, usuals, and internal `Rapido` / `Componi` destinations (with full Back preservation and a resumable plate in the bottom dock).
+- **Diario (Act)** groups entries by sitting. Each header pairs time with an add action. Show the total energy and macros once per sitting. Keep underlined quantities aligned while the active editor occupies the dock above the keyboard. Quick-Add keeps remaining targets above search, recent and frequent foods before presets, and a single plate with editable portions and a final confirmation. See [diary audit](docs/diary-audit.md).
 - **Impostazioni (Organize):** a calm 2-level hub with thin-stroke `InkIcons` and live status subtitles, pushing into focused sub-pages instead of a single long scroll.
 - **Andamento (Understand):** rich and visual. The user comes here specifically to read their multi-month journey — its own Display hero numeral, interactive weight & energy charts with tonal regions, visible phase progress, biofeedback trends, and proactive science-based guardrails.
 - **Phase Setup & Check-in (Decide):** guided, tactile, transparent multi-step flows (`StepSheet`) where trajectories, numbers, and recommendations are felt before committing.
@@ -304,10 +304,10 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 - **Shape:** 22px top corners, Sheet colour, drag handle, 1px top rule. Dragging down more than 96dp closes it. On compact screens, rises over the bottom `NavigationBar` while keeping the day's remaining-kcal odometer peeking at the top.
 - **Contents:** Single meals and multi-entry sittings share one canonical sheet: title (or `Pasto` for grouped entries), tappable time pill (`HH:MM` or `HH:MM–HH:MM`), the Headline total with P·C·F, a single collapsed `Nutrienti ›` line, and directly editable ingredient rows (grouped under quiet entry subheaders with `•••` entry actions when a sitting holds multiple entries).
 - **Ingredient Row (Dark Cockpit):** Layer 1 keeps each row clean — name, quiet cooking-state text (`crudo`/`cotto`) only when relevant, `STIMA` badge only for ungrounded AI estimates, an outlined tappable gram chip (1-tap exact numeric input at any time), and kcal. Tapping the row reveals P·C·F, nominal provenance (`CREA`/`USDA`/`OFF`/`CURATO`), `Copia`, and `Togli`. Swipe left still removes an ingredient with undo.
-- **Footer:** Thumb-zone action row (`☆ Abituale`, `Copia`, `••• Altro` / `+ Aggiungi`, `🗑`) above the sticky `"Correggi a parole…"` pill (always present for single entries, targeted on demand via entry `•••` in multi-entry sittings).
+- **Footer** uses the same primary add button first for a single meal and a group. Save, transfer and delete stay available from the dock. Extra single-meal actions live under More.
 
-### What to Eat Sheet (`Cosa mangiare`)
-- **Structure:** one sheet launched from one ruled pill under `MacroRow` (`Cosa mangiare`, or `Bozza pasto · N kcal` when a draft exists), with a two-segment switch at the top: `Rapido` (0-token MacroCloser suggestions) and `Componi` (AI MealPlanner).
+### Meal ideas
+- Two labeled rows inside Quick-Add offer macro suggestions and an AI meal plan. Both preserve the current plate and chosen time.
 
 ### Ingredient quantity
 

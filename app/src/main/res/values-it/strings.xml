@@ -914,10 +914,10 @@
     <string name="timeline_bulk_usual">Abituale</string>
     <string name="timeline_bulk_delete">Elimina</string>
     <string name="timeline_pick_hour_title">Sposta all’ora</string>
-    <string name="quick_add_placeholder">Cerca o descrivi un pasto…</string>
+    <string name="quick_add_placeholder">Cerca o descrivi…</string>
     <string name="quick_add_time_title">Orario pasto</string>
     <string name="quick_add_ai_estimate">Stima con IA: «%1$s»</string>
-    <string name="quick_add_ai_hint">Stima pasto a testo libero</string>
+    <string name="quick_add_ai_hint">Controlla il piatto prima di registrare</string>
     <string name="quick_add_filter_all">Tutti</string>
     <string name="quick_add_portion_label">Porzione %1$s</string>
     <string name="quick_add_saved_section">Prodotti salvati</string>
@@ -972,4 +972,6 @@
     <string name="quick_add_componi_subtitle">Crea un pasto con l’IA</string>
     <string name="quick_add_componi_resume">Riprendi la bozza · %1$s kcal</string>
     <string name="quick_add_plate_commit_short">Registra</string>
+    <string name="quick_add_history">Recenti e frequenti</string>
+    <string name="portion_pieces">pz</string>
 </resources>

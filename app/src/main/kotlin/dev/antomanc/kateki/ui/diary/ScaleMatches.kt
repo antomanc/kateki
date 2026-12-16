@@ -203,7 +203,15 @@ private suspend fun FoodSearch.options(
 ): ImmutableList<MealItem> =
     try {
         val effectiveHint = stateFilter ?: query.stateHint
-        val hits = search(listOf(query.name), profile, weightStateHint = effectiveHint, limit = MAX_RESULTS)[query.name].orEmpty()
+        val portion = CountedFood.portion(query.name).takeUnless { query.explicitGrams }
+        val hits =
+            if (portion !=
+                null
+            ) {
+                listOfNotNull(find(portion.first))
+            } else {
+                search(listOf(query.name), profile, weightStateHint = effectiveHint, limit = MAX_RESULTS)[query.name].orEmpty()
+            }
         val items =
             hits
                 .filter { !it.dietConflict && profile.allows(it.dietClass) }
@@ -213,7 +221,7 @@ private suspend fun FoodSearch.options(
                         id = 0,
                         foodKey = it.id,
                         name = it.name(italian),
-                        grams = query.grams,
+                        grams = portion?.second ?: query.grams,
                         per100g = it.per100g,
                         weightState = it.weightState,
                         source = it.source,

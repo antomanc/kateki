@@ -11,6 +11,7 @@ import dev.antomanc.kateki.core.nutrition.off.ProductCache
 import dev.antomanc.kateki.core.nutrition.off.ProductLookup
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -185,6 +186,15 @@ internal class BarcodeScan(
         if (transient.value.scanState != expected) return true
         if (transient.value.cameraTarget is CameraTarget.Planner) return planned.add(expected.code, product, expected, italian)
         val checked = edits.productItem(product, italian) ?: return false
+        val parent = (transient.value.cameraTarget as? CameraTarget.QuickAdd)?.quickAdd
+        if (parent != null) {
+            edits.rememberScan(checked, product)
+            val plate = (parent.plate + PlateEntry(checked.id, checked)).toImmutableList()
+            transient.update { ui ->
+                if (ui.scanState == expected) ui.copy(overlay = parent.copy(plate = plate, focusInput = false)) else ui
+            }
+            return true
+        }
         val assignment = resolveSitting(day, time)
         val meal = edits.logProductItem(checked, product, day, assignment?.entryTime ?: time, groupId = assignment?.groupId)
         val sittingKey = assignment?.groupId?.let { "g:$it" } ?: "m:${meal.id}"

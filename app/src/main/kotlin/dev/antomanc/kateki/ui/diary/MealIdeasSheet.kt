@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DaySummary
-import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.Segment
@@ -110,7 +109,7 @@ internal fun MealIdeasSheetContent(
                     }
                 val plateTotals =
                     remember(quickAddSession.plate) {
-                        quickAddSession.plate.fold(Nutrients.ZERO) { acc, e -> acc + e.item.nutrients }.rounded()
+                        quickAddSession.plate.plateTotals()
                     }
                 QuickAddTopBar(
                     title = stringResource(if (isCompose) R.string.ideas_tab_compose else R.string.ideas_tab_quick),
@@ -177,7 +176,7 @@ internal fun MealIdeasSheetContent(
                 },
                 contentKey = { it.key },
                 label = "meal_ideas_layer",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(bottom = if (quickAddSession?.plate?.isNotEmpty() == true) 80.dp else 0.dp),
             ) { target ->
                 when (target) {
                     is MealIdeasLayer.CloserLayer -> {
@@ -193,6 +192,7 @@ internal fun MealIdeasSheetContent(
                             actions = actions,
                             onOpenSettings = onOpenSettings,
                             isToday = isToday,
+                            toPlate = quickAddSession != null,
                         )
                     }
                 }
@@ -236,6 +236,7 @@ internal fun MealIdeasSheetContent(
             ) {
                 PlateReviewSheetContent(
                     entries = quickAddSession.plate,
+                    onGrams = actions.timeline::onPlateGrams,
                     onRemove = { id ->
                         actions.timeline.onQuickAddRemoveStaged(id)
                         if (quickAddSession.plate.size <= 1) plateReviewOpen = false

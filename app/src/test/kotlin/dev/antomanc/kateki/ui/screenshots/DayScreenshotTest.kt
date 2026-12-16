@@ -833,6 +833,7 @@ internal object NoTimelineActions : TimelineActions {
     override fun onOpenQuickAdd(
         targetTime: LocalTime,
         focusInput: Boolean,
+        anchorId: Long?,
     ) = Unit
 
     override fun onQuickAddTimeChange(targetTime: LocalTime) = Unit
@@ -845,13 +846,13 @@ internal object NoTimelineActions : TimelineActions {
 
     override fun onQuickAddStageItems(items: List<MealItem>) = Unit
 
+    override fun onPlateGrams(entryId: Long, grams: Double) = Unit
+
     override fun onQuickAddRemoveStaged(entryId: Long) = Unit
 
     override fun onQuickAddClearPlate() = Unit
 
     override fun onQuickAddCommitPlate() = Unit
-
-    override fun onQuickAddLogSingle(item: MealItem) = Unit
 
     override fun onStartInlineGramEdit(
         mealId: Long,

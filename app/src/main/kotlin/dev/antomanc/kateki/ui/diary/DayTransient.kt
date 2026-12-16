@@ -4,6 +4,7 @@ import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.DayTargets
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.MealStatus
@@ -36,6 +37,7 @@ internal data class Transient(
     val quickAddTime: LocalTime? = null,
     val quickAddBack: DayOverlay.QuickAdd? = null,
     val resumablePlate: ImmutableList<PlateEntry> = persistentListOf(),
+    val resumeAnchor: Long? = null,
     val resumablePlateTime: LocalTime? = null,
 ) {
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
@@ -112,6 +114,7 @@ internal data class DaySnapshot(
     val loggedDates: Set<LocalDate>,
     val targets: DayTargets,
     val planDraft: MealPlanDraft?,
+    val recentFoods: ImmutableList<MealItem> = persistentListOf(),
 ) {
     val entries = meals.toImmutableList()
     val summary = NutritionCalculator.summary(entries, targets.targets)
@@ -155,6 +158,7 @@ internal fun DaySnapshot.present(
         dayKind = targets.kind,
         presets = pantry.first,
         products = pantry.second,
+        recentFoods = recentFoods,
         localResults = matches.forDraft(ui, settings),
         settings = settings,
         hasPreviousDayMeals = hasPreviousDayMeals,

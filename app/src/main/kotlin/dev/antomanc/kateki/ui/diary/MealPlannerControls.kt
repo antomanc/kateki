@@ -366,6 +366,7 @@ internal fun PlannerFinalActions(
     enabled: Boolean,
     onSave: () -> Unit,
     onLog: () -> Unit,
+    toPlate: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -402,7 +403,12 @@ internal fun PlannerFinalActions(
                 )
             }
         }
-        InkButton(stringResource(R.string.planner_log), onLog, enabled = enabled, modifier = Modifier.testTag("planner_log"))
+        InkButton(
+            stringResource(if (toPlate) R.string.quick_add_add_to_plate else R.string.planner_log),
+            onLog,
+            enabled = enabled,
+            modifier = Modifier.testTag("planner_log"),
+        )
     }
 }
 

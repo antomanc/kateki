@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.model.plannerContext
 import dev.antomanc.kateki.core.nutrition.off.BrandedProduct
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -352,6 +353,13 @@ internal class MealPlannerFlow(
         val draft = editable()?.withQuantityCommitted()?.draft ?: return
         val proposal = draft.proposal?.takeIf { it.items.isNotEmpty() } ?: return
         val meal = Meal(ids.next(), day.time, proposal.title, MealState.Ready(proposal.asMealItems().map { it.copy(id = ids.next()) }))
+        val parent = transient.value.quickAddBack
+        if (parent != null) {
+            val entries = meal.items.map { PlateEntry(ids.next(), it, meal) }
+            transient.update { it.copy(quickAddBack = null) }
+            show(parent.copy(plate = (parent.plate + entries).toImmutableList(), focusInput = false))
+            return
+        }
         show(DayOverlay.None(selectedMealId = meal.id))
         scope.launch {
             repos.diary.upsert(day.date, meal)

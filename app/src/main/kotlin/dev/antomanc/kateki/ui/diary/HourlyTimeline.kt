@@ -122,14 +122,20 @@ private fun SittingLedgerEntry(
     val selectableIds = sitting.meals.filter { it.status != MealStatus.PENDING }.map { it.id }
     val allSelected = selectableIds.isNotEmpty() && selectableIds.all { it in state.selectedMealIds }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = gutter - 10.dp)) {
         if (showTopDivider) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .height(1.dp)
+                    .background(colors.hairline),
+            )
         }
-        Spacer(Modifier.height(if (showTopDivider) 8.dp else 10.dp))
+        Spacer(Modifier.height(2.dp))
 
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedVisibility(
@@ -147,6 +153,10 @@ private fun SittingLedgerEntry(
                     SelectionCircle(selected = allSelected)
                 }
             }
+            if (!state.isSelecting) {
+                Icon(if (sitting.isGroup) InkIcons.Plate else InkIcons.Clock, null, Modifier.size(16.dp), tint = colors.inkSecondary)
+                Spacer(Modifier.width(6.dp))
+            }
             Text(
                 text = timeText,
                 style = type.label,
@@ -156,7 +166,7 @@ private fun SittingLedgerEntry(
                         onClick = {
                             if (state.isSelecting) {
                                 selectableIds.forEach(actions.timeline::onToggleSelectMeal)
-                            } else if (sitting.isGroup) {
+                            } else {
                                 actions.sittings.onSittingClick(sitting.key)
                             }
                         },
@@ -166,16 +176,18 @@ private fun SittingLedgerEntry(
                         },
                     ),
             )
-            Box(
-                Modifier
-                    .size(width = 40.dp, height = 32.dp)
-                    .clip(CircleShape)
-                    .pressScale(enabled = !state.isSelecting, onClickLabel = addLabel) {
-                        actions.timeline.onOpenQuickAdd(sitting.endTime)
-                    }.testTag("ledger_add_${sitting.primaryId}"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(15.dp))
+            if (!state.isSelecting) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .pressScale(onClickLabel = addLabel) {
+                            actions.timeline.onOpenQuickAdd(sitting.endTime, focusInput = false, anchorId = sitting.primaryId)
+                        }.testTag("ledger_add_${sitting.primaryId}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.Plus, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                }
             }
             Spacer(Modifier.weight(1f))
             if (sitting.isGroup && sitting.readyMeals.isNotEmpty()) {
@@ -184,9 +196,18 @@ private fun SittingLedgerEntry(
         }
 
         if (sitting.isGroup) {
+            if (sitting.readyMeals.isNotEmpty()) {
+                val letters = macroLetters()
+                Text(
+                    buildAnnotatedString { appendMacros(sitting.totals, letters, leadingSeparator = false) },
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(start = 10.dp, bottom = 6.dp).testTag("sitting_macros_${sitting.primaryId}"),
+                )
+            }
             Column(
                 Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 sitting.meals.forEach { meal ->
                     key(meal.id) {
@@ -275,7 +296,7 @@ private fun LedgerMealRow(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         actions.timeline.onToggleSelectMeal(meal.id)
                     },
-                ).padding(vertical = 4.dp)
+                ).padding(horizontal = 10.dp, vertical = 6.dp)
                 .testTag("timeline_meal_${meal.id}"),
         ) {
             Row(
@@ -366,7 +387,7 @@ private fun LedgerMealRow(
             }
 
             if (showIngredients && singleItem == null) {
-                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     meal.items.forEach { item ->
                         key(meal.id, item.id) {
                             val editing = state.inlineGramEdit?.let { it.mealId == meal.id && it.itemId == item.id } == true
@@ -478,46 +499,37 @@ private fun InlinePlainGram(
     val colors = KatekiTheme.colors
     val formats = rememberFormats()
     Box(
-        Modifier.widthIn(min = GramSlotWidth).heightIn(min = 36.dp),
+        Modifier.width(GramSlotWidth).heightIn(min = 48.dp),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        if (editing) {
-            ExactGramsField(
-                initialGrams = item.grams,
-                label = stringResource(R.string.item_grams_input, item.name),
-                onPreview = { actions.timeline.onInlineGramChange(mealId, item.id, it) },
-                onCommit = { actions.timeline.onCommitInlineGramEdit(mealId, item.id) },
+        val amountText = formats.portion(item.grams)
+        Box(
+            Modifier
+                .heightIn(min = 48.dp)
+                .pressScale(
+                    enabled = enabled,
+                    onClickLabel = stringResource(R.string.item_grams_input, item.name),
+                ) { actions.timeline.onStartInlineGramEdit(mealId, item.id) }
+                .padding(horizontal = 4.dp)
+                .testTag("timeline_gram_${mealId}_${item.id}"),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Text(
+                text = amountText,
+                style = KatekiTheme.type.label,
+                color = if (editing) colors.accent else colors.ink,
+                maxLines = 1,
+                modifier =
+                    Modifier
+                        .drawBehind {
+                            drawLine(
+                                color = colors.rule,
+                                start = Offset(0f, size.height + 1.dp.toPx()),
+                                end = Offset(size.width, size.height + 1.dp.toPx()),
+                                strokeWidth = 1.dp.toPx(),
+                            )
+                        },
             )
-        } else {
-            val amountText = formats.portion(item.grams)
-            Box(
-                Modifier
-                    .heightIn(min = 36.dp)
-                    .pressScale(
-                        enabled = enabled,
-                        onClickLabel = stringResource(R.string.item_grams_input, item.name),
-                    ) { actions.timeline.onStartInlineGramEdit(mealId, item.id) }
-                    .padding(horizontal = 4.dp)
-                    .testTag("timeline_gram_${mealId}_${item.id}"),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Text(
-                    text = amountText,
-                    style = KatekiTheme.type.label,
-                    color = colors.ink,
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .drawBehind {
-                                drawLine(
-                                    color = colors.rule,
-                                    start = Offset(0f, size.height + 1.dp.toPx()),
-                                    end = Offset(size.width, size.height + 1.dp.toPx()),
-                                    strokeWidth = 1.dp.toPx(),
-                                )
-                            },
-                )
-            }
         }
     }
 }
@@ -603,7 +615,13 @@ internal fun BulkSelectionBar(
             .navigationBarsPadding()
             .testTag("bulk_selection_bar"),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp)
+                .height(1.dp)
+                .background(colors.hairline),
+        )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -613,14 +631,14 @@ internal fun BulkSelectionBar(
                 label = stringResource(R.string.timeline_bulk_move_hour),
                 tint = colors.ink,
                 onClick = onMoveHour,
-                modifier = Modifier.weight(1f).testTag("bulk_move_hour"),
+                modifier = Modifier.weight(0.75f).testTag("bulk_move_hour"),
             )
             BulkActionButton(
                 icon = InkIcons.Copy,
                 label = stringResource(R.string.timeline_bulk_transfer),
                 tint = colors.ink,
                 onClick = onTransfer,
-                modifier = Modifier.weight(1f).testTag("bulk_transfer"),
+                modifier = Modifier.weight(1.35f).testTag("bulk_transfer"),
             )
             BulkActionButton(
                 icon = InkIcons.Star,

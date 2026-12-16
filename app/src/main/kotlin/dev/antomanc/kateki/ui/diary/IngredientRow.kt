@@ -158,6 +158,7 @@ internal fun IngredientRow(
                 if (showExactGrams) {
                     ExactGramsField(
                         initialGrams = item.grams,
+                        pieceGrams = CountedFood.gramsFor(item.foodKey),
                         onPreview = onGramsChange,
                         label = stringResource(R.string.item_grams_input, item.name),
                         onCommit = {
@@ -302,7 +303,8 @@ internal fun ExactGramsField(
     initialGrams: Double,
     label: String,
     onPreview: (Double?) -> Unit,
-    onCommit: () -> Unit,
+    onCommit: (Double) -> Unit,
+    pieceGrams: Double? = null,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -310,13 +312,23 @@ internal fun ExactGramsField(
     val original = rememberSaveable { initialGrams }
     var baseline by rememberSaveable { mutableStateOf(original) }
     var unit by rememberSaveable { mutableStateOf(defaultUnit) }
-    val start = unit.input(baseline)
+    var pieces by rememberSaveable { mutableStateOf(pieceGrams != null && original % pieceGrams == 0.0) }
+
+    fun display() = if (pieces && pieceGrams != null) FoodMass.G.input(baseline / pieceGrams) else unit.input(baseline)
+
+    fun parse(text: String): Double? {
+        if (!pieces || pieceGrams == null) return unit.quantity(text, baseline)
+        if (text == display()) return baseline
+        val count = text.replace(',', '.').toDoubleOrNull() ?: return null
+        return (count * pieceGrams).takeIf { it > 0 && it <= MAX_PORTION }
+    }
+    val start = display()
     val field = rememberTextFieldState(start, TextRange(0, start.length))
     val preview by rememberUpdatedState(onPreview)
-    val quantity = unit.quantity(field.text.toString(), baseline)
+    val quantity = parse(field.text.toString())
     val valid = quantity != null
     LaunchedEffect(field) {
-        snapshotFlow { unit.quantity(field.text.toString(), baseline) }.drop(1).collect { grams ->
+        snapshotFlow { parse(field.text.toString()) }.drop(1).collect { grams ->
             preview(grams?.takeUnless { it == original })
         }
     }
@@ -326,15 +338,23 @@ internal fun ExactGramsField(
     fun submit() {
         if (valid) {
             if (quantity != original) onPreview(quantity)
-            onCommit()
+            onCommit(quantity)
         }
     }
 
     fun switchUnit() {
         baseline = quantity ?: return
-        unit = if (unit == FoodMass.G) FoodMass.OZ else FoodMass.G
+        if (pieces) {
+            pieces = false
+            unit = FoodMass.G
+        } else if (unit == FoodMass.G) {
+            unit = FoodMass.OZ
+        } else {
+            unit = FoodMass.G
+            pieces = pieceGrams != null
+        }
         field.edit {
-            replace(0, length, unit.input(baseline))
+            replace(0, length, display())
             selection = TextRange(0, length)
         }
     }
@@ -360,13 +380,13 @@ internal fun ExactGramsField(
             onKeyboardAction = { submit() },
             modifier =
                 Modifier
-                    .width(62.dp)
+                    .width(54.dp)
                     .focusRequester(focus)
                     .semantics { contentDescription = label }
                     .testTag("exact_grams_input"),
         )
         Text(
-            unit.symbol,
+            if (pieces) stringResource(R.string.portion_pieces) else unit.symbol,
             style = type.label,
             color = colors.inkSecondary,
             modifier = Modifier.testTag("portion_unit").pressScale(enabled = valid, onClick = ::switchUnit).padding(8.dp),

@@ -121,6 +121,13 @@ internal class DayEdits(
         time: LocalTime,
         groupId: String? = null,
     ): Meal {
+        rememberScan(checked, product)
+        val meal = Meal(ids.next(), time, checked.name, MealState.Ready(listOf(checked)), groupId = groupId)
+        repos.diary.upsert(day, meal)
+        return meal
+    }
+
+    suspend fun rememberScan(checked: MealItem, product: BrandedProduct) {
         // The pack in the cupboard: typed or photographed later, it grounds to this label, offline. Kept
         // before the meal, so a scan cancelled in between leaves at most a remembered product. A product
         // the diet rules out is logged but not kept: typed later, the diet's own version should win.
@@ -129,9 +136,6 @@ internal class DayEdits(
                 .first()
                 .diet.profile
         if (diet.allows(product.food.dietClass)) repos.foodMemory.rememberProduct(checked)
-        val meal = Meal(ids.next(), time, checked.name, MealState.Ready(listOf(checked)), groupId = groupId)
-        repos.diary.upsert(day, meal)
-        return meal
     }
 
     /** Applies the chosen answer; null when the option is gone. */

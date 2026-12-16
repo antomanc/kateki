@@ -44,6 +44,8 @@ sealed interface DayOverlay {
         val stateFilter: WeightState? = null,
         val plate: ImmutableList<PlateEntry> = persistentListOf(),
         val focusInput: Boolean = true,
+        val anchorId: Long? = null,
+        val estimateRequest: Long? = null,
     ) : DayOverlay
 
     data class Camera(
@@ -136,6 +138,7 @@ sealed interface CloserSuggestions {
 data class PlateEntry(
     val id: Long,
     val item: MealItem,
+    val estimate: Meal? = null,
 )
 
 /** The expanded ingredient and its live, uncommitted quantity. */
@@ -259,6 +262,7 @@ data class DayUiState(
     val dockTargetSitting: MealSitting? = null,
     /** False only for the placeholder state shown before the repositories first emit. */
     val isLoaded: Boolean = true,
+    val recentFoods: ImmutableList<MealItem> = persistentListOf(),
     val products: ImmutableList<FoodMemory> = persistentListOf(),
     val localResults: ImmutableList<MealItem> = persistentListOf(),
     val now: LocalTime = LocalTime.NOON,
@@ -512,6 +516,7 @@ interface TimelineActions {
     fun onOpenQuickAdd(
         targetTime: LocalTime,
         focusInput: Boolean = true,
+        anchorId: Long? = null,
     )
 
     fun onQuickAddTimeChange(targetTime: LocalTime)
@@ -527,6 +532,8 @@ interface TimelineActions {
     fun onQuickAddStageItems(items: List<MealItem>)
 
     /** Removes a staged entry from Quick-Add's plate. */
+    fun onPlateGrams(entryId: Long, grams: Double)
+
     fun onQuickAddRemoveStaged(entryId: Long)
 
     /** Clears Quick-Add's staging plate. */
@@ -534,9 +541,6 @@ interface TimelineActions {
 
     /** Logs all items staged in Quick-Add's plate to [DayOverlay.QuickAdd.targetTime] and closes Quick-Add. */
     fun onQuickAddCommitPlate()
-
-    /** Logs a single 0-token database item directly at Quick-Add's target time and closes Quick-Add. */
-    fun onQuickAddLogSingle(item: MealItem)
 
     fun onStartInlineGramEdit(
         mealId: Long,

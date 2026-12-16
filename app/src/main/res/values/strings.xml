@@ -918,10 +918,10 @@
     <string name="timeline_bulk_usual">Usual</string>
     <string name="timeline_bulk_delete">Delete</string>
     <string name="timeline_pick_hour_title">Move to hour</string>
-    <string name="quick_add_placeholder">Search or describe a meal…</string>
+    <string name="quick_add_placeholder">Search or describe…</string>
     <string name="quick_add_time_title">Log time</string>
     <string name="quick_add_ai_estimate">Estimate with AI: “%1$s”</string>
-    <string name="quick_add_ai_hint">Free-form meal estimate</string>
+    <string name="quick_add_ai_hint">Review it on your plate before logging</string>
     <string name="quick_add_filter_all">All</string>
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Saved products</string>
@@ -976,4 +976,6 @@
     <string name="quick_add_componi_subtitle">Create a meal with AI</string>
     <string name="quick_add_componi_resume">Resume draft · %1$s kcal</string>
     <string name="quick_add_plate_commit_short">Log</string>
+    <string name="quick_add_history">Recent &amp; frequent</string>
+    <string name="portion_pieces">pcs</string>
 </resources>

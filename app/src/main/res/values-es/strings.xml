@@ -914,10 +914,10 @@
     <string name="timeline_bulk_usual">Habitual</string>
     <string name="timeline_bulk_delete">Eliminar</string>
     <string name="timeline_pick_hour_title">Mover a la hora</string>
-    <string name="quick_add_placeholder">Busca o describe una comida…</string>
+    <string name="quick_add_placeholder">Busca o describe…</string>
     <string name="quick_add_time_title">Hora de la comida</string>
     <string name="quick_add_ai_estimate">Estimar con IA: «%1$s»</string>
-    <string name="quick_add_ai_hint">Estimación libre de comida</string>
+    <string name="quick_add_ai_hint">Revisa el plato antes de registrarlo</string>
     <string name="quick_add_filter_all">Todos</string>
     <string name="quick_add_portion_label">Porción %1$s</string>
     <string name="quick_add_saved_section">Productos guardados</string>
@@ -972,4 +972,6 @@
     <string name="quick_add_componi_subtitle">Crea una comida con IA</string>
     <string name="quick_add_componi_resume">Retomar borrador · %1$s kcal</string>
     <string name="quick_add_plate_commit_short">Registrar</string>
+    <string name="quick_add_history">Recientes y frecuentes</string>
+    <string name="portion_pieces">uds.</string>
 </resources>
