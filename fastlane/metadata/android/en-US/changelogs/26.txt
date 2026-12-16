@@ -1,0 +1,4 @@
+- Compact chronological diary ledger: real meals only, exact timestamps with a bare +, and zero scroll layout shift.
+- Unified Quick-Add session: paper-ground remaining strip, clean Foods search with inline filter & AI text action, and usuals ready on open.
+- Rapido and Componi now live inside Quick-Add: pressing Back preserves your Plate and draft; leaving Quick-Add keeps a resumable Plate in the dock.
+- Simplified Diary Settings to a single Compact / With ingredients switch.
