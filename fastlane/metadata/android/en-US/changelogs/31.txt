@@ -1,0 +1,7 @@
+Kateki 2.0 rebuilds the diary around an hourly timeline.
+- Hours hold the totals; + adds food at that hour.
+- Every food is a row: icon, name, P·C·F, quantity, kcal. The AI meal title becomes a quiet label.
+- One food editor adds and edits: pieces, copy, move, delete; swipe removes a single food.
+- 87 food icons in Color, Ink or None, mapped from food data and editable per food.
+- Settings previews the diary row live.
+- Quantity entry selects the full amount to overwrite it.
