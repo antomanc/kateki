@@ -119,7 +119,7 @@ internal class MealPlannerFlow(
 
     override fun onPlannerOpenCamera() {
         val open = editable() ?: return
-        val committed = open.withRulerCommitted()
+        val committed = open.withQuantityCommitted()
         if (committed.draft != open.draft) save(committed.draft)
         show(DayOverlay.Camera(target = CameraTarget.Planner(committed)))
     }
@@ -177,7 +177,7 @@ internal class MealPlannerFlow(
 
     override fun onPlannerFit(preview: MealPlanProposal) {
         val day = today() ?: return
-        val draft = editable()?.withRulerCommitted()?.draft ?: return
+        val draft = editable()?.withQuantityCommitted()?.draft ?: return
         if (!draft.isStale || draft.dateKey != day.date.toString()) return
         val fit = draft.proposal?.fitPortions(draft.target.aim(day.summary).required) ?: return
         if (fit == preview) {
@@ -197,7 +197,7 @@ internal class MealPlannerFlow(
         val open = editable() ?: return
         if (if (recalculate) open.draft.proposal == null else !open.canSubmit) return
         dock.stopDictation()
-        val ready = open.withRulerCommitted()
+        val ready = open.withQuantityCommitted()
         if (ready.draft != open.draft) save(ready.draft)
         val turn = ++turnId
         planJob?.cancel()
@@ -282,33 +282,33 @@ internal class MealPlannerFlow(
         if (turn == turnId) transient.update { ui -> ui.withPlanner { it.copy(status = MealPlannerStatus.Error(reason)) } }
     }
 
-    /** Opens the item's ruler, or closes it; grams the ruler showed are kept either way. */
+    /** Opens the item's editor, or closes it; grams the editor showed are kept either way. */
     override fun onPlannerItemClick(itemId: Long) =
         edit { planner ->
-            val committed = planner.withRulerCommitted()
+            val committed = planner.withQuantityCommitted()
             committed.copy(expandedItem = if (committed.expandedItem?.itemId == itemId) null else ExpandedItem(itemId))
         }
 
     override fun onPlannerGramsChange(
         itemId: Long,
-        grams: Int,
+        grams: Double?,
     ) = edit { planner ->
         val expanded = planner.expandedItem?.takeIf { it.itemId == itemId }
         if (expanded == null) planner else planner.copy(expandedItem = expanded.copy(draftGrams = grams))
     }
 
     override fun onPlannerGramsSettle(itemId: Long) =
-        edit { planner -> if (planner.expandedItem?.itemId == itemId) planner.withRulerCommitted() else planner }
+        edit { planner -> if (planner.expandedItem?.itemId == itemId) planner.withQuantityCommitted() else planner }
 
     override fun onPlannerTogglePin(itemId: Long) =
         edit { planner ->
-            val committed = planner.withRulerCommitted()
+            val committed = planner.withQuantityCommitted()
             committed.copy(draft = committed.draft.withItem(itemId) { it.copy(pinned = !it.pinned) })
         }
 
     override fun onPlannerRemoveItem(itemId: Long) {
         val open = editable() ?: return
-        val (draft, removal) = open.withRulerCommitted().draft.withoutItem(itemId) ?: return
+        val (draft, removal) = open.withQuantityCommitted().draft.withoutItem(itemId) ?: return
         edit { it.copy(draft = draft, expandedItem = it.expandedItem?.takeUnless { expanded -> expanded.itemId == itemId }) }
         toaster.show(AppMessage.ItemRemoved(removal.item.item.name), ToastAction.UNDO, removal)
     }
@@ -327,7 +327,7 @@ internal class MealPlannerFlow(
 
     /** Keeps the plan among the usuals, without a photo; the sheet stays open on it. */
     override fun onPlannerSaveAsPreset() {
-        edit { it.withRulerCommitted() }
+        edit { it.withQuantityCommitted() }
         val proposal = editable()?.draft?.proposal?.takeIf { it.items.isNotEmpty() } ?: return
         scope.launch {
             if (repos.presets.presets
@@ -344,7 +344,7 @@ internal class MealPlannerFlow(
     /** Logs the plan now as a ready meal, with no photo (a fridge is not the meal), and drops the draft. */
     override fun onPlannerLogMeal() {
         val day = today() ?: return
-        val draft = editable()?.withRulerCommitted()?.draft ?: return
+        val draft = editable()?.withQuantityCommitted()?.draft ?: return
         val proposal = draft.proposal?.takeIf { it.items.isNotEmpty() } ?: return
         val meal = Meal(ids.next(), day.time, proposal.title, MealState.Ready(proposal.asMealItems().map { it.copy(id = ids.next()) }))
         show(DayOverlay.None(selectedMealId = meal.id))

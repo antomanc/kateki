@@ -46,7 +46,7 @@ internal fun PlannerAdjustment(
     actions: PlannerActions,
     modifier: Modifier = Modifier,
 ) {
-    val draft = planner.withRulerCommitted().draft
+    val draft = planner.withQuantityCommitted().draft
     val current = draft.proposal ?: return
     val fit = remember(current, draft.target, summary) { current.fitPortions(draft.target.aim(summary).required) }
     if (fit == null) {

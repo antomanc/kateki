@@ -171,7 +171,7 @@ internal class BarcodeScan(
     }
 
     /**
-     * Logs [product] and opens it on its ruler, if the camera is still waiting in [expected]; a
+     * Logs [product] and opens it on its editor, if the camera is still waiting in [expected]; a
      * camera opened for the planner hands it to the plan instead. False only when the product's
      * values are impossible and nothing was logged.
      */

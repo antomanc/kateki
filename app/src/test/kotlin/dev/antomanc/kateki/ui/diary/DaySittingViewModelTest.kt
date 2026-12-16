@@ -606,7 +606,7 @@ class DaySittingViewModelTest {
                     ?.expandedItem,
             ).isEqualTo(ExpandedItem(itemId = 20L, mealId = 2L))
 
-            viewModel.onGramsChange(2L, 20L, 180)
+            viewModel.onGramsChange(2L, 20L, 180.0)
             advanceUntilIdle()
             assertThat(
                 viewModel.state.value.openSitting

@@ -73,7 +73,7 @@ private const val FLING_FRICTION = 1.8f
 
 /**
  * Horizontal tick ruler for time of day (`00:00`..`23:55` in 5-minute steps), sharing the drag,
- * fling, haptics, faded-edge, and Seal Vermilion marker language of [GramRuler]. Arrow keys step
+ * fling, haptics, faded-edge, and Seal Vermilion marker language of the other rulers. Arrow keys step
  * by 5 minutes (Shift: 60 minutes).
  */
 @Composable

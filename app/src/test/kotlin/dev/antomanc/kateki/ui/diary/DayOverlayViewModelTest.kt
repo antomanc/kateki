@@ -258,7 +258,7 @@ class DayOverlayViewModelTest {
             val meal = openTofu()
             val tofu = meal.items.first()
             viewModel.onItemClick(meal.id, tofu.id)
-            viewModel.onGramsChange(meal.id, tofu.id, 230)
+            viewModel.onGramsChange(meal.id, tofu.id, 230.0)
             viewModel.onDismissSheet()
             advanceUntilIdle()
 
@@ -290,7 +290,7 @@ class DayOverlayViewModelTest {
                     .single()
 
             diaryObservationDelay = 200
-            viewModel.onGramsChange(meal.id, item.id, 125)
+            viewModel.onGramsChange(meal.id, item.id, 125.0)
             runCurrent()
             assertThat(displayedItem().grams).isEqualTo(125.0)
             viewModel.onGramsSettle(meal.id, item.id)
@@ -310,14 +310,14 @@ class DayOverlayViewModelTest {
             val meal = openTofu()
             val tofu = meal.items.first()
             viewModel.onItemClick(meal.id, tofu.id)
-            viewModel.onGramsChange(meal.id, tofu.id, 230)
+            viewModel.onGramsChange(meal.id, tofu.id, 230.0)
             viewModel.onItemClick(meal.id, tofu.id)
             advanceUntilIdle()
             assertThat(state.mealDetail?.expandedItem).isNull()
 
             // The closing ruler keeps reporting during its exit animation, and so would another meal's.
-            viewModel.onGramsChange(meal.id, tofu.id, 260)
-            viewModel.onGramsChange(meal.id + 1, tofu.id, 270)
+            viewModel.onGramsChange(meal.id, tofu.id, 260.0)
+            viewModel.onGramsChange(meal.id + 1, tofu.id, 270.0)
             viewModel.onGramsSettle(meal.id, tofu.id)
             advanceUntilIdle()
 
@@ -475,7 +475,7 @@ class DayOverlayViewModelTest {
                 ExpandedItem(tofu.id, mealId = meal.id, editingExactGrams = true),
             )
 
-            viewModel.onGramsChange(meal.id, tofu.id, 175)
+            viewModel.onGramsChange(meal.id, tofu.id, 175.0)
             viewModel.onGramsSettle(meal.id, tofu.id)
             advanceUntilIdle()
 

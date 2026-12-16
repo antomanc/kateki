@@ -812,7 +812,7 @@ internal object NoActions : DayActions {
     override fun onGramsChange(
         mealId: Long,
         itemId: Long,
-        grams: Int,
+        grams: Double?,
     ) = Unit
 
     override fun onGramsSettle(
@@ -904,7 +904,7 @@ internal object NoPlannerActions : PlannerActions {
 
     override fun onPlannerGramsChange(
         itemId: Long,
-        grams: Int,
+        grams: Double?,
     ) = Unit
 
     override fun onPlannerGramsSettle(itemId: Long) = Unit

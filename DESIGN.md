@@ -190,7 +190,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Washi Ink / Sumi Off-white** (washi-ink, sumi-ink): all primary text, the numeral, the filled bar segments, the send button. In Washi it is a warm near-black; in Sumi it is a warm off-white.
 
 ### Secondary
-- **Seal Vermilion** (washi-accent, sumi-accent): selection and ceremony. It marks the highlighted bar segment for the open or tapped meal, the ruler markers (`GramRuler`, `WeightRuler`, `RateRuler`), the gram chip or meal time being edited, the check beside the chosen row of a single-choice list, the filled "Aggiungi agli abituali" star, and the one-time `HankoSeal` stamp on phase completion. Outside the page it marks the undo in a toast, the listening mic, the text cursor and selection handles. Regular buttons, chart series, dock targeting chips, and normal warnings stay in ink or muted ink; `error` is reserved for destructive actions, errors, and clamped hard-floor numerals (Level 3 guardrails).
+- **Seal Vermilion** (washi-accent, sumi-accent): selection and ceremony. It marks the highlighted bar segment for the open or tapped meal, the ruler markers (`WeightRuler`, `RateRuler`), the gram chip or meal time being edited, the check beside the chosen row of a single-choice list, the filled "Aggiungi agli abituali" star, and the one-time `HankoSeal` stamp on phase completion. Outside the page it marks the undo in a toast, the listening mic, the text cursor and selection handles. Regular buttons, chart series, dock targeting chips, and normal warnings stay in ink or muted ink; `error` is reserved for destructive actions, errors, and clamped hard-floor numerals (Level 3 guardrails).
 
 ### Tertiary
 - **Indigo, Ochre, Rust** (protein, carbs, fat in each theme): only on the macro letters and on the 2px macro underlines. They never fill surfaces.
@@ -302,15 +302,15 @@ Corners are small and quiet. Bar segments and ruler marks have 1–2px corners. 
 ### Bottom Sheet (Unified Food Sheet)
 - **Shape:** 22px top corners, Sheet colour, drag handle, 1px top rule. Dragging down more than 96dp closes it. On compact screens, rises over the bottom `NavigationBar` while keeping the day's remaining-kcal odometer peeking at the top.
 - **Contents:** Single meals and multi-entry sittings share one canonical sheet: title (or `Pasto` for grouped entries), tappable time pill (`HH:MM` or `HH:MM–HH:MM`), the Headline total with P·C·F, a single collapsed `Nutrienti ›` line, and directly editable ingredient rows (grouped under quiet entry subheaders with `•••` entry actions when a sitting holds multiple entries).
-- **Ingredient Row (Dark Cockpit):** Layer 1 keeps each row clean — name, quiet cooking-state text (`crudo`/`cotto`) only when relevant, `STIMA` badge only for ungrounded AI estimates, an outlined tappable gram chip (1-tap exact numeric input at any time), and kcal. Tapping the row opens `GramRuler` directly; Layer 2 under the ruler reveals P·C·F, nominal provenance (`CREA`/`USDA`/`OFF`/`CURATO`), `Copia`, and `Togli`. Swipe left still removes an ingredient with undo.
+- **Ingredient Row (Dark Cockpit):** Layer 1 keeps each row clean — name, quiet cooking-state text (`crudo`/`cotto`) only when relevant, `STIMA` badge only for ungrounded AI estimates, an outlined tappable gram chip (1-tap exact numeric input at any time), and kcal. Tapping the row reveals P·C·F, nominal provenance (`CREA`/`USDA`/`OFF`/`CURATO`), `Copia`, and `Togli`. Swipe left still removes an ingredient with undo.
 - **Footer:** Thumb-zone action row (`☆ Abituale`, `Copia`, `••• Altro` / `+ Aggiungi`, `🗑`) above the sticky `"Correggi a parole…"` pill (always present for single entries, targeted on demand via entry `•••` in multi-entry sittings).
 
 ### What to Eat Sheet (`Cosa mangiare`)
 - **Structure:** one sheet launched from one ruled pill under `MacroRow` (`Cosa mangiare`, or `Bozza pasto · N kcal` when a draft exists), with a two-segment switch at the top: `Rapido` (0-token MacroCloser suggestions) and `Componi` (AI MealPlanner).
 
-### GramRuler (Signature)
-- **Behaviour:** tapping an ingredient unfolds a horizontal canvas ruler. Ticks mark every 1g, 5g and 10g, with labels every 10g. The edges fade out and the marker is Seal Vermilion. A deliberate drag rests on the nearest gram. A quick flick glides with haptic ticks at adaptive steps, and touching the moving ruler stops the glide. The arrow keys move 1g or 10g with Shift. The grams chip opens the exact input.
-- **Live updates:** the ingredient kcal, the meal total, the hero numeral and the bar all follow the portion while dragging. The diary saves the selected grams quietly when the ruler settles.
+### Ingredient quantity
+
+Tap the amount to select the entire number and bring up the decimal keyboard. Valid changes preview macros and totals immediately. Confirming or moving to the next ingredient saves the amount. Opening the details alone leaves the keyboard hidden.
 
 ### Navigation Bar and Rail
 - **Character:** part of the page, not a toolbar over it. Material 3's bar and rail for their behaviour, none of their chrome.

@@ -23,8 +23,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
-/** Whether [itemId] in [mealId]'s ruler is the one active in this sheet. */
-private fun DayOverlay.MealDetail.isActiveRuler(
+/** Whether [itemId] in [mealId]'s editor is the one active in this sheet. */
+private fun DayOverlay.MealDetail.isActiveItem(
     mealId: Long,
     itemId: Long,
 ) = !isRefining &&
@@ -65,9 +65,9 @@ internal fun interface Toaster {
 }
 
 /**
- * Overlay navigation, rulers, panels, and entry menus for [DayOverlay.MealDetail]. While a
- * correction runs the sheet takes no edits, and unsettled ruler grams are saved whenever a
- * ruler or sheet closes.
+ * Overlay navigation, editors, panels, and entry menus for [DayOverlay.MealDetail]. While a
+ * correction runs the sheet takes no edits, and unsettled editor grams are saved whenever a
+ * editor or sheet closes.
  */
 internal class MealSheetEdits(
     private val transient: MutableStateFlow<Transient>,
@@ -78,13 +78,13 @@ internal class MealSheetEdits(
     /** The open food sheet, unless a correction is running: then the sheet takes no edits. */
     fun editableDetail(): DayOverlay.MealDetail? = transient.value.mealDetail?.takeUnless { it.isRefining }
 
-    /** Replaces whatever is open with [next]: unsaved ruler grams are saved. */
+    /** Replaces whatever is open with [next]: unsaved editor grams are saved. */
     fun leave(next: DayOverlay) {
         val left = transient.getAndUpdate { it.copy(overlay = next) }.overlay as? DayOverlay.MealDetail ?: return
         collapse(left)
     }
 
-    /** Opens a ready meal's sheet (auto-expanding single-item rulers), retries queued/failed meals, or reports errors. */
+    /** Opens a ready meal's sheet (auto-expanding single-item editors), retries queued/failed meals, or reports errors. */
     fun openMeal(
         meal: Meal,
         itemId: Long?,
@@ -117,14 +117,14 @@ internal class MealSheetEdits(
         }
     }
 
-    /** Saves grams the open ruler shows but has not saved yet. */
+    /** Saves grams the open editor shows but has not saved yet. */
     private fun collapse(detail: DayOverlay.MealDetail) {
         val expanded = detail.expandedItem ?: return
         val grams = expanded.draftGrams ?: return
         scope.launch { portions.saveGrams(detail.expandedMealId(expanded), expanded.itemId, grams) }
     }
 
-    /** Opens [itemId]'s ruler in [mealId] (closing any open panel), or closes it. */
+    /** Opens [itemId]'s editor in [mealId] (closing any open panel), or closes it. */
     fun itemClick(
         mealId: Long,
         itemId: Long,
@@ -174,7 +174,7 @@ internal class MealSheetEdits(
         }
     }
 
-    /** Opens [panel] (closing the ruler), or closes it if it is the one open. */
+    /** Opens [panel] (closing the editor), or closes it if it is the one open. */
     fun togglePanel(panel: MealPanel) {
         val detail = editableDetail() ?: return
         collapse(detail)
@@ -258,11 +258,11 @@ internal class MealEntryEdits(
     fun gramsChange(
         mealId: Long,
         itemId: Long,
-        grams: Int,
+        grams: Double?,
     ) {
         transient.update { ui ->
             ui.withMealDetail { detail ->
-                if (detail.isActiveRuler(mealId, itemId)) {
+                if (detail.isActiveItem(mealId, itemId)) {
                     detail.copy(
                         expandedItem =
                             ExpandedItem(
@@ -284,13 +284,13 @@ internal class MealEntryEdits(
         itemId: Long,
         learnGestures: suspend () -> Unit,
     ) {
-        val detail = editableDetail()?.takeIf { it.isActiveRuler(mealId, itemId) } ?: return
+        val detail = editableDetail()?.takeIf { it.isActiveItem(mealId, itemId) } ?: return
         val expanded = detail.expandedItem
         val grams = expanded?.draftGrams
         if (expanded?.editingExactGrams == true) {
             transient.update { ui ->
                 ui.withMealDetail {
-                    if (it.isActiveRuler(mealId, itemId)) it.copy(expandedItem = expanded.copy(editingExactGrams = false)) else it
+                    if (it.isActiveItem(mealId, itemId)) it.copy(expandedItem = expanded.copy(editingExactGrams = false)) else it
                 }
             }
         }
@@ -471,24 +471,24 @@ internal class MealSplitter(
     }
 }
 
-/** One serialized writer shared by the ruler, the correction field, scheduling and teardown. */
+/** One serialized writer shared by the editor, the correction field, scheduling and teardown. */
 internal class PortionWrites(private val repos: DayRepositories) {
     private val gramWrites = Mutex()
 
     suspend fun saveGrams(
         mealId: Long,
         itemId: Long,
-        grams: Int,
+        grams: Double,
     ) = gramWrites.withLock {
         val saved = repos.diary.find(mealId) ?: return@withLock
         val item = saved.meal.items.firstOrNull { it.id == itemId } ?: return@withLock
-        if (item.grams == grams.toDouble()) return@withLock
+        if (item.grams == grams) return@withLock
         repos.diary.updateMeal(saved.date, mealId) { meal ->
-            meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = grams.toDouble()) else it })
+            meal.withItems(meal.items.map { if (it.id == itemId) it.copy(grams = grams) else it })
         }
     }
 
-    /** Saves any unsettled ruler preview from [detail] onto its owning meal. */
+    /** Saves any unsettled editor preview from [detail] onto its owning meal. */
     suspend fun commitExpanded(detail: DayOverlay.MealDetail) {
         val expanded = detail.expandedItem ?: return
         val grams = expanded.draftGrams ?: return

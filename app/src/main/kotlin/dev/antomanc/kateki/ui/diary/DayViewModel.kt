@@ -267,7 +267,7 @@ class DayViewModel(
 
     override fun onTogglePanel(panel: MealPanel) = sheet.togglePanel(panel)
 
-    override fun onGramsChange(mealId: Long, itemId: Long, grams: Int) = entryEdits.gramsChange(mealId, itemId, grams)
+    override fun onGramsChange(mealId: Long, itemId: Long, grams: Double?) = entryEdits.gramsChange(mealId, itemId, grams)
 
     override fun onGramsSettle(mealId: Long, itemId: Long) = entryEdits.gramsSettle(mealId, itemId, ::learnItemGestures)
 
@@ -429,7 +429,7 @@ class DayViewModel(
     }
 
     /**
-     * The screen is gone for good: grams a ruler showed (a meal's, or the plan's) are still saved,
+     * The screen is gone for good: grams a editor showed (a meal's, or the plan's) are still saved,
      * and any unsent planner photo is deleted. [viewModelScope] is cancelled by now, so all of it
      * runs in the app's scope.
      */
@@ -437,7 +437,7 @@ class DayViewModel(
         val ui = transient.value
         val expanded = ui.mealDetail?.expandedItem
         val mealId = expanded?.mealId?.takeIf { it != 0L } ?: ui.mealDetail?.anchorMealId
-        val plan = ui.planner?.let { open -> open.withRulerCommitted().draft.takeIf { it != open.draft } }
+        val plan = ui.planner?.let { open -> open.withQuantityCommitted().draft.takeIf { it != open.draft } }
         val plannerPhoto = ui.planner?.photoUri ?: (ui.cameraTarget as? CameraTarget.Planner)?.planner?.photoUri
         services.background.launch {
             if (mealId != null && expanded?.draftGrams != null) portions.saveGrams(mealId, expanded.itemId, expanded.draftGrams)

@@ -59,7 +59,7 @@ val RateRulerRange = 0.10..1.20
 
 /**
  * The weekly rate as a horizontal tick ruler, `%` of body weight per week in 0.05 steps: a sibling
- * of [WeightRuler] and [GramRuler] with the same drag, fling and settle, mono labels every 0.10,
+ * of [WeightRuler] with the same drag, fling and settle, mono labels every 0.10,
  * the Seal Vermilion marker at the centre, and a haptic tick per step. [range] narrows the scale
  * to what a strategy allows (a bulk stops at 0.50).
  */

@@ -30,9 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +39,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,13 +55,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.NutritionSource
-import dev.antomanc.kateki.ui.components.GramRuler
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.SourceBadge
@@ -70,20 +70,14 @@ import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlinx.coroutines.flow.drop
 import kotlin.math.roundToInt
 
 private val RowGutter = 22.dp
-private const val MAX_GRAM_DIGITS = 4
-private const val MAX_GRAM_VALUE = 2000
-
-private val GramDigitsOnly =
-    InputTransformation.maxLengthReject(MAX_GRAM_DIGITS).then {
-        if (!asCharSequence().all(Char::isDigit)) revertAllChanges()
-    }
 
 /**
  * A planned ingredient's lock: [pinned] keeps its grams through every refinement. Ink when locked,
- * muted when free; never the accent, which marks the open ruler.
+ * muted when free; never the accent, which marks the active field.
  */
 @Immutable
 internal class IngredientPin(
@@ -99,7 +93,7 @@ internal fun IngredientRow(
     enabled: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
-    onGramsChange: (Int) -> Unit,
+    onGramsChange: (Double?) -> Unit,
     onGramsSettle: () -> Unit,
     modifier: Modifier = Modifier,
     /** The planner's lock beside the grams; meals logged in the diary have none. */
@@ -161,11 +155,11 @@ internal fun IngredientRow(
                 pin?.let { PinToggle(it, item.name, enabled, Modifier.testTag("pin_${item.id}")) }
                 if (showExactGrams) {
                     ExactGramsField(
-                        initialGrams = item.grams.roundToInt(),
+                        initialGrams = item.grams,
+                        onPreview = onGramsChange,
                         label = stringResource(R.string.item_grams_input, item.name),
-                        onCommit = { grams ->
+                        onCommit = {
                             localEditingGrams = false
-                            onGramsChange(grams)
                             onGramsSettle()
                         },
                     )
@@ -217,19 +211,11 @@ internal fun IngredientRow(
             enter = expandVertically(Motion.settle()) + fadeIn(),
             exit = shrinkVertically(Motion.settle()) + fadeOut(),
         ) {
-            val ruler = remember { BringIntoViewRequester() }
+            val details = remember { BringIntoViewRequester() }
             if (expanded && transition.currentState == EnterExitState.Visible) {
-                LaunchedEffect(item.id) { ruler.bringIntoView() }
+                LaunchedEffect(item.id) { details.bringIntoView() }
             }
-            Column(Modifier.bringIntoViewRequester(ruler).background(colors.sheet).padding(bottom = 12.dp)) {
-                GramRuler(
-                    grams = item.grams.roundToInt(),
-                    onGramsChange = onGramsChange,
-                    onSettle = onGramsSettle,
-                    accessibilityLabel = stringResource(R.string.item_grams_ruler, item.name),
-                    fineMode = item.isAddedFat,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+            Column(Modifier.bringIntoViewRequester(details).background(colors.sheet).padding(bottom = 12.dp)) {
                 val n = item.nutrients
                 FlowRow(
                     Modifier.fillMaxWidth().padding(start = RowGutter, end = RowGutter - 12.dp),
@@ -237,7 +223,7 @@ internal fun IngredientRow(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Hangs from the gutter like the name above, not centred under the ruler.
+                    // Hangs from the gutter like the name above.
                     Column {
                         Row {
                             MacroFigure(stringResource(R.string.macro_protein_letter), formats.decimal(n.protein), colors.protein)
@@ -292,46 +278,60 @@ internal fun IngredientRow(
     }
 }
 
+private val QuantityPattern = Regex("""[0-9]{0,4}([.,][0-9]{0,2})?""")
+private const val MAX_PORTION = 2000.0
+
+private fun portion(text: String): Double? =
+    text.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it <= MAX_PORTION }
+
 @Composable
-private fun ExactGramsField(
-    initialGrams: Int,
+internal fun ExactGramsField(
+    initialGrams: Double,
     label: String,
-    onCommit: (Int) -> Unit,
+    onPreview: (Double?) -> Unit,
+    onCommit: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val fieldState = rememberTextFieldState(initialGrams.toString())
+    val original = remember { initialGrams }
+    val start = remember { original.toBigDecimal().stripTrailingZeros().toPlainString() }
+    val field = rememberTextFieldState(start, TextRange(0, start.length))
+    val preview by rememberUpdatedState(onPreview)
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.drop(1).collect { text ->
+            preview(portion(text)?.takeUnless { it == original })
+        }
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    val valid = field.text.toString() == start || portion(field.text.toString()) != null
 
     fun submit() {
-        val parsed =
-            fieldState.text
-                .toString()
-                .toIntOrNull()
-                ?.coerceIn(1, MAX_GRAM_VALUE) ?: initialGrams
-        onCommit(parsed)
+        if (valid) onCommit()
     }
 
     Row(
         Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(colors.field)
-            .border(1.dp, colors.accent, RoundedCornerShape(8.dp))
+            .border(1.dp, if (valid) colors.accent else colors.error, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
-            state = fieldState,
-            inputTransformation = GramDigitsOnly,
+            state = field,
+            inputTransformation =
+                InputTransformation {
+                    if (!QuantityPattern.matches(asCharSequence())) revertAllChanges()
+                },
             lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = type.macro.copy(color = colors.ink),
             cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             onKeyboardAction = { submit() },
             modifier =
                 Modifier
-                    .width(46.dp)
+                    .width(62.dp)
                     .focusRequester(focus)
                     .semantics { contentDescription = label }
                     .testTag("exact_grams_input"),

@@ -117,11 +117,11 @@ sealed interface CloserSuggestions {
     ) : CloserSuggestions
 }
 
-/** The ingredient whose ruler is open, and the grams it shows while it moves (saved when it settles). */
+/** The ingredient whose editor is open, and the grams it shows while it moves (saved when it settles). */
 @Immutable
 data class ExpandedItem(
     val itemId: Long,
-    val draftGrams: Int? = null,
+    val draftGrams: Double? = null,
     val mealId: Long = 0L,
     val editingExactGrams: Boolean = false,
 )
@@ -392,11 +392,11 @@ interface IngredientActions {
         itemId: Long,
     )
 
-    /** The ruler of [itemId] in [mealId]'s sheet moved; only the open ruler is listened to, not one still closing. */
+    /** The editor of [itemId] in [mealId]'s sheet moved; only the open editor is listened to, not one still closing. */
     fun onGramsChange(
         mealId: Long,
         itemId: Long,
-        grams: Int,
+        grams: Double?,
     )
 
     fun onGramsSettle(

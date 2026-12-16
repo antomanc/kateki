@@ -169,7 +169,7 @@ class DayEditingViewModelTest {
                     .items
                     .first()
             viewModel.onMealClick(id, item.id)
-            viewModel.onGramsChange(id, item.id, 173)
+            viewModel.onGramsChange(id, item.id, 173.0)
             viewModel.onSaveAsPreset()
             advanceUntilIdle()
             val saved = state.presets.single { it.id != 7L }
@@ -433,7 +433,7 @@ class DayEditingViewModelTest {
             advanceUntilIdle()
 
             viewModel.onMealClick(breakfast.id, oats.id)
-            viewModel.onGramsChange(breakfast.id, oats.id, 85)
+            viewModel.onGramsChange(breakfast.id, oats.id, 85.0)
             viewModel.transfer.onOpenForItem(breakfast.id, oats.id)
             advanceUntilIdle()
 

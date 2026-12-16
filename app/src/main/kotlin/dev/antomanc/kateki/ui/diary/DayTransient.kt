@@ -57,7 +57,7 @@ internal data class ActiveToast(
     val undoable: Undoable? = null,
 )
 
-/** The meals with the ruler's unsaved grams in place, so the totals follow the ruler live. */
+/** The meals with the editor's unsaved grams in place, so the totals follow the editor live. */
 internal fun List<Meal>.withDraft(overlay: DayOverlay): List<Meal> {
     val detail = overlay as? DayOverlay.MealDetail ?: return this
     val expanded = detail.expandedItem ?: return this
@@ -68,7 +68,7 @@ internal fun List<Meal>.withDraft(overlay: DayOverlay): List<Meal> {
         if (!matchesMeal || meal.items.none { it.id == expanded.itemId }) {
             meal
         } else {
-            meal.withItems(meal.items.map { if (it.id == expanded.itemId) it.copy(grams = grams.toDouble()) else it })
+            meal.withItems(meal.items.map { if (it.id == expanded.itemId) it.copy(grams = grams) else it })
         }
     }
 }

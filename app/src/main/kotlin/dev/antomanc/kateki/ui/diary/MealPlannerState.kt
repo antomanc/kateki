@@ -58,13 +58,13 @@ sealed interface PlannerEntry {
     }
 }
 
-/** The proposal's items with the open ruler's unsaved grams in place, so totals follow the ruler live. */
+/** The proposal's items with the open editor's unsaved grams in place, so totals follow the editor live. */
 val DayOverlay.MealPlanner.liveItems: List<MealItem>
     get() {
         val items = draft.proposal?.asMealItems().orEmpty()
         val expanded = expandedItem ?: return items
         val grams = expanded.draftGrams ?: return items
-        return items.map { if (it.id == expanded.itemId) it.copy(grams = grams.toDouble()) else it }
+        return items.map { if (it.id == expanded.itemId) it.copy(grams = grams) else it }
     }
 
 val DayOverlay.MealPlanner.isPlanning: Boolean get() = status is MealPlannerStatus.Planning
@@ -151,10 +151,10 @@ interface PlannerActions {
 
     fun onPlannerGramsChange(
         itemId: Long,
-        grams: Int,
+        grams: Double?,
     )
 
-    /** The ruler settled: the grams are kept and the item is pinned, so refinements leave it alone. */
+    /** The editor settled: the grams are kept and the item is pinned, so refinements leave it alone. */
     fun onPlannerGramsSettle(itemId: Long)
 
     fun onPlannerTogglePin(itemId: Long)

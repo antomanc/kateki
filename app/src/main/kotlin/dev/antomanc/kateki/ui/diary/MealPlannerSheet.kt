@@ -55,7 +55,7 @@ private const val PLANNING_ALPHA = 0.4f
 
 /**
  * "Programma pasto": the target, the plan with what it leaves of the day, its ingredients (each
- * with a ruler and a lock), the products waiting for the next turn, and the composer. The plan
+ * with a editor and a lock), the products waiting for the next turn, and the composer. The plan
  * scrolls; the log button and the composer stay at the foot of the sheet. While a turn is with
  * the AI ([MealPlannerStatus.Planning]) the plan is dimmed and takes no edits.
  */

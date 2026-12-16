@@ -413,7 +413,7 @@ class MealPlannerViewModelTest {
             openPlanned()
             val item = proposal.items.first().item
             plan.onPlannerItemClick(item.id)
-            plan.onPlannerGramsChange(item.id, 250)
+            plan.onPlannerGramsChange(item.id, 250.0)
             advanceUntilIdle()
 
             assertThat(open.liveItems.first().grams).isEqualTo(250.0)

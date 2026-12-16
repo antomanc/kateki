@@ -56,12 +56,12 @@ private fun DayOverlay.MealPlanner.retargeted(target: MealPlanTarget): DayOverla
     return copy(draft = draft.copy(target = target))
 }
 
-/** Grams the open ruler shows but has not saved, kept and pinned: the person chose them. */
-internal fun DayOverlay.MealPlanner.withRulerCommitted(): DayOverlay.MealPlanner {
+/** Grams the open editor shows but has not saved, kept and pinned: the person chose them. */
+internal fun DayOverlay.MealPlanner.withQuantityCommitted(): DayOverlay.MealPlanner {
     val expanded = expandedItem ?: return this
     val grams = expanded.draftGrams ?: return this
     return copy(
-        draft = draft.withItem(expanded.itemId) { it.copy(item = it.item.copy(grams = grams.toDouble()), pinned = true) },
+        draft = draft.withItem(expanded.itemId) { it.copy(item = it.item.copy(grams = grams), pinned = true) },
         expandedItem = expanded.copy(draftGrams = null),
     )
 }

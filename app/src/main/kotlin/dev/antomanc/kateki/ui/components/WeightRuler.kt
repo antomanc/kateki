@@ -57,7 +57,7 @@ private const val FLING_THRESHOLD = 50f
 
 /**
  * Decimal horizontal tick ruler for body weight (`0.1 kg` steps), sharing the exact tactile
- * physics and ink aesthetic of [GramRuler] so morning weigh-ins take under 2 seconds.
+ * physics and ink aesthetic of the other rulers so morning weigh-ins take under 2 seconds.
  */
 @Composable
 fun WeightRuler(

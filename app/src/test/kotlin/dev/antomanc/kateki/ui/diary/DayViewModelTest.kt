@@ -264,7 +264,7 @@ class DayViewModelTest {
             advanceUntilIdle()
             assertThat(state.mealDetail?.expandedItem?.itemId).isEqualTo(item.id)
 
-            viewModel.onGramsChange(mealId, item.id, 17)
+            viewModel.onGramsChange(mealId, item.id, 17.0)
             viewModel.onDismissSheet()
             advanceUntilIdle()
             assertThat(
@@ -287,7 +287,7 @@ class DayViewModelTest {
             val tofu = state.openMeal!!.items.first()
             viewModel.onItemClick(mealId, tofu.id)
 
-            viewModel.onGramsChange(mealId, tofu.id, 200)
+            viewModel.onGramsChange(mealId, tofu.id, 200.0)
             advanceUntilIdle()
 
             assertThat(
@@ -462,8 +462,8 @@ class DayViewModelTest {
             val tofu = state.openMeal!!.items.first()
             viewModel.onItemClick(mealId, tofu.id)
 
-            viewModel.onGramsChange(mealId, tofu.id, 180)
-            viewModel.onGramsChange(mealId, tofu.id, 190)
+            viewModel.onGramsChange(mealId, tofu.id, 180.0)
+            viewModel.onGramsChange(mealId, tofu.id, 190.0)
             advanceUntilIdle()
             assertThat(
                 diary

@@ -759,7 +759,7 @@ private fun BoxScope.Dock(
 
 /**
  * Toasts live in the pane with the diary and the sheets and draw above both, so a confirmation
- * shows where the hand is (on the ruler in an open sheet, on a swiped row), just above the dock.
+ * shows where the hand is (on the editor in an open sheet, on a swiped row), just above the dock.
  */
 @Composable
 fun DayToast(
