@@ -929,7 +929,7 @@
     <string name="quick_add_filter_all">Tous</string>
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Produits enregistrés</string>
-    <string name="quick_add_db_section">Base alimentaire · 0 token</string>
+    <string name="quick_add_db_section">Aliments</string>
     <string name="quick_add_db_empty">Aucun résultat local. Essayez un terme plus large ou estimez avec l’IA ci-dessus.</string>
     <string name="quick_add_quick_searches">Parcourir les catégories</string>
     <string name="quick_add_category_chips">150g légumineuses|150g tofu|80g riz|60g avoine|10g huile</string>
@@ -967,8 +967,17 @@
     <string name="settings_timeline_hours_collapse">Réduire</string>
     <string name="settings_timeline_hours_all">Tout afficher</string>
     <string name="settings_timeline_density">Détail des aliments</string>
-    <string name="settings_timeline_density_macros">Avec macros</string>
+    <string name="settings_timeline_density_macros">Avec ingrédients</string>
     <string name="settings_timeline_density_compact">Compact</string>
     <string name="settings_timeline_density_folded">Replié</string>
     <string name="settings_quick_add_telemetry">Barre en direct à l’ajout</string>
+    <string name="quick_add_eyebrow_remaining">Restent</string>
+    <string name="quick_add_eyebrow_over">Au-dessus de l’objectif</string>
+    <string name="quick_add_filter_label">Filtrer</string>
+    <string name="quick_add_ai_action">Estimer avec l’IA</string>
+    <string name="quick_add_ideas_section">Idées de repas</string>
+    <string name="quick_add_rapido_subtitle">Compléter les macros du jour</string>
+    <string name="quick_add_componi_subtitle">Créer un repas avec l’IA</string>
+    <string name="quick_add_componi_resume">Reprendre l’ébauche · %1$s kcal</string>
+    <string name="quick_add_plate_commit_short">Enregistrer</string>
 </resources>

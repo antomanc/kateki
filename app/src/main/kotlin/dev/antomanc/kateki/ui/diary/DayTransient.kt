@@ -14,6 +14,7 @@ import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -33,6 +34,9 @@ internal data class Transient(
     val inlineGramEdit: InlineGramEdit? = null,
     val quickMoveHourOpen: Boolean = false,
     val quickAddTime: LocalTime? = null,
+    val quickAddBack: DayOverlay.QuickAdd? = null,
+    val resumablePlate: ImmutableList<PlateEntry> = persistentListOf(),
+    val resumablePlateTime: LocalTime? = null,
 ) {
     val mealDetail: DayOverlay.MealDetail? get() = overlay as? DayOverlay.MealDetail
 
@@ -58,6 +62,7 @@ internal data class Transient(
 
     fun targetTimeOr(fallback: LocalTime): LocalTime =
         quickAdd?.targetTime
+            ?: quickAddBack?.targetTime
             ?: (cameraTarget as? CameraTarget.QuickAdd)?.quickAdd?.targetTime
             ?: quickAddTime
             ?: fallback
@@ -165,6 +170,9 @@ internal fun DaySnapshot.present(
         selectedMealIds = activeSelection,
         inlineGramEdit = validInline,
         quickMoveHourOpen = ui.quickMoveHourOpen && activeSelection.isNotEmpty(),
+        quickAddSession = ui.quickAdd ?: ui.quickAddBack,
+        resumablePlate = ui.resumablePlate,
+        resumablePlateTime = ui.resumablePlateTime,
     )
 }
 

@@ -925,7 +925,7 @@
     <string name="quick_add_filter_all">All</string>
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Saved products</string>
-    <string name="quick_add_db_section">Food database · 0 tokens</string>
+    <string name="quick_add_db_section">Foods</string>
     <string name="quick_add_db_empty">No local match found. Try a broader term or estimate with AI above.</string>
     <string name="quick_add_quick_searches">Browse categories</string>
     <string name="quick_add_category_chips">150g legumes|150g tofu|80g rice|60g oats|10g olive oil</string>
@@ -963,8 +963,17 @@
     <string name="settings_timeline_hours_collapse">Collapse</string>
     <string name="settings_timeline_hours_all">Show all</string>
     <string name="settings_timeline_density">Food rows on timeline</string>
-    <string name="settings_timeline_density_macros">With macros</string>
+    <string name="settings_timeline_density_macros">With ingredients</string>
     <string name="settings_timeline_density_compact">Compact</string>
     <string name="settings_timeline_density_folded">Folded</string>
     <string name="settings_quick_add_telemetry">Quick-Add live bar</string>
+    <string name="quick_add_eyebrow_remaining">Remaining</string>
+    <string name="quick_add_eyebrow_over">Over target</string>
+    <string name="quick_add_filter_label">Filter</string>
+    <string name="quick_add_ai_action">Estimate with AI</string>
+    <string name="quick_add_ideas_section">Meal ideas</string>
+    <string name="quick_add_rapido_subtitle">Close today’s macros</string>
+    <string name="quick_add_componi_subtitle">Create a meal with AI</string>
+    <string name="quick_add_componi_resume">Resume draft · %1$s kcal</string>
+    <string name="quick_add_plate_commit_short">Log</string>
 </resources>

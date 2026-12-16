@@ -83,7 +83,6 @@ internal fun WeekStrip(
                 )
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
     }
 }
 

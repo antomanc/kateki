@@ -12,6 +12,7 @@ import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -170,13 +171,16 @@ class DayViewModel(
     }
 
     private fun leaveOverlay(next: DayOverlay) {
-        if (transient.value.overlay is DayOverlay.QuickAdd && next !is DayOverlay.QuickAdd) dock.stopDictation()
+        val current = transient.value
+        if (current.overlay is DayOverlay.QuickAdd && next !is DayOverlay.QuickAdd) dock.stopDictation()
         timelineFlow.commitInlineEditIfNeeded()
         plannerFlow.beforeLeaving(next)
         scan.close()
         closer.close()
         entryEdits.cancelRefine()
-        if (next is DayOverlay.None) transient.update { it.copy(quickAddTime = null) }
+        if (next is DayOverlay.None) {
+            transient.update { it.copy(quickAddTime = null, quickAddBack = null) }
+        }
         sheet.leave(next)
     }
 
@@ -242,11 +246,33 @@ class DayViewModel(
     }
 
     override fun onDismissSheet() {
+        val ui = transient.value
+        val target = ui.cameraTarget
+        val backQa = ui.quickAddBack
         val next =
-            when (val target = transient.value.cameraTarget) {
-                is CameraTarget.Planner -> target.planner
-                is CameraTarget.QuickAdd -> target.quickAdd
-                else -> DayOverlay.None()
+            when {
+                target is CameraTarget.Planner -> {
+                    target.planner
+                }
+
+                target is CameraTarget.QuickAdd -> {
+                    target.quickAdd
+                }
+
+                backQa != null && (ui.overlay is DayOverlay.MacroCloser || ui.overlay is DayOverlay.MealPlanner) -> {
+                    transient.update { it.copy(quickAddBack = null) }
+                    backQa
+                }
+
+                else -> {
+                    val closingQa = ui.quickAdd
+                    if (closingQa != null && closingQa.plate.isNotEmpty()) {
+                        transient.update {
+                            it.copy(resumablePlate = closingQa.plate, resumablePlateTime = closingQa.targetTime)
+                        }
+                    }
+                    DayOverlay.None()
+                }
             }
         leaveOverlay(next)
     }
@@ -318,12 +344,15 @@ class DayViewModel(
         }
     }
 
-    /** Opens the unified "What to eat" sheet on Quick macros; past days open nothing. */
+    /** Opens Quick macros (inside Quick-Add session when launched from Quick-Add); past days open nothing. */
     override fun onOpenMacroCloser() {
         if (date.value.isBefore(today.value)) return
-        val savedTime = transient.value.quickAddTime ?: transient.value.quickAdd?.targetTime
+        val currentQa = transient.value.quickAdd ?: transient.value.quickAddBack
+        val savedTime = currentQa?.targetTime ?: transient.value.quickAddTime
         leaveOverlay(DayOverlay.None())
-        if (savedTime != null) transient.update { it.copy(quickAddTime = savedTime) }
+        if (currentQa != null || savedTime != null) {
+            transient.update { it.copy(quickAddBack = currentQa, quickAddTime = savedTime) }
+        }
         closer.open(state.value.summary)
     }
 
@@ -332,13 +361,28 @@ class DayViewModel(
     override fun onLogCloserSuggestion(index: Int) {
         val day = date.value
         if (day.isBefore(today.value)) return
+        val backQa = transient.value.quickAddBack
+        if (backQa != null) {
+            val open = transient.value.overlay as? DayOverlay.MacroCloser ?: return
+            val suggestion = (open.suggestions as? CloserSuggestions.Ready)?.items?.getOrNull(index) ?: return
+            timelineFlow.onQuickAddStageItems(suggestion.items)
+            return
+        }
         closer.log(index, day, transient.value.targetTimeOr(now()), state.value.summary, ::leaveOverlay)
     }
 
     private fun changeDay(next: LocalDate) {
         if (next == date.value) return
         timelineFlow.commitInlineEditIfNeeded()
-        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
+        transient.update {
+            it.copy(
+                selectedMealIds = persistentSetOf(),
+                quickMoveHourOpen = false,
+                quickAddBack = null,
+                resumablePlate = persistentListOf(),
+                resumablePlateTime = null,
+            )
+        }
         sittingFlow.resetDockTarget()
         leaveOverlay(DayOverlay.None())
         date.value = next

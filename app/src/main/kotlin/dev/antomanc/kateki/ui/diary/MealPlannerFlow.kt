@@ -77,6 +77,10 @@ internal class MealPlannerFlow(
     override fun onOpenMealPlanner() {
         val day = today() ?: return
         if (transient.value.planner != null || transient.value.cameraTarget is CameraTarget.Planner) return
+        val parentQa = transient.value.quickAdd ?: transient.value.quickAddBack
+        if (parentQa != null) {
+            transient.update { it.copy(quickAddBack = parentQa, quickAddTime = parentQa.targetTime) }
+        }
         openJob?.cancel()
         openJob =
             scope.launch {

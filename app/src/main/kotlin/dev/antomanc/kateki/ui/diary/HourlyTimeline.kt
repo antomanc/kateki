@@ -5,10 +5,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,7 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -38,35 +36,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.MealState
-import dev.antomanc.kateki.core.model.NutritionCalculator
+import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.TimelineDensity
-import dev.antomanc.kateki.core.model.TimelineHoursMode
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.OdometerNumber
@@ -81,413 +73,200 @@ import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toImmutableSet
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
-private const val FIRST_VISIBLE_HOUR = 6
-private const val LAST_VISIBLE_HOUR = 23
-private const val DINNER_ANCHOR_HOUR = 20
-private const val EMPTY_HOUR_ALPHA = 0.65f
-private val TimelineGutter = 18.dp
-
-/** One row in the hourly timeline: either an individual hour slot or a compressed empty range. */
-internal sealed interface TimelineSlot {
-    val key: String
-
-    data class Hour(
-        val hour: Int,
-        val meals: List<Meal>,
-    ) : TimelineSlot {
-        override val key: String get() = "hour_$hour"
-    }
-
-    data class CollapsedRange(
-        val fromHour: Int,
-        val toHour: Int,
-    ) : TimelineSlot {
-        override val key: String get() = "range_${fromHour}_$toHour"
-    }
-}
+private val LedgerGutter = 22.dp
+private val GramSlotWidth = 72.dp
 
 /**
- * Buckets [meals] into hourly slots (`06:00–23:00` plus any logged off-hours). Under
- * [TimelineHoursMode.COLLAPSE_EMPTY], consecutive empty hours fold into expandable ranges while
- * keeping the current hour (on today) and `20:00` (dinner anchor) always exposed for 1-tap logging.
+ * Compact chronological meal ledger for the diary: only real meals and sittings, with an exact
+ * timestamp and a bare `+` trigger beside each time to add at that moment. Zero empty-hour rules,
+ * zero doubled totals, compact by default (~80dp per meal), ingredients unfolded on future days
+ * or when expanded in settings.
  */
-internal fun buildTimelineSlots(
-    meals: List<Meal>,
-    mode: TimelineHoursMode,
-    isToday: Boolean,
-    nowHour: Int,
-    expandedRanges: Set<String>,
-): List<TimelineSlot> {
-    val byHour = meals.groupBy { it.time.hour }
-    val allHours = ((FIRST_VISIBLE_HOUR..LAST_VISIBLE_HOUR).toSet() + byHour.keys).sorted()
-    if (mode == TimelineHoursMode.ALL_HOURS) {
-        return allHours.map { hour -> TimelineSlot.Hour(hour, byHour[hour].orEmpty().sortedBy { it.time }) }
-    }
-    val slots = mutableListOf<TimelineSlot>()
-    val run = mutableListOf<Int>()
-
-    fun flush() {
-        if (run.isEmpty()) return
-        val rangeKey = "range_${run.first()}_${run.last()}"
-        if (run.size == 1 || rangeKey in expandedRanges) {
-            run.forEach { slots += TimelineSlot.Hour(it, emptyList()) }
-        } else {
-            slots += TimelineSlot.CollapsedRange(run.first(), run.last())
-        }
-        run.clear()
-    }
-
-    for (hour in allHours) {
-        val hourMeals = byHour[hour].orEmpty().sortedBy { it.time }
-        val isAnchor = (isToday && hour == nowHour) || hour == DINNER_ANCHOR_HOUR
-        if (hourMeals.isNotEmpty() || isAnchor) {
-            flush()
-            slots += TimelineSlot.Hour(hour, hourMeals)
-        } else {
-            run += hour
-        }
-    }
-    flush()
-    return slots
-}
-
-/** Renders the hourly timeline inside the diary [LazyColumn]. */
-internal fun LazyListScope.hourlyTimeline(
+internal fun LazyListScope.mealLedger(
     state: DayUiState,
     actions: DayActions,
-    slots: List<TimelineSlot>,
-    expandedFoldedMeals: Set<Long>,
-    onToggleFoldedMeal: (Long) -> Unit,
-    onExpandRange: (String) -> Unit,
+    gutter: Dp = LedgerGutter,
 ) {
-    items(slots, key = { it.key }) { slot ->
-        when (slot) {
-            is TimelineSlot.CollapsedRange -> {
-                CollapsedHoursRow(
-                    fromHour = slot.fromHour,
-                    toHour = slot.toHour,
-                    onClick = { onExpandRange(slot.key) },
-                    modifier = Modifier.animateItem(),
-                )
-            }
-
-            is TimelineSlot.Hour -> {
-                val isCurrentHour = state.isToday && slot.hour == state.now.hour
-                if (slot.meals.isEmpty()) {
-                    EmptyHourRow(
-                        hour = slot.hour,
-                        isNow = isCurrentHour,
-                        enabled = !state.isSelecting,
-                        onAdd = { actions.timeline.onOpenQuickAdd(LocalTime.of(slot.hour, 0)) },
-                        modifier = Modifier.animateItem(),
-                    )
-                } else {
-                    PopulatedHourBlock(
-                        hour = slot.hour,
-                        meals = slot.meals.toImmutableList(),
-                        isNow = isCurrentHour,
-                        state = state,
-                        actions = actions,
-                        expandedFoldedMeals = expandedFoldedMeals.toImmutableSet(),
-                        onToggleFoldMeal = onToggleFoldedMeal,
-                        modifier = Modifier.animateItem(),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollapsedHoursRow(
-    fromHour: Int,
-    toHour: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val formats = rememberFormats()
-    val rangeText = "${formats.time(LocalTime.of(fromHour, 0))} – ${formats.time(LocalTime.of(toHour, 0))}"
-    val expandLabel = stringResource(R.string.timeline_expand_range)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 36.dp)
-            .pressScale(onClickLabel = "$expandLabel $rangeText", onClick = onClick)
-            .padding(horizontal = TimelineGutter, vertical = 4.dp)
-            .testTag("collapsed_range_${fromHour}_$toHour"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(rangeText, style = type.label, color = colors.inkSecondary)
-        Box(
-            Modifier
-                .weight(1f)
-                .height(1.dp)
-                .drawBehind {
-                    drawLine(
-                        color = colors.rule,
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
-                    )
-                },
+    val sittings = state.sittings
+    itemsIndexed(sittings, key = { _, sitting -> sitting.key }) { index, sitting ->
+        SittingLedgerEntry(
+            sitting = sitting,
+            state = state,
+            actions = actions,
+            gutter = gutter,
+            showTopDivider = index > 0,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(expandLabel, style = type.label, color = colors.inkSecondary)
-            Icon(InkIcons.ChevronDown, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(13.dp))
-        }
-    }
-}
-
-@Composable
-private fun EmptyHourRow(
-    hour: Int,
-    isNow: Boolean,
-    enabled: Boolean,
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
-    val formats = rememberFormats()
-    val timeText = formats.time(LocalTime.of(hour, 0))
-    val addLabel = stringResource(R.string.timeline_add_at_hour, timeText)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .pressScale(enabled = enabled, onClickLabel = addLabel, onClick = onAdd)
-            .padding(start = TimelineGutter, end = 12.dp)
-            .testTag("timeline_empty_hour_$hour"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (isNow) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))
-            }
-            Text(
-                text = if (isNow) "$timeText · ${stringResource(R.string.timeline_now_badge)}" else timeText,
-                style = if (isNow) type.labelMedium else type.label,
-                color = if (isNow) colors.accent else colors.inkSecondary,
-                modifier = Modifier.alpha(if (isNow) 1f else EMPTY_HOUR_ALPHA),
-            )
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(if (isNow) colors.accent.copy(alpha = 0.35f) else colors.hairline),
-        )
-        Box(
-            Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .border(1.dp, if (isNow) colors.rule else Color.Transparent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                InkIcons.Plus,
-                contentDescription = null,
-                tint = if (isNow) colors.ink else colors.inkSecondary,
-                modifier = Modifier.size(15.dp),
-            )
-        }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PopulatedHourBlock(
-    hour: Int,
-    meals: ImmutableList<Meal>,
-    isNow: Boolean,
+private fun SittingLedgerEntry(
+    sitting: MealSitting,
     state: DayUiState,
     actions: DayActions,
-    expandedFoldedMeals: ImmutableSet<Long>,
-    onToggleFoldMeal: (Long) -> Unit,
-    modifier: Modifier = Modifier,
+    gutter: Dp,
+    showTopDivider: Boolean,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val haptic = LocalHapticFeedback.current
-    val readyMeals = meals.filter { it.state is MealState.Ready }
-    val totals = NutritionCalculator.consumed(readyMeals)
-    val timeText = formats.time(LocalTime.of(hour, 0))
-    val addLabel = stringResource(R.string.timeline_add_at_hour, timeText)
-    val allHourSelected = meals.isNotEmpty() && meals.all { it.id in state.selectedMealIds }
     val reduced = LocalReducedMotion.current
-    val ruleColor by animateColorAsState(
-        targetValue = if (isNow) colors.accent else colors.rule,
-        animationSpec = if (reduced) snap() else Motion.settle(),
-        label = "hourRule",
-    )
-    val letters = macroLetters()
+    val timeText = sittingTimeRange(sitting, formats)
+    val addLabel = stringResource(R.string.timeline_add_at_hour, formats.time(sitting.endTime))
+    val selectableIds = sitting.meals.filter { it.status != MealStatus.PENDING }.map { it.id }
+    val allSelected = selectableIds.isNotEmpty() && selectableIds.all { it in state.selectedMealIds }
 
-    Column(
-        modifier
-            .fillMaxWidth()
-            .drawBehind {
-                drawLine(colors.hairline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            }.padding(start = TimelineGutter, end = 12.dp, top = 8.dp, bottom = 10.dp)
-            .testTag("timeline_hour_$hour"),
-    ) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
+        if (showTopDivider) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        }
+        Spacer(Modifier.height(if (showTopDivider) 8.dp else 10.dp))
+
         Row(
-            Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = {
-                        if (state.isSelecting) actions.timeline.onToggleSelectHour(hour)
-                    },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        actions.timeline.onToggleSelectHour(hour)
-                    },
-                ).padding(bottom = 6.dp),
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AnimatedVisibility(
                 visible = state.isSelecting,
                 enter = if (reduced) EnterTransition.None else fadeIn(Motion.settle()),
                 exit = if (reduced) ExitTransition.None else fadeOut(Motion.settle()),
             ) {
-                SelectionCircle(selected = allHourSelected)
+                Box(
+                    Modifier
+                        .padding(end = 8.dp)
+                        .pressScale {
+                            selectableIds.forEach(actions.timeline::onToggleSelectMeal)
+                        },
+                ) {
+                    SelectionCircle(selected = allSelected)
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (isNow) Box(Modifier.size(6.dp).clip(CircleShape).background(colors.accent))
-                Text(timeText, style = type.labelMedium, color = if (isNow) colors.accent else colors.ink)
-            }
-            val macroLine = buildAnnotatedString { appendMacros(totals, letters, leadingSeparator = false) }
             Text(
-                text = macroLine,
+                text = timeText,
                 style = type.label,
                 color = colors.inkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier =
+                    Modifier.combinedClickable(
+                        onClick = {
+                            if (state.isSelecting) {
+                                selectableIds.forEach(actions.timeline::onToggleSelectMeal)
+                            } else if (sitting.isGroup) {
+                                actions.sittings.onSittingClick(sitting.key)
+                            }
+                        },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            selectableIds.forEach(actions.timeline::onToggleSelectMeal)
+                        },
+                    ),
             )
-            if (readyMeals.isNotEmpty()) {
-                OdometerNumber(totals.kcal, type.rowKcal, colors.ink)
-            } else {
-                ShimmerBlock(Modifier.size(width = 30.dp, height = 12.dp))
-            }
             Box(
                 Modifier
-                    .size(32.dp)
+                    .size(width = 40.dp, height = 32.dp)
                     .clip(CircleShape)
-                    .border(1.dp, colors.rule, CircleShape)
                     .pressScale(enabled = !state.isSelecting, onClickLabel = addLabel) {
-                        actions.timeline.onOpenQuickAdd(LocalTime.of(hour, 0))
-                    }.testTag("timeline_add_hour_$hour"),
+                        actions.timeline.onOpenQuickAdd(sitting.endTime)
+                    }.testTag("ledger_add_${sitting.primaryId}"),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(InkIcons.Plus, contentDescription = null, tint = colors.ink, modifier = Modifier.size(15.dp))
+                Icon(InkIcons.Plus, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(15.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (sitting.isGroup && sitting.readyMeals.isNotEmpty()) {
+                OdometerNumber(sitting.totalKcalRounded, type.rowKcal, colors.ink)
             }
         }
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp)
-                .drawBehind {
-                    val stroke = 2.dp.toPx()
-                    val vInset = 4.dp.toPx()
-                    val h = (size.height - vInset * 2).coerceAtLeast(0f)
-                    drawRoundRect(
-                        color = ruleColor,
-                        topLeft = Offset(0f, vInset),
-                        size = Size(stroke, h),
-                        cornerRadius = CornerRadius(stroke / 2f),
-                    )
-                }.padding(start = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            meals.forEach { meal ->
-                key(meal.id) {
-                    TimelineMealEntry(
-                        meal = meal,
-                        state = state,
-                        actions = actions,
-                        isFoldedExpanded = meal.id in expandedFoldedMeals,
-                        onToggleFold = { onToggleFoldMeal(meal.id) },
-                    )
+        if (sitting.isGroup) {
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                sitting.meals.forEach { meal ->
+                    key(meal.id) {
+                        LedgerMealRow(
+                            meal = meal,
+                            state = state,
+                            actions = actions,
+                            inGroup = true,
+                        )
+                    }
                 }
             }
+        } else {
+            val meal = sitting.meals.single()
+            LedgerMealRow(
+                meal = meal,
+                state = state,
+                actions = actions,
+                inGroup = false,
+                modifier = Modifier.padding(bottom = 10.dp),
+            )
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TimelineMealEntry(
+private fun LedgerMealRow(
     meal: Meal,
     state: DayUiState,
     actions: DayActions,
-    isFoldedExpanded: Boolean,
-    onToggleFold: () -> Unit,
+    inGroup: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val haptic = LocalHapticFeedback.current
     val reduced = LocalReducedMotion.current
-    val density = state.settings.diaryDisplay.density
-    val selected =
+    val letters = macroLetters()
+    val pending = meal.state is MealState.Pending
+    val ready = meal.state is MealState.Ready
+    val showIngredients =
+        ready &&
+            (state.isFuture || state.settings.diaryDisplay.density == TimelineDensity.WITH_MACROS)
+    val singleItem = if (ready) meal.items.singleOrNull() else null
+    val isSelected =
         meal.id in state.selectedMealIds ||
             meal.id == state.selectedMealId ||
             (state.selectedSittingKey != null && state.sittingForMeal(meal.id)?.key == state.selectedSittingKey)
     val bg by animateColorAsState(
         targetValue =
-            if (meal.id in state.selectedMealIds) {
-                colors.fill
-            } else if (selected) {
-                colors.selectedRow
-            } else {
-                Color.Transparent
+            when {
+                meal.id in state.selectedMealIds -> colors.fill
+                isSelected -> colors.selectedRow
+                else -> Color.Transparent
             },
         animationSpec = if (reduced) snap() else Motion.settle(),
-        label = "mealCardBg",
+        label = "ledgerMealBg",
     )
-    val letters = macroLetters()
-    val pending = meal.state is MealState.Pending
-    val ready = meal.state is MealState.Ready
-    val singleItem = if (ready) meal.items.singleOrNull() else null
-    val isFoldedMode = density == TimelineDensity.FOLDED && !state.isFuture
-    val showIngredients = ready && singleItem == null && (!isFoldedMode || isFoldedExpanded)
-    val showMacros = density == TimelineDensity.WITH_MACROS
 
     SwipeToRemove(
         onRemove = { actions.onDeleteMeal(meal.id) },
         removeLabel = stringResource(R.string.meal_delete),
         surface = colors.canvas,
         enabled = !state.isSelecting && !pending,
-        trashEndPadding = 8.dp,
+        trashEndPadding = 4.dp,
         revealInset = 4.dp,
+        modifier = modifier,
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(bg)
                 .combinedClickable(
                     enabled = !pending,
                     onClick = {
                         if (state.isSelecting) {
                             actions.timeline.onToggleSelectMeal(meal.id)
-                        } else if (isFoldedMode && singleItem == null && ready) {
-                            onToggleFold()
                         } else {
                             actions.onMealClick(meal.id)
                         }
@@ -496,24 +275,24 @@ private fun TimelineMealEntry(
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         actions.timeline.onToggleSelectMeal(meal.id)
                     },
-                ).padding(horizontal = 6.dp, vertical = 5.dp)
+                ).padding(vertical = 4.dp)
                 .testTag("timeline_meal_${meal.id}"),
         ) {
             Row(
-                Modifier.fillMaxWidth().liftInk(meal.state::class),
+                Modifier.fillMaxWidth().heightIn(min = 40.dp).liftInk(meal.state::class),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                AnimatedVisibility(
-                    visible = state.isSelecting,
-                    enter = if (reduced) EnterTransition.None else fadeIn(Motion.settle()),
-                    exit = if (reduced) ExitTransition.None else fadeOut(Motion.settle()),
-                ) {
-                    SelectionCircle(selected = meal.id in state.selectedMealIds)
+                if (inGroup) {
+                    AnimatedVisibility(
+                        visible = state.isSelecting,
+                        enter = if (reduced) EnterTransition.None else fadeIn(Motion.settle()),
+                        exit = if (reduced) ExitTransition.None else fadeOut(Motion.settle()),
+                    ) {
+                        SelectionCircle(selected = meal.id in state.selectedMealIds)
+                    }
                 }
-                meal.photo?.let {
-                    MealPhoto(it, size = 34.dp)
-                }
+                meal.photo?.let { MealPhoto(it, size = 36.dp) }
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
@@ -536,42 +315,25 @@ private fun TimelineMealEntry(
                         }
 
                         is MealState.Ready -> {
-                            if (singleItem != null) {
-                                if (showMacros) {
-                                    val statePrefix =
-                                        singleItem.weightState
-                                            .badge()
-                                            ?.lowercase()
-                                            ?.let { "$it · " }
-                                            .orEmpty()
+                            if (!inGroup) {
+                                val macros = buildAnnotatedString { appendMacros(meal.totals, letters, leadingSeparator = false) }
+                                if (macros.isNotEmpty()) {
                                     Text(
-                                        text =
-                                            buildAnnotatedString {
-                                                append(statePrefix)
-                                                appendMacros(meal.totals, letters, leadingSeparator = false)
-                                            },
+                                        macros,
                                         style = type.label,
                                         color = colors.inkSecondary,
                                         maxLines = 1,
+                                        modifier = Modifier.padding(top = 2.dp),
                                     )
                                 }
-                            } else {
-                                val count = pluralStringResource(R.plurals.ingredient_count, meal.items.size, meal.items.size)
-                                val meta =
-                                    buildAnnotatedString {
-                                        append("${formats.time(meal.time)} · $count")
-                                        if (isFoldedMode) appendMacros(meal.totals, letters, leadingSeparator = true)
-                                    }
-                                Text(meta, style = type.label, color = colors.inkSecondary, maxLines = 1)
                             }
                         }
                     }
                 }
 
-                if (singleItem != null) {
-                    val editing =
-                        state.inlineGramEdit?.let { it.mealId == meal.id && it.itemId == singleItem.id } == true
-                    InlineGramControl(
+                if (showIngredients && singleItem != null) {
+                    val editing = state.inlineGramEdit?.let { it.mealId == meal.id && it.itemId == singleItem.id } == true
+                    InlinePlainGram(
                         mealId = meal.id,
                         item = singleItem,
                         editing = editing,
@@ -580,45 +342,37 @@ private fun TimelineMealEntry(
                     )
                 }
 
-                if (ready) {
-                    if (isFoldedMode && singleItem == null) {
-                        Box(
-                            Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .pressScale(onClickLabel = stringResource(R.string.sheet_action_more)) { actions.onMealClick(meal.id) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                InkIcons.More,
-                                contentDescription = null,
-                                tint = colors.inkSecondary,
-                                modifier = Modifier.size(16.dp),
+                when {
+                    pending -> {
+                        ShimmerBlock(Modifier.size(width = 30.dp, height = 13.dp))
+                    }
+
+                    meal.state is MealState.Failed && meal.input != null -> {
+                        Icon(InkIcons.Retry, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+                    }
+
+                    ready -> {
+                        if (inGroup) {
+                            Text(
+                                formats.integer(meal.totalKcalRounded),
+                                style = type.label,
+                                color = colors.inkSecondary,
                             )
+                        } else {
+                            OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
                         }
                     }
-                    OdometerNumber(meal.totalKcalRounded, type.itemKcal, colors.ink)
-                } else if (pending) {
-                    ShimmerBlock(Modifier.size(width = 28.dp, height = 12.dp))
-                } else if (meal.state is MealState.Failed && meal.input != null) {
-                    Icon(InkIcons.Retry, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
                 }
             }
 
-            AnimatedVisibility(
-                visible = showIngredients,
-                enter = if (reduced) EnterTransition.None else fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
-                exit = if (reduced) ExitTransition.None else fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
-            ) {
-                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (showIngredients && singleItem == null) {
+                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     meal.items.forEach { item ->
                         key(meal.id, item.id) {
-                            val editing =
-                                state.inlineGramEdit?.let { it.mealId == meal.id && it.itemId == item.id } == true
-                            TimelineIngredientLine(
+                            val editing = state.inlineGramEdit?.let { it.mealId == meal.id && it.itemId == item.id } == true
+                            LedgerIngredientLine(
                                 mealId = meal.id,
                                 item = item,
-                                showMacros = showMacros,
                                 editing = editing,
                                 enabled = !state.isSelecting,
                                 actions = actions,
@@ -631,7 +385,7 @@ private fun TimelineMealEntry(
             meal.clarification?.let { clarification ->
                 val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
                 val proteinLetter = stringResource(R.string.macro_protein_letter)
-                QuestionAndSwitch(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                QuestionAndSwitch(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                     Text(clarification.question, style = type.small, color = colors.inkSecondary)
                     SegmentedSwitch(
                         segments =
@@ -648,24 +402,23 @@ private fun TimelineMealEntry(
 }
 
 @Composable
-private fun TimelineIngredientLine(
+private fun LedgerIngredientLine(
     mealId: Long,
     item: MealItem,
-    showMacros: Boolean,
     editing: Boolean,
     enabled: Boolean,
     actions: DayActions,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val letters = macroLetters()
+    val formats = rememberFormats()
     val stateText = item.weightState.badge()?.lowercase()
     val isEstimate = item.source == NutritionSource.AI_ESTIMATE
-    val rounded = item.nutrients.rounded()
 
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = 38.dp)
             .clip(RoundedCornerShape(6.dp))
             .clickable(enabled = enabled) { actions.onMealClick(mealId, item.id) }
             .padding(vertical = 2.dp)
@@ -673,38 +426,33 @@ private fun TimelineIngredientLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    item.name,
-                    style = type.small,
-                    color = colors.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (stateText != null) {
-                    Text(stateText, style = type.badge, color = colors.inkSecondary)
-                }
-                if (isEstimate) {
-                    SourceBadge(item.source.badge())
-                }
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                item.name,
+                style = type.small,
+                color = colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (stateText != null) {
+                Text(stateText, style = type.badge, color = colors.inkSecondary)
             }
-            if (showMacros) {
-                val macros = buildAnnotatedString { appendMacros(rounded, letters, leadingSeparator = false) }
-                if (macros.isNotEmpty()) {
-                    Text(macros, style = type.badge, color = colors.inkSecondary, modifier = Modifier.padding(top = 1.dp))
-                }
+            if (isEstimate) {
+                SourceBadge(item.source.badge())
             }
         }
-        InlineGramControl(
+        InlinePlainGram(
             mealId = mealId,
             item = item,
             editing = editing,
             enabled = enabled,
             actions = actions,
         )
-        val formats = rememberFormats()
         Box(Modifier.widthIn(min = 34.dp), contentAlignment = Alignment.CenterEnd) {
             Text(
                 formats.integer(item.nutrients.kcal.roundToInt()),
@@ -715,8 +463,12 @@ private fun TimelineIngredientLine(
     }
 }
 
+/**
+ * Plain, right-aligned, subtly underlined amount occupying a fixed width slot so tapping to edit
+ * inline never shifts the ingredient name horizontally.
+ */
 @Composable
-private fun InlineGramControl(
+private fun InlinePlainGram(
     mealId: Long,
     item: MealItem,
     editing: Boolean,
@@ -724,28 +476,48 @@ private fun InlineGramControl(
     actions: DayActions,
 ) {
     val colors = KatekiTheme.colors
-    val type = KatekiTheme.type
     val formats = rememberFormats()
-    if (editing) {
-        ExactGramsField(
-            initialGrams = item.grams,
-            label = stringResource(R.string.item_grams_input, item.name),
-            onPreview = { actions.timeline.onInlineGramChange(mealId, item.id, it) },
-            onCommit = { actions.timeline.onCommitInlineGramEdit(mealId, item.id) },
-        )
-    } else {
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(7.dp))
-                .background(colors.sheet)
-                .border(1.dp, colors.rule, RoundedCornerShape(7.dp))
-                .pressScale(enabled = enabled, onClickLabel = stringResource(R.string.item_grams_input, item.name)) {
-                    actions.timeline.onStartInlineGramEdit(mealId, item.id)
-                }.padding(horizontal = 8.dp, vertical = 4.dp)
-                .testTag("timeline_gram_${mealId}_${item.id}"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(formats.portion(item.grams), style = type.label, color = colors.ink)
+    Box(
+        Modifier.widthIn(min = GramSlotWidth).heightIn(min = 36.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        if (editing) {
+            ExactGramsField(
+                initialGrams = item.grams,
+                label = stringResource(R.string.item_grams_input, item.name),
+                onPreview = { actions.timeline.onInlineGramChange(mealId, item.id, it) },
+                onCommit = { actions.timeline.onCommitInlineGramEdit(mealId, item.id) },
+            )
+        } else {
+            val amountText = formats.portion(item.grams)
+            Box(
+                Modifier
+                    .heightIn(min = 36.dp)
+                    .pressScale(
+                        enabled = enabled,
+                        onClickLabel = stringResource(R.string.item_grams_input, item.name),
+                    ) { actions.timeline.onStartInlineGramEdit(mealId, item.id) }
+                    .padding(horizontal = 4.dp)
+                    .testTag("timeline_gram_${mealId}_${item.id}"),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(
+                    text = amountText,
+                    style = KatekiTheme.type.label,
+                    color = colors.ink,
+                    maxLines = 1,
+                    modifier =
+                        Modifier
+                            .drawBehind {
+                                drawLine(
+                                    color = colors.rule,
+                                    start = Offset(0f, size.height + 1.dp.toPx()),
+                                    end = Offset(size.width, size.height + 1.dp.toPx()),
+                                    strokeWidth = 1.dp.toPx(),
+                                )
+                            },
+                )
+            }
         }
     }
 }
@@ -767,7 +539,7 @@ private fun SelectionCircle(selected: Boolean) {
     }
 }
 
-/** Contextual selection top header replacing [DayHeader] while multi-selecting meals. */
+/** Contextual top bar replacing [DayHeader] while multi-select is active. */
 @Composable
 internal fun SelectionTopBar(
     selectedCount: Int,
@@ -780,13 +552,15 @@ internal fun SelectionTopBar(
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .heightIn(min = 56.dp)
+            .padding(start = 10.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
             .testTag("selection_top_bar"),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .pressScale(onClickLabel = stringResource(R.string.sheet_close), onClick = onClear),
             contentAlignment = Alignment.Center,
@@ -801,10 +575,10 @@ internal fun SelectionTopBar(
         )
         Box(
             Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = 38.dp)
+                .clip(CircleShape)
                 .pressScale(onClick = onSelectAll)
-                .padding(horizontal = 12.dp)
-                .testTag("selection_all_btn"),
+                .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(stringResource(R.string.timeline_select_all), style = type.labelMedium, color = colors.accent)
@@ -812,7 +586,7 @@ internal fun SelectionTopBar(
     }
 }
 
-/** Fixed contextual action bar at the bottom during multi-select mode. */
+/** Fixed bottom action dock during multi-select mode. */
 @Composable
 internal fun BulkSelectionBar(
     onMoveHour: () -> Unit,
@@ -827,11 +601,11 @@ internal fun BulkSelectionBar(
             .fillMaxWidth()
             .background(colors.sheet)
             .navigationBarsPadding()
-            .testTag("bulk_action_bar"),
+            .testTag("bulk_selection_bar"),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             BulkActionButton(
@@ -853,7 +627,7 @@ internal fun BulkSelectionBar(
                 label = stringResource(R.string.timeline_bulk_usual),
                 tint = colors.ink,
                 onClick = onSavePreset,
-                modifier = Modifier.weight(1f).testTag("bulk_save_usual"),
+                modifier = Modifier.weight(1f).testTag("bulk_usual"),
             )
             BulkActionButton(
                 icon = InkIcons.Trash,
@@ -876,35 +650,44 @@ private fun BulkActionButton(
 ) {
     Column(
         modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .pressScale(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-        Text(label, style = KatekiTheme.type.badge, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            label,
+            style = KatekiTheme.type.label,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** Fast 1-tap hour picker sheet for moving multi-selected meals (or switching Quick-Add's target hour). */
+/** Compact sheet showing quick time presets plus the 6-column 06–23 hour grid. */
 @Composable
 internal fun QuickHourPickerSheetContent(
     title: String,
     selectedHour: Int?,
     onSelectHour: (Int) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     Column(
-        modifier
+        Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 18.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(title, style = type.sectionItalic, color = colors.ink, modifier = Modifier.weight(1f))
             Box(
                 Modifier
@@ -916,10 +699,6 @@ internal fun QuickHourPickerSheetContent(
                 Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
             }
         }
-        Spacer(Modifier.height(10.dp))
-        QuickHourGrid(
-            selectedHour = selectedHour,
-            onSelectHour = onSelectHour,
-        )
+        QuickHourGrid(selectedHour = selectedHour, onSelectHour = onSelectHour)
     }
 }

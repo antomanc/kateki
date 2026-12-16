@@ -311,4 +311,44 @@ class TimelineQuickAddViewModelTest {
             advanceUntilIdle()
             assertThat(diary.meals(today).first()).hasSize(2)
         }
+
+    @Test
+    fun `back from Rapido returns to Quick-Add preserving staged plate and target time`() =
+        runTest(dispatcher) {
+            subscribe()
+            val dinnerTime = LocalTime.of(20, 0)
+            viewModel.timeline.onOpenQuickAdd(dinnerTime)
+            viewModel.onDraftChange("150g legumi")
+            advanceUntilIdle()
+            val match =
+                viewModel.state.value.localResults
+                    .first()
+            viewModel.timeline.onQuickAddStageItem(match)
+            advanceUntilIdle()
+
+            viewModel.onOpenMacroCloser()
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.MacroCloser::class.java)
+            assertThat(
+                viewModel.state.value.quickAddSession
+                    ?.plate,
+            ).hasSize(1)
+            assertThat(
+                viewModel.state.value.quickAddSession
+                    ?.targetTime,
+            ).isEqualTo(dinnerTime)
+
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+            val returned = viewModel.state.value.overlay as DayOverlay.QuickAdd
+            assertThat(returned.targetTime).isEqualTo(dinnerTime)
+            assertThat(returned.plate).hasSize(1)
+
+            // Backing out of Quick-Add root stashes the plate so it is resumable from the dock.
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.None::class.java)
+            assertThat(viewModel.state.value.resumablePlate).hasSize(1)
+            assertThat(viewModel.state.value.resumablePlateTime).isEqualTo(dinnerTime)
+        }
 }

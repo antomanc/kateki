@@ -270,6 +270,11 @@ data class DayUiState(
     val inlineGramEdit: InlineGramEdit? = null,
     /** Whether the fast hour-picker sheet is open for moving multi-selected meals. */
     val quickMoveHourOpen: Boolean = false,
+    /** Active Quick-Add parent session when stepped into Rapido or Componi (Back returns here). */
+    val quickAddSession: DayOverlay.QuickAdd? = null,
+    /** Unfinished plate preserved if the user backed out of Quick-Add, resumable from the dock. */
+    val resumablePlate: ImmutableList<PlateEntry> = persistentListOf(),
+    val resumablePlateTime: LocalTime? = null,
 ) {
     val isSelecting: Boolean get() = selectedMealIds.isNotEmpty()
 
@@ -517,6 +522,9 @@ interface TimelineActions {
 
     /** Adds [item] to Quick-Add's staging plate/basket and clears the search bar for the next food. */
     fun onQuickAddStageItem(item: MealItem)
+
+    /** Stages several items (e.g. a usual, Rapido suggestion, or Componi recipe) into the shared plate. */
+    fun onQuickAddStageItems(items: List<MealItem>)
 
     /** Removes a staged entry from Quick-Add's plate. */
     fun onQuickAddRemoveStaged(entryId: Long)

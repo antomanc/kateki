@@ -65,10 +65,8 @@ import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.Preset
-import dev.antomanc.kateki.core.model.QuickAddTelemetryMode
 import dev.antomanc.kateki.core.model.ThemePreference
 import dev.antomanc.kateki.core.model.TimelineDensity
-import dev.antomanc.kateki.core.model.TimelineHoursMode
 import dev.antomanc.kateki.core.model.UserSettings
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
@@ -223,26 +221,15 @@ private fun SettingsHub(
             }
 
             HubGroupHeader(stringResource(R.string.settings_group_diary))
-            val hoursSummary =
-                stringResource(
-                    if (settings.diaryDisplay.hoursMode == TimelineHoursMode.COLLAPSE_EMPTY) {
-                        R.string.settings_timeline_hours_collapse
-                    } else {
-                        R.string.settings_timeline_hours_all
-                    },
-                )
+            val isExpanded = settings.diaryDisplay.density == TimelineDensity.WITH_MACROS
             val densitySummary =
                 stringResource(
-                    when (settings.diaryDisplay.density) {
-                        TimelineDensity.WITH_MACROS -> R.string.settings_timeline_density_macros
-                        TimelineDensity.COMPACT -> R.string.settings_timeline_density_compact
-                        TimelineDensity.FOLDED -> R.string.settings_timeline_density_folded
-                    },
+                    if (isExpanded) R.string.settings_timeline_density_macros else R.string.settings_timeline_density_compact,
                 )
             HubRow(
                 icon = InkIcons.Clock,
                 title = stringResource(R.string.settings_hub_diary),
-                subtitle = "$hoursSummary · $densitySummary",
+                subtitle = densitySummary,
                 onClick = { onOpen(SettingsSection.DIARY) },
                 modifier = Modifier.testTag("settings_hub_diary"),
             )
@@ -462,9 +449,10 @@ private fun DiaryDisplaySection(
     val display = settings.diaryDisplay
     val type = KatekiTheme.type
     val colors = KatekiTheme.colors
+    val expanded = display.density == TimelineDensity.WITH_MACROS
     Column {
         Text(
-            stringResource(R.string.settings_timeline_hours),
+            stringResource(R.string.settings_timeline_density),
             style = type.label,
             color = colors.inkSecondary,
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
@@ -472,51 +460,16 @@ private fun DiaryDisplaySection(
         SegmentedSwitch(
             segments =
                 persistentListOf(
-                    Segment(stringResource(R.string.settings_timeline_hours_collapse)),
-                    Segment(stringResource(R.string.settings_timeline_hours_all)),
-                ),
-            selectedIndex = display.hoursMode.ordinal,
-            onSelect = { idx -> actions.onDiaryDisplayChange(display.copy(hoursMode = TimelineHoursMode.entries[idx])) },
-            showCheck = false,
-            modifier = Modifier.testTag("settings_hours_mode"),
-        )
-
-        Text(
-            stringResource(R.string.settings_timeline_density),
-            style = type.label,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-        )
-        SegmentedSwitch(
-            segments =
-                persistentListOf(
-                    Segment(stringResource(R.string.settings_timeline_density_macros)),
                     Segment(stringResource(R.string.settings_timeline_density_compact)),
-                    Segment(stringResource(R.string.settings_timeline_density_folded)),
+                    Segment(stringResource(R.string.settings_timeline_density_macros)),
                 ),
-            selectedIndex = display.density.ordinal,
-            onSelect = { idx -> actions.onDiaryDisplayChange(display.copy(density = TimelineDensity.entries[idx])) },
+            selectedIndex = if (expanded) 1 else 0,
+            onSelect = { idx ->
+                val next = if (idx == 1) TimelineDensity.WITH_MACROS else TimelineDensity.COMPACT
+                actions.onDiaryDisplayChange(display.copy(density = next))
+            },
             showCheck = false,
             modifier = Modifier.testTag("settings_timeline_density"),
-        )
-
-        Text(
-            stringResource(R.string.settings_quick_add_telemetry),
-            style = type.label,
-            color = colors.inkSecondary,
-            modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-        )
-        SegmentedSwitch(
-            segments =
-                persistentListOf(
-                    Segment(stringResource(R.string.quick_add_telemetry_both)),
-                    Segment(stringResource(R.string.quick_add_telemetry_remaining)),
-                    Segment(stringResource(R.string.quick_add_telemetry_meal)),
-                ),
-            selectedIndex = display.quickAddTelemetry.ordinal,
-            onSelect = { idx -> actions.onDiaryDisplayChange(display.copy(quickAddTelemetry = QuickAddTelemetryMode.entries[idx])) },
-            showCheck = false,
-            modifier = Modifier.testTag("settings_telemetry_mode"),
         )
     }
 }

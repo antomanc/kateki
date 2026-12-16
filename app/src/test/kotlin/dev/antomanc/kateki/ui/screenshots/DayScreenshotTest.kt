@@ -843,6 +843,8 @@ internal object NoTimelineActions : TimelineActions {
 
     override fun onQuickAddStageItem(item: MealItem) = Unit
 
+    override fun onQuickAddStageItems(items: List<MealItem>) = Unit
+
     override fun onQuickAddRemoveStaged(entryId: Long) = Unit
 
     override fun onQuickAddClearPlate() = Unit

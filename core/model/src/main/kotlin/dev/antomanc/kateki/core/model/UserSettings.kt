@@ -39,7 +39,7 @@ enum class QuickAddTelemetryMode {
 /** Local display choices for the diary timeline and Quick-Add workspace. */
 data class DiaryDisplayPreferences(
     val hoursMode: TimelineHoursMode = TimelineHoursMode.COLLAPSE_EMPTY,
-    val density: TimelineDensity = TimelineDensity.WITH_MACROS,
+    val density: TimelineDensity = TimelineDensity.COMPACT,
     val quickAddTelemetry: QuickAddTelemetryMode = QuickAddTelemetryMode.BOTH,
 )
 

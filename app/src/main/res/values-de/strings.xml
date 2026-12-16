@@ -921,7 +921,7 @@
     <string name="quick_add_filter_all">Alle</string>
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Gespeicherte Produkte</string>
-    <string name="quick_add_db_section">Lebensmittel-Datenbank · 0 Token</string>
+    <string name="quick_add_db_section">Lebensmittel</string>
     <string name="quick_add_db_empty">Kein lokaler Treffer. Versuche einen breiteren Begriff oder schätze oben mit KI.</string>
     <string name="quick_add_quick_searches">Kategorien durchsuchen</string>
     <string name="quick_add_category_chips">150g Hülsenfrüchte|150g Tofu|80g Reis|60g Hafer|10g Öl</string>
@@ -959,8 +959,17 @@
     <string name="settings_timeline_hours_collapse">Einklappen</string>
     <string name="settings_timeline_hours_all">Alle anzeigen</string>
     <string name="settings_timeline_density">Zeilenansicht im Tagebuch</string>
-    <string name="settings_timeline_density_macros">Mit Makros</string>
+    <string name="settings_timeline_density_macros">Mit Zutaten</string>
     <string name="settings_timeline_density_compact">Kompakt</string>
     <string name="settings_timeline_density_folded">Zugeklappt</string>
     <string name="settings_quick_add_telemetry">Live-Leiste beim Hinzufügen</string>
+    <string name="quick_add_eyebrow_remaining">Übrig</string>
+    <string name="quick_add_eyebrow_over">Über dem Ziel</string>
+    <string name="quick_add_filter_label">Filtern</string>
+    <string name="quick_add_ai_action">Mit KI schätzen</string>
+    <string name="quick_add_ideas_section">Mahlzeit-Ideen</string>
+    <string name="quick_add_rapido_subtitle">Heutige Makros schließen</string>
+    <string name="quick_add_componi_subtitle">Mahlzeit mit KI erstellen</string>
+    <string name="quick_add_componi_resume">Entwurf fortsetzen · %1$s kcal</string>
+    <string name="quick_add_plate_commit_short">Loggen</string>
 </resources>

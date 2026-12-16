@@ -105,15 +105,12 @@ class DiaryPortionsTest : ScreenshotHarness() {
                 KatekiTheme(dark = false) { DayScreen(currentState, actions, DayLinks({}), camera = {}) }
             }
         }
-        // Default WITH_MACROS shows ingredients inline on today; tapping the gram chip opens 1-tap inline edit.
-        compose.onNodeWithText("195 g").assertIsDisplayed().performClick()
-        assertThat(inlineEdited).isEqualTo(pasta.id to pasta.items.first().id)
+        // Default COMPACT keeps today calm (no inline ingredients); tapping the meal opens MealSheet.
+        compose.onNodeWithText("195 g").assertDoesNotExist()
+        compose.onNodeWithTag("timeline_meal_${pasta.id}").performClick()
+        assertThat(opened).isEqualTo(pasta.id to null)
 
-        // Tapping the ingredient row itself opens MealSheet focused on that ingredient.
-        compose.onNodeWithTag("diary_ingredient_${pasta.id}_${pasta.items.first().id}").performClick()
-        assertThat(opened).isEqualTo(pasta.id to pasta.items.first().id)
-
-        // FOLDED hides multi-item ingredients on today, while future days still start expanded.
+        // Expanded mode (WITH_MACROS) or future pre-logged days unfold ingredients with 1-tap inline gram editing.
         currentState =
             state(listOf(pasta)) {
                 copy(
@@ -121,14 +118,18 @@ class DiaryPortionsTest : ScreenshotHarness() {
                         settings.copy(
                             diaryDisplay =
                                 settings.diaryDisplay.copy(
-                                    density = dev.antomanc.kateki.core.model.TimelineDensity.FOLDED,
+                                    density = dev.antomanc.kateki.core.model.TimelineDensity.WITH_MACROS,
                                 ),
                         ),
                 )
             }
-        compose.onNodeWithText("195 g").assertDoesNotExist()
+        compose.onNodeWithText("195 g").assertIsDisplayed().performClick()
+        assertThat(inlineEdited).isEqualTo(pasta.id to pasta.items.first().id)
 
-        currentState = currentState.copy(date = today.plusDays(1))
+        compose.onNodeWithTag("diary_ingredient_${pasta.id}_${pasta.items.first().id}").performClick()
+        assertThat(opened).isEqualTo(pasta.id to pasta.items.first().id)
+
+        currentState = state(listOf(pasta)) { copy(date = today.plusDays(1)) }
         compose.onNodeWithText("195 g").assertIsDisplayed()
     }
 

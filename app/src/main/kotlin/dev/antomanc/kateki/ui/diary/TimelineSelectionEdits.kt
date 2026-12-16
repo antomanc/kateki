@@ -57,20 +57,34 @@ internal class TimelineSelectionEdits(
     ) {
         commitInlineEditIfNeeded()
         val normalized = targetTime.truncatedTo(ChronoUnit.MINUTES)
+        val resumePlate = transient.value.resumablePlate
+        val effectiveTime =
+            if (resumePlate.isNotEmpty() && transient.value.resumablePlateTime != null && !focusInput) {
+                transient.value.resumablePlateTime!!
+            } else {
+                normalized
+            }
         transient.update {
             it.copy(
                 selectedMealIds = persistentSetOf(),
                 quickMoveHourOpen = false,
-                quickAddTime = normalized,
+                quickAddTime = effectiveTime,
+                quickAddBack = null,
+                resumablePlate = persistentListOf(),
+                resumablePlateTime = null,
             )
         }
-        leaveOverlay(DayOverlay.QuickAdd(targetTime = normalized, focusInput = focusInput))
+        leaveOverlay(DayOverlay.QuickAdd(targetTime = effectiveTime, focusInput = focusInput, plate = resumePlate))
     }
 
     override fun onQuickAddTimeChange(targetTime: LocalTime) {
         val normalized = targetTime.truncatedTo(ChronoUnit.MINUTES)
         transient.update { ui ->
-            ui.copy(quickAddTime = normalized).withQuickAdd { it.copy(targetTime = normalized) }
+            ui
+                .copy(
+                    quickAddTime = normalized,
+                    quickAddBack = ui.quickAddBack?.copy(targetTime = normalized),
+                ).withQuickAdd { it.copy(targetTime = normalized) }
         }
     }
 
@@ -90,36 +104,73 @@ internal class TimelineSelectionEdits(
         }
     }
 
-    override fun onQuickAddStageItem(item: MealItem) {
-        val entry = PlateEntry(id = ids.next(), item = item.copy(id = ids.next()))
+    override fun onQuickAddStageItem(item: MealItem) = onQuickAddStageItems(listOf(item))
+
+    override fun onQuickAddStageItems(items: List<MealItem>) {
+        if (items.isEmpty()) return
+        val entries = items.map { item -> PlateEntry(id = ids.next(), item = item.copy(id = ids.next())) }
         transient.update { ui ->
-            ui.copy(draft = "").withQuickAdd { qa ->
-                qa.copy(plate = (qa.plate + entry).toImmutableList())
+            when {
+                ui.quickAdd != null -> {
+                    ui.copy(draft = "").withQuickAdd { qa ->
+                        qa.copy(plate = (qa.plate + entries).toImmutableList())
+                    }
+                }
+
+                ui.quickAddBack != null -> {
+                    ui.copy(
+                        quickAddBack = ui.quickAddBack.copy(plate = (ui.quickAddBack.plate + entries).toImmutableList()),
+                    )
+                }
+
+                else -> {
+                    ui
+                }
             }
         }
     }
 
     override fun onQuickAddRemoveStaged(entryId: Long) {
         transient.update { ui ->
-            ui.withQuickAdd { qa ->
-                qa.copy(plate = qa.plate.filterNot { it.id == entryId }.toImmutableList())
-            }
+            ui
+                .copy(
+                    quickAddBack =
+                        ui.quickAddBack?.let { qa ->
+                            qa.copy(plate = qa.plate.filterNot { it.id == entryId }.toImmutableList())
+                        },
+                ).withQuickAdd { qa ->
+                    qa.copy(plate = qa.plate.filterNot { it.id == entryId }.toImmutableList())
+                }
         }
     }
 
     override fun onQuickAddClearPlate() {
         transient.update { ui ->
-            ui.withQuickAdd { qa -> qa.copy(plate = persistentListOf()) }
+            ui
+                .copy(
+                    resumablePlate = persistentListOf(),
+                    resumablePlateTime = null,
+                    quickAddBack = ui.quickAddBack?.copy(plate = persistentListOf()),
+                ).withQuickAdd { qa -> qa.copy(plate = persistentListOf()) }
         }
     }
 
     override fun onQuickAddCommitPlate() {
-        val qa = transient.value.quickAdd ?: return
+        val qa = transient.value.quickAdd ?: transient.value.quickAddBack ?: return
         if (qa.plate.isEmpty()) return
         val day = date.value
         val targetTime = qa.targetTime
         val entries = qa.plate
-        transient.update { it.copy(draft = "", draftPhoto = null, quickAddTime = null) }
+        transient.update {
+            it.copy(
+                draft = "",
+                draftPhoto = null,
+                quickAddTime = null,
+                quickAddBack = null,
+                resumablePlate = persistentListOf(),
+                resumablePlateTime = null,
+            )
+        }
         val meals =
             entries.map { entry ->
                 val item = entry.item.copy(id = ids.next())

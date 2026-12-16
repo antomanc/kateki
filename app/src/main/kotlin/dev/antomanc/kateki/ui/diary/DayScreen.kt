@@ -157,18 +157,6 @@ private fun CompactDay(
 ) {
     val listState = rememberLazyListState()
     val showStickyBudget by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    var expandedRanges by remember(state.date) { mutableStateOf(emptySet<String>()) }
-    var expandedFoldedMeals by remember(state.date) { mutableStateOf(emptySet<Long>()) }
-    val slots =
-        remember(state.meals, state.settings.diaryDisplay.hoursMode, state.isToday, state.now.hour, expandedRanges) {
-            buildTimelineSlots(
-                meals = state.meals,
-                mode = state.settings.diaryDisplay.hoursMode,
-                isToday = state.isToday,
-                nowHour = state.now.hour,
-                expandedRanges = expandedRanges,
-            )
-        }
 
     Box(
         Modifier
@@ -193,74 +181,58 @@ private fun CompactDay(
                 gutter = CompactGutter,
                 onSelectDate = actions::onOpenDiaryDate,
             )
-            StickyBudgetBar(
-                visible = showStickyBudget && !state.isSelecting,
-                summary = state.summary,
-                gutter = CompactGutter,
-            )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = DockClearance),
-            ) {
-                item(key = "hero") {
-                    val sittings = remember(state.meals) { state.sittings.toImmutableList() }
-                    val openIdeas =
-                        if (state.isTodayOrFuture) {
-                            if (state.plannerEntry is PlannerEntry.Draft) {
-                                actions.planner::onOpenMealPlanner
-                            } else {
-                                actions::onOpenMacroCloser
-                            }
-                        } else {
-                            null
-                        }
-                    Hero(
-                        summary = state.summary,
-                        sittings = sittings,
-                        selectedSittingKey = state.selectedSittingKey,
-                        wide = false,
-                        gutter = CompactGutter,
-                        onSegmentClick = { sitting ->
-                            if (sitting.isGroup) {
-                                actions.sittings.onSittingClick(sitting.key)
-                            } else {
-                                actions.onMealClick(sitting.primaryId)
-                            }
-                        },
-                        onTargetClick = links.openPlan,
-                        plannerEntry = state.plannerEntry,
-                        prelogDate = state.date.takeIf { state.isFuture },
-                        onOpenIdeas = openIdeas,
-                        onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
-                        level3Notice = if (state.isToday) links.level3Notice else null,
-                    )
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(KatekiTheme.colors.hairline))
-                }
-                if (state.isToday && links.onOpenCheckIn == null) {
-                    item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
-                }
-                if (state.meals.isEmpty()) {
-                    item(key = "empty") {
-                        val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
-                        EmptyDay(
-                            state.date,
-                            state.today,
-                            state.hasPreviousDayMeals,
-                            actions::onCopyPreviousDay,
-                            if (showOffline) actions::onOpenMacroCloser else null,
+            // StickyBudgetBar overlays the list top edge so scrolling never shifts LazyColumn.
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = DockClearance),
+                ) {
+                    item(key = "hero") {
+                        val sittings = remember(state.meals) { state.sittings.toImmutableList() }
+                        Hero(
+                            summary = state.summary,
+                            sittings = sittings,
+                            selectedSittingKey = state.selectedSittingKey,
+                            wide = false,
+                            gutter = CompactGutter,
+                            onSegmentClick = { sitting ->
+                                if (sitting.isGroup) {
+                                    actions.sittings.onSittingClick(sitting.key)
+                                } else {
+                                    actions.onMealClick(sitting.primaryId)
+                                }
+                            },
+                            onTargetClick = links.openPlan,
+                            plannerEntry = state.plannerEntry,
+                            prelogDate = state.date.takeIf { state.isFuture },
+                            onOpenIdeas = null,
+                            onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
+                            level3Notice = if (state.isToday) links.level3Notice else null,
                         )
                     }
+                    if (state.isToday && links.onOpenCheckIn == null) {
+                        item(key = "check_in") { links.checkIn(Modifier.padding(horizontal = CompactGutter, vertical = 8.dp)) }
+                    }
+                    if (state.meals.isEmpty()) {
+                        item(key = "empty") {
+                            val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
+                            EmptyDay(
+                                state.date,
+                                state.today,
+                                state.hasPreviousDayMeals,
+                                actions::onCopyPreviousDay,
+                                if (showOffline) actions::onOpenMacroCloser else null,
+                            )
+                        }
+                    }
+                    mealLedger(state = state, actions = actions, gutter = CompactGutter)
                 }
-                hourlyTimeline(
-                    state = state,
-                    actions = actions,
-                    slots = slots,
-                    expandedFoldedMeals = expandedFoldedMeals,
-                    onToggleFoldedMeal = { id ->
-                        expandedFoldedMeals = if (id in expandedFoldedMeals) expandedFoldedMeals - id else expandedFoldedMeals + id
-                    },
-                    onExpandRange = { key -> expandedRanges = expandedRanges + key },
+                StickyBudgetBar(
+                    visible = showStickyBudget && !state.isSelecting,
+                    summary = state.summary,
+                    gutter = CompactGutter,
+                    modifier = Modifier.align(Alignment.TopCenter),
                 )
             }
         }
@@ -289,19 +261,6 @@ private fun WideDay(
     links: DayLinks,
     camera: @Composable () -> Unit,
 ) {
-    var expandedRanges by remember(state.date) { mutableStateOf(emptySet<String>()) }
-    var expandedFoldedMeals by remember(state.date) { mutableStateOf(emptySet<Long>()) }
-    val slots =
-        remember(state.meals, state.settings.diaryDisplay.hoursMode, state.isToday, state.now.hour, expandedRanges) {
-            buildTimelineSlots(
-                meals = state.meals,
-                mode = state.settings.diaryDisplay.hoursMode,
-                isToday = state.isToday,
-                nowHour = state.now.hour,
-                expandedRanges = expandedRanges,
-            )
-        }
-
     Row(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -319,16 +278,6 @@ private fun WideDay(
                     onSelectDate = actions::onOpenDiaryDate,
                 )
                 val sittings = remember(state.meals) { state.sittings.toImmutableList() }
-                val openIdeas =
-                    if (state.isTodayOrFuture) {
-                        if (state.plannerEntry is PlannerEntry.Draft) {
-                            actions.planner::onOpenMealPlanner
-                        } else {
-                            actions::onOpenMacroCloser
-                        }
-                    } else {
-                        null
-                    }
                 Hero(
                     summary = state.summary,
                     sittings = sittings,
@@ -345,7 +294,7 @@ private fun WideDay(
                     onTargetClick = links.openPlan,
                     plannerEntry = state.plannerEntry,
                     prelogDate = state.date.takeIf { state.isFuture },
-                    onOpenIdeas = openIdeas,
+                    onOpenIdeas = null,
                     onOpenCheckIn = if (state.isToday) links.onOpenCheckIn else null,
                     level3Notice = if (state.isToday) links.level3Notice else null,
                 )
@@ -390,16 +339,7 @@ private fun WideDay(
                             )
                         }
                     }
-                    hourlyTimeline(
-                        state = state,
-                        actions = actions,
-                        slots = slots,
-                        expandedFoldedMeals = expandedFoldedMeals,
-                        onToggleFoldedMeal = { id ->
-                            expandedFoldedMeals = if (id in expandedFoldedMeals) expandedFoldedMeals - id else expandedFoldedMeals + id
-                        },
-                        onExpandRange = { key -> expandedRanges = expandedRanges + key },
-                    )
+                    mealLedger(state = state, actions = actions, gutter = CompactGutter)
                 }
             }
             if (state.isSelecting) {
@@ -766,7 +706,14 @@ private fun BoxScope.DayBottomBar(
         InlineLegacyDock(state, actions, showUsuals, dictate, openCamera)
     } else {
         FloatingQuickAddPill(
-            onOpen = { actions.timeline.onOpenQuickAdd(state.now, focusInput = true) },
+            resumablePlate = state.resumablePlate,
+            onOpen = {
+                actions.timeline.onOpenQuickAdd(
+                    targetTime = state.resumablePlateTime ?: state.now,
+                    focusInput = state.resumablePlate.isEmpty(),
+                )
+            },
+            onClearPlate = actions.timeline::onQuickAddClearPlate,
             onDictate = dictate,
             onCamera = openCamera,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
@@ -776,13 +723,21 @@ private fun BoxScope.DayBottomBar(
 
 @Composable
 private fun FloatingQuickAddPill(
+    resumablePlate: kotlinx.collections.immutable.ImmutableList<PlateEntry>,
     onOpen: () -> Unit,
+    onClearPlate: () -> Unit,
     onDictate: () -> Unit,
     onCamera: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
+    val formats = rememberFormats()
+    val hasPlate = resumablePlate.isNotEmpty()
+    val plateKcal =
+        remember(resumablePlate) {
+            resumablePlate.fold(0.0) { acc, e -> acc + e.item.nutrients.kcal }.toInt()
+        }
     Box(
         modifier
             .fillMaxWidth()
@@ -794,8 +749,8 @@ private fun FloatingQuickAddPill(
                 .fillMaxWidth()
                 .height(50.dp)
                 .clip(CircleShape)
-                .background(colors.field)
-                .border(1.dp, colors.rule, CircleShape)
+                .background(if (hasPlate) colors.sheet else colors.field)
+                .border(1.dp, if (hasPlate) colors.ink else colors.rule, CircleShape)
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -809,31 +764,50 @@ private fun FloatingQuickAddPill(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(InkIcons.Plus, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+                val label =
+                    if (hasPlate) {
+                        "${stringResource(R.string.quick_add_plate_title, resumablePlate.size)} · " +
+                            "${formats.integer(plateKcal)} ${stringResource(R.string.kcal_unit)}"
+                    } else {
+                        stringResource(R.string.timeline_quick_add_bar)
+                    }
                 Text(
-                    stringResource(R.string.timeline_quick_add_bar),
-                    style = type.body,
-                    color = colors.inkSecondary,
+                    label,
+                    style = if (hasPlate) type.smallMedium else type.body,
+                    color = if (hasPlate) colors.ink else colors.inkSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .pressScale(onClickLabel = stringResource(R.string.dock_dictate), onClick = onDictate),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(InkIcons.Mic, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
-            }
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .pressScale(onClickLabel = stringResource(R.string.dock_camera), onClick = onCamera),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(InkIcons.Camera, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+            if (hasPlate) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .pressScale(onClickLabel = stringResource(R.string.quick_add_plate_clear), onClick = onClearPlate),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(17.dp))
+                }
+            } else {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .pressScale(onClickLabel = stringResource(R.string.dock_dictate), onClick = onDictate),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.Mic, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+                }
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .pressScale(onClickLabel = stringResource(R.string.dock_camera), onClick = onCamera),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(InkIcons.Camera, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+                }
             }
         }
     }
@@ -1061,6 +1035,9 @@ internal fun DaySheets(
                 actions = actions,
                 onOpenSettings = links.openSettings,
                 isToday = state.isToday,
+                quickAddSession = state.quickAddSession,
+                date = state.date,
+                today = state.today,
             )
         }
     }

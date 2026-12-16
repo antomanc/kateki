@@ -921,7 +921,7 @@
     <string name="quick_add_filter_all">Tutti</string>
     <string name="quick_add_portion_label">Porzione %1$s</string>
     <string name="quick_add_saved_section">Prodotti salvati</string>
-    <string name="quick_add_db_section">Database alimenti · 0 token</string>
+    <string name="quick_add_db_section">Alimenti</string>
     <string name="quick_add_db_empty">Nessun risultato locale. Prova un termine più generico o stima con IA qui sopra.</string>
     <string name="quick_add_quick_searches">Esplora categorie</string>
     <string name="quick_add_category_chips">150g legumi|150g tofu|80g riso|60g avena|10g olio</string>
@@ -959,8 +959,17 @@
     <string name="settings_timeline_hours_collapse">Comprimi</string>
     <string name="settings_timeline_hours_all">Mostra tutte</string>
     <string name="settings_timeline_density">Dettaglio cibi in timeline</string>
-    <string name="settings_timeline_density_macros">Con macro</string>
+    <string name="settings_timeline_density_macros">Con ingredienti</string>
     <string name="settings_timeline_density_compact">Compatto</string>
     <string name="settings_timeline_density_folded">Richiuso</string>
     <string name="settings_quick_add_telemetry">Barra live in aggiunta rapida</string>
+    <string name="quick_add_eyebrow_remaining">Rimangono</string>
+    <string name="quick_add_eyebrow_over">Oltre il target</string>
+    <string name="quick_add_filter_label">Filtra</string>
+    <string name="quick_add_ai_action">Stima con IA</string>
+    <string name="quick_add_ideas_section">Idee per il pasto</string>
+    <string name="quick_add_rapido_subtitle">Completa i macro di oggi</string>
+    <string name="quick_add_componi_subtitle">Crea un pasto con l’IA</string>
+    <string name="quick_add_componi_resume">Riprendi la bozza · %1$s kcal</string>
+    <string name="quick_add_plate_commit_short">Registra</string>
 </resources>

@@ -124,14 +124,15 @@ fun Hero(
             labels = macroLabels(),
             modifier = Modifier.heightIn(min = 42.dp).testTag("hero_macros"),
         )
-        if (onOpenCheckIn != null || onOpenIdeas != null) {
+        val hasPrelogTools = prelogDate != null && sittings.isNotEmpty()
+        if (onOpenCheckIn != null || onOpenIdeas != null || hasPrelogTools) {
             val steps =
                 remember(sittings, prelogDate) {
                     if (prelogDate != null && sittings.all { it.readyMeals.size == it.meals.size }) sittings.scaleSteps() else null
                 }
             var weighing by rememberSaveable(prelogDate, steps) { mutableStateOf(false) }
             FlowRow(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
@@ -315,8 +316,8 @@ internal fun StickyBudgetBar(
     val still = LocalReducedMotion.current
     AnimatedVisibility(
         visible = visible,
-        enter = if (still) EnterTransition.None else fadeIn(Motion.settle()) + expandVertically(Motion.settle()),
-        exit = if (still) ExitTransition.None else fadeOut(Motion.settle()) + shrinkVertically(Motion.settle()),
+        enter = if (still) EnterTransition.None else fadeIn(Motion.settle()),
+        exit = if (still) ExitTransition.None else fadeOut(Motion.settle()),
         modifier = modifier,
     ) {
         Column(Modifier.fillMaxWidth().background(colors.canvas).testTag("sticky_budget_bar")) {
