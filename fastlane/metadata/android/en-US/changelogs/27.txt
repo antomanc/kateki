@@ -1,0 +1,5 @@
+- Log a plate as one meal with combined calories and macros. Tap + to add to that exact meal.
+- Reuse recent and frequent foods with their last portions.
+- Review AI estimates and scanned foods before logging.
+- Enter counts for oranges, bananas and eggs.
+- Improved quantity editing, selection and keyboard layout.
