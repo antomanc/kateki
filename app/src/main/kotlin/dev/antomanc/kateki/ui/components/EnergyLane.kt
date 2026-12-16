@@ -73,7 +73,7 @@ fun EnergyLane(
     val measurer = rememberTextMeasurer()
     val labels = remember(measurer, colors, type) { LabelCache(measurer, type.rulerLabel.copy(color = colors.inkSecondary)) }
     val steps = remember(data.targets) { data.targets.sortedBy { it.from } }
-    val scrub = rememberDateScrub(data.range, selectedDate, onSelectDate)
+    val scrub = rememberDateScrub(data.range, onSelectDate)
 
     Canvas(
         modifier

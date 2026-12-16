@@ -52,25 +52,16 @@ internal class DateX(
 }
 
 /**
- * Tap or slide sideways to pick a day of [range]: a tick per day crossed, the pick reported to
+ * Tap or slide sideways to pick a day of [range]: report the raw date to
  * [onSelectDate]. Vertical drags pass through to the scrolling page.
  */
 @Composable
 internal fun rememberDateScrub(
     range: ChartDateRange,
-    selectedDate: LocalDate?,
     onSelectDate: (LocalDate) -> Unit,
 ): Modifier {
-    val haptics = LocalInkHaptics.current
-    val current by rememberUpdatedState(selectedDate)
-    val select by rememberUpdatedState(onSelectDate)
-    return remember(range, haptics) {
-        val pick = { date: LocalDate ->
-            if (date != current) {
-                haptics.tick()
-                select(date)
-            }
-        }
+    val pick by rememberUpdatedState(onSelectDate)
+    return remember(range) {
         Modifier
             .pointerInput(range) {
                 detectTapGestures(onPress = { pick(DateX(range, size.width.toFloat(), this).dateAt(it.x)) })

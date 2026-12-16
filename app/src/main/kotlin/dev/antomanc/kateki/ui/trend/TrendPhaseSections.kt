@@ -48,6 +48,7 @@ import dev.antomanc.kateki.ui.components.EnergyLaneData
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
+import dev.antomanc.kateki.ui.components.LocalInkHaptics
 import dev.antomanc.kateki.ui.components.MaintenanceBand
 import dev.antomanc.kateki.ui.components.MarginNote
 import dev.antomanc.kateki.ui.components.PhaseBoundary
@@ -433,6 +434,14 @@ internal fun TrendWeightAndEnergySection(
                     }.toImmutableList()
             }
         var selectedDate by remember(chartRange) { mutableStateOf<LocalDate?>(null) }
+        val haptics = LocalInkHaptics.current
+        val selectWeighIn = { picked: LocalDate ->
+            changedWeighIn(visiblePoints, selectedDate, picked)?.let {
+                selectedDate = it
+                haptics.tick()
+            }
+            Unit
+        }
 
         val readoutPoint = nearestPoint(visiblePoints, selectedDate) ?: visiblePoints.lastOrNull()
         readoutPoint?.let { pt ->
@@ -465,7 +474,7 @@ internal fun TrendWeightAndEnergySection(
         WeightCanvas(
             data = canvasData,
             selectedDate = readoutPoint?.date,
-            onSelectDate = { picked -> selectedDate = picked },
+            onSelectDate = selectWeighIn,
             description = stringResource(R.string.trend_chart_cd, visiblePoints.size),
             height = canvasHeight,
             modifier = Modifier.testTag("trend_chart"),
@@ -475,7 +484,7 @@ internal fun TrendWeightAndEnergySection(
             EnergyLane(
                 data = EnergyLaneData(chartRange, state.kcalSteps, state.dailyIntakes),
                 selectedDate = readoutPoint?.date,
-                onSelectDate = { picked -> selectedDate = picked },
+                onSelectDate = selectWeighIn,
                 description = stringResource(R.string.trend_energy_lane_cd),
                 modifier = Modifier.testTag("trend_energy_lane"),
             )
@@ -569,6 +578,12 @@ private fun buildWeightCanvasData(
         phaseBoundaries = boundaries,
     )
 }
+
+internal fun changedWeighIn(
+    points: List<WeightTrendPoint>,
+    selected: LocalDate?,
+    picked: LocalDate,
+): LocalDate? = nearestPoint(points, picked)?.date?.takeUnless { it == nearestPoint(points, selected)?.date }
 
 private fun nearestPoint(
     points: List<WeightTrendPoint>,

@@ -117,7 +117,7 @@ fun WeightCanvas(
     val axisLabels = remember(measurer, colors, type) { LabelCache(measurer, type.rulerLabel.copy(color = colors.inkSecondary)) }
     val tagLabels = remember(measurer, colors, type) { LabelCache(measurer, type.badge.copy(color = colors.inkSecondary)) }
     val draw by rememberInkDraw()
-    val scrub = rememberDateScrub(data.range, selectedDate, onSelectDate)
+    val scrub = rememberDateScrub(data.range, onSelectDate)
 
     Canvas(
         modifier
