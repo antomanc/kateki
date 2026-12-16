@@ -61,9 +61,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.FoodMass
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.ui.components.FoodIconView
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.OdometerNumber
 import dev.antomanc.kateki.ui.components.SourceBadge
@@ -104,6 +106,7 @@ internal fun IngredientRow(
     onTransfer: (() -> Unit)? = null,
     editingExactGrams: Boolean = false,
     onEditExactGrams: (() -> Unit)? = null,
+    display: DiaryDisplayPreferences = DiaryDisplayPreferences(),
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -137,6 +140,7 @@ internal fun IngredientRow(
                     .padding(horizontal = RowGutter, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                FoodIconView(item = item, display = display, size = 24.dp, modifier = Modifier.padding(end = 10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(item.name, style = type.body, color = colors.ink)
                     if (weightStateText != null || isEstimate) {

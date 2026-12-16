@@ -43,7 +43,7 @@ DATA = ROOT / "scripts" / "data"
 CACHE = ROOT / "scripts" / ".cache"
 OUTPUT = ROOT / "core" / "data" / "src" / "main" / "assets" / "nutrition_core.db"
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 FDC_BASE = "https://fdc.nal.usda.gov/fdc-datasets/"
 DATASETS = {
@@ -155,6 +155,50 @@ class Food:
     yield_factor: float | None
     diet_class: str
     source: str
+    icon: str = "generic"
+
+
+@dataclass(frozen=True)
+class IconMatcher:
+    valid_ids: frozenset[str]
+    name_rules: tuple[tuple[re.Pattern[str], str], ...]
+    category_rules: dict[str, str]
+
+    def match(self, name_en: str, name_it: str | None, category: str) -> tuple[str, str]:
+        """Returns (icon_id, match_kind) where match_kind is 'name', 'category', or 'generic'."""
+        head_en = name_en.split(",", 1)[0].strip()
+        haystacks = [head_en, name_en]
+        if name_it:
+            haystacks.append(name_it.split(",", 1)[0].strip())
+            haystacks.append(name_it)
+        for text in haystacks:
+            for pattern, icon_id in self.name_rules:
+                if pattern.search(text):
+                    return icon_id, "name"
+        cat_icon = self.category_rules.get(category)
+        if cat_icon:
+            return cat_icon, "category"
+        return "generic", "generic"
+
+
+def load_icon_matcher() -> IconMatcher:
+    with (DATA / "food_icons_manifest.csv").open(encoding="utf-8", newline="") as f:
+        valid_ids = frozenset(row["id"].strip() for row in csv.DictReader(f) if row["id"].strip())
+    name_rules: list[tuple[re.Pattern[str], str]] = []
+    category_rules: dict[str, str] = {}
+    with (DATA / "food_icon_rules.csv").open(encoding="utf-8", newline="") as f:
+        lines = (line for line in f if line.strip() and not line.lstrip().startswith("#"))
+        for row in csv.DictReader(lines):
+            kind = row["kind"].strip()
+            pattern = row["pattern"].strip()
+            icon_id = row["icon_id"].strip()
+            if icon_id not in valid_ids:
+                sys.exit(f"food_icon_rules.csv references unknown icon_id: {icon_id}")
+            if kind == "name":
+                name_rules.append((re.compile(pattern, re.I), icon_id))
+            elif kind == "category":
+                category_rules[pattern] = icon_id
+    return IconMatcher(valid_ids, tuple(name_rules), category_rules)
 
 
 def fetch(name: str, digest: str) -> Path:
@@ -319,6 +363,9 @@ def build(crea_path: Path | None) -> list[Food]:
     if missing:
         sys.exit(f"Italian names point at FDC ids that were not kept: {sorted(missing)}")
     yield_factors(pairs)
+    matcher = load_icon_matcher()
+    for food in foods.values():
+        food.icon, _ = matcher.match(food.name_en, food.name_it, food.category)
     return sorted(foods.values(), key=lambda f: f.id)
 
 
@@ -341,7 +388,8 @@ def write(foods: list[Food], output: Path) -> None:
             fat_100g REAL NOT NULL,
             yield_factor REAL,
             diet_class TEXT NOT NULL CHECK (diet_class IN ('PLANT', 'VEGETARIAN', 'PESCATARIAN', 'OMNIVORE')),
-            source TEXT NOT NULL CHECK (source IN ('CREA', 'USDA', 'CURATED'))
+            source TEXT NOT NULL CHECK (source IN ('CREA', 'USDA', 'CURATED')),
+            icon TEXT NOT NULL DEFAULT 'generic'
         );
         CREATE VIRTUAL TABLE foods_fts USING fts5(
             name_it, name_en,
@@ -366,9 +414,9 @@ def write(foods: list[Food], output: Path) -> None:
         """
     )
     db.executemany(
-        "INSERT INTO foods VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO foods VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [(f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal, f.protein, f.carbs, f.fat,
-          f.yield_factor, f.diet_class, f.source) for f in foods],
+          f.yield_factor, f.diet_class, f.source, f.icon) for f in foods],
     )
     codes = {key: code for code, key in enumerate(NUTRIENTS, start=1)}
     db.executemany("INSERT INTO nutrients VALUES (?, ?, ?)", [(codes[k], k, unit) for k, (unit, _) in NUTRIENTS.items()])
@@ -389,11 +437,48 @@ def write(foods: list[Food], output: Path) -> None:
     temp.replace(output)
 
 
+def update_icons_in_place(output: Path) -> None:
+    matcher = load_icon_matcher()
+    db = sqlite3.connect(output)
+    cols = {row[1] for row in db.execute("PRAGMA table_info(foods)")}
+    if "icon" not in cols:
+        db.execute("ALTER TABLE foods ADD COLUMN icon TEXT NOT NULL DEFAULT 'generic'")
+    rows = db.execute("SELECT rowid, name_en, name_it, category FROM foods").fetchall()
+    by_kind = {"name": 0, "category": 0, "generic": 0}
+    updates: list[tuple[str, int]] = []
+    unmatched_heads: dict[str, int] = {}
+    for rowid, name_en, name_it, category in rows:
+        icon_id, kind = matcher.match(name_en, name_it, category)
+        by_kind[kind] += 1
+        updates.append((icon_id, rowid))
+        if kind != "name":
+            head = name_en.split(",", 1)[0].strip().lower()
+            unmatched_heads[head] = unmatched_heads.get(head, 0) + 1
+    db.executemany("UPDATE foods SET icon = ? WHERE rowid = ?", updates)
+    db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    db.commit()
+    db.execute("VACUUM")
+    db.close()
+    total = len(rows)
+    print(
+        f"Icons updated in {output.relative_to(ROOT)}: {total} foods — "
+        f"specific name: {by_kind['name']} ({by_kind['name'] * 100 / total:.1f}%), "
+        f"category fallback: {by_kind['category']} ({by_kind['category'] * 100 / total:.1f}%), "
+        f"generic: {by_kind['generic']} ({by_kind['generic'] * 100 / total:.1f}%)"
+    )
+    top_fallback = sorted(unmatched_heads.items(), key=lambda kv: -kv[1])[:12]
+    print("Top category-fallback head nouns:", top_fallback)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--crea", type=Path, help="CREA table as CSV (see the module docstring)")
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--update-icons", action="store_true", help="Assign icon column in-place from food_icon_rules.csv")
     args = parser.parse_args()
+    if args.update_icons:
+        update_icons_in_place(args.output)
+        return
     foods = build(args.crea)
     write(foods, args.output)
     counts: dict[str, int] = {}

@@ -1,0 +1,183 @@
+kind,pattern,icon_id
+# ── Compound / prepared foods & exceptions (matched before single-ingredient stems) ──
+name,\b(olive oil|olio.*oliva|olio evo|olio extravergine)\b,olive
+name,\b(peanut butter|burro di arachidi|burro d'arachidi|almond butter|cashew butter|tahini|crema di arachidi|crema di mandorle)\b,peanuts
+name,\b(soymilk|soy milk|soy drink|oat milk|oat drink|almond milk|almond drink|rice milk|rice drink|coconut milk|coconut drink|bevanda di soia|bevanda d'avena|bevanda di mandorla|bevanda di riso|latte di soia|latte di mandorla|latte d'avena|latte di riso|latte di cocco|plant drink),milk
+name,\b(ice creams?|gelato|sorbet|sorbetto|frozen yogurt|frozen novelt),ice_cream
+name,\b(pancakes?|crepes?|crêpes?),pancakes
+name,\b(waffles?|gaufres?),waffle
+name,\b(cupcakes?|muffins?),cupcake
+name,\b(doughnuts?|donuts?|ciambell|bombolon),donut
+name,\b(croissants?|cornett|brioche),croissant
+name,\b(cheesecakes?|shortcakes?|tort[ae]\b|cakes?|tiramisu|tiramisù|brownies?|plumcakes?|panetton|pandor),cake
+name,\b(apple pie|pumpkin pie|cherry pie|pie crust|pies?\b|crostat),pie
+name,\b(cookies?|biscuits?|biscott|frollin|wafer|shortbread),cookie
+name,\b(chocolat|cioccolat|cacao|cocoa|nutella|gianduia|formulated bar|protein bar|barrett),chocolate
+name,\b(cand(?:y|ies)|caramell|gumm|marshmallow|licorice|liquirizia|lollipop|jellybean|toffees?),candy
+name,\b(popcorn)\b,popcorn
+name,\b(pizza|focaccia|calzone)\b,pizza
+name,\b(hamburger|cheeseburger|burger|big mac|whopper|mcchicken|mcdonald)\b,hamburger
+name,\b(hot dog|frankfurter|wurstel|würstel|bratwurst|hotdog)\b,hot_dog
+name,\b(sandwich|panino|tramezzino|club sandwich|sub\b|toast\b)\b,sandwich
+name,\b(burrito|wrap|piadina|quesadilla|enchilada)\b,burrito
+name,\b(taco|nachos|tortilla chip)\b,taco
+name,\b(sushi|sashimi|maki|nigiri|uramaki|onigiri|poke)\b,sushi
+name,\b(curry|tikka|masala|dal\b|dahl)\b,curry
+name,\b(dumpling|gyoza|ravioli|tortellini|tortelloni|agnolotti|gnocchi|pierogi|wonton)\b,dumpling
+name,\b(falafel|hummus)\b,falafel
+name,\b(soup|zuppa|minestra|minestrone|vellutata|broth|brodo|stew|spezzatino|chili|chowder|ramen|pho)\b,soup
+name,\b(salad\b|insalata|coleslaw)\b,salad
+name,\b(baguette|ciabatta|filone)\b,baguette
+name,\b(flatbread|pita|naan|chapati|lavash|tortilla)\b,flatbread
+name,\b(pretzels?|taralli|grissin|crackers?|fette biscottate|gallette|rice cakes?),pretzel
+name,\b(breads?|pane|rolls?|buns?|bagels?|panini|pagnotta|michetta|focaccina|english muffin|wheat flour|flour|farina),bread
+name,\b(oatmeal|porridge|oats|avena|muesli|granola|cereals?\b|cornflakes|bran|fiocchi)\b,oat_bowl
+name,\b(pasta|spaghetti|penne|fusilli|rigatoni|macaroni|lasagna|tagliatelle|fettuccine|linguine|noodles?|couscous|bulgur|farro|orzo|quinoa|semola|polenta)\b,pasta
+name,\b(rice|riso|risotto|basmati|jasmine)\b,rice
+name,\b(espresso|cappuccino|coffee|caffè|caffe|latte macchiato|americano|mocha)\b,coffee
+name,\b(matcha|green tea|black tea|herbal tea|chamomile|infuso|tisana|tea\b|tè\b|te\b)\b,tea
+name,\b(orange juice|apple juice|fruit juice|succo|smoothie|frullato|centrifuga|nectar|nettare)\b,juice
+name,\b(beers?|birr[ae]|ale\b|lager|ipa\b|stout|cider|sidro),beer
+name,\b(wines?|vino|prosecco|champagne|spumante|spritz|aperol|vermouth|whiskey|vodka|rum|gin|liquor|liqueur|cocktail),wine
+name,\b(cola|soda|soft drink|lemonade|limonata|energy drink|tonic|ginger ale|sprite|fanta|pepsi),soda
+name,\b(water|acqua),water
+
+# ── Fruits ──
+name,\b(blueberr|mirtill),blueberries
+name,\b(strawberr|fragol|raspberr|lampon|blackberr|more\b|cranberr|mirtilli rossi|currant|ribes|berries|frutti di bosco),strawberry
+name,\b(cherr|cilieg|amaren),cherries
+name,\b(banan|plantain),banana
+name,\b(green apple|granny smith|mela verde)\b,green_apple
+name,\b(apple|apples|mela|mele)\b,apple
+name,\b(oranges?|aranc|tangerin|mandarin|clementin|grapefruit|pompelmo|kumquat),citrus
+name,\b(lemon|lemons|limon|lime)\b,lemon
+name,\b(grape|grapes|uva|raisin|uvetta|sultana)\b,grapes
+name,\b(kiwi)\b,kiwi
+name,\b(mango)\b,mango
+name,\b(watermelon|anguria|cocomero)\b,watermelon
+name,\b(melon|melone|cantaloupe|honeydew)\b,melon
+name,\b(peach|peaches|pesca|pesche|nectarine|nettarina|apricot|albicocc|plum|prugna|prugne|susin)\b,peach
+name,\b(pear|pears|pera|pere)\b,pear
+name,\b(pineapple|ananas)\b,pineapple
+name,\b(coconut|cocco)\b,coconut
+
+# ── Vegetables & Fungi ──
+name,\b(avocado)\b,avocado
+name,\b(tomato|tomatoes|pomodor|passata|pelati|ketchup|marinara)\b,tomato
+name,\b(sweet potato|patata dolce|patate dolci|batata|yam)\b,sweet_potato
+name,\b(potato|potatoes|patat|fries|chips|purè|puree|hash brown)\b,potato
+name,\b(carrot|carrots|carot)\b,carrot
+name,\b(broccoli|broccolo|cauliflower|cavolfiore|romanesco)\b,broccoli
+name,\b(peppers?|peperon|paprika),bell_pepper
+name,\b(chili|chilli|jalapeno|jalapeño|habanero|cayenne|peperoncino|hot pepper|tabasco|sriracha)\b,chili
+name,\b(corn|cornmeal|mais|polenta),corn
+name,\b(cucumber|cetriol|zucchini|zucchin|courgette|pickle|sottacet)\b,cucumber
+name,\b(eggplant|aubergine|melanzan)\b,eggplant
+name,\b(garlic|aglio)\b,garlic
+name,\b(onion|onions|cipoll|shallot|scalogno|leek|porro|scallion|chive)\b,onion
+name,\b(mushroom|mushrooms|fungo|funghi|porcini|champignon|shiitake|portobello)\b,mushroom
+name,\b(olive|olives|oliva|olio|oil|dressing|vinaigrette|mayonnaise|maionese)\b,olive
+name,\b(spinach|spinaci|lettuce|lattuga|kale|cavolo|cabbage|arugula|rucola|chard|bietola|celery|sedano|fennel|finocchio|artichoke|carciof|asparagus|asparag|radicchio|endive|indivia|broccoli rabe|cime di rapa|bok choy|squash|zucca|pumpkin|beet|barbabietola|radish|ravanell|turnip|rapa|green|greens|herb|basil|basilico|parsley|prezzemolo|pesto)\b,leafy_green
+
+# ── Legumes, Soy & Plant Proteins ──
+name,\b(peas\b|pea\b|pisell|edamame|green beans|fagiolini|taccole|snow pea|snap pea)\b,pea_pod
+name,\b(beans?|fagiol|lentil|lenticch|chickpea|ceci|cece|soy|soia|tofu|tempeh|seitan|lupin|fava|fave|cowpea|lima|legum|texturized|granulare di soia),beans
+
+# ── Dairy, Eggs, Meat & Fish ──
+name,\b(eggs?|uovo|uova|omelet|frittata|albume|tuorlo),egg
+name,\b(cheese|formaggi|parmigiano|parmesan|mozzarella|ricotta|cheddar|feta|gorgonzola|pecorino|grana|brie|camembert|gouda|provolone|cottage cheese|fiocchi di latte|mascarpone|philadelphia|stracchino|crescenza|emmental|fontina|asiago|taleggio|scamorza|burrata),cheese
+name,\b(butter|burro|margarine|margarina|ghee|lard|strutto),butter
+name,\b(yogurt|yoghurt|skyr|kefir|milk|latte|cream|panna|whey|proteine in polvere|casein|buttermilk|pudding|budino|custard),milk
+name,\b(bacon|pancetta|guanciale|prosciutto|ham|salame|salami|mortadella|bresaola|speck|coppa|sausage|salsiccia|chorizo|pepperoni|pastrami|bologna|luncheon)\b,bacon
+name,\b(chicken|pollo|turkey|tacchino|duck|anatra|poultry|faraona|quaglia|goose|wing|breast|thigh)\b,chicken
+name,\b(shrimp|prawns?|gamber|lobster|aragosta|crab|granchio|crayfish|scampi|crustaceans?|mussels?|cozze|clams?|vongole|oysters?|squid|calamar|octopus|polpo|mollusks?|seafood),shrimp
+name,\b(fish|pesce|salmon|salmone|tuna|tonno|cod|merluzzo|baccalà|sardine|mackerel|sgombro|anchov|acciug|alici|trout|trota|sea bass|branzino|spigola|bream|orata|swordfish|pesce spada|herring|aringa|halibut|tilapia|sole|sogliola|haddock|pollock|surimi)\b,fish
+name,\b(beef|manzo|vitello|veal|pork|maiale|suino|lamb|agnello|steak|bistecca|filetto|roast|meat|carne|venison|cervo|boar|cinghiale|rabbit|coniglio|liver|fegato|meatball|polpett|ragù|ragu|bolognese)\b,cut_of_meat
+
+# ── Nuts, Seeds, Honey, Condiments ──
+name,\b(peanuts?|arachid|almonds?|mandorl|walnuts?|noce|noci|cashews?|anacard|pistachios?|pistacch|hazelnuts?|nocciol|pecans?|macadamia|pine nuts?|pinol|seeds?|semi|chia|flax|lino|sunflower|girasole|pumpkin seed|sesame|sesamo|hemp|canapa|nuts?),peanuts
+name,\b(chestnut|castagn|marroni)\b,chestnut
+name,\b(honey|miele|syrup|sciroppo|maple|acero|agave|jam|marmellata|confettura|sugar|zucchero)\b,honey
+name,\b(salt|sale|spice|spezie|pepper\b|pepe|cinnamon|cannella|turmeric|curcuma|ginger|zenzero|cumin|cumino|oregano|origano|thyme|timo|rosemary|rosmarino|vinegar|aceto|soy sauce|salsa di soia|mustard|senape|gravy|sauce|salsa)\b,salt
+
+# ── Open Food Facts category tags (en:*) ──
+off_tag,pastas,pasta
+off_tag,noodles,pasta
+off_tag,breads,bread
+off_tag,breakfast-cereals,oat_bowl
+off_tag,oats,oat_bowl
+off_tag,rices,rice
+off_tag,legumes,beans
+off_tag,tofu,beans
+off_tag,plant-based-foods,leafy_green
+off_tag,plant-based-beverages,milk
+off_tag,milks,milk
+off_tag,yogurts,milk
+off_tag,cheeses,cheese
+off_tag,butters,butter
+off_tag,eggs,egg
+off_tag,fishes,fish
+off_tag,seafood,shrimp
+off_tag,poultries,chicken
+off_tag,meats,cut_of_meat
+off_tag,cured-meats,bacon
+off_tag,fruits,apple
+off_tag,citrus,citrus
+off_tag,berries,blueberries
+off_tag,vegetables,leafy_green
+off_tag,tomatoes,tomato
+off_tag,potatoes,potato
+off_tag,olive-oils,olive
+off_tag,oils,olive
+off_tag,nuts,peanuts
+off_tag,nut-butters,peanuts
+off_tag,chocolates,chocolate
+off_tag,biscuits,cookie
+off_tag,cakes,cake
+off_tag,ice-creams,ice_cream
+off_tag,candies,candy
+off_tag,pizzas,pizza
+off_tag,sandwiches,sandwich
+off_tag,soups,soup
+off_tag,salads,salad
+off_tag,coffees,coffee
+off_tag,teas,tea
+off_tag,fruit-juices,juice
+off_tag,waters,water
+off_tag,beers,beer
+off_tag,wines,wine
+off_tag,beverages,soda
+off_tag,honeys,honey
+off_tag,spices,salt
+off_tag,sauces,salt
+
+# ── Category fallbacks (all 28 USDA & CURATED categories in nutrition_core.db) ──
+category,Beef Products,cut_of_meat
+category,Pork Products,cut_of_meat
+category,"Lamb, Veal, and Game Products",cut_of_meat
+category,Poultry Products,chicken
+category,Sausages and Luncheon Meats,bacon
+category,Finfish and Shellfish Products,fish
+category,Dairy and Egg Products,milk
+category,Vegetables and Vegetable Products,leafy_green
+category,Fruits and Fruit Juices,apple
+category,Legumes and Legume Products,beans
+category,Legumes,beans
+category,Plant proteins,beans
+category,Soy products,beans
+category,Plant drinks,milk
+category,Cereal Grains and Pasta,pasta
+category,Breakfast Cereals,oat_bowl
+category,Baked Products,bread
+category,Nut and Seed Products,peanuts
+category,Fats and Oils,olive
+category,Spreads,peanuts
+category,"Soups, Sauces, and Gravies",soup
+category,Sauces,salt
+category,Spices and Herbs,salt
+category,Sweets,chocolate
+category,Snacks,pretzel
+category,Fast Foods,hamburger
+category,"Meals, Entrees, and Side Dishes",soup
+category,Beverages,soda
+category,Alcoholic Beverages,wine

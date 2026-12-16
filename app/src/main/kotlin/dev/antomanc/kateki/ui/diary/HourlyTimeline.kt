@@ -61,7 +61,7 @@ import dev.antomanc.kateki.core.model.MealSitting
 import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
-import dev.antomanc.kateki.core.model.TimelineDensity
+import dev.antomanc.kateki.ui.components.FoodIconView
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.OdometerNumber
@@ -250,27 +250,50 @@ private fun SittingLedgerEntry(sitting: MealSitting, state: DayUiState, actions:
             }
             if (sitting.readyMeals.isNotEmpty()) {
                 val letters = macroLetters()
+                val headerLabel =
+                    sitting.meals
+                        .firstOrNull { meal ->
+                            val items = meal.items
+                            val isDistinctGroup = sitting.meals.size > 1 && items.singleOrNull()?.name != meal.title
+                            meal.title.isNotBlank() && (items.size > 1 || isDistinctGroup)
+                        }?.title
                 Row(
                     Modifier.weight(1f).then(header),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OdometerNumber(sitting.totalKcalRounded, type.smallMedium, colors.ink)
-                    Text(
-                        stringResource(R.string.kcal_unit),
-                        style = type.label,
-                        color = colors.inkSecondary,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                    val macros =
-                        buildAnnotatedString { appendMacros(sitting.totals, letters, leadingSeparator = false, includeZero = true) }
-                    if (macros.isNotEmpty()) {
+                    if (headerLabel != null) {
                         Text(
-                            macros,
-                            style = type.labelMedium,
-                            color = colors.ink,
-                            modifier = Modifier.padding(start = 12.dp).testTag("sitting_macros_${sitting.primaryId}"),
+                            headerLabel,
+                            style = type.sectionItalic.copy(fontSize = type.body.fontSize),
+                            color = colors.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    val hasMacros = sitting.totals.protein > 0 || sitting.totals.carbs > 0 || sitting.totals.fat > 0
+                    Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            OdometerNumber(sitting.totalKcalRounded, type.smallMedium, colors.ink)
+                            Text(
+                                stringResource(R.string.kcal_unit),
+                                style = type.label,
+                                color = colors.inkSecondary,
+                            )
+                        }
+                        if (hasMacros) {
+                            val macros =
+                                buildAnnotatedString { appendMacros(sitting.totals, letters, leadingSeparator = false, includeZero = true) }
+                            Text(
+                                macros,
+                                style = type.label,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.testTag("sitting_macros_${sitting.primaryId}"),
+                            )
+                        }
                     }
                 }
             }
@@ -306,16 +329,11 @@ private fun LedgerMealRow(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    val formats = rememberFormats()
     val haptic = LocalHapticFeedback.current
     val reduced = LocalReducedMotion.current
-    val letters = macroLetters()
+    val display = state.settings.diaryDisplay
     val pending = meal.state is MealState.Pending
     val ready = meal.state is MealState.Ready
-    val showIngredients =
-        ready &&
-            (state.isFuture || state.settings.diaryDisplay.density == TimelineDensity.WITH_MACROS)
-    val singleItem = if (ready) meal.items.singleOrNull() else null
     val isSelected =
         meal.id in state.selectedMealIds ||
             meal.id == state.selectedMealId ||
@@ -334,7 +352,7 @@ private fun LedgerMealRow(
     SwipeToRemove(
         onRemove = { actions.onDeleteMeal(meal.id) },
         removeLabel = stringResource(R.string.meal_delete),
-        surface = colors.sheet,
+        surface = colors.canvas,
         enabled = !state.isSelecting && !pending,
         trashEndPadding = 4.dp,
         revealInset = 4.dp,
@@ -343,133 +361,89 @@ private fun LedgerMealRow(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(bg)
-                .combinedClickable(
-                    enabled = !pending,
-                    onClick = {
-                        if (state.isSelecting) {
-                            actions.timeline.onToggleSelectMeal(meal.id)
-                        } else {
-                            actions.onMealClick(meal.id)
-                        }
-                    },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        actions.timeline.onToggleSelectMeal(meal.id)
-                    },
-                ).padding(horizontal = 10.dp, vertical = 6.dp)
                 .testTag("timeline_meal_${meal.id}"),
         ) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).liftInk(meal.state::class),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (inGroup) {
-                    AnimatedVisibility(
-                        visible = state.isSelecting,
-                        enter = if (reduced) EnterTransition.None else fadeIn(Motion.settle()),
-                        exit = if (reduced) ExitTransition.None else fadeOut(Motion.settle()),
-                    ) {
-                        SelectionCircle(selected = meal.id in state.selectedMealIds)
+            if (ready && meal.items.isNotEmpty()) {
+                meal.items.forEachIndexed { itemIdx, item ->
+                    key(meal.id, item.id) {
+                        val photo = meal.photo.takeIf { itemIdx == 0 && meal.items.size == 1 }
+                        TimelineFoodRow(
+                            mealId = meal.id,
+                            item = item,
+                            photo = photo,
+                            display = display,
+                            state = state,
+                            inGroup = inGroup,
+                            isSelected = meal.id in state.selectedMealIds,
+                            actions = actions,
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                actions.timeline.onToggleSelectMeal(meal.id)
+                            },
+                        )
                     }
                 }
-                if (!state.isSelecting || !inGroup) {
-                    val photo = meal.photo
-                    if (photo != null) MealPhoto(photo, size = 34.dp) else FoodDrawing(meal.title, Modifier.size(32.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
-                        style = type.body,
-                        color = if (pending) colors.inkSecondary else colors.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    when (meal.state) {
-                        is MealState.Pending -> {
-                            PendingMacros(Modifier.padding(top = 5.dp))
-                        }
-
-                        is MealState.Queued -> {
-                            Text(stringResource(R.string.meal_queued), style = type.label, color = colors.inkSecondary)
-                        }
-
-                        is MealState.Failed -> {
-                            Text(shortErrorLabel(meal.errorReason), style = type.label, color = colors.error)
-                        }
-
-                        is MealState.Ready -> {
-                            val detail =
-                                buildAnnotatedString {
-                                    if (inGroup) {
-                                        append(formats.integer(meal.totalKcalRounded))
-                                        append(" ")
-                                        append(stringResource(R.string.kcal_unit))
-                                        appendMacros(meal.totals, letters, compact = true)
-                                    }
-                                    if (!showIngredients && singleItem != null) {
-                                        if (length > 0) append("  ·  ")
-                                        append(formats.portion(singleItem.grams).replace(' ', '\u00a0'))
-                                    } else if (!inGroup && !showIngredients) {
-                                        append(
-                                            androidx.compose.ui.res.pluralStringResource(
-                                                R.plurals.ingredient_count,
-                                                meal.items.size,
-                                                meal.items.size,
-                                            ),
-                                        )
-                                    }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .combinedClickable(
+                            enabled = !pending,
+                            onClick = {
+                                if (state.isSelecting) {
+                                    actions.timeline.onToggleSelectMeal(meal.id)
+                                } else {
+                                    actions.onMealClick(meal.id)
                                 }
-                            if (detail.isNotEmpty()) {
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                actions.timeline.onToggleSelectMeal(meal.id)
+                            },
+                        ).padding(horizontal = 8.dp, vertical = 8.dp)
+                        .liftInk(meal.state::class),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    meal.photo?.let { MealPhoto(it, size = 32.dp) }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
+                            style = type.body,
+                            color = if (pending) colors.inkSecondary else colors.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        when (meal.state) {
+                            is MealState.Pending -> {
+                                PendingMacros(Modifier.padding(top = 5.dp))
+                            }
+
+                            is MealState.Queued -> {
                                 Text(
-                                    detail,
+                                    stringResource(R.string.meal_queued),
                                     style = type.label,
                                     color = colors.inkSecondary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(top = 3.dp),
                                 )
                             }
+
+                            is MealState.Failed -> {
+                                Text(shortErrorLabel(meal.errorReason), style = type.label, color = colors.error)
+                            }
+
+                            is MealState.Ready -> {}
                         }
                     }
-                }
+                    when {
+                        pending -> {
+                            ShimmerBlock(Modifier.size(width = 30.dp, height = 13.dp))
+                        }
 
-                if (showIngredients && singleItem != null) {
-                    val editing = state.inlineGramEdit?.let { it.mealId == meal.id && it.itemId == singleItem.id } == true
-                    InlinePlainGram(
-                        mealId = meal.id,
-                        item = singleItem,
-                        editing = editing,
-                        enabled = !state.isSelecting,
-                        actions = actions,
-                    )
-                }
-
-                when {
-                    pending -> {
-                        ShimmerBlock(Modifier.size(width = 30.dp, height = 13.dp))
-                    }
-
-                    meal.state is MealState.Failed && meal.input != null -> {
-                        Icon(InkIcons.Retry, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            if (showIngredients && singleItem == null) {
-                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    meal.items.forEach { item ->
-                        key(meal.id, item.id) {
-                            val editing = state.inlineGramEdit?.let { it.mealId == meal.id && it.itemId == item.id } == true
-                            LedgerIngredientLine(
-                                mealId = meal.id,
-                                item = item,
-                                editing = editing,
-                                enabled = !state.isSelecting,
-                                actions = actions,
-                            )
+                        meal.state is MealState.Failed && meal.input != null -> {
+                            Icon(InkIcons.Retry, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -478,7 +452,7 @@ private fun LedgerMealRow(
             meal.clarification?.let { clarification ->
                 val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
                 val proteinLetter = stringResource(R.string.macro_protein_letter)
-                QuestionAndSwitch(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                QuestionAndSwitch(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 6.dp)) {
                     Text(clarification.question, style = type.small, color = colors.inkSecondary)
                     SegmentedSwitch(
                         segments =
@@ -494,64 +468,128 @@ private fun LedgerMealRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LedgerIngredientLine(
+private fun TimelineFoodRow(
     mealId: Long,
     item: MealItem,
-    editing: Boolean,
-    enabled: Boolean,
+    photo: String?,
+    display: dev.antomanc.kateki.core.model.DiaryDisplayPreferences,
+    state: DayUiState,
+    inGroup: Boolean,
+    isSelected: Boolean,
     actions: DayActions,
+    onLongClick: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
-    val stateText = item.weightState.badge()?.lowercase()
+    val reduced = LocalReducedMotion.current
+    val letters = macroLetters()
     val isEstimate = item.source == NutritionSource.AI_ESTIMATE
+    val openEditor = {
+        if (state.isSelecting) {
+            actions.timeline.onToggleSelectMeal(mealId)
+        } else {
+            actions.timeline.onOpenFoodEditor(mealId, item.id)
+        }
+    }
 
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 38.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .clickable(enabled = enabled) { actions.onMealClick(mealId, item.id) }
-            .padding(vertical = 2.dp)
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(onClick = openEditor, onLongClick = onLongClick)
+            .padding(horizontal = 8.dp, vertical = 7.dp)
             .testTag("diary_ingredient_${mealId}_${item.id}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        Row(
-            Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Text(
-                item.name,
-                style = type.small,
-                color = colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (stateText != null) {
-                Text(stateText, style = type.badge, color = colors.inkSecondary)
-            }
-            if (isEstimate) {
-                SourceBadge(item.source.badge())
+        if (inGroup) {
+            AnimatedVisibility(
+                visible = state.isSelecting,
+                enter = if (reduced) EnterTransition.None else fadeIn(Motion.settle()),
+                exit = if (reduced) ExitTransition.None else fadeOut(Motion.settle()),
+            ) {
+                SelectionCircle(selected = isSelected)
             }
         }
-        InlinePlainGram(
-            mealId = mealId,
-            item = item,
-            editing = editing,
-            enabled = enabled,
-            actions = actions,
-        )
-        Box(Modifier.widthIn(min = 34.dp), contentAlignment = Alignment.CenterEnd) {
-            Text(
-                formats.integer(item.nutrients.kcal.roundToInt()),
-                style = type.label,
-                color = colors.inkSecondary,
+        if (!state.isSelecting || !inGroup) {
+            if (photo != null) {
+                MealPhoto(photo, size = 30.dp)
+            } else {
+                FoodIconView(item = item, display = display, size = 28.dp)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    item.name,
+                    style = type.body,
+                    color = colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isEstimate) {
+                    SourceBadge(item.source.badge())
+                }
+            }
+            val roundedItem = item.nutrients.rounded()
+            val meta =
+                buildAnnotatedString {
+                    val hasMacros = roundedItem.protein > 0 || roundedItem.carbs > 0 || roundedItem.fat > 0
+                    if (display.showRowMacros && hasMacros) {
+                        appendMacros(roundedItem, letters, leadingSeparator = false, includeZero = true)
+                    }
+                    if (display.showRowQuantity) {
+                        if (length > 0) append("  ·  ")
+                        append(formats.portion(item.grams).replace(' ', '\u00a0'))
+                    }
+                }
+            if (meta.isNotEmpty()) {
+                Text(
+                    meta,
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        if (state.isFuture) {
+            val editing = state.inlineGramEdit?.let { it.mealId == mealId && it.itemId == item.id } == true
+            InlinePlainGram(
+                mealId = mealId,
+                item = item,
+                editing = editing,
+                enabled = !state.isSelecting,
+                actions = actions,
             )
+        }
+        Text(
+            formats.integer(item.nutrients.kcal.roundToInt()),
+            style = type.rowKcal,
+            color = colors.ink,
+            modifier = Modifier.widthIn(min = 32.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+        )
+        if (display.showQuickEditPencil && !state.isSelecting) {
+            Box(
+                Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .pressScale(onClick = openEditor)
+                    .testTag("diary_pencil_${mealId}_${item.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(InkIcons.Edit, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }

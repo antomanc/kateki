@@ -263,7 +263,7 @@ class DayViewModel(
                     target.quickAdd
                 }
 
-                backQa != null && (ui.overlay is DayOverlay.MacroCloser || ui.overlay is DayOverlay.MealPlanner) -> {
+                backQa != null && ui.overlay.returnsToQuickAdd() -> {
                     transient.update { it.copy(quickAddBack = null) }
                     backQa
                 }

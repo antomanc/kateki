@@ -87,6 +87,14 @@ sealed interface DayOverlay {
         val mealId: Long get() = refineMealId ?: splitMealId ?: anchorMealId
     }
 
+    /**
+     * Unified single-food editor opened either from a logged food row on the diary timeline or from
+     * Quick-Add search, recents, or staged plate.
+     */
+    data class FoodEditor(
+        val mode: FoodEditorMode,
+    ) : DayOverlay
+
     /** Unified Copy / Move view for a meal, sitting, or single ingredient. */
     data class MealTransfer(
         val subject: TransferSubject,
@@ -131,6 +139,26 @@ sealed interface CloserSuggestions {
     data class Ready(
         val items: ImmutableList<CloserSuggestion>,
     ) : CloserSuggestions
+}
+
+/** Whether pressing Back from this overlay should restore a suspended Quick-Add session. */
+internal fun DayOverlay.returnsToQuickAdd(): Boolean =
+    this is DayOverlay.MacroCloser || this is DayOverlay.MealPlanner || this is DayOverlay.FoodEditor
+
+/** How [DayOverlay.FoodEditor] was opened: editing an existing diary item or adding to the plate. */
+@Immutable
+sealed interface FoodEditorMode {
+    data class EditLogged(
+        val mealId: Long,
+        val itemId: Long,
+        val sittingKey: String,
+    ) : FoodEditorMode
+
+    data class AddToPlate(
+        val item: MealItem,
+        val targetTime: LocalTime,
+        val plateEntryId: Long? = null,
+    ) : FoodEditorMode
 }
 
 /** One item staged in Quick-Add's plate/basket before logging to the target hour. */
@@ -311,6 +339,10 @@ data class DayUiState(
                     if (openSitting?.isGroup == true) null else overlay.anchorMealId
                 }
 
+                is DayOverlay.FoodEditor -> {
+                    (overlay.mode as? FoodEditorMode.EditLogged)?.mealId
+                }
+
                 is DayOverlay.MealTransfer -> {
                     when (val subject = overlay.subject) {
                         is TransferSubject.SingleMeal -> subject.meal.id
@@ -331,6 +363,10 @@ data class DayUiState(
             when (overlay) {
                 is DayOverlay.MealDetail -> {
                     openSitting?.key ?: overlay.sittingKey
+                }
+
+                is DayOverlay.FoodEditor -> {
+                    (overlay.mode as? FoodEditorMode.EditLogged)?.sittingKey
                 }
 
                 is DayOverlay.MealTransfer -> {
@@ -578,6 +614,18 @@ interface TimelineActions {
     fun onBulkSaveAsPreset()
 
     fun onBulkDeleteSelected()
+
+    /** Opens the unified single-food editor for an already-logged diary ingredient. */
+    fun onOpenFoodEditor(mealId: Long, itemId: Long)
+
+    /** Opens the unified single-food editor from Quick-Add search, recents, or staged plate. */
+    fun onOpenQuickAddFoodEditor(item: MealItem, plateEntryId: Long? = null)
+
+    /** Saves the edited grams (and optional time) from the unified single-food editor. */
+    fun onCommitFoodEditor(grams: Double, time: LocalTime?)
+
+    /** Saves or clears a manual icon override for [foodKey] in [DiaryDisplayPreferences]. */
+    fun onSetFoodIconOverride(foodKey: String, iconId: String?)
 }
 
 /** Every user intent on the day screen. The ViewModel implements it; previews and tests can stub it. */

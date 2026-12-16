@@ -980,4 +980,25 @@
     <string name="quick_add_plate_commit_short">Log</string>
     <string name="quick_add_history">Recent &amp; frequent</string>
     <string name="portion_pieces">pcs</string>
+    <string name="food_icon_picker_title">Choose icon</string>
+    <string name="food_icon_picker_reset">Reset</string>
+    <string name="food_editor_unit_pieces">pieces</string>
+    <string name="food_editor_this_food">This food</string>
+    <string name="food_editor_day_after">Day after</string>
+    <string name="food_editor_in_meal">In meal</string>
+    <string name="food_editor_energy">energy</string>
+    <string name="food_editor_left_short">left</string>
+    <string name="food_editor_over_short">over</string>
+    <string name="food_editor_move">Move</string>
+    <string name="food_editor_add_to_plate">Add to plate</string>
+    <string name="settings_timeline_preview_label">Row preview</string>
+    <string name="settings_timeline_preview_food">Blueberries, raw</string>
+    <string name="settings_icon_style_title">Food icons</string>
+    <string name="settings_icon_style_color">Color</string>
+    <string name="settings_icon_style_ink">Ink</string>
+    <string name="settings_icon_style_none">None</string>
+    <string name="settings_row_elements_title">Show on each food row</string>
+    <string name="settings_row_show_macros">Macros (P · C · F)</string>
+    <string name="settings_row_show_quantity">Quantity</string>
+    <string name="settings_row_show_pencil">Quick-edit pencil</string>
 </resources>

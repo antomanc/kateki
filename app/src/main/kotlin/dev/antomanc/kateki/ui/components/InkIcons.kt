@@ -37,6 +37,7 @@ object InkIcons {
     val ChevronRight = icon("chevron_right", "M9 18l6-6-6-6")
     val ChevronDown = icon("chevron_down", "M6 9l6 6 6-6")
     val ArrowLeft = icon("arrow_left", "M19 12H5", "M12 19l-7-7 7-7")
+    val ArrowRight = icon("arrow_right", "M5 12h14", "M12 5l7 7-7 7")
     val Settings =
         icon(
             "settings",

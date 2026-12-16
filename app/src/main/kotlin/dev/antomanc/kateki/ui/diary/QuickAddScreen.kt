@@ -60,11 +60,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
+import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.ui.components.FoodIconView
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
@@ -264,9 +266,11 @@ internal fun QuickAddScreen(
                         items(if (showHistory) history else history.take(4), key = { "recent_${it.id}" }) { item ->
                             val rowKey = "recent_${item.id}"
                             DatabaseFoodRow(
-                                item,
-                                editingRowKey == rowKey,
-                                editingGrams,
+                                item = item,
+                                display = state.settings.diaryDisplay,
+                                editing = editingRowKey == rowKey,
+                                editingGrams = editingGrams,
+                                onOpenEditor = { actions.timeline.onOpenQuickAddFoodEditor(item) },
                                 onToggleEdit = {
                                     editingRowKey = if (editingRowKey == rowKey) null else rowKey
                                     editingGrams = item.grams
@@ -308,8 +312,10 @@ internal fun QuickAddScreen(
                                 val rowKey = "${item.foodKey}:${item.name}"
                                 DatabaseFoodRow(
                                     item = item,
+                                    display = state.settings.diaryDisplay,
                                     editing = editingRowKey == rowKey,
                                     editingGrams = editingGrams,
+                                    onOpenEditor = { actions.timeline.onOpenQuickAddFoodEditor(item) },
                                     onToggleEdit = {
                                         if (editingRowKey == rowKey) {
                                             editingRowKey = null
@@ -364,8 +370,10 @@ internal fun QuickAddScreen(
                                 val rowKey = "${item.foodKey}:${item.name}"
                                 DatabaseFoodRow(
                                     item = item,
+                                    display = state.settings.diaryDisplay,
                                     editing = editingRowKey == rowKey,
                                     editingGrams = editingGrams,
+                                    onOpenEditor = { actions.timeline.onOpenQuickAddFoodEditor(item) },
                                     onToggleEdit = {
                                         if (editingRowKey == rowKey) {
                                             editingRowKey = null
@@ -534,6 +542,7 @@ internal fun QuickAddScreen(
                     actions.timeline.onQuickAddCommitPlate()
                 },
                 onClose = { plateReviewOpen = false },
+                display = state.settings.diaryDisplay,
             )
         }
     }
@@ -821,8 +830,10 @@ private fun IdeaNavRow(
 @Composable
 private fun DatabaseFoodRow(
     item: MealItem,
+    display: DiaryDisplayPreferences,
     editing: Boolean,
     editingGrams: Double,
+    onOpenEditor: () -> Unit,
     onToggleEdit: () -> Unit,
     onGramsChange: (Double) -> Unit,
     onStage: (Double) -> Unit,
@@ -844,7 +855,8 @@ private fun DatabaseFoodRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(1f).pressScale(onClick = onToggleEdit)) {
+            FoodIconView(item = item, display = display, size = 26.dp)
+            Column(Modifier.weight(1f).pressScale(onClick = onOpenEditor)) {
                 Text(
                     item.name,
                     style = type.presetTitle,
@@ -852,7 +864,7 @@ private fun DatabaseFoodRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val macroLine = buildAnnotatedString { appendMacros(rounded, letters, leadingSeparator = false) }
+                val macroLine = buildAnnotatedString { appendMacros(rounded, letters, leadingSeparator = false, compact = true) }
                 if (macroLine.isNotEmpty()) {
                     Text(
                         macroLine,
@@ -1042,6 +1054,7 @@ internal fun PlateReviewSheetContent(
     onClear: () -> Unit,
     onCommit: () -> Unit,
     onClose: () -> Unit,
+    display: DiaryDisplayPreferences = DiaryDisplayPreferences(),
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -1087,8 +1100,9 @@ internal fun PlateReviewSheetContent(
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        FoodIconView(item = entry.item, display = display, size = 26.dp)
                         Column(
                             Modifier.weight(1f).pressScale(onClickLabel = stringResource(R.string.item_grams_input, entry.item.name)) {
                                 editing = !editing

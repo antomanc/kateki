@@ -889,6 +889,26 @@ internal object NoTimelineActions : TimelineActions {
     override fun onBulkSaveAsPreset() = Unit
 
     override fun onBulkDeleteSelected() = Unit
+
+    override fun onOpenFoodEditor(
+        mealId: Long,
+        itemId: Long,
+    ) = Unit
+
+    override fun onOpenQuickAddFoodEditor(
+        item: MealItem,
+        plateEntryId: Long?,
+    ) = Unit
+
+    override fun onCommitFoodEditor(
+        grams: Double,
+        time: LocalTime?,
+    ) = Unit
+
+    override fun onSetFoodIconOverride(
+        foodKey: String,
+        iconId: String?,
+    ) = Unit
 }
 
 internal object NoActions : DayActions {

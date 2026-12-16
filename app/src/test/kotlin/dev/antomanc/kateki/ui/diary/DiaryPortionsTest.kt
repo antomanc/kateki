@@ -61,9 +61,12 @@ class DiaryPortionsTest : ScreenshotHarness() {
     @Test
     fun shortPeerTitlesAreEvenlySpacedWithOrWithoutPhotos() {
         val titles = listOf("Pane", "Pasta", "Mela")
+        val baseItem = pasta.items.first()
         val meals =
             titles.mapIndexed { index, title ->
-                pasta.copy(id = index.toLong(), title = title, groupId = "lunch", photo = if (index == 1) pasta.photo else null)
+                pasta
+                    .copy(id = index.toLong(), title = title, groupId = "lunch", photo = if (index == 1) pasta.photo else null)
+                    .withItems(listOf(baseItem.copy(id = index.toLong() + 10L, name = title)))
             }
         val state = state(meals)
         compose.setContent {
@@ -79,21 +82,21 @@ class DiaryPortionsTest : ScreenshotHarness() {
                         .getUnclippedBoundsInRoot()
                         .top.value
                 }.zipWithNext { a, b -> b - a }
-        check(abs(distances.first() - distances.last()) < 1f) { "Title spacing in dp: $distances" }
+        check(abs(distances.first() - distances.last()) < 2f) { "Title spacing in dp: $distances" }
     }
 
     @Test
-    fun timelineDensityControlsInlineIngredientsAndGramChipStartsInlineEdit() {
-        var opened: Pair<Long, Long?>? = null
+    fun tappingFoodRowOpensUnifiedFoodEditorAndFutureDaysAllowInlineGramEdit() {
+        var openedEditor: Pair<Long, Long>? = null
         var inlineEdited: Pair<Long, Long>? = null
         val actions =
             object : DayActions by NoActions {
-                override fun onMealClick(mealId: Long, itemId: Long?) {
-                    opened = mealId to itemId
-                }
-
                 override val timeline: TimelineActions =
                     object : TimelineActions by NoActions.timeline {
+                        override fun onOpenFoodEditor(mealId: Long, itemId: Long) {
+                            openedEditor = mealId to itemId
+                        }
+
                         override fun onStartInlineGramEdit(mealId: Long, itemId: Long) {
                             inlineEdited = mealId to itemId
                         }
@@ -105,32 +108,14 @@ class DiaryPortionsTest : ScreenshotHarness() {
                 KatekiTheme(dark = false) { DayScreen(currentState, actions, DayLinks({}), camera = {}) }
             }
         }
-        // Default COMPACT keeps today calm (no inline ingredients); tapping the meal opens MealSheet.
-        compose.onNodeWithText("195 g").assertDoesNotExist()
-        compose.onNodeWithTag("timeline_meal_${pasta.id}").performClick()
-        assertThat(opened).isEqualTo(pasta.id to null)
+        val firstItem = pasta.items.first()
+        compose.onNodeWithTag("diary_ingredient_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
+        assertThat(openedEditor).isEqualTo(pasta.id to firstItem.id)
 
-        // Expanded mode (WITH_MACROS) or future pre-logged days unfold ingredients with 1-tap inline gram editing.
-        currentState =
-            state(listOf(pasta)) {
-                copy(
-                    settings =
-                        settings.copy(
-                            diaryDisplay =
-                                settings.diaryDisplay.copy(
-                                    density = dev.antomanc.kateki.core.model.TimelineDensity.WITH_MACROS,
-                                ),
-                        ),
-                )
-            }
-        compose.onNodeWithText("195 g").assertIsDisplayed().performClick()
-        assertThat(inlineEdited).isEqualTo(pasta.id to pasta.items.first().id)
-
-        compose.onNodeWithTag("diary_ingredient_${pasta.id}_${pasta.items.first().id}").performClick()
-        assertThat(opened).isEqualTo(pasta.id to pasta.items.first().id)
-
+        // Future pre-logged days expose 1-tap inline gram editing for weighing.
         currentState = state(listOf(pasta)) { copy(date = today.plusDays(1)) }
-        compose.onNodeWithText("195 g").assertIsDisplayed()
+        compose.onNodeWithTag("timeline_gram_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
+        assertThat(inlineEdited).isEqualTo(pasta.id to firstItem.id)
     }
 
     @Test

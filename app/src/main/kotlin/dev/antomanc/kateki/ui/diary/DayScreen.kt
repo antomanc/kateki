@@ -1027,6 +1027,22 @@ internal fun DaySheets(
         }
     }
 
+    // 1b. Unified single-food editor (from Diary food row OR Quick-Add search/plate).
+    val currentFoodEditor = state.overlay as? DayOverlay.FoodEditor
+    val shownFoodEditor = rememberLastShown(currentFoodEditor)
+    InkFullScreen(
+        visible = currentFoodEditor != null,
+        onDismiss = actions::onDismissSheet,
+    ) {
+        shownFoodEditor?.let { editor ->
+            FoodEditorScreen(
+                state = state,
+                editor = editor,
+                actions = actions,
+            )
+        }
+    }
+
     // 2. Compact Meal Inspector & Transfer picker (fixed thumb-zone action dock).
     val currentLayer =
         when (val overlay = state.overlay) {

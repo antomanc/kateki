@@ -1,0 +1,88 @@
+id,fluent_folder,group
+apple,Red apple,fruit
+green_apple,Green apple,fruit
+banana,Banana,fruit
+blueberries,Blueberries,fruit
+cherries,Cherries,fruit
+citrus,Tangerine,fruit
+coconut,Coconut,fruit
+grapes,Grapes,fruit
+kiwi,Kiwi fruit,fruit
+lemon,Lemon,fruit
+mango,Mango,fruit
+melon,Melon,fruit
+peach,Peach,fruit
+pear,Pear,fruit
+pineapple,Pineapple,fruit
+strawberry,Strawberry,fruit
+watermelon,Watermelon,fruit
+avocado,Avocado,vegetable
+bell_pepper,Bell pepper,vegetable
+broccoli,Broccoli,vegetable
+carrot,Carrot,vegetable
+corn,Ear of corn,vegetable
+cucumber,Cucumber,vegetable
+eggplant,Eggplant,vegetable
+garlic,Garlic,vegetable
+leafy_green,Leafy green,vegetable
+mushroom,Mushroom,vegetable
+olive,Olive,vegetable
+onion,Onion,vegetable
+potato,Potato,vegetable
+sweet_potato,Roasted sweet potato,vegetable
+tomato,Tomato,vegetable
+beans,Beans,grain_legume
+bread,Bread,grain_legume
+baguette,Baguette bread,grain_legume
+croissant,Croissant,grain_legume
+flatbread,Flatbread,grain_legume
+oat_bowl,Bowl with spoon,grain_legume
+pasta,Spaghetti,grain_legume
+pea_pod,Pea pod,grain_legume
+pretzel,Pretzel,grain_legume
+rice,Cooked rice,grain_legume
+sandwich,Sandwich,grain_legume
+bacon,Bacon,protein_dairy
+butter,Butter,protein_dairy
+cheese,Cheese wedge,protein_dairy
+chicken,Poultry leg,protein_dairy
+cut_of_meat,Cut of meat,protein_dairy
+egg,Egg,protein_dairy
+fish,Fish,protein_dairy
+milk,Glass of milk,protein_dairy
+shrimp,Shrimp,protein_dairy
+peanuts,Peanuts,nuts_oils
+chestnut,Chestnut,nuts_oils
+honey,Honey pot,nuts_oils
+burrito,Burrito,dish
+curry,Curry rice,dish
+dumpling,Dumpling,dish
+falafel,Falafel,dish
+hamburger,Hamburger,dish
+hot_dog,Hot dog,dish
+pizza,Pizza,dish
+salad,Green salad,dish
+soup,Pot of food,dish
+sushi,Sushi,dish
+taco,Taco,dish
+waffle,Waffle,dish
+pancakes,Pancakes,dish
+cake,Shortcake,sweet_snack
+candy,Candy,sweet_snack
+chocolate,Chocolate bar,sweet_snack
+cookie,Cookie,sweet_snack
+cupcake,Cupcake,sweet_snack
+donut,Doughnut,sweet_snack
+ice_cream,Soft ice cream,sweet_snack
+pie,Pie,sweet_snack
+popcorn,Popcorn,sweet_snack
+beer,Beer mug,drink
+coffee,Hot beverage,drink
+juice,Beverage box,drink
+soda,Cup with straw,drink
+tea,Teacup without handle,drink
+water,Droplet,drink
+wine,Wine glass,drink
+chili,Hot pepper,condiment
+salt,Salt,condiment
+generic,Fork and knife with plate,generic

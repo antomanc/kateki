@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -64,10 +65,12 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
 import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.FoodIcon
+import dev.antomanc.kateki.core.model.FoodIconStyle
 import dev.antomanc.kateki.core.model.Preset
 import dev.antomanc.kateki.core.model.ThemePreference
-import dev.antomanc.kateki.core.model.TimelineDensity
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.ui.components.FoodIconView
 import dev.antomanc.kateki.ui.components.InkButton
 import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
@@ -221,15 +224,18 @@ private fun SettingsHub(
             }
 
             HubGroupHeader(stringResource(R.string.settings_group_diary))
-            val isExpanded = settings.diaryDisplay.density == TimelineDensity.WITH_MACROS
-            val densitySummary =
+            val iconStyleSummary =
                 stringResource(
-                    if (isExpanded) R.string.settings_timeline_density_macros else R.string.settings_timeline_density_compact,
+                    when (settings.diaryDisplay.iconStyle) {
+                        FoodIconStyle.COLOR -> R.string.settings_icon_style_color
+                        FoodIconStyle.INK -> R.string.settings_icon_style_ink
+                        FoodIconStyle.NONE -> R.string.settings_icon_style_none
+                    },
                 )
             HubRow(
                 icon = InkIcons.Clock,
                 title = stringResource(R.string.settings_hub_diary),
-                subtitle = densitySummary,
+                subtitle = iconStyleSummary,
                 onClick = { onOpen(SettingsSection.DIARY) },
                 modifier = Modifier.testTag("settings_hub_diary"),
             )
@@ -449,28 +455,116 @@ private fun DiaryDisplaySection(
     val display = settings.diaryDisplay
     val type = KatekiTheme.type
     val colors = KatekiTheme.colors
-    val expanded = display.density == TimelineDensity.WITH_MACROS
     Column {
+        // Live Timeline Tile Preview (MacroFactor-style)
         Text(
-            stringResource(R.string.settings_timeline_density),
+            stringResource(R.string.settings_timeline_preview_label),
             style = type.label,
             color = colors.inkSecondary,
             modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
         )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.field)
+                .border(1.dp, colors.hairline, RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .testTag("settings_timeline_preview"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FoodIconView(icon = FoodIcon.BLUEBERRIES, style = display.iconStyle, size = 28.dp)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_timeline_preview_food), style = type.body, color = colors.ink)
+                val metaParts =
+                    buildList {
+                        if (display.showRowMacros) add("1 P · 10 C · 0 F")
+                        if (display.showRowQuantity) add("80 g")
+                    }
+                if (metaParts.isNotEmpty()) {
+                    Text(
+                        metaParts.joinToString("  ·  "),
+                        style = type.label,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Text("46", style = type.rowKcal, color = colors.ink)
+            if (display.showQuickEditPencil) {
+                Icon(InkIcons.Edit, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
+            }
+        }
+
+        SectionTitle(stringResource(R.string.settings_icon_style_title))
         SegmentedSwitch(
             segments =
                 persistentListOf(
-                    Segment(stringResource(R.string.settings_timeline_density_compact)),
-                    Segment(stringResource(R.string.settings_timeline_density_macros)),
+                    Segment(stringResource(R.string.settings_icon_style_color)),
+                    Segment(stringResource(R.string.settings_icon_style_ink)),
+                    Segment(stringResource(R.string.settings_icon_style_none)),
                 ),
-            selectedIndex = if (expanded) 1 else 0,
+            selectedIndex = display.iconStyle.ordinal,
             onSelect = { idx ->
-                val next = if (idx == 1) TimelineDensity.WITH_MACROS else TimelineDensity.COMPACT
-                actions.onDiaryDisplayChange(display.copy(density = next))
+                actions.onDiaryDisplayChange(display.copy(iconStyle = FoodIconStyle.entries[idx]))
             },
             showCheck = false,
-            modifier = Modifier.testTag("settings_timeline_density"),
+            modifier = Modifier.testTag("settings_icon_style"),
         )
+
+        SectionTitle(stringResource(R.string.settings_row_elements_title))
+        SwitchRow(
+            title = stringResource(R.string.settings_row_show_macros),
+            checked = display.showRowMacros,
+            onToggle = { actions.onDiaryDisplayChange(display.copy(showRowMacros = it)) },
+            modifier = Modifier.testTag("settings_row_macros"),
+        )
+        SwitchRow(
+            title = stringResource(R.string.settings_row_show_quantity),
+            checked = display.showRowQuantity,
+            onToggle = { actions.onDiaryDisplayChange(display.copy(showRowQuantity = it)) },
+            modifier = Modifier.testTag("settings_row_quantity"),
+        )
+        SwitchRow(
+            title = stringResource(R.string.settings_row_show_pencil),
+            checked = display.showQuickEditPencil,
+            onToggle = { actions.onDiaryDisplayChange(display.copy(showQuickEditPencil = it)) },
+            modifier = Modifier.testTag("settings_row_pencil"),
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .pressScale { onToggle(!checked) }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(title, style = type.body, color = colors.ink, modifier = Modifier.weight(1f))
+        Box(
+            Modifier
+                .size(width = 42.dp, height = 24.dp)
+                .clip(CircleShape)
+                .background(if (checked) colors.ink else colors.track)
+                .padding(3.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(Modifier.size(18.dp).clip(CircleShape).background(colors.canvas))
+        }
     }
 }
 

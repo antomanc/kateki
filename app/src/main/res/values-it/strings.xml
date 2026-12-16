@@ -976,4 +976,25 @@
     <string name="quick_add_plate_commit_short">Registra</string>
     <string name="quick_add_history">Recenti e frequenti</string>
     <string name="portion_pieces">pz</string>
+    <string name="food_icon_picker_title">Scegli icona</string>
+    <string name="food_icon_picker_reset">Ripristina</string>
+    <string name="food_editor_unit_pieces">pezzi</string>
+    <string name="food_editor_this_food">Questo cibo</string>
+    <string name="food_editor_day_after">La giornata dopo</string>
+    <string name="food_editor_in_meal">Nel pasto</string>
+    <string name="food_editor_energy">energia</string>
+    <string name="food_editor_left_short">restano</string>
+    <string name="food_editor_over_short">oltre</string>
+    <string name="food_editor_move">Sposta</string>
+    <string name="food_editor_add_to_plate">Aggiungi al piatto</string>
+    <string name="settings_timeline_preview_label">Anteprima riga</string>
+    <string name="settings_timeline_preview_food">Mirtilli, crudi</string>
+    <string name="settings_icon_style_title">Icone cibo</string>
+    <string name="settings_icon_style_color">Colori</string>
+    <string name="settings_icon_style_ink">Inchiostro</string>
+    <string name="settings_icon_style_none">Nessuna</string>
+    <string name="settings_row_elements_title">Mostra sulla riga del cibo</string>
+    <string name="settings_row_show_macros">Macro (P · C · F)</string>
+    <string name="settings_row_show_quantity">Quantità</string>
+    <string name="settings_row_show_pencil">Matita di modifica rapida</string>
 </resources>

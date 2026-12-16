@@ -984,4 +984,25 @@
     <string name="quick_add_plate_commit_short">Enregistrer</string>
     <string name="quick_add_history">Récents et fréquents</string>
     <string name="portion_pieces">pcs</string>
+    <string name="food_icon_picker_title">Choisir une icône</string>
+    <string name="food_icon_picker_reset">Réinitialiser</string>
+    <string name="food_editor_unit_pieces">pièces</string>
+    <string name="food_editor_this_food">Cet aliment</string>
+    <string name="food_editor_day_after">La journée après</string>
+    <string name="food_editor_in_meal">Dans le repas</string>
+    <string name="food_editor_energy">énergie</string>
+    <string name="food_editor_left_short">restants</string>
+    <string name="food_editor_over_short">en trop</string>
+    <string name="food_editor_move">Déplacer</string>
+    <string name="food_editor_add_to_plate">Ajouter à l’assiette</string>
+    <string name="settings_timeline_preview_label">Aperçu de la ligne</string>
+    <string name="settings_timeline_preview_food">Myrtilles, crues</string>
+    <string name="settings_icon_style_title">Icônes des aliments</string>
+    <string name="settings_icon_style_color">Couleur</string>
+    <string name="settings_icon_style_ink">Encre</string>
+    <string name="settings_icon_style_none">Aucune</string>
+    <string name="settings_row_elements_title">Afficher sur chaque ligne</string>
+    <string name="settings_row_show_macros">Macros (P · G · L)</string>
+    <string name="settings_row_show_quantity">Quantité</string>
+    <string name="settings_row_show_pencil">Crayon d’édition rapide</string>
 </resources>

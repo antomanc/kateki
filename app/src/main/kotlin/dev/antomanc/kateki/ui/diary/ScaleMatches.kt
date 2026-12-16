@@ -229,6 +229,7 @@ private suspend fun FoodSearch.options(
                         source = it.source,
                         isAddedFat = it.category == "Fats and Oils" || it.per100g.isLocalAddedFat(it.nameEn),
                         micronutrientsPer100g = it.micronutrientsPer100g,
+                        icon = it.icon,
                     )
                 }
         AtwaterValidator

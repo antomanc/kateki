@@ -976,4 +976,25 @@
     <string name="quick_add_plate_commit_short">Loggen</string>
     <string name="quick_add_history">Zuletzt und häufig</string>
     <string name="portion_pieces">Stk.</string>
+    <string name="food_icon_picker_title">Symbol wählen</string>
+    <string name="food_icon_picker_reset">Zurücksetzen</string>
+    <string name="food_editor_unit_pieces">Stück</string>
+    <string name="food_editor_this_food">Dieses Lebensmittel</string>
+    <string name="food_editor_day_after">Tag danach</string>
+    <string name="food_editor_in_meal">In Mahlzeit</string>
+    <string name="food_editor_energy">Energie</string>
+    <string name="food_editor_left_short">übrig</string>
+    <string name="food_editor_over_short">drüber</string>
+    <string name="food_editor_move">Verschieben</string>
+    <string name="food_editor_add_to_plate">Auf den Teller</string>
+    <string name="settings_timeline_preview_label">Zeilenvorschau</string>
+    <string name="settings_timeline_preview_food">Blaubeeren, roh</string>
+    <string name="settings_icon_style_title">Lebensmittelsymbole</string>
+    <string name="settings_icon_style_color">Farbe</string>
+    <string name="settings_icon_style_ink">Tinte</string>
+    <string name="settings_icon_style_none">Keine</string>
+    <string name="settings_row_elements_title">In jeder Zeile anzeigen</string>
+    <string name="settings_row_show_macros">Makros (E · K · F)</string>
+    <string name="settings_row_show_quantity">Menge</string>
+    <string name="settings_row_show_pencil">Schnellbearbeitungs-Stift</string>
 </resources>

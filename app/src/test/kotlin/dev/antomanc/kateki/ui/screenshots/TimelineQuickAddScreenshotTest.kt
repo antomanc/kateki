@@ -277,4 +277,44 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
                     )
                 },
         )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun foodEditorSumi() =
+        capture(
+            "food_editor_360",
+            dark = true,
+            state =
+                state {
+                    val meal = demo.first { it.items.size > 1 }
+                    val item = meal.items.first()
+                    copy(
+                        overlay =
+                            DayOverlay.FoodEditor(
+                                dev.antomanc.kateki.ui.diary.FoodEditorMode
+                                    .EditLogged(meal.id, item.id, "m:${meal.id}"),
+                            ),
+                    )
+                },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun foodEditorWashi() =
+        capture(
+            "food_editor_360",
+            dark = false,
+            state =
+                state {
+                    val meal = demo.first { it.items.size > 1 }
+                    val item = meal.items.first()
+                    copy(
+                        overlay =
+                            DayOverlay.FoodEditor(
+                                dev.antomanc.kateki.ui.diary.FoodEditorMode
+                                    .EditLogged(meal.id, item.id, "m:${meal.id}"),
+                            ),
+                    )
+                },
+        )
 }

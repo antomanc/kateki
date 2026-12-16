@@ -420,6 +420,93 @@ internal class TimelineSelectionEdits(
         }
     }
 
+    override fun onOpenFoodEditor(mealId: Long, itemId: Long) {
+        commitInlineEditIfNeeded()
+        val sittingKey = uiState().sittingForMeal(mealId)?.key ?: "m:$mealId"
+        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false, quickAddBack = null) }
+        leaveOverlay(DayOverlay.FoodEditor(FoodEditorMode.EditLogged(mealId, itemId, sittingKey)))
+    }
+
+    override fun onOpenQuickAddFoodEditor(item: MealItem, plateEntryId: Long?) {
+        val qa = transient.value.quickAdd ?: return
+        transient.update { it.copy(quickAddBack = qa) }
+        leaveOverlay(DayOverlay.FoodEditor(FoodEditorMode.AddToPlate(item, qa.targetTime, plateEntryId)))
+    }
+
+    override fun onCommitFoodEditor(grams: Double, time: LocalTime?) {
+        val editor = transient.value.overlay as? DayOverlay.FoodEditor ?: return
+        val safeGrams = grams.coerceAtLeast(1.0)
+        when (val mode = editor.mode) {
+            is FoodEditorMode.EditLogged -> {
+                leaveOverlay(DayOverlay.None())
+                scope.launch {
+                    portions.saveGrams(mode.mealId, mode.itemId, safeGrams)
+                    if (time != null) {
+                        val normalized = time.truncatedTo(ChronoUnit.MINUTES)
+                        val current =
+                            repos.diary
+                                .meals(date.value)
+                                .first()
+                                .firstOrNull { it.id == mode.mealId }
+                        if (current != null && current.time != normalized) {
+                            repos.diary.replaceMeals(emptyList(), listOf(DatedMeal(date.value, current.copy(time = normalized))))
+                        }
+                    }
+                }
+            }
+
+            is FoodEditorMode.AddToPlate -> {
+                val backQa = transient.value.quickAddBack
+                if (backQa == null) {
+                    leaveOverlay(DayOverlay.None())
+                    return
+                }
+                val updatedTime = time?.truncatedTo(ChronoUnit.MINUTES) ?: backQa.targetTime
+                val updatedPlate =
+                    if (mode.plateEntryId != null) {
+                        backQa.plate.map { entry ->
+                            if (entry.id == mode.plateEntryId) {
+                                entry.copy(item = entry.item.copy(grams = safeGrams))
+                            } else {
+                                entry
+                            }
+                        }
+                    } else {
+                        backQa.plate + PlateEntry(id = ids.next(), item = mode.item.copy(id = ids.next(), grams = safeGrams))
+                    }
+                val restored =
+                    backQa.copy(
+                        targetTime = updatedTime,
+                        plate = updatedPlate.toImmutableList(),
+                        stateFilter = null,
+                    )
+                transient.update {
+                    it.copy(
+                        draft = if (mode.plateEntryId == null) "" else it.draft,
+                        quickAddTime = updatedTime,
+                        quickAddBack = null,
+                    )
+                }
+                leaveOverlay(restored)
+            }
+        }
+    }
+
+    override fun onSetFoodIconOverride(foodKey: String, iconId: String?) {
+        if (foodKey.isBlank()) return
+        scope.launch {
+            repos.settings.update { current ->
+                val nextMap =
+                    if (iconId == null) {
+                        current.diaryDisplay.iconOverrides - foodKey
+                    } else {
+                        current.diaryDisplay.iconOverrides + (foodKey to iconId)
+                    }
+                current.copy(diaryDisplay = current.diaryDisplay.copy(iconOverrides = nextMap))
+            }
+        }
+    }
+
     private companion object {
         const val MAX_TOAST_LABEL_CHARS = 36
     }

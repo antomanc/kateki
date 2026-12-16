@@ -3,6 +3,7 @@ package dev.antomanc.kateki.core.nutrition.off
 import dev.antomanc.kateki.core.model.BrandedFoodSearch
 import dev.antomanc.kateki.core.model.DietClass
 import dev.antomanc.kateki.core.model.FoodCandidate
+import dev.antomanc.kateki.core.model.FoodIconResolver
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
@@ -131,6 +132,10 @@ class OpenFoodFacts(
         val fat = nutriments.double("fat_100g") ?: return null
         val name = json.string("product_name_en") ?: json.string("product_name") ?: return null
         val brand = brandOf(json["brands"])
+        val categoryTags =
+            (json["categories_tags"] as? JsonArray)
+                .orEmpty()
+                .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         return BrandedProduct(
             food =
                 FoodCandidate(
@@ -144,6 +149,7 @@ class OpenFoodFacts(
                     dietClass = dietClassOf(json["ingredients_analysis_tags"]),
                     source = NutritionSource.OFF,
                     micronutrientsPer100g = OffNutrients.of(nutriments),
+                    icon = FoodIconResolver.resolve(name = name, offTags = categoryTags).id,
                 ),
             servingGrams = json.double("serving_quantity")?.takeIf { it > 0 && json.string("serving_quantity_unit") in GRAM_UNITS },
         )
@@ -189,7 +195,7 @@ class OpenFoodFacts(
         const val PRODUCT_HOST = "https://world.openfoodfacts.org"
         const val SEARCH_HOST = "https://search.openfoodfacts.org"
         private const val PRODUCT_FIELDS =
-            "code,product_name,product_name_it,product_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,ingredients_analysis_tags"
+            "code,product_name,product_name_it,product_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,ingredients_analysis_tags,categories_tags"
         private const val SEARCH_PAGE = 10
         private const val SEARCH_RESULTS = 5
         private const val CONNECT_MS = 8_000L

@@ -976,4 +976,25 @@
     <string name="quick_add_plate_commit_short">Registrar</string>
     <string name="quick_add_history">Recentes e frequentes</string>
     <string name="portion_pieces">un.</string>
+    <string name="food_icon_picker_title">Escolher ícone</string>
+    <string name="food_icon_picker_reset">Redefinir</string>
+    <string name="food_editor_unit_pieces">unidades</string>
+    <string name="food_editor_this_food">Este alimento</string>
+    <string name="food_editor_day_after">Dia depois</string>
+    <string name="food_editor_in_meal">Na refeição</string>
+    <string name="food_editor_energy">energia</string>
+    <string name="food_editor_left_short">restam</string>
+    <string name="food_editor_over_short">acima</string>
+    <string name="food_editor_move">Mover</string>
+    <string name="food_editor_add_to_plate">Adicionar ao prato</string>
+    <string name="settings_timeline_preview_label">Prévia da linha</string>
+    <string name="settings_timeline_preview_food">Mirtilos, crus</string>
+    <string name="settings_icon_style_title">Ícones de alimentos</string>
+    <string name="settings_icon_style_color">Colorido</string>
+    <string name="settings_icon_style_ink">Tinta</string>
+    <string name="settings_icon_style_none">Nenhum</string>
+    <string name="settings_row_elements_title">Mostrar em cada linha</string>
+    <string name="settings_row_show_macros">Macros (P · C · G)</string>
+    <string name="settings_row_show_quantity">Quantidade</string>
+    <string name="settings_row_show_pencil">Lápis de edição rápida</string>
 </resources>

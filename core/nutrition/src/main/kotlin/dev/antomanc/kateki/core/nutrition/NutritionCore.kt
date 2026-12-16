@@ -243,12 +243,13 @@ class NutritionCore(
                 yieldFactor = if (isNull(9)) null else getDouble(9),
                 dietClass = DietClass.valueOf(getText(10)),
                 source = NutritionSource.valueOf(getText(11)),
+                icon = if (isNull(12)) null else getText(12),
             )
         return FoodMatch(candidate, relevance = -getDouble(SCORE_COLUMN))
     }
 
     private companion object {
-        const val SCORE_COLUMN = 12
+        const val SCORE_COLUMN = 13
         const val MIN_POOL = 6
         const val CATEGORY_POOL_LIMIT = 120
         const val CACHE_SIZE = 48
@@ -358,7 +359,7 @@ class NutritionCore(
 
         const val COLUMNS =
             "f.id, f.name_en, f.name_it, f.category, f.weight_state, f.kcal_100g, f.protein_100g, " +
-                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source"
+                "f.carbs_100g, f.fat_100g, f.yield_factor, f.diet_class, f.source, f.icon"
 
         const val NUTRIENTS =
             "SELECT f.id, n.key, fn.amount FROM food_nutrients fn JOIN foods f ON f.rowid = fn.food " +

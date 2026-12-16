@@ -36,11 +36,28 @@ enum class QuickAddTelemetryMode {
     MEAL_ONLY,
 }
 
+/** Visual style for food icons across the diary, Quick-Add, and editor. */
+enum class FoodIconStyle {
+    /** Vibrant Fluent Emoji Flat illustrations. */
+    COLOR,
+
+    /** Monochrome Fluent Emoji High Contrast tinted in theme ink. */
+    INK,
+
+    /** Text-only rows with no food icons. */
+    NONE,
+}
+
 /** Local display choices for the diary timeline and Quick-Add workspace. */
 data class DiaryDisplayPreferences(
     val hoursMode: TimelineHoursMode = TimelineHoursMode.COLLAPSE_EMPTY,
     val density: TimelineDensity = TimelineDensity.COMPACT,
     val quickAddTelemetry: QuickAddTelemetryMode = QuickAddTelemetryMode.BOTH,
+    val iconStyle: FoodIconStyle = FoodIconStyle.COLOR,
+    val showRowMacros: Boolean = true,
+    val showRowQuantity: Boolean = true,
+    val showQuickEditPencil: Boolean = false,
+    val iconOverrides: Map<String, String> = emptyMap(),
 )
 
 data class UserSettings(

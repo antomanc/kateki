@@ -109,6 +109,7 @@ internal class DayEdits(
                 weightState = food.weightState,
                 source = food.source,
                 micronutrientsPer100g = food.micronutrientsPer100g,
+                icon = food.icon,
             )
         return AtwaterValidator.validate(listOf(item)).items.singleOrNull()
     }

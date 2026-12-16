@@ -30,6 +30,7 @@ data class FoodCandidate(
     val source: NutritionSource,
     val dietConflict: Boolean = false,
     val micronutrientsPer100g: Micronutrients = Micronutrients.UNKNOWN,
+    val icon: String? = null,
 ) {
     fun name(italian: Boolean): String = if (italian) nameIt ?: nameEn else nameEn
 }

@@ -55,6 +55,16 @@ class DataStoreSettingsRepository(
             prefs[TIMELINE_HOURS_MODE] = next.diaryDisplay.hoursMode.name
             prefs[TIMELINE_DENSITY] = next.diaryDisplay.density.name
             prefs[QUICK_ADD_TELEMETRY] = next.diaryDisplay.quickAddTelemetry.name
+            prefs[FOOD_ICON_STYLE] = next.diaryDisplay.iconStyle.name
+            prefs[SHOW_ROW_MACROS] = next.diaryDisplay.showRowMacros
+            prefs[SHOW_ROW_QUANTITY] = next.diaryDisplay.showRowQuantity
+            prefs[SHOW_QUICK_EDIT_PENCIL] = next.diaryDisplay.showQuickEditPencil
+            prefs.putOrRemove(
+                FOOD_ICON_OVERRIDES,
+                next.diaryDisplay.iconOverrides
+                    .takeIf { it.isNotEmpty() }
+                    ?.let(::encodeIconOverrides),
+            )
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
@@ -114,6 +124,11 @@ class DataStoreSettingsRepository(
                     hoursMode = enumOr(this[TIMELINE_HOURS_MODE], defaults.diaryDisplay.hoursMode),
                     density = enumOr(this[TIMELINE_DENSITY], defaults.diaryDisplay.density),
                     quickAddTelemetry = enumOr(this[QUICK_ADD_TELEMETRY], defaults.diaryDisplay.quickAddTelemetry),
+                    iconStyle = enumOr(this[FOOD_ICON_STYLE], defaults.diaryDisplay.iconStyle),
+                    showRowMacros = this[SHOW_ROW_MACROS] ?: defaults.diaryDisplay.showRowMacros,
+                    showRowQuantity = this[SHOW_ROW_QUANTITY] ?: defaults.diaryDisplay.showRowQuantity,
+                    showQuickEditPencil = this[SHOW_QUICK_EDIT_PENCIL] ?: defaults.diaryDisplay.showQuickEditPencil,
+                    iconOverrides = decodeIconOverrides(this[FOOD_ICON_OVERRIDES]),
                 ),
         )
 
@@ -241,6 +256,11 @@ class DataStoreSettingsRepository(
         private val TIMELINE_HOURS_MODE = stringPreferencesKey("timeline_hours_mode")
         private val TIMELINE_DENSITY = stringPreferencesKey("timeline_density")
         private val QUICK_ADD_TELEMETRY = stringPreferencesKey("quick_add_telemetry")
+        private val FOOD_ICON_STYLE = stringPreferencesKey("food_icon_style")
+        private val SHOW_ROW_MACROS = booleanPreferencesKey("show_row_macros")
+        private val SHOW_ROW_QUANTITY = booleanPreferencesKey("show_row_quantity")
+        private val SHOW_QUICK_EDIT_PENCIL = booleanPreferencesKey("show_quick_edit_pencil")
+        private val FOOD_ICON_OVERRIDES = stringPreferencesKey("food_icon_overrides")
         private val THEME = stringPreferencesKey("theme")
         private val DIET = stringPreferencesKey("diet_profile")
         private val NOTES = stringPreferencesKey("diet_notes")
@@ -286,6 +306,20 @@ class DataStoreSettingsRepository(
         private val SUPPLEMENTS = stringPreferencesKey("supplements")
 
         private val DismissalMap = MapSerializer(String.serializer(), Int.serializer())
+        private val IconOverrideMap = MapSerializer(String.serializer(), String.serializer())
+
+        private fun encodeIconOverrides(overrides: Map<String, String>): String = Json.encodeToString(IconOverrideMap, overrides)
+
+        private fun decodeIconOverrides(json: String?): Map<String, String> {
+            if (json == null) return emptyMap()
+            return try {
+                Json.decodeFromString(IconOverrideMap, json)
+            } catch (_: SerializationException) {
+                emptyMap()
+            } catch (_: IllegalArgumentException) {
+                emptyMap()
+            }
+        }
 
         private fun encodeDismissals(dismissed: Map<String, Int>): String = Json.encodeToString(DismissalMap, dismissed)
 
