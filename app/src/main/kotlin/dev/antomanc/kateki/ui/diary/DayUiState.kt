@@ -152,6 +152,7 @@ sealed interface FoodEditorMode {
         val mealId: Long,
         val itemId: Long,
         val sittingKey: String,
+        val focusQuantity: Boolean = false,
     ) : FoodEditorMode
 
     data class AddToPlate(
@@ -616,7 +617,11 @@ interface TimelineActions {
     fun onBulkDeleteSelected()
 
     /** Opens the unified single-food editor for an already-logged diary ingredient. */
-    fun onOpenFoodEditor(mealId: Long, itemId: Long)
+    fun onOpenFoodEditor(
+        mealId: Long,
+        itemId: Long,
+        focusQuantity: Boolean = false,
+    )
 
     /** Opens the unified single-food editor from Quick-Add search, recents, or staged plate. */
     fun onOpenQuickAddFoodEditor(item: MealItem, plateEntryId: Long? = null)

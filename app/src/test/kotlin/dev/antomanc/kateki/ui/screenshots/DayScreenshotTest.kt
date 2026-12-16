@@ -893,6 +893,7 @@ internal object NoTimelineActions : TimelineActions {
     override fun onOpenFoodEditor(
         mealId: Long,
         itemId: Long,
+        focusQuantity: Boolean,
     ) = Unit
 
     override fun onOpenQuickAddFoodEditor(

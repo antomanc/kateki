@@ -349,43 +349,61 @@ private fun LedgerMealRow(
         label = "ledgerMealBg",
     )
 
-    SwipeToRemove(
-        onRemove = { actions.onDeleteMeal(meal.id) },
-        removeLabel = stringResource(R.string.meal_delete),
-        surface = colors.canvas,
-        enabled = !state.isSelecting && !pending,
-        trashEndPadding = 4.dp,
-        revealInset = 4.dp,
-        modifier = modifier.clip(RoundedCornerShape(12.dp)),
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .testTag("timeline_meal_${meal.id}"),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(bg)
-                .testTag("timeline_meal_${meal.id}"),
-        ) {
-            if (ready && meal.items.isNotEmpty()) {
-                meal.items.forEachIndexed { itemIdx, item ->
-                    key(meal.id, item.id) {
-                        val photo = meal.photo.takeIf { itemIdx == 0 && meal.items.size == 1 }
-                        TimelineFoodRow(
-                            mealId = meal.id,
-                            item = item,
-                            photo = photo,
-                            display = display,
-                            state = state,
-                            inGroup = inGroup,
-                            isSelected = meal.id in state.selectedMealIds,
-                            actions = actions,
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                actions.timeline.onToggleSelectMeal(meal.id)
-                            },
-                        )
+        if (ready && meal.items.isNotEmpty()) {
+            meal.items.forEachIndexed { itemIdx, item ->
+                key(meal.id, item.id) {
+                    val photo = meal.photo.takeIf { itemIdx == 0 && meal.items.size == 1 }
+                    SwipeToRemove(
+                        onRemove = {
+                            if (meal.items.size <= 1) {
+                                actions.onDeleteMeal(meal.id)
+                            } else {
+                                actions.onRemoveItem(meal.id, item.id)
+                            }
+                        },
+                        removeLabel = stringResource(R.string.item_remove),
+                        surface = colors.canvas,
+                        enabled = !state.isSelecting,
+                        trashEndPadding = 4.dp,
+                        revealInset = 4.dp,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)),
+                    ) {
+                        Box(Modifier.fillMaxWidth().background(bg)) {
+                            TimelineFoodRow(
+                                mealId = meal.id,
+                                item = item,
+                                photo = photo,
+                                display = display,
+                                state = state,
+                                inGroup = inGroup,
+                                isSelected = meal.id in state.selectedMealIds,
+                                actions = actions,
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    actions.timeline.onToggleSelectMeal(meal.id)
+                                },
+                            )
+                        }
                     }
                 }
-            } else {
+            }
+        } else {
+            SwipeToRemove(
+                onRemove = { actions.onDeleteMeal(meal.id) },
+                removeLabel = stringResource(R.string.meal_delete),
+                surface = colors.canvas,
+                enabled = !state.isSelecting && !pending,
+                trashEndPadding = 4.dp,
+                revealInset = 4.dp,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+            ) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -448,21 +466,21 @@ private fun LedgerMealRow(
                     }
                 }
             }
+        }
 
-            meal.clarification?.let { clarification ->
-                val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
-                val proteinLetter = stringResource(R.string.macro_protein_letter)
-                QuestionAndSwitch(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 6.dp)) {
-                    Text(clarification.question, style = type.small, color = colors.inkSecondary)
-                    SegmentedSwitch(
-                        segments =
-                            clarification.options
-                                .map { Segment(it.label, clarificationHint(current, it, proteinLetter)) }
-                                .toImmutableList(),
-                        selectedIndex = clarification.options.indexOf(current),
-                        onSelect = { actions.onClarificationAnswer(meal.id, it) },
-                    )
-                }
+        meal.clarification?.let { clarification ->
+            val current = clarification.options.firstOrNull { it.isCurrent } ?: clarification.options.first()
+            val proteinLetter = stringResource(R.string.macro_protein_letter)
+            QuestionAndSwitch(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 6.dp)) {
+                Text(clarification.question, style = type.small, color = colors.inkSecondary)
+                SegmentedSwitch(
+                    segments =
+                        clarification.options
+                            .map { Segment(it.label, clarificationHint(current, it, proteinLetter)) }
+                            .toImmutableList(),
+                    selectedIndex = clarification.options.indexOf(current),
+                    onSelect = { actions.onClarificationAnswer(meal.id, it) },
+                )
             }
         }
     }
@@ -491,7 +509,14 @@ private fun TimelineFoodRow(
         if (state.isSelecting) {
             actions.timeline.onToggleSelectMeal(mealId)
         } else {
-            actions.timeline.onOpenFoodEditor(mealId, item.id)
+            actions.timeline.onOpenFoodEditor(mealId, item.id, focusQuantity = false)
+        }
+    }
+    val openQuickEdit = {
+        if (state.isSelecting) {
+            actions.timeline.onToggleSelectMeal(mealId)
+        } else {
+            actions.timeline.onOpenFoodEditor(mealId, item.id, focusQuantity = true)
         }
     }
 
@@ -584,7 +609,7 @@ private fun TimelineFoodRow(
                 Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .pressScale(onClick = openEditor)
+                    .pressScale(onClick = openQuickEdit)
                     .testTag("diary_pencil_${mealId}_${item.id}"),
                 contentAlignment = Alignment.Center,
             ) {

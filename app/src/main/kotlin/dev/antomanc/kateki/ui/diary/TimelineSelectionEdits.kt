@@ -420,11 +420,15 @@ internal class TimelineSelectionEdits(
         }
     }
 
-    override fun onOpenFoodEditor(mealId: Long, itemId: Long) {
+    override fun onOpenFoodEditor(
+        mealId: Long,
+        itemId: Long,
+        focusQuantity: Boolean,
+    ) {
         commitInlineEditIfNeeded()
         val sittingKey = uiState().sittingForMeal(mealId)?.key ?: "m:$mealId"
         transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false, quickAddBack = null) }
-        leaveOverlay(DayOverlay.FoodEditor(FoodEditorMode.EditLogged(mealId, itemId, sittingKey)))
+        leaveOverlay(DayOverlay.FoodEditor(FoodEditorMode.EditLogged(mealId, itemId, sittingKey, focusQuantity)))
     }
 
     override fun onOpenQuickAddFoodEditor(item: MealItem, plateEntryId: Long?) {

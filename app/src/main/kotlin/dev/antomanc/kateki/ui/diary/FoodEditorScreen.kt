@@ -25,6 +25,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.selectAll
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.setTextAndSelectAll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -41,10 +43,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -112,6 +118,7 @@ internal fun FoodEditorScreen(
                             mealId = meal.id,
                             isLogged = true,
                             isExistingPlateItem = false,
+                            focusQuantity = mode.focusQuantity,
                         )
                     } else {
                         null
@@ -126,6 +133,7 @@ internal fun FoodEditorScreen(
                         mealId = null,
                         isLogged = false,
                         isExistingPlateItem = mode.plateEntryId != null,
+                        focusQuantity = false,
                     )
                 }
             }
@@ -140,8 +148,28 @@ internal fun FoodEditorScreen(
     var activeUnit by remember(item.id, item.foodKey) { mutableStateOf(preferredUnit) }
     var draftGrams by remember(item.id, item.foodKey, item.grams) { mutableDoubleStateOf(item.grams) }
     val qtyState = rememberTextFieldState(formatUnitValue(draftGrams, activeUnit, pieceGrams))
+    val qtyFocusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var qtyFocused by remember { mutableStateOf(false) }
+
     LaunchedEffect(item.id, item.foodKey, item.grams, activeUnit) {
-        qtyState.setTextAndSelectAll(formatUnitValue(draftGrams, activeUnit, pieceGrams))
+        val formatted = formatUnitValue(draftGrams, activeUnit, pieceGrams)
+        if (qtyFocused || resolved.focusQuantity) {
+            qtyState.setTextAndSelectAll(formatted)
+        } else {
+            qtyState.setTextAndPlaceCursorAtEnd(formatted)
+        }
+    }
+    LaunchedEffect(resolved.focusQuantity, item.id, item.foodKey) {
+        if (resolved.focusQuantity) {
+            qtyState.edit { selectAll() }
+            try {
+                qtyFocusRequester.requestFocus()
+                keyboard?.show()
+            } catch (_: IllegalStateException) {
+                // Focus node may detach during rapid overlay dismissal.
+            }
+        }
     }
     LaunchedEffect(qtyState, activeUnit, pieceGrams) {
         snapshotFlow { qtyState.text.toString() }.collect { raw ->
@@ -276,7 +304,17 @@ internal fun FoodEditorScreen(
                             textStyle = type.headline.copy(color = colors.ink),
                             cursorBrush = SolidColor(colors.accent),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                            modifier = Modifier.fillMaxWidth().testTag("food_editor_qty"),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(qtyFocusRequester)
+                                    .onFocusChanged { focusState ->
+                                        val nowFocused = focusState.isFocused
+                                        if (nowFocused && !qtyFocused) {
+                                            qtyState.edit { selectAll() }
+                                        }
+                                        qtyFocused = nowFocused
+                                    }.testTag("food_editor_qty"),
                         )
                     }
 
@@ -439,6 +477,7 @@ private data class ResolvedEditorSubject(
     val mealId: Long?,
     val isLogged: Boolean,
     val isExistingPlateItem: Boolean,
+    val focusQuantity: Boolean = false,
 )
 
 @Composable
