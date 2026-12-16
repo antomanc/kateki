@@ -1,0 +1,5 @@
+- Continuous diary timeline with hour axis, food illustrations, meal totals and contextual +.
+- Clearer quantity editing above the keyboard, whole-meal selection and grouped entries.
+- Recent and frequent foods, plus piece counts for oranges, bananas and eggs.
+- Animated AI estimate rows with cancel and review in the plate.
+- Refined search filters, settings and camera guidance.
