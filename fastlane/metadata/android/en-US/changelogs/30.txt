@@ -1,0 +1,3 @@
+- Quick-edit pencil opens the food editor with the quantity selected and keyboard ready; tapping a food row opens read-first without popping the keyboard.
+- Tapping the quantity field inside the food editor selects all digits for immediate overwrite.
+- Swiping a food row removes only that single food instead of the entire meal.
