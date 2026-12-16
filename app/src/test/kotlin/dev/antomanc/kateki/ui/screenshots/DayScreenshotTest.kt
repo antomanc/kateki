@@ -218,19 +218,19 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun dayGrouped360Washi() = capture("day_grouped_360", dark = false, groupedState())
+    fun dayGrouped360Washi() = capture("day_grouped_360", dark = false, groupedState(), timelineKey = "free_12")
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun dayGrouped360Sumi() = capture("day_grouped_360", dark = true, groupedState())
+    fun dayGrouped360Sumi() = capture("day_grouped_360", dark = true, groupedState(), timelineKey = "free_12")
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun dayGrouped720Washi() = capture("day_grouped_720", dark = false, groupedState())
+    fun dayGrouped720Washi() = capture("day_grouped_720", dark = false, groupedState(), timelineKey = "free_12")
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun dayGrouped720Sumi() = capture("day_grouped_720", dark = true, groupedState())
+    fun dayGrouped720Sumi() = capture("day_grouped_720", dark = true, groupedState(), timelineKey = "free_12")
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -302,19 +302,19 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun pendingWashi() = capture("pending_360", dark = false, pendingState())
+    fun pendingWashi() = capture("pending_360", dark = false, pendingState(), timelineKey = "free_15")
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun pendingSumi() = capture("pending_360", dark = true, pendingState())
+    fun pendingSumi() = capture("pending_360", dark = true, pendingState(), timelineKey = "free_15")
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun queuedAndFailedWashi() = capture("queued_failed_360", dark = false, troubleState())
+    fun queuedAndFailedWashi() = capture("queued_failed_360", dark = false, troubleState(), timelineKey = "free_16")
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun queuedAndFailedSumi() = capture("queued_failed_360", dark = true, troubleState())
+    fun queuedAndFailedSumi() = capture("queued_failed_360", dark = true, troubleState(), timelineKey = "free_16")
 
     private fun toastState(undo: Boolean) =
         state {
@@ -906,6 +906,8 @@ internal object NoActions : DayActions {
     override fun onUpdateTime(time: LocalTime) = Unit
 
     override fun onSubmit() = Unit
+
+    override fun onCancelEstimate() = Unit
 
     override fun onLogLocal(text: String, item: MealItem) = Unit
 

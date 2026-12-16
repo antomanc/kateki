@@ -185,7 +185,7 @@ private fun CompactDay(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize().imePadding(),
+                    modifier = Modifier.fillMaxSize().imePadding().testTag("diary_hours"),
                     contentPadding = PaddingValues(bottom = DockClearance),
                 ) {
                     item(key = "hero") {
@@ -222,7 +222,7 @@ private fun CompactDay(
                                 state.today,
                                 state.hasPreviousDayMeals,
                                 actions::onCopyPreviousDay,
-                                if (showOffline) actions::onOpenMacroCloser else null,
+                                if (showOffline) ({ actions.timeline.onOpenQuickAdd(state.now, focusInput = true) }) else null,
                             )
                         }
                     }
@@ -326,7 +326,10 @@ private fun WideDay(
                         Modifier.padding(start = CompactGutter, end = CompactGutter, top = 16.dp, bottom = 6.dp),
                     )
                 }
-                LazyColumn(Modifier.weight(1f).imePadding(), contentPadding = PaddingValues(bottom = DockClearance)) {
+                LazyColumn(
+                    Modifier.weight(1f).imePadding().testTag("diary_hours"),
+                    contentPadding = PaddingValues(bottom = DockClearance),
+                ) {
                     if (state.meals.isEmpty()) {
                         item(key = "empty") {
                             val showOffline = state.isTodayOrFuture && state.settings.ai == null && state.settings.onboardingDone
@@ -335,7 +338,7 @@ private fun WideDay(
                                 state.today,
                                 state.hasPreviousDayMeals,
                                 actions::onCopyPreviousDay,
-                                if (showOffline) actions::onOpenMacroCloser else null,
+                                if (showOffline) ({ actions.timeline.onOpenQuickAdd(state.now, focusInput = true) }) else null,
                             )
                         }
                     }
@@ -416,19 +419,32 @@ private fun EmptyDay(
             today.plusDays(1) -> R.string.empty_copy_today
             else -> R.string.empty_copy_previous_day
         }
-    Column(Modifier.padding(horizontal = CompactGutter, vertical = 12.dp)) {
-        Text(
-            stringResource(if (onOffline != null && !hasPreviousDayMeals) R.string.local_example else emptyText),
-            style = type.small,
-            color = colors.inkSecondary,
-        )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .background(
+                colors.sheet,
+                androidx.compose.foundation.shape
+                    .RoundedCornerShape(16.dp),
+            ).padding(18.dp),
+    ) {
+        Icon(InkIcons.Plate, null, Modifier.size(26.dp), tint = colors.accent)
+        Text(stringResource(emptyText), style = type.title, color = colors.ink, modifier = Modifier.padding(top = 12.dp))
         if (!hasPreviousDayMeals && onOffline != null) {
             Text(
-                stringResource(R.string.local_choose),
-                style = type.labelMedium,
-                color = colors.ink,
-                modifier = Modifier.pressScale(onClick = onOffline).padding(vertical = 10.dp).testTag("offline_first_meal"),
+                stringResource(R.string.local_example),
+                style = type.small,
+                color = colors.inkSecondary,
+                modifier = Modifier.padding(top = 6.dp),
             )
+            Row(
+                Modifier.heightIn(min = 48.dp).pressScale(onClick = onOffline).testTag("offline_first_meal"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.local_choose), style = type.smallMedium, color = colors.accent)
+                Icon(InkIcons.ChevronRight, null, Modifier.size(16.dp), tint = colors.accent)
+            }
         }
         if (hasPreviousDayMeals) {
             val label = stringResource(copyLabel)
@@ -796,10 +812,9 @@ private fun FloatingQuickAddPill(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(54.dp)
                 .clip(CircleShape)
-                .background(if (hasPlate) colors.sheet else colors.field)
-                .border(1.dp, if (hasPlate) colors.ink else colors.rule, CircleShape)
+                .background(colors.primaryButton)
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -812,18 +827,23 @@ private fun FloatingQuickAddPill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(InkIcons.Plus, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
+                Icon(
+                    if (hasPlate) InkIcons.Plate else InkIcons.Plus,
+                    contentDescription = null,
+                    tint = colors.canvas,
+                    modifier = Modifier.size(22.dp),
+                )
                 val label =
                     if (hasPlate) {
                         "${stringResource(R.string.quick_add_plate_title, resumablePlate.size)} · " +
                             "${formats.integer(plateKcal)} ${stringResource(R.string.kcal_unit)}"
                     } else {
-                        stringResource(R.string.timeline_quick_add_bar)
+                        stringResource(R.string.quick_add_placeholder)
                     }
                 Text(
                     label,
                     style = if (hasPlate) type.smallMedium else type.body,
-                    color = if (hasPlate) colors.ink else colors.inkSecondary,
+                    color = colors.canvas,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -831,31 +851,31 @@ private fun FloatingQuickAddPill(
             if (hasPlate) {
                 Box(
                     Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .pressScale(onClickLabel = stringResource(R.string.quick_add_plate_clear), onClick = onClearPlate),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(17.dp))
+                    Icon(InkIcons.Close, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(17.dp))
                 }
             } else {
                 Box(
                     Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .pressScale(onClickLabel = stringResource(R.string.dock_dictate), onClick = onDictate),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(InkIcons.Mic, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+                    Icon(InkIcons.Mic, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(19.dp))
                 }
                 Box(
                     Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .pressScale(onClickLabel = stringResource(R.string.dock_camera), onClick = onCamera),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(InkIcons.Camera, contentDescription = null, tint = colors.ink, modifier = Modifier.size(19.dp))
+                    Icon(InkIcons.Camera, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(19.dp))
                 }
             }
         }

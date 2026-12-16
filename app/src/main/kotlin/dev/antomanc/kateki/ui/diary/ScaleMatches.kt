@@ -156,6 +156,7 @@ internal data class ScaleMatches(
     val profile: DietaryProfile? = null,
     val stateFilter: WeightState? = null,
     val items: ImmutableList<MealItem> = persistentListOf(),
+    val searching: Boolean = false,
 ) {
     fun forDraft(
         ui: Transient,
@@ -186,8 +187,9 @@ internal fun scaleMatches(
     ) { (text, filter), profile -> Triple(text, filter, profile) }
         .distinctUntilChanged()
         .transformLatest { (text, filter, profile) ->
-            emit(ScaleMatches())
-            val query = LocalFoodQuery.parse(text) ?: return@transformLatest
+            val query = LocalFoodQuery.parse(text)
+            emit(ScaleMatches(text, profile, filter, searching = query != null))
+            if (query == null) return@transformLatest
             delay(SEARCH_SETTLE_MS)
             val hits = search.options(query, profile, filter, italian)
             emit(ScaleMatches(text, profile, filter, hits))

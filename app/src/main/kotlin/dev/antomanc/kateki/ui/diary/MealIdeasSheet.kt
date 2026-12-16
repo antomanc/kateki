@@ -38,14 +38,11 @@ import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkSheet
-import dev.antomanc.kateki.ui.components.Segment
-import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
-import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -128,7 +125,7 @@ internal fun MealIdeasSheetContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        stringResource(R.string.ideas_title),
+                        stringResource(if (isCompose) R.string.ideas_tab_compose else R.string.ideas_tab_quick),
                         style = type.titleItalic,
                         color = colors.ink,
                         maxLines = 1,
@@ -146,23 +143,21 @@ internal fun MealIdeasSheetContent(
                         Icon(InkIcons.Close, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
-                SegmentedSwitch(
-                    segments =
-                        persistentListOf(
-                            Segment(stringResource(R.string.ideas_tab_quick)),
-                            Segment(stringResource(R.string.ideas_tab_compose)),
-                        ),
-                    selectedIndex = if (isCompose) 1 else 0,
-                    onSelect = { index ->
-                        if (index == 0) actions.onOpenMacroCloser() else actions.planner.onOpenMealPlanner()
-                    },
-                    showCheck = false,
-                    enabled = !isPlanning,
-                    modifier =
-                        Modifier
-                            .padding(start = IdeasGutter, end = IdeasGutter, top = 4.dp, bottom = 6.dp)
-                            .testTag("ideas_mode_switch"),
-                )
+                val alternate = if (isCompose) R.string.ideas_tab_quick else R.string.ideas_tab_compose
+                Row(
+                    Modifier
+                        .padding(horizontal = IdeasGutter)
+                        .testTag("ideas_mode_switch")
+                        .pressScale(enabled = !isPlanning) {
+                            if (isCompose) actions.onOpenMacroCloser() else actions.planner.onOpenMealPlanner()
+                        }.padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val tint = if (isPlanning) colors.inkSecondary else colors.accent
+                    Icon(if (isCompose) InkIcons.Trend else InkIcons.Sparkles, null, Modifier.size(18.dp), tint = tint)
+                    Text(stringResource(alternate), style = type.smallMedium, color = tint, modifier = Modifier.padding(horizontal = 8.dp))
+                    Icon(InkIcons.ChevronRight, null, Modifier.size(14.dp), tint = tint)
+                }
             }
 
             AnimatedContent(

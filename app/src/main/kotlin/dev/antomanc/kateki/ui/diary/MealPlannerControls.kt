@@ -57,7 +57,6 @@ import dev.antomanc.kateki.ui.components.ListeningButton
 import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
-import dev.antomanc.kateki.ui.components.ShimmerBlock
 import dev.antomanc.kateki.ui.components.StarFilled
 import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
@@ -259,11 +258,7 @@ internal fun PlannerStatusLine(
         MealPlannerStatus.Idle -> {}
 
         MealPlannerStatus.Planning -> {
-            Column(modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("planner_planning")) {
-                Text(stringResource(R.string.planner_planning), style = type.small, color = colors.inkSecondary)
-                ShimmerBlock(Modifier.padding(top = 10.dp).fillMaxWidth(SHIMMER_LONG).height(8.dp))
-                ShimmerBlock(Modifier.padding(top = 8.dp).fillMaxWidth(SHIMMER_SHORT).height(8.dp))
-            }
+            EstimateSkeleton(stringResource(R.string.planner_planning), modifier.testTag("planner_planning"))
         }
 
         is MealPlannerStatus.Error -> {
@@ -280,9 +275,6 @@ internal fun PlannerStatusLine(
         }
     }
 }
-
-private const val SHIMMER_LONG = 0.72f
-private const val SHIMMER_SHORT = 0.46f
 
 @Composable
 private fun plannerErrorText(reason: EstimationErrorReason): String =

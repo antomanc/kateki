@@ -169,10 +169,12 @@ components:
 Kateki means "record of nourishment", and the screen behaves like a well-kept notebook and travel journal: ink on paper in daylight (Washi), warm off-white on charcoal at night (Sumi). Nothing on the page is trapped in Material cards or heavy boxes. Hierarchy comes from type size, ink weight, tonal washes on charts, and space.
 
 **Calm means high signal with zero noise — never austerity, hidden controls, or guessing.** Each room of the app has a clear job:
-- **Diario (Act)** groups entries by sitting. Each header pairs time with an add action. Show the total energy and macros once per sitting. Keep underlined quantities aligned while the active editor occupies the dock above the keyboard. Quick-Add keeps remaining targets above search, recent and frequent foods before presets, and a single plate with editable portions and a final confirmation. See [diary audit](docs/diary-audit.md).
+- **Diario (Act)** groups entries by sitting. Use a continuous timeline with hour markers, exact times beside entries and a 48 dp add action. Show the total energy and macros once per sitting and tint only selected rows. Each entry sits on a separate sheet-colored surface with a photo or a small food illustration. Keep underlined quantities aligned while the active editor occupies the dock above the keyboard. Quick-Add keeps remaining targets above search, recent and frequent foods before presets, and a single plate with editable portions and a final confirmation. See [diary audit](docs/diary-audit.md).
 - **Impostazioni (Organize):** a calm 2-level hub with thin-stroke `InkIcons` and live status subtitles, pushing into focused sub-pages instead of a single long scroll.
 - **Andamento (Understand):** rich and visual. The user comes here specifically to read their multi-month journey — its own Display hero numeral, interactive weight & energy charts with tonal regions, visible phase progress, biofeedback trends, and proactive science-based guardrails.
 - **Phase Setup & Check-in (Decide):** guided, tactile, transparent multi-step flows (`StepSheet`) where trajectories, numbers, and recommendations are felt before committing.
+
+During an estimate, one sweep connects ingredient, portion and energy placeholders. Keep occupied space stable, leave cancellation available and announce indeterminate progress. With reduced motion all placeholders hold still.
 
 Motion is critically damped and purposeful. Numbers settle into place, bars ease to their width, phase curves draw smoothly in ink, and sheets rise without overshoot.
 
@@ -194,7 +196,7 @@ Warm paper and ink in two temperatures, with earth pigments for the macros and o
 - **Seal Vermilion** (washi-accent, sumi-accent): selection and ceremony. It marks the highlighted bar segment for the open or tapped meal, the ruler markers (`WeightRuler`, `RateRuler`), the gram chip or meal time being edited, the check beside the chosen row of a single-choice list, the filled "Aggiungi agli abituali" star, and the one-time `HankoSeal` stamp on phase completion. Outside the page it marks the undo in a toast, the listening mic, the text cursor and selection handles. Regular buttons, chart series, dock targeting chips, and normal warnings stay in ink or muted ink; `error` is reserved for destructive actions, errors, and clamped hard-floor numerals (Level 3 guardrails).
 
 ### Tertiary
-- **Indigo, Ochre, Rust** (protein, carbs, fat in each theme): only on the macro letters and on the 2px macro underlines. They never fill surfaces.
+- **Indigo, Ochre, Rust** (protein, carbs, fat in each theme): on the macro names and the 4 dp diary progress tracks. They never fill surfaces.
 
 ### Neutral
 - **Washi Paper / Sumi Charcoal** (washi-paper, sumi-charcoal): the page ground.

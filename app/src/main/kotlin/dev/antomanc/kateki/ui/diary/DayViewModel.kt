@@ -181,7 +181,9 @@ class DayViewModel(
         sheet.leave(next)
     }
 
-    override fun onDraftChange(text: String) = transient.update { it.copy(draft = text) }
+    override fun onDraftChange(text: String) = submissions.changeDraft(text)
+
+    override fun onCancelEstimate() = submissions.cancelPreview()
 
     override fun onLogLocal(text: String, item: MealItem) = submissions.logLocal(text, item)
 
@@ -215,7 +217,10 @@ class DayViewModel(
 
     override fun onPhotoFailed() = toast(AppMessage.PhotoFailed)
 
-    override fun onRemovePhoto() = dock.removePhoto()
+    override fun onRemovePhoto() {
+        onCancelEstimate()
+        dock.removePhoto()
+    }
 
     override fun onCameraDenied() {
         val qa = transient.value.quickAdd
@@ -244,6 +249,7 @@ class DayViewModel(
     }
 
     override fun onDismissSheet() {
+        if (transient.value.quickAdd?.estimateRequest != null) onCancelEstimate()
         val ui = transient.value
         val target = ui.cameraTarget
         val backQa = ui.quickAddBack

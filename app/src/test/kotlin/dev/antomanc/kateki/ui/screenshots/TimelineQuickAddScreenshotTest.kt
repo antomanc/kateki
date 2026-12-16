@@ -1,11 +1,24 @@
 package dev.antomanc.kateki.ui.screenshots
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightState
+import dev.antomanc.kateki.ui.diary.DayActions
+import dev.antomanc.kateki.ui.diary.DayLinks
 import dev.antomanc.kateki.ui.diary.DayOverlay
+import dev.antomanc.kateki.ui.diary.DayScreen
 import dev.antomanc.kateki.ui.diary.PlateEntry
+import dev.antomanc.kateki.ui.diary.TimelineActions
+import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
@@ -64,6 +77,123 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
                     ),
             )
         }
+
+    private val breakfast =
+        state(
+            listOf(
+                "Arancia" to Nutrients(47.0, 0.9, 11.8, 0.1),
+                "Pane integrale" to Nutrients(247.0, 13.0, 41.0, 3.4),
+                "Uovo" to Nutrients(143.0, 12.6, 0.7, 9.5),
+                "Mela" to Nutrients(52.0, 0.3, 13.8, 0.2),
+            ).mapIndexed { index, (name, nutrients) ->
+                val item =
+                    demo
+                        .first()
+                        .items
+                        .first()
+                        .copy(id = index.toLong(), name = name, grams = 100.0, per100g = nutrients, foodKey = "sample_$index")
+                Meal(
+                    id = index + 10L,
+                    time = if (index < 3) LocalTime.of(8, 38) else LocalTime.of(10, 0),
+                    title = name,
+                    state = MealState.Ready(listOf(item)),
+                    groupId = if (index < 3) "breakfast" else null,
+                )
+            },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun timelineHoursLight() = capture("timeline_hours_360", false, breakfast)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun timelineHoursDark() = capture("timeline_hours_360", true, breakfast)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun freeHourAndSittingHaveDifferentTargets() {
+        val requests = mutableListOf<Pair<LocalTime, Long?>>()
+        val actions =
+            object : DayActions by NoActions {
+                override val timeline =
+                    object : TimelineActions by NoActions.timeline {
+                        override fun onOpenQuickAdd(targetTime: LocalTime, focusInput: Boolean, anchorId: Long?) {
+                            requests.add(targetTime to anchorId)
+                        }
+                    }
+            }
+        compose.setContent {
+            KatekiTheme(dark = false) { DayScreen(breakfast, actions, DayLinks(openSettings = {}), camera = {}) }
+        }
+        compose.onNodeWithTag("ledger_add_10").performClick()
+        compose.onNodeWithTag("free_hour_9").performScrollTo().performClick()
+        compose.runOnIdle { assertThat(requests).containsExactly(LocalTime.of(8, 38) to 10L, LocalTime.of(9, 0) to null).inOrder() }
+    }
+
+    private val estimating =
+        state {
+            copy(
+                draft = "Riso con zucchine, tofu e sesamo",
+                overlay = DayOverlay.QuickAdd(LocalTime.NOON, focusInput = false, estimateRequest = 5L),
+            )
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun estimatingLight() = capture("estimating_360", dark = false, estimating)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun estimatingDark() = capture("estimating_360", dark = true, estimating)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun estimatingWide() = capture("estimating_720", dark = true, estimating)
+
+    private val waitingWithPlate =
+        estimating.copy(
+            overlay = (estimating.overlay as DayOverlay.QuickAdd).copy(plate = (quickAddLegumes.overlay as DayOverlay.QuickAdd).plate),
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun waitingWithPlateLight() = capture("estimating_plate_360", dark = false, waitingWithPlate)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun emptyFilter() =
+        capture(
+            "empty_filter_360",
+            dark = false,
+            state {
+                copy(
+                    draft = "2 arance",
+                    overlay = DayOverlay.QuickAdd(LocalTime.NOON, focusInput = false, stateFilter = WeightState.COOKED),
+                )
+            },
+        )
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun pendingPlateStaysVisibleButCannotCommit() {
+        var cancelled = false
+        val actions =
+            object : DayActions by NoActions {
+                override fun onCancelEstimate() {
+                    cancelled = true
+                }
+            }
+        compose.setContent {
+            KatekiTheme(dark = false) {
+                DayScreen(waitingWithPlate, actions, DayLinks(openSettings = {}), camera = {})
+            }
+        }
+        compose.onNodeWithTag("estimate_skeleton").assertIsDisplayed()
+        compose.onNodeWithTag("quick_add_plate_commit").assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithTag("cancel_estimate").performClick()
+        compose.runOnIdle { assertThat(cancelled).isTrue() }
+    }
 
     private val timelineSelecting = state { copy(selectedMealIds = persistentSetOf(demo[1].id, demo[2].id)) }
 
@@ -134,15 +264,17 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
     fun editQuantity() =
         capture(
             "quantity_360",
+            timelineKey = "free_15",
             dark = true,
-            state {
-                val meal = demo.last()
-                copy(
-                    date = today.plusDays(1),
-                    inlineGramEdit =
-                        dev.antomanc.kateki.ui.diary
-                            .InlineGramEdit(meal.id, meal.items.first().id),
-                )
-            },
+            state =
+                state {
+                    val meal = demo.last()
+                    copy(
+                        date = today.plusDays(1),
+                        inlineGramEdit =
+                            dev.antomanc.kateki.ui.diary
+                                .InlineGramEdit(meal.id, meal.items.first().id),
+                    )
+                },
         )
 }

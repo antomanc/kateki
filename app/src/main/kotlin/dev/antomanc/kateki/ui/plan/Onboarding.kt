@@ -53,7 +53,7 @@ import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.turnPage
 import dev.antomanc.kateki.ui.format.rememberFormats
 import dev.antomanc.kateki.ui.format.weightString
-import dev.antomanc.kateki.ui.settings.UnitChoices
+import dev.antomanc.kateki.ui.settings.ProfileUnits
 import dev.antomanc.kateki.ui.shared.ChoiceRow
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
@@ -141,7 +141,7 @@ fun OnboardingContent(
             OnboardingStep.PROFILE -> {
                 StepTitle(stringResource(R.string.onboarding_profile_title))
                 Hint(stringResource(R.string.onboarding_profile_body), Modifier.padding(top = 6.dp))
-                UnitChoices(onUnitsChange)
+                ProfileUnits(onUnitsChange)
                 FieldLabel(stringResource(R.string.plan_weight))
                 BodyWeightValue(weightKg, { setup = setup.withWeight(it) })
                 WeightRuler(

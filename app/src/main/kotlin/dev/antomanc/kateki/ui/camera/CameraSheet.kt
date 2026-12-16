@@ -67,8 +67,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -247,6 +249,11 @@ internal fun CameraSheetLayout(
         ) {
             viewfinder()
             if (cameraState == CameraState.Ready) LabelCorners(label, Modifier.matchParentSize())
+            if (scanState is BarcodeScanState.ExtractingLabel ||
+                scanState is BarcodeScanState.LookingUp
+            ) {
+                ScanSweep(Modifier.matchParentSize())
+            }
             val unavailable =
                 when (cameraState) {
                     CameraState.Denied -> R.string.camera_denied
@@ -296,8 +303,15 @@ private fun StatusPill(scanState: BarcodeScanState) {
             .liftInk(status)
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        // An alpha-zero message still speaks to accessibility services.
-        if (status != null) {
+        if (status != null && scanState is BarcodeScanState.ExtractingLabel) {
+            val description = stringResource(status)
+            Box(
+                Modifier.size(48.dp).semantics {
+                    contentDescription = description
+                    progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                },
+            )
+        } else if (status != null) {
             Text(
                 stringResource(status),
                 style = KatekiTheme.type.small,

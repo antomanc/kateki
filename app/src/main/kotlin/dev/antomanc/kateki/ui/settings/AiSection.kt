@@ -56,7 +56,6 @@ import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.shared.ChoiceRow
 import dev.antomanc.kateki.ui.shared.PillField
-import dev.antomanc.kateki.ui.shared.SectionTitle
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 
 private const val MAX_SUGGESTIONS = 5
@@ -83,7 +82,6 @@ fun AiSection(
     // settings are read, and then kept, so the form stays open while it is being filled in.
     var expanded by rememberSaveable(state.isLoaded) { mutableStateOf(!state.isConfigured) }
     Column(modifier) {
-        SectionTitle(stringResource(R.string.ai_title))
         Text(stringResource(R.string.ai_body), style = KatekiTheme.type.small, color = colors.inkSecondary)
         if (!state.isLoaded) return@Column
         val configured = state.provider

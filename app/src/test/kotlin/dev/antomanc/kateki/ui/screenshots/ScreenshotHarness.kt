@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -118,6 +119,7 @@ abstract class ScreenshotHarness {
         openComposer: Boolean = false,
         ai: AiSettingsState = AiSettingsState(isLoaded = true),
         scrollTo: String? = null,
+        timelineKey: String? = null,
         backup: BackupState = BackupState.Idle,
         click: String? = null,
         tab: KatekiTab = KatekiTab.DIARY,
@@ -150,6 +152,7 @@ abstract class ScreenshotHarness {
                 }
             }
         }
+        timelineKey?.let { compose.onNodeWithTag("diary_hours").performScrollToKey(it) }
         if (openComposer) compose.onNode(hasSetTextAction()).performClick()
         openHubTag?.let { hub ->
             compose.onNodeWithTag(hub).performScrollTo().performClick()

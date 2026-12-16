@@ -1,7 +1,12 @@
 package dev.antomanc.kateki.ui.camera
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -100,5 +105,29 @@ internal fun LabelCorners(active: Boolean, modifier: Modifier = Modifier) {
         corner(Offset(size.width - x, y), -reach, reach)
         corner(Offset(x, size.height - y), reach, -reach)
         corner(Offset(size.width - x, size.height - y), -reach, -reach)
+    }
+}
+
+/** The scan follows the frame, leaving the camera controls and viewfinder stationary. */
+@Composable
+internal fun ScanSweep(modifier: Modifier = Modifier) {
+    val ink = KatekiTheme.colors.onViewfinder
+    val still = LocalReducedMotion.current
+    val position by if (still) {
+        androidx.compose.runtime.rememberUpdatedState(0.5f)
+    } else {
+        rememberInfiniteTransition(label = "scan").animateFloat(
+            initialValue = 0.22f,
+            targetValue = 0.78f,
+            animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse),
+            label = "scan position",
+        )
+    }
+    Canvas(modifier) {
+        val y = size.height * position
+        val start = Offset(size.width * 0.12f, y)
+        val end = Offset(size.width * 0.88f, y)
+        drawLine(ink.copy(alpha = 0.16f), start, end, 6.dp.toPx())
+        drawLine(ink, start, end, 1.5.dp.toPx())
     }
 }

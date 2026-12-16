@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +33,7 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 
-/** Short labels and spoken descriptions for the three macros, from string resources. */
+/** Food diary labels and spoken descriptions for the three macros, from string resources. */
 data class MacroLabels(
     val protein: String,
     val carbs: String,
@@ -44,7 +42,7 @@ data class MacroLabels(
 )
 
 /**
- * P / C / F in three equal columns spanning exactly the ink bar's width, each with a 2 dp
+ * Macronutrients in three columns or stacked rows spanning exactly the ink bar's width, each with a 4 dp
  * underline in its earth tone filled to eaten/target.
  */
 @Composable
@@ -56,16 +54,23 @@ fun MacroRow(
 ) {
     val colors = KatekiTheme.colors
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-        // Choose one rhythm for all three tracks *before* the first three-digit value arrives.
-        val twoLines =
+        val stacked =
             maxWidth < with(LocalDensity.current) {
                 KatekiTheme.type.macro.fontSize
-                    .toDp() * 15
-            } + 48.dp
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (twoLines) 10.dp else 18.dp)) {
-            Macro(labels.protein, consumed.protein, targets.protein, colors.protein, labels, twoLines, Modifier.weight(1f))
-            Macro(labels.carbs, consumed.carbs, targets.carbs, colors.carbs, labels, twoLines, Modifier.weight(1f))
-            Macro(labels.fat, consumed.fat, targets.fat, colors.fat, labels, twoLines, Modifier.weight(1f))
+                    .toDp() * 22
+            } + 36.dp
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Macro(labels.protein, consumed.protein, targets.protein, colors.protein, labels, true, Modifier.fillMaxWidth())
+                Macro(labels.carbs, consumed.carbs, targets.carbs, colors.carbs, labels, true, Modifier.fillMaxWidth())
+                Macro(labels.fat, consumed.fat, targets.fat, colors.fat, labels, true, Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Macro(labels.protein, consumed.protein, targets.protein, colors.protein, labels, false, Modifier.weight(1f))
+                Macro(labels.carbs, consumed.carbs, targets.carbs, colors.carbs, labels, false, Modifier.weight(1f))
+                Macro(labels.fat, consumed.fat, targets.fat, colors.fat, labels, false, Modifier.weight(1f))
+            }
         }
     }
 }
@@ -77,7 +82,7 @@ private fun Macro(
     target: Int,
     tone: Color,
     labels: MacroLabels,
-    twoLines: Boolean,
+    stacked: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = KatekiTheme.colors
@@ -88,19 +93,24 @@ private fun Macro(
         label = "macro",
     )
     Column(modifier.clearAndSetSemantics { contentDescription = labels.describe(letter, eaten, target) }) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(letter, style = type.labelMedium, color = tone)
-            Spacer(Modifier.width(4.dp))
-            OdometerNumber(eaten, type.macro, colors.ink)
-            if (!twoLines) Text("/$target", style = type.macro, color = colors.inkSecondary)
+        if (stacked) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(letter, style = type.smallMedium, color = tone, modifier = Modifier.weight(1f))
+                Text("$eaten / $target g", style = type.label, color = colors.ink)
+            }
+        } else {
+            Text(letter, style = type.smallMedium, color = tone)
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
+                OdometerNumber(eaten, type.macro, colors.ink)
+                Text(" / $target g", style = type.label, color = colors.inkSecondary)
+            }
         }
-        if (twoLines) Text("/$target", style = type.macro, color = colors.inkSecondary)
         Box(
             Modifier
                 .padding(top = 6.dp)
                 .fillMaxWidth()
-                .height(2.dp)
-                .clip(RoundedCornerShape(1.dp))
+                .height(4.dp)
+                .clip(RoundedCornerShape(4.dp))
                 .background(colors.track)
                 .drawBehind {
                     val width = size.width * fraction

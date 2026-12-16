@@ -122,7 +122,7 @@ fun Hero(
             consumed = summary.consumed,
             targets = summary.targets,
             labels = macroLabels(),
-            modifier = Modifier.heightIn(min = 42.dp).testTag("hero_macros"),
+            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp).testTag("hero_macros"),
         )
         val hasPrelogTools = prelogDate != null && sittings.isNotEmpty()
         if (onOpenCheckIn != null || onOpenIdeas != null || hasPrelogTools) {
@@ -237,7 +237,7 @@ private fun CompactBudgetHeader(
     val formats = rememberFormats()
     val remaining = summary.remainingKcal
     val unit = stringResource(if (remaining < 0) R.string.kcal_over else R.string.kcal_left)
-    val numeralStyle = type.displayWide
+    val numeralStyle = type.headline
     val targetBlock: @Composable (Alignment.Horizontal) -> Unit = { align ->
         Column(
             Modifier
@@ -273,20 +273,8 @@ private fun CompactBudgetHeader(
     }
     if (wide) {
         Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                OdometerNumber(abs(remaining), numeralStyle, colors.ink)
-                Text(
-                    unit,
-                    style = type.small,
-                    color = colors.inkSecondary,
-                    maxLines = 1,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-            }
+            Text(unit, style = type.small, color = colors.inkSecondary)
+            OdometerNumber(abs(remaining), numeralStyle, colors.ink)
             targetBlock(Alignment.Start)
         }
     } else {

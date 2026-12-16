@@ -493,8 +493,8 @@
     <string name="memory_remove">%1$s vergessen</string>
     <string name="toast_memory_deleted">Produkt vergessen: %1$s</string>
     <string name="ideas_title">Was essen</string>
-    <string name="ideas_tab_quick">Schnell</string>
-    <string name="ideas_tab_compose">Komponieren</string>
+    <string name="ideas_tab_quick">Makros ergänzen</string>
+    <string name="ideas_tab_compose">KI-Mahlzeit</string>
     <string name="planner_title">Mahlzeit planen</string>
     <string name="planner_entry_draft">Mahlzeit-Entwurf</string>
     <string name="planner_entry_draft_kcal">Mahlzeit-Entwurf · %1$s kcal</string>
@@ -850,7 +850,7 @@
     <string name="toast_moved_day">Verschoben · %1$s</string>
     <string name="toast_moved_time">Auf %1$s verschoben</string>
     <string name="local_no_ai">Auf dem Gerät · ohne KI</string>
-    <string name="local_choose">Offline-Vorschlag ausprobieren</string>
+    <string name="local_choose">Lebensmittel suchen</string>
     <string name="prep_weigh">Wiegen</string>
     <string name="prep_tare">Tara</string>
     <string name="prep_on_scale">Auf der Waage</string>
@@ -864,7 +864,7 @@
     <string name="week_partial">Teilweise erfasst</string>
     <string name="week_avg">Mittel: %1$s g</string>
     <string name="local_results">Vom Gerät · zum Eintragen antippen</string>
-    <string name="local_example">Gib „125 g Tofu“ ein und tippe auf einen lokalen Treffer. Kein KI-Schlüssel erforderlich.</string>
+    <string name="local_example">Suche „125 g Tofu“, füge den Treffer zum Teller hinzu und bestätige. Das geht auch offline.</string>
     <string name="release_title">Info und Updates</string>
     <string name="release_star">Auf GitHub einen Stern geben ↗</string>
     <string name="release_open_error">Dieser Link kann hier nicht geöffnet werden.</string>
@@ -902,6 +902,7 @@
     <string name="height_inches">Zoll</string>
     <string name="timeline_add_at_hour">Um %1$s hinzufügen</string>
     <string name="timeline_now_badge">jetzt</string>
+    <string name="timeline_collapse_range">Stunden ausblenden</string>
     <string name="timeline_expand_range">Stunden anzeigen</string>
     <string name="timeline_expand_ingredients">Zutaten anzeigen</string>
     <string name="timeline_collapse_ingredients">Zutaten ausblenden</string>
@@ -922,6 +923,7 @@
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Gespeicherte Produkte</string>
     <string name="quick_add_db_section">Lebensmittel</string>
+    <string name="quick_add_reset_filter">Keine Treffer · Filter löschen</string>
     <string name="quick_add_db_empty">Kein lokaler Treffer. Versuche einen breiteren Begriff oder schätze oben mit KI.</string>
     <string name="quick_add_quick_searches">Kategorien durchsuchen</string>
     <string name="quick_add_category_chips">150g Hülsenfrüchte|150g Tofu|80g Reis|60g Hafer|10g Öl</string>

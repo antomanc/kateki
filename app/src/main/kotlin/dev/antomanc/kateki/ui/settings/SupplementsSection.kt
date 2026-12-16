@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +37,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -345,7 +345,7 @@ private fun AmountField(
     )
 }
 
-/** Every nutrient not already in the supplement, by group, as small pills. */
+/** Show only the active nutrient family, keeping the dose unit beside each selectable name. */
 @Composable
 private fun NutrientPicker(
     exclude: ImmutableSet<Nutrient>,
@@ -353,31 +353,48 @@ private fun NutrientPicker(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
+    var expanded by rememberSaveable { mutableStateOf(exclude.firstOrNull()?.group?.name) }
     Column(Modifier.padding(top = 8.dp).testTag("supplement_picker")) {
         Nutrient.entries
             .filter { it !in exclude && it != Nutrient.ALCOHOL }
             .groupBy { it.group }
             .forEach { (group, nutrients) ->
-                Text(
-                    nutrientGroupName(group),
-                    style = type.label,
-                    color = colors.inkSecondary,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val open = expanded == group.name
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .pressScale {
+                            expanded = if (open) null else group.name
+                        }.testTag("supplement_group_${group.name}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(nutrientGroupName(group), style = type.body, color = colors.ink, modifier = Modifier.weight(1f))
+                    Text(nutrients.size.toString(), style = type.label, color = colors.inkSecondary)
+                    Icon(
+                        InkIcons.ChevronDown,
+                        null,
+                        Modifier.padding(start = 8.dp).size(16.dp).rotate(if (open) 180f else 0f),
+                        tint = colors.accent,
+                    )
+                }
+                if (open) {
                     nutrients.forEach { nutrient ->
-                        val name = nutrientName(nutrient)
-                        Box(
+                        Row(
                             Modifier
-                                .clip(CircleShape)
-                                .border(1.dp, colors.rule, CircleShape)
-                                .pressScale(onClickLabel = name) { onPick(nutrient) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .pressScale { onPick(nutrient) }
+                                .padding(start = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(name, style = type.small, color = colors.ink)
+                            Text(nutrientName(nutrient), style = type.small, color = colors.ink, modifier = Modifier.weight(1f))
+                            Text(unitSymbol(nutrient.unit), style = type.label, color = colors.inkSecondary)
+                            Icon(InkIcons.Plus, null, Modifier.padding(start = 8.dp).size(18.dp), tint = colors.accent)
                         }
                     }
                 }
+                Hairline()
             }
     }
 }

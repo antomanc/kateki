@@ -264,6 +264,7 @@ data class DayUiState(
     val isLoaded: Boolean = true,
     val recentFoods: ImmutableList<MealItem> = persistentListOf(),
     val products: ImmutableList<FoodMemory> = persistentListOf(),
+    val searchingFoods: Boolean = false,
     val localResults: ImmutableList<MealItem> = persistentListOf(),
     val now: LocalTime = LocalTime.NOON,
     /** Surrounding dates that already have logged/pre-logged meals, for dots in the week strip. */
@@ -601,6 +602,8 @@ interface DayActions :
     fun onDraftChange(text: String)
 
     fun onSubmit()
+
+    fun onCancelEstimate()
 
     fun onLogLocal(text: String, item: MealItem)
 

@@ -456,4 +456,21 @@ class TimelineQuickAddViewModelTest {
             assertThat((viewModel.state.value.overlay as DayOverlay.QuickAdd).plate).isEmpty()
             assertThat(diary.meals(today).first()).isEmpty()
         }
+
+    @Test
+    fun `cancel keeps the request editable and prevents a late plate write`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.timeline.onOpenQuickAdd(LocalTime.NOON)
+            viewModel.onDraftChange("porridge")
+            viewModel.onSubmit()
+            viewModel.onCancelEstimate()
+            advanceUntilIdle()
+            val ui = viewModel.state.value
+            assertThat(ui.draft).isEqualTo("porridge")
+            val qa = ui.overlay as DayOverlay.QuickAdd
+            assertThat(qa.estimateRequest).isNull()
+            assertThat(qa.plate).isEmpty()
+            assertThat(diary.meals(today).first()).isEmpty()
+        }
 }

@@ -88,7 +88,7 @@ fun MealPlannerSheetContent(
                 PlannerStatusLine(planner.status, onOpenSettings, Modifier.padding(start = PlannerGutter, end = PlannerGutter, top = 14.dp))
                 if (proposal != null) {
                     Proposal(summary, planner, proposal, plan)
-                } else if (!planning) {
+                } else if (planner.status == MealPlannerStatus.Idle) {
                     Text(
                         stringResource(if (isToday) R.string.planner_empty else R.string.planner_empty_day),
                         style = type.small,

@@ -497,8 +497,8 @@
     <string name="memory_remove">Forget %1$s</string>
     <string name="toast_memory_deleted">Forgot %1$s</string>
     <string name="ideas_title">What to eat</string>
-    <string name="ideas_tab_quick">Quick</string>
-    <string name="ideas_tab_compose">Compose</string>
+    <string name="ideas_tab_quick">Fill macros</string>
+    <string name="ideas_tab_compose">AI meal</string>
     <string name="planner_title">Plan a meal</string>
     <string name="planner_entry_draft">Meal draft</string>
     <string name="planner_entry_draft_kcal">Meal draft · %1$s kcal</string>
@@ -854,7 +854,7 @@
     <string name="toast_moved_day">Moved · %1$s</string>
     <string name="toast_moved_time">Moved to %1$s</string>
     <string name="local_no_ai">On device · no AI</string>
-    <string name="local_choose">Try an offline suggestion</string>
+    <string name="local_choose">Find a food</string>
     <string name="prep_weigh">Weigh</string>
     <string name="prep_tare">Tare</string>
     <string name="prep_on_scale">Scale reading</string>
@@ -868,7 +868,7 @@
     <string name="week_partial">Partial log</string>
     <string name="week_avg">Mean: %1$s g</string>
     <string name="local_results">From the device · tap to log</string>
-    <string name="local_example">Type “125 g tofu”, then tap a local result to log it. No AI key needed.</string>
+    <string name="local_example">Search for “125 g tofu”, add it to your plate and tap Log. Works offline too.</string>
     <string name="release_title">About &amp; updates</string>
     <string name="release_star">Star Kateki on GitHub ↗</string>
     <string name="release_open_error">Cannot open this link on this device.</string>
@@ -906,6 +906,7 @@
     <string name="height_inches">Inches</string>
     <string name="timeline_add_at_hour">Add at %1$s</string>
     <string name="timeline_now_badge">now</string>
+    <string name="timeline_collapse_range">Hide hours</string>
     <string name="timeline_expand_range">Show hours</string>
     <string name="timeline_expand_ingredients">Show ingredients</string>
     <string name="timeline_collapse_ingredients">Hide ingredients</string>
@@ -926,6 +927,7 @@
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Saved products</string>
     <string name="quick_add_db_section">Foods</string>
+    <string name="quick_add_reset_filter">No matches · Clear filter</string>
     <string name="quick_add_db_empty">No local match found. Try a broader term or estimate with AI above.</string>
     <string name="quick_add_quick_searches">Browse categories</string>
     <string name="quick_add_category_chips">150g legumes|150g tofu|80g rice|60g oats|10g olive oil</string>

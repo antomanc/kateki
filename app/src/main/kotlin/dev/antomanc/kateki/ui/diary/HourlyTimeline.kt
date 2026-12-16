@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -34,10 +33,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,155 +83,214 @@ import kotlin.math.roundToInt
 private val LedgerGutter = 22.dp
 private val GramSlotWidth = 72.dp
 
-/**
- * Compact chronological meal ledger for the diary: only real meals and sittings, with an exact
- * timestamp and a bare `+` trigger beside each time to add at that moment. Zero empty-hour rules,
- * zero doubled totals, compact by default (~80dp per meal), ingredients unfolded on future days
- * or when expanded in settings.
- */
+private const val HALF_TURN = 180f
+private val TimeWidth = 56.dp
+
+/** Time is a navigation axis. Independent sittings in the same hour retain their own add targets. */
 internal fun LazyListScope.mealLedger(
     state: DayUiState,
     actions: DayActions,
     gutter: Dp = LedgerGutter,
 ) {
-    val sittings = state.sittings
-    itemsIndexed(sittings, key = { _, sitting -> sitting.key }) { index, sitting ->
-        SittingLedgerEntry(
-            sitting = sitting,
-            state = state,
-            actions = actions,
-            gutter = gutter,
-            showTopDivider = index > 0,
+    val byHour = state.sittings.groupBy { it.startTime.hour }
+    val start = byHour.keys.minOrNull() ?: if (state.isToday) minOf(state.now.hour, 7) else 7
+    if (!state.isSelecting && start > 0) {
+        item(key = "earlier_hours") {
+            var expanded by rememberSaveable(state.date) { mutableStateOf(false) }
+            val formats = rememberFormats()
+            Row(
+                Modifier
+                    .timeAxis(gutter)
+                    .heightIn(min = 48.dp)
+                    .pressScale { expanded = !expanded }
+                    .testTag("earlier_hours"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(TimeWidth), contentAlignment = Alignment.Center) {
+                    Icon(
+                        InkIcons.ChevronDown,
+                        null,
+                        Modifier
+                            .background(KatekiTheme.colors.canvas)
+                            .size(18.dp)
+                            .rotate(if (expanded) HALF_TURN else 0f),
+                        tint = KatekiTheme.colors.inkSecondary,
+                    )
+                }
+                val action = stringResource(if (expanded) R.string.timeline_collapse_range else R.string.timeline_expand_range)
+                Text(
+                    "$action · ${formats.time(LocalTime.MIDNIGHT)} – ${formats.time(LocalTime.of(start - 1, 0))}",
+                    style = KatekiTheme.type.label,
+                    color = KatekiTheme.colors.inkSecondary,
+                )
+            }
+            if (expanded) {
+                for (hour in 0 until start) FreeHour(hour, actions, gutter)
+            }
+        }
+    }
+    for (hour in start..LocalTime.MAX.hour) {
+        val sittings = byHour[hour].orEmpty()
+        if (sittings.isEmpty() && !state.isSelecting) {
+            item(key = "free_$hour") { FreeHour(hour, actions, gutter) }
+        }
+        sittings.forEach { sitting ->
+            item(key = sitting.key) {
+                SittingLedgerEntry(sitting, state, actions, gutter)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FreeHour(hour: Int, actions: DayActions, gutter: Dp) {
+    val time = LocalTime.of(hour, 0)
+    Row(Modifier.timeAxis(gutter), verticalAlignment = Alignment.CenterVertically) {
+        val label = stringResource(R.string.timeline_add_at_hour, rememberFormats().time(time))
+        Row(
+            Modifier
+                .heightIn(min = 48.dp)
+                .pressScale(onClickLabel = label) {
+                    actions.timeline.onOpenQuickAdd(time, focusInput = true)
+                }.testTag("free_hour_$hour"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HourMark(time, active = false)
+            AddMark(label, active = false)
+        }
+    }
+}
+
+@Composable
+private fun Modifier.timeAxis(gutter: Dp): Modifier {
+    val rule = KatekiTheme.colors.rule
+    return fillMaxWidth().padding(start = gutter - 14.dp, end = gutter - 8.dp).drawBehind {
+        val x = TimeWidth.toPx() / 2
+        drawLine(rule, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+    }
+}
+
+@Composable
+private fun HourMark(time: LocalTime, active: Boolean) {
+    val colors = KatekiTheme.colors
+    Text(
+        rememberFormats().time(time.withMinute(0)),
+        style = KatekiTheme.type.labelMedium,
+        color = if (active) colors.ink else colors.inkSecondary,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier =
+            Modifier
+                .widthIn(min = TimeWidth)
+                .background(if (active) colors.fill else colors.field, CircleShape)
+                .padding(vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun AddMark(label: String, active: Boolean) {
+    val colors = KatekiTheme.colors
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            InkIcons.Plus,
+            label,
+            Modifier
+                .size(26.dp)
+                .background(if (active) colors.accent.copy(alpha = 0.13f) else colors.field, CircleShape)
+                .padding(4.dp),
+            tint = if (active) colors.accent else colors.inkSecondary,
         )
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SittingLedgerEntry(
-    sitting: MealSitting,
-    state: DayUiState,
-    actions: DayActions,
-    gutter: Dp,
-    showTopDivider: Boolean,
-) {
+private fun SittingLedgerEntry(sitting: MealSitting, state: DayUiState, actions: DayActions, gutter: Dp) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
     val haptic = LocalHapticFeedback.current
-    val reduced = LocalReducedMotion.current
-    val timeText = sittingTimeRange(sitting, formats)
     val addLabel = stringResource(R.string.timeline_add_at_hour, formats.time(sitting.endTime))
     val selectableIds = sitting.meals.filter { it.status != MealStatus.PENDING }.map { it.id }
     val allSelected = selectableIds.isNotEmpty() && selectableIds.all { it in state.selectedMealIds }
-
-    Column(Modifier.fillMaxWidth().padding(horizontal = gutter - 10.dp)) {
-        if (showTopDivider) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-                    .height(1.dp)
-                    .background(colors.hairline),
-            )
-        }
-        Spacer(Modifier.height(2.dp))
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp).heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AnimatedVisibility(
-                visible = state.isSelecting,
-                enter = if (reduced) EnterTransition.None else fadeIn(Motion.settle()),
-                exit = if (reduced) ExitTransition.None else fadeOut(Motion.settle()),
-            ) {
-                Box(
-                    Modifier
-                        .padding(end = 8.dp)
-                        .pressScale {
-                            selectableIds.forEach(actions.timeline::onToggleSelectMeal)
-                        },
-                ) {
+    val toggle = {
+        val missing = selectableIds.filterNot { it in state.selectedMealIds }
+        (if (allSelected) selectableIds else missing).forEach(actions.timeline::onToggleSelectMeal)
+    }
+    val open = {
+        if (state.isSelecting) toggle() else actions.sittings.onSittingClick(sitting.key)
+    }
+    val header =
+        Modifier.heightIn(min = 48.dp).combinedClickable(
+            enabled = selectableIds.isNotEmpty(),
+            onClick = open,
+            onLongClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                toggle()
+            },
+        )
+    Column(Modifier.timeAxis(gutter)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(header, contentAlignment = Alignment.Center) {
+                HourMark(sitting.startTime, active = true)
+            }
+            if (state.isSelecting) {
+                Box(Modifier.size(48.dp).pressScale(onClick = toggle), contentAlignment = Alignment.Center) {
                     SelectionCircle(selected = allSelected)
                 }
-            }
-            if (!state.isSelecting) {
-                Icon(if (sitting.isGroup) InkIcons.Plate else InkIcons.Clock, null, Modifier.size(16.dp), tint = colors.inkSecondary)
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                text = timeText,
-                style = type.label,
-                color = colors.inkSecondary,
-                modifier =
-                    Modifier.combinedClickable(
-                        onClick = {
-                            if (state.isSelecting) {
-                                selectableIds.forEach(actions.timeline::onToggleSelectMeal)
-                            } else {
-                                actions.sittings.onSittingClick(sitting.key)
-                            }
-                        },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            selectableIds.forEach(actions.timeline::onToggleSelectMeal)
-                        },
-                    ),
-            )
-            if (!state.isSelecting) {
+            } else {
                 Box(
                     Modifier
-                        .size(48.dp)
                         .clip(CircleShape)
                         .pressScale(onClickLabel = addLabel) {
                             actions.timeline.onOpenQuickAdd(sitting.endTime, focusInput = false, anchorId = sitting.primaryId)
                         }.testTag("ledger_add_${sitting.primaryId}"),
-                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(InkIcons.Plus, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                    AddMark(addLabel, active = true)
                 }
             }
-            Spacer(Modifier.weight(1f))
-            if (sitting.isGroup && sitting.readyMeals.isNotEmpty()) {
-                OdometerNumber(sitting.totalKcalRounded, type.rowKcal, colors.ink)
-            }
-        }
-
-        if (sitting.isGroup) {
             if (sitting.readyMeals.isNotEmpty()) {
                 val letters = macroLetters()
-                Text(
-                    buildAnnotatedString { appendMacros(sitting.totals, letters, leadingSeparator = false) },
-                    style = type.label,
-                    color = colors.inkSecondary,
-                    modifier = Modifier.padding(start = 10.dp, bottom = 6.dp).testTag("sitting_macros_${sitting.primaryId}"),
-                )
-            }
-            Column(
-                Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                sitting.meals.forEach { meal ->
-                    key(meal.id) {
-                        LedgerMealRow(
-                            meal = meal,
-                            state = state,
-                            actions = actions,
-                            inGroup = true,
+                Row(
+                    Modifier.weight(1f).then(header),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    OdometerNumber(sitting.totalKcalRounded, type.smallMedium, colors.ink)
+                    Text(
+                        stringResource(R.string.kcal_unit),
+                        style = type.label,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                    val macros =
+                        buildAnnotatedString { appendMacros(sitting.totals, letters, leadingSeparator = false, includeZero = true) }
+                    if (macros.isNotEmpty()) {
+                        Text(
+                            macros,
+                            style = type.labelMedium,
+                            color = colors.ink,
+                            modifier = Modifier.padding(start = 12.dp).testTag("sitting_macros_${sitting.primaryId}"),
                         )
                     }
                 }
             }
-        } else {
-            val meal = sitting.meals.single()
-            LedgerMealRow(
-                meal = meal,
-                state = state,
-                actions = actions,
-                inGroup = false,
-                modifier = Modifier.padding(bottom = 10.dp),
-            )
+        }
+        sitting.meals.forEachIndexed { index, meal ->
+            key(meal.id) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(TimeWidth), contentAlignment = Alignment.Center) {
+                        if (meal.time != sitting.startTime.withMinute(0) && (index == 0 || sitting.meals[index - 1].time != meal.time)) {
+                            Text(
+                                formats.time(meal.time),
+                                style = type.rulerLabel,
+                                color = colors.inkSecondary,
+                                modifier = Modifier.background(colors.canvas).padding(vertical = 4.dp),
+                            )
+                        }
+                    }
+                    LedgerMealRow(meal, state, actions, sitting.isGroup, Modifier.weight(1f).padding(start = 4.dp))
+                }
+            }
         }
     }
 }
@@ -261,7 +323,7 @@ private fun LedgerMealRow(
     val bg by animateColorAsState(
         targetValue =
             when {
-                meal.id in state.selectedMealIds -> colors.fill
+                meal.id in state.selectedMealIds -> colors.accent.copy(alpha = 0.13f)
                 isSelected -> colors.selectedRow
                 else -> Color.Transparent
             },
@@ -272,11 +334,11 @@ private fun LedgerMealRow(
     SwipeToRemove(
         onRemove = { actions.onDeleteMeal(meal.id) },
         removeLabel = stringResource(R.string.meal_delete),
-        surface = colors.canvas,
+        surface = colors.sheet,
         enabled = !state.isSelecting && !pending,
         trashEndPadding = 4.dp,
         revealInset = 4.dp,
-        modifier = modifier,
+        modifier = modifier.clip(RoundedCornerShape(12.dp)),
     ) {
         Column(
             Modifier
@@ -300,7 +362,7 @@ private fun LedgerMealRow(
                 .testTag("timeline_meal_${meal.id}"),
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 40.dp).liftInk(meal.state::class),
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).liftInk(meal.state::class),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -313,18 +375,21 @@ private fun LedgerMealRow(
                         SelectionCircle(selected = meal.id in state.selectedMealIds)
                     }
                 }
-                meal.photo?.let { MealPhoto(it, size = 36.dp) }
+                if (!state.isSelecting || !inGroup) {
+                    val photo = meal.photo
+                    if (photo != null) MealPhoto(photo, size = 34.dp) else FoodDrawing(meal.title, Modifier.size(32.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = meal.title.ifBlank { stringResource(R.string.meal_photo_title) },
-                        style = type.rowTitle,
+                        style = type.body,
                         color = if (pending) colors.inkSecondary else colors.ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     when (meal.state) {
                         is MealState.Pending -> {
-                            Text(stringResource(R.string.meal_estimating), style = type.label, color = colors.inkSecondary)
+                            PendingMacros(Modifier.padding(top = 5.dp))
                         }
 
                         is MealState.Queued -> {
@@ -336,17 +401,36 @@ private fun LedgerMealRow(
                         }
 
                         is MealState.Ready -> {
-                            if (!inGroup) {
-                                val macros = buildAnnotatedString { appendMacros(meal.totals, letters, leadingSeparator = false) }
-                                if (macros.isNotEmpty()) {
-                                    Text(
-                                        macros,
-                                        style = type.label,
-                                        color = colors.inkSecondary,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(top = 2.dp),
-                                    )
+                            val detail =
+                                buildAnnotatedString {
+                                    if (inGroup) {
+                                        append(formats.integer(meal.totalKcalRounded))
+                                        append(" ")
+                                        append(stringResource(R.string.kcal_unit))
+                                        appendMacros(meal.totals, letters, compact = true)
+                                    }
+                                    if (!showIngredients && singleItem != null) {
+                                        if (length > 0) append("  ·  ")
+                                        append(formats.portion(singleItem.grams).replace(' ', '\u00a0'))
+                                    } else if (!inGroup && !showIngredients) {
+                                        append(
+                                            androidx.compose.ui.res.pluralStringResource(
+                                                R.plurals.ingredient_count,
+                                                meal.items.size,
+                                                meal.items.size,
+                                            ),
+                                        )
+                                    }
                                 }
+                            if (detail.isNotEmpty()) {
+                                Text(
+                                    detail,
+                                    style = type.label,
+                                    color = colors.inkSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 3.dp),
+                                )
                             }
                         }
                     }
@@ -370,18 +454,6 @@ private fun LedgerMealRow(
 
                     meal.state is MealState.Failed && meal.input != null -> {
                         Icon(InkIcons.Retry, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
-                    }
-
-                    ready -> {
-                        if (inGroup) {
-                            Text(
-                                formats.integer(meal.totalKcalRounded),
-                                style = type.label,
-                                color = colors.inkSecondary,
-                            )
-                        } else {
-                            OdometerNumber(meal.totalKcalRounded, type.rowKcal, colors.ink)
-                        }
                     }
                 }
             }

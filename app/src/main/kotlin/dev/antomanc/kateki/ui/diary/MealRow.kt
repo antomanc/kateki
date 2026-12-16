@@ -134,7 +134,9 @@ private fun MealRowContent(
                     maxLines = if (peer) 2 else 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (peer) {
+                if (pending) {
+                    PendingMacros(Modifier.padding(top = 5.dp))
+                } else if (peer) {
                     peerStatusLine(meal)?.let {
                         Text(it, style = type.label, color = if (meal.state is MealState.Failed) colors.error else colors.inkSecondary)
                     }
@@ -190,7 +192,7 @@ private fun MealRowContent(
 @Composable
 private fun peerStatusLine(meal: Meal): String? =
     when (meal.state) {
-        is MealState.Pending -> stringResource(R.string.meal_estimating)
+        is MealState.Pending -> null
         is MealState.Queued -> stringResource(R.string.meal_queued)
         is MealState.Failed -> shortErrorLabel(meal.errorReason)
         is MealState.Ready -> null
@@ -202,7 +204,6 @@ private fun metaLine(
     colors: KatekiColors,
 ): AnnotatedString {
     val time = rememberFormats().time(meal.time)
-    val estimating = stringResource(R.string.meal_estimating)
     val failed = shortErrorLabel(meal.errorReason)
     val queued = stringResource(R.string.meal_queued)
     val letters =
@@ -214,7 +215,7 @@ private fun metaLine(
     return buildAnnotatedString {
         append(time)
         when (meal.state) {
-            is MealState.Pending -> append(" · $estimating")
+            is MealState.Pending -> Unit
             is MealState.Queued -> append(" · $queued")
             is MealState.Failed -> append(" · $failed")
             is MealState.Ready -> appendMacros(meal.totals, letters)
@@ -227,13 +228,15 @@ fun AnnotatedString.Builder.appendMacros(
     totals: RoundedNutrients,
     letters: List<Pair<String, Color>>,
     leadingSeparator: Boolean = true,
+    includeZero: Boolean = false,
+    compact: Boolean = false,
 ) {
     var first = !leadingSeparator
     listOf(totals.protein, totals.carbs, totals.fat).zip(letters).forEach { (value, letter) ->
-        if (value <= 0) return@forEach
-        if (!first) append(" · ")
+        if (value <= 0 && !includeZero) return@forEach
+        if (!first) append(if (compact) "  " else " · ")
         first = false
-        append("$value ")
+        append(if (compact) value.toString() else "$value ")
         withStyle(SpanStyle(color = letter.second, fontWeight = FontWeight.Medium)) { append(letter.first) }
     }
 }

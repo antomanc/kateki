@@ -588,10 +588,14 @@ private fun NonReadyEntryRow(
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val pending = meal.state is MealState.Pending
+    if (pending) {
+        EstimateSkeleton(stringResource(R.string.meal_estimating), Modifier.padding(horizontal = Gutter))
+        return
+    }
     val retryable = (meal.state is MealState.Queued || meal.state is MealState.Failed) && meal.input != null
     val status =
         when (meal.state) {
-            is MealState.Pending -> stringResource(R.string.meal_estimating)
+            is MealState.Pending -> return
             is MealState.Queued -> stringResource(R.string.meal_queued)
             is MealState.Failed -> shortErrorLabel(meal.errorReason)
             is MealState.Ready -> ""
@@ -601,7 +605,7 @@ private fun NonReadyEntryRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .pressScale(
-                enabled = enabled && !pending,
+                enabled = enabled && retryable,
                 onClickLabel = if (retryable) stringResource(R.string.ai_check_retry) else null,
                 onClick = onRetry,
             ).padding(horizontal = Gutter, vertical = 10.dp),

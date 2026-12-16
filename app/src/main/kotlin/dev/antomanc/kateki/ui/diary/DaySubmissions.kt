@@ -101,35 +101,54 @@ internal class DaySubmissions(
         }
     }
 
+    private var previewJob: kotlinx.coroutines.Job? = null
+
+    fun changeDraft(text: String) {
+        val ui = transient.value
+        if (ui.draft == text) return
+        if (ui.quickAdd?.estimateRequest != null) cancelPreview()
+        transient.update { state ->
+            val changed = state.copy(draft = text)
+            if (text.isBlank()) changed.withQuickAdd { it.copy(stateFilter = null) } else changed
+        }
+    }
+
+    fun cancelPreview() {
+        previewJob?.cancel()
+        previewJob = null
+        transient.update { state -> state.withQuickAdd { it.copy(estimateRequest = null) } }
+    }
+
     private fun preview(ui: Transient, input: MealInput) {
         val qa = ui.quickAdd ?: return
         if (qa.estimateRequest != null) return
         val request = ids.next()
         if (!transient.compareAndSet(ui, ui.withQuickAdd { it.copy(estimateRequest = request) })) return
-        scope.launch {
-            val pending = Meal(request, qa.targetTime, ui.draft, MealState.Pending(input), photo = ui.draftPhoto)
-            val (meal, outcome) = services.estimator.estimated(pending)
-            val entries = meal.items.map { PlateEntry(ids.next(), it, meal) }
-            val current = transient.value
-            if (current.quickAdd?.estimateRequest != request) return@launch
-            val valid = current.draft == ui.draft && current.draftPhoto == ui.draftPhoto
-            val success = valid && entries.isNotEmpty()
-            transient.update { state ->
-                val next = if (success) state.copy(draft = "", draftPhoto = null) else state
-                next.withQuickAdd {
-                    it.copy(estimateRequest = null, plate = if (success) (it.plate + entries).toImmutableList() else it.plate)
+        previewJob =
+            scope.launch {
+                val pending = Meal(request, qa.targetTime, ui.draft, MealState.Pending(input), photo = ui.draftPhoto)
+                val (meal, outcome) = services.estimator.estimated(pending)
+                val entries = meal.items.map { PlateEntry(ids.next(), it, meal) }
+                val current = transient.value
+                if (current.quickAdd?.estimateRequest != request) return@launch
+                val valid = current.draft == ui.draft && current.draftPhoto == ui.draftPhoto
+                val success = valid && entries.isNotEmpty()
+                transient.update { state ->
+                    val next = if (success) state.copy(draft = "", draftPhoto = null) else state
+                    next.withQuickAdd {
+                        it.copy(estimateRequest = null, plate = if (success) (it.plate + entries).toImmutableList() else it.plate)
+                    }
+                }
+                if (valid && !success) {
+                    val failure =
+                        when (outcome) {
+                            EstimateOutcome.Queued -> EstimationException("Offline", EstimationErrorReason.OFFLINE)
+                            is EstimateOutcome.Failed -> outcome.error
+                            else -> EstimationException("Empty estimate")
+                        }
+                    report(EstimateOutcome.Failed(failure), false)
                 }
             }
-            if (valid && !success) {
-                val failure =
-                    when (outcome) {
-                        EstimateOutcome.Queued -> EstimationException("Offline", EstimationErrorReason.OFFLINE)
-                        is EstimateOutcome.Failed -> outcome.error
-                        else -> EstimationException("Empty estimate")
-                    }
-                report(EstimateOutcome.Failed(failure), false)
-            }
-        }
     }
 
     fun quickAddPreset(presetId: Long) {

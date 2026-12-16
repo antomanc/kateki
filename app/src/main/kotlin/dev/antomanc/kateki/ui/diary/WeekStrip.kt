@@ -101,26 +101,26 @@ private fun WeekDayCell(
     val formats = rememberFormats()
     val still = LocalReducedMotion.current
     val background by animateColorAsState(
-        targetValue = if (isSelected) colors.fill else Color.Transparent,
+        targetValue = if (isSelected) colors.primaryButton else Color.Transparent,
         animationSpec = if (still) snap() else Motion.settle(),
         label = "weekCellBg",
     )
     val dayNumberColor =
         when {
+            isSelected -> colors.canvas
             isToday -> colors.accent
-            isSelected -> colors.ink
             else -> colors.ink
         }
     val dotColor =
         when {
             !hasMeals -> Color.Transparent
-            isSelected -> colors.ink
+            isSelected -> colors.canvas
             else -> colors.inkSecondary
         }
     Column(
         modifier
             .alpha(if (enabled) 1f else DISABLED_DAY_ALPHA)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(background)
             .semantics { selected = isSelected }
             .pressScale(enabled = enabled, role = Role.Tab, onClickLabel = formats.dayMonth(date), onClick = onClick)
@@ -130,7 +130,7 @@ private fun WeekDayCell(
         Text(
             formats.shortWeekday(date).uppercase(),
             style = type.badge,
-            color = if (isSelected) colors.ink else colors.inkSecondary,
+            color = if (isSelected) colors.canvas else colors.inkSecondary,
             maxLines = 1,
         )
         Spacer(Modifier.height(3.dp))

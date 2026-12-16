@@ -108,13 +108,16 @@ internal fun QuickAddScreen(
     var editingGrams by remember { mutableDoubleStateOf(100.0) }
     var timePickerOpen by remember { mutableStateOf(false) }
     var plateReviewOpen by remember { mutableStateOf(false) }
-    var previewPending by remember { mutableStateOf(false) }
+    var beforeEstimate by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(quickAdd.estimateRequest) {
-        val cleared = state.draft.isEmpty() && state.draftPhoto == null
-        if (previewPending && quickAdd.estimateRequest == null && cleared) {
-            plateReviewOpen = quickAdd.plate.isNotEmpty()
+        if (quickAdd.estimateRequest != null) {
+            beforeEstimate = quickAdd.plate.size
+        } else {
+            beforeEstimate?.let { previous ->
+                if (quickAdd.plate.size > previous) plateReviewOpen = true
+            }
+            beforeEstimate = null
         }
-        previewPending = quickAdd.estimateRequest != null
     }
     var showHistory by remember { mutableStateOf(false) }
     var showAllUsuals by remember { mutableStateOf(false) }
@@ -181,7 +184,7 @@ internal fun QuickAddScreen(
     Box(modifier.fillMaxSize().background(colors.canvas).testTag("quick_add_screen")) {
         Column(Modifier.fillMaxSize()) {
             QuickAddTopBar(
-                title = if (quickAdd.anchorId != null) stringResource(R.string.sitting_action_add) else null,
+                title = stringResource(R.string.sitting_action_add),
                 dayLabel = dayLabel,
                 targetTime = quickAdd.targetTime,
                 onBack = {
@@ -206,7 +209,10 @@ internal fun QuickAddScreen(
                 onClearDraft = { actions.onDraftChange("") },
                 onDone = { keyboard?.hide() },
                 onDictate = onDictate,
-                onCamera = onCamera,
+                onCamera = {
+                    if (quickAdd.estimateRequest != null) actions.onCancelEstimate()
+                    onCamera()
+                },
                 onRemovePhoto = actions::onRemovePhoto,
             )
 
@@ -216,11 +222,33 @@ internal fun QuickAddScreen(
             ) {
                 if (quickAdd.estimateRequest != null) {
                     item("estimating") {
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(InkIcons.Sparkles, null, Modifier.size(20.dp), tint = colors.accent)
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                stringResource(R.string.quick_add_ai_action),
+                                style = type.sectionItalic,
+                                color = colors.ink,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                stringResource(R.string.time_cancel),
+                                style = type.smallMedium,
+                                color = colors.accent,
+                                modifier =
+                                    Modifier
+                                        .pressScale(
+                                            onClick = actions::onCancelEstimate,
+                                        ).padding(vertical = 16.dp)
+                                        .testTag("cancel_estimate"),
+                            )
+                        }
+                        EstimateSkeleton(stringResource(R.string.meal_estimating), Modifier.testTag("estimate_skeleton"))
                         Text(
-                            stringResource(R.string.meal_estimating),
-                            style = type.body,
-                            color = colors.ink,
-                            modifier = Modifier.padding(vertical = 20.dp),
+                            stringResource(R.string.quick_add_ai_hint),
+                            style = type.small,
+                            color = colors.inkSecondary,
+                            modifier = Modifier.padding(top = 12.dp),
                         )
                     }
                 } else {
@@ -253,7 +281,11 @@ internal fun QuickAddScreen(
                         }
                     }
                     if (hasQuery) {
-                        if (!hasLocalMatches) {
+                        if (state.searchingFoods && !hasLocalMatches) {
+                            item("searching") {
+                                PendingMacros(Modifier.padding(vertical = 24.dp), stringResource(R.string.quick_add_db_section))
+                            }
+                        } else if (!hasLocalMatches && quickAdd.stateFilter == null) {
                             item(key = "ai_action_top") {
                                 AiEstimateRow(
                                     prominent = true,
@@ -295,7 +327,7 @@ internal fun QuickAddScreen(
                                 )
                             }
                         }
-                        if (state.localResults.isNotEmpty()) {
+                        if (state.localResults.isNotEmpty() || quickAdd.stateFilter != null) {
                             item(key = "db_hdr") {
                                 val filterText =
                                     when (quickAdd.stateFilter) {
@@ -317,6 +349,16 @@ internal fun QuickAddScreen(
                                         actions.timeline.onQuickAddStateFilter(next)
                                     },
                                 )
+                            }
+                            if (!state.searchingFoods && state.localResults.isEmpty()) {
+                                item("reset_filter") {
+                                    InkButton(
+                                        stringResource(R.string.quick_add_reset_filter),
+                                        { actions.timeline.onQuickAddStateFilter(null) },
+                                        kind = InkButtonKind.SECONDARY,
+                                        modifier = Modifier.testTag("reset_food_filter"),
+                                    )
+                                }
                             }
                             itemsIndexed(state.localResults, key = { idx, item -> "db_${item.foodKey}_$idx" }) { index, item ->
                                 val rowKey = "${item.foodKey}:${item.name}"
@@ -342,7 +384,7 @@ internal fun QuickAddScreen(
                                 )
                             }
                         }
-                        if (hasLocalMatches) {
+                        if (hasLocalMatches || quickAdd.stateFilter != null) {
                             item(key = "ai_action_bottom") {
                                 AiEstimateRow(
                                     prominent = false,
@@ -442,13 +484,14 @@ internal fun QuickAddScreen(
         }
 
         AnimatedVisibility(
-            visible = quickAdd.plate.isNotEmpty() && quickAdd.estimateRequest == null,
+            visible = quickAdd.plate.isNotEmpty(),
             enter = if (still) EnterTransition.None else fadeIn(Motion.settle()),
             exit = if (still) ExitTransition.None else fadeOut(Motion.settle()),
             modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         ) {
             PlateStagingBar(
                 entries = quickAdd.plate,
+                enabled = quickAdd.estimateRequest == null,
                 onReview = { plateReviewOpen = true },
                 onCommit = actions.timeline::onQuickAddCommitPlate,
             )
@@ -680,11 +723,11 @@ private fun QuickAddSectionHeader(
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(top = 6.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(top = 12.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title.uppercase(), style = type.badge, color = colors.inkSecondary)
+        Text(title, style = type.sectionItalic, color = colors.ink, modifier = Modifier.weight(1f))
         if (filterLabel != null && onFilterClick != null) {
             Row(
                 Modifier
@@ -722,6 +765,7 @@ private fun AiEstimateRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Icon(InkIcons.Sparkles, null, Modifier.size(20.dp), tint = colors.accent)
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.quick_add_ai_action),
@@ -865,7 +909,14 @@ private fun DatabaseFoodRow(
             ) {
                 Icon(
                     if (editing) InkIcons.Close else InkIcons.Plus,
-                    contentDescription = if (editing) stringResource(R.string.sheet_close) else null,
+                    contentDescription =
+                        if (editing) {
+                            stringResource(
+                                R.string.sheet_close,
+                            )
+                        } else {
+                            stringResource(R.string.usual_add, item.name)
+                        },
                     tint = colors.ink,
                     modifier = Modifier.size(18.dp),
                 )
@@ -930,6 +981,7 @@ internal fun PlateStagingBar(
     onReview: () -> Unit,
     onCommit: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -953,7 +1005,10 @@ internal fun PlateStagingBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.weight(1f).pressScale(onClick = onReview)) {
+            Column(
+                Modifier.weight(1f).pressScale(enabled = enabled, onClick = onReview).heightIn(min = 48.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     stringResource(R.string.quick_add_plate_title, entries.size) + " ›",
                     style = type.smallMedium,
@@ -972,6 +1027,7 @@ internal fun PlateStagingBar(
             InkButton(
                 label = stringResource(R.string.quick_add_plate_commit_short),
                 onClick = onCommit,
+                enabled = enabled,
                 modifier = Modifier.testTag("quick_add_plate_commit"),
             )
         }

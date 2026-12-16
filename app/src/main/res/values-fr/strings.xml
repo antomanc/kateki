@@ -500,8 +500,8 @@
     <string name="memory_remove">Oublier %1$s</string>
     <string name="toast_memory_deleted">Produit oublié : %1$s</string>
     <string name="ideas_title">Quoi manger</string>
-    <string name="ideas_tab_quick">Rapide</string>
-    <string name="ideas_tab_compose">Composer</string>
+    <string name="ideas_tab_quick">Compléter les macros</string>
+    <string name="ideas_tab_compose">Repas avec IA</string>
     <string name="planner_title">Planifier un repas</string>
     <string name="planner_entry_draft">Brouillon de repas</string>
     <string name="planner_entry_draft_kcal">Brouillon de repas · %1$s kcal</string>
@@ -858,7 +858,7 @@
     <string name="toast_moved_day">Déplacé · %1$s</string>
     <string name="toast_moved_time">Déplacé à %1$s</string>
     <string name="local_no_ai">Sur cet appareil · sans IA</string>
-    <string name="local_choose">Essayer une suggestion hors ligne</string>
+    <string name="local_choose">Chercher un aliment</string>
     <string name="prep_weigh">Peser</string>
     <string name="prep_tare">Faire la tare</string>
     <string name="prep_on_scale">Sur la balance</string>
@@ -872,7 +872,7 @@
     <string name="week_partial">Jour incomplet</string>
     <string name="week_avg">Moyenne : %1$s g</string>
     <string name="local_results">Sur cet appareil · toucher pour ajouter</string>
-    <string name="local_example">Saisissez « 125 g tofu », puis touchez un résultat pour l’ajouter. Sans clé IA.</string>
+    <string name="local_example">Cherchez « 125 g de tofu », ajoutez-le à votre assiette et confirmez. Fonctionne aussi hors ligne.</string>
     <string name="release_title">À propos et mises à jour</string>
     <string name="release_star">Ajouter une étoile sur GitHub ↗</string>
     <string name="release_open_error">Impossible d’ouvrir ce lien sur cet appareil.</string>
@@ -910,6 +910,7 @@
     <string name="height_inches">Pouces</string>
     <string name="timeline_add_at_hour">Ajouter à %1$s</string>
     <string name="timeline_now_badge">maintenant</string>
+    <string name="timeline_collapse_range">Masquer les heures</string>
     <string name="timeline_expand_range">Afficher les heures</string>
     <string name="timeline_expand_ingredients">Afficher les ingrédients</string>
     <string name="timeline_collapse_ingredients">Masquer les ingrédients</string>
@@ -930,6 +931,7 @@
     <string name="quick_add_portion_label">Portion %1$s</string>
     <string name="quick_add_saved_section">Produits enregistrés</string>
     <string name="quick_add_db_section">Aliments</string>
+    <string name="quick_add_reset_filter">Aucun résultat · Effacer le filtre</string>
     <string name="quick_add_db_empty">Aucun résultat local. Essayez un terme plus large ou estimez avec l’IA ci-dessus.</string>
     <string name="quick_add_quick_searches">Parcourir les catégories</string>
     <string name="quick_add_category_chips">150g légumineuses|150g tofu|80g riz|60g avoine|10g huile</string>

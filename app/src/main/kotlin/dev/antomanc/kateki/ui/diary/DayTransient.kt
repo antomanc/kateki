@@ -159,6 +159,7 @@ internal fun DaySnapshot.present(
         presets = pantry.first,
         products = pantry.second,
         recentFoods = recentFoods,
+        searchingFoods = matches.searching && matches.text == ui.draft,
         localResults = matches.forDraft(ui, settings),
         settings = settings,
         hasPreviousDayMeals = hasPreviousDayMeals,

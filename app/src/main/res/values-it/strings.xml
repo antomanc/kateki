@@ -493,8 +493,8 @@
     <string name="memory_remove">Dimentica %1$s</string>
     <string name="toast_memory_deleted">Prodotto dimenticato: %1$s</string>
     <string name="ideas_title">Cosa mangiare</string>
-    <string name="ideas_tab_quick">Rapido</string>
-    <string name="ideas_tab_compose">Componi</string>
+    <string name="ideas_tab_quick">Completa i macro</string>
+    <string name="ideas_tab_compose">Pasto con IA</string>
     <string name="planner_title">Programma pasto</string>
     <string name="planner_entry_draft">Bozza pasto</string>
     <string name="planner_entry_draft_kcal">Bozza pasto · %1$s kcal</string>
@@ -850,7 +850,7 @@
     <string name="toast_moved_day">Spostato · %1$s</string>
     <string name="toast_moved_time">Spostato alle %1$s</string>
     <string name="local_no_ai">In locale · senza IA</string>
-    <string name="local_choose">Scegli un alimento offline</string>
+    <string name="local_choose">Cerca un alimento</string>
     <string name="prep_weigh">Pesa</string>
     <string name="prep_tare">Tara</string>
     <string name="prep_on_scale">Sulla bilancia</string>
@@ -864,7 +864,7 @@
     <string name="week_partial">Giorno parziale</string>
     <string name="week_avg">Media: %1$s g</string>
     <string name="local_results">Dal dispositivo · tocca per registrare</string>
-    <string name="local_example">Scrivi «125 g tofu» e tocca un risultato per registrarlo. Non serve una chiave AI.</string>
+    <string name="local_example">Cerca «125 g tofu», aggiungilo al piatto e premi Registra. Funziona anche offline.</string>
     <string name="release_title">Info e aggiornamenti</string>
     <string name="release_star">Lascia una stella su GitHub ↗</string>
     <string name="release_open_error">Impossibile aprire il link su questo dispositivo.</string>
@@ -902,6 +902,7 @@
     <string name="height_inches">Pollici</string>
     <string name="timeline_add_at_hour">Aggiungi alle %1$s</string>
     <string name="timeline_now_badge">ora</string>
+    <string name="timeline_collapse_range">Nascondi ore</string>
     <string name="timeline_expand_range">Mostra ore</string>
     <string name="timeline_expand_ingredients">Mostra ingredienti</string>
     <string name="timeline_collapse_ingredients">Nascondi ingredienti</string>
@@ -922,6 +923,7 @@
     <string name="quick_add_portion_label">Porzione %1$s</string>
     <string name="quick_add_saved_section">Prodotti salvati</string>
     <string name="quick_add_db_section">Alimenti</string>
+    <string name="quick_add_reset_filter">Nessun risultato · Rimuovi filtro</string>
     <string name="quick_add_db_empty">Nessun risultato locale. Prova un termine più generico o stima con IA qui sopra.</string>
     <string name="quick_add_quick_searches">Esplora categorie</string>
     <string name="quick_add_category_chips">150g legumi|150g tofu|80g riso|60g avena|10g olio</string>

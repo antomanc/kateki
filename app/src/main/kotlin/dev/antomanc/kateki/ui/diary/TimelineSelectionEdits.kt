@@ -121,7 +121,7 @@ internal class TimelineSelectionEdits(
             when {
                 ui.quickAdd != null -> {
                     ui.copy(draft = "").withQuickAdd { qa ->
-                        qa.copy(plate = (qa.plate + entries).toImmutableList())
+                        qa.copy(plate = (qa.plate + entries).toImmutableList(), stateFilter = null)
                     }
                 }
 
