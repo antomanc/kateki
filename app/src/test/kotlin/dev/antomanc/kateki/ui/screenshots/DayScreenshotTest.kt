@@ -861,6 +861,14 @@ internal object NoTimelineActions : TimelineActions {
 
     override fun onQuickAddStageItems(items: List<MealItem>) = Unit
 
+    override suspend fun plateAlternatives(text: String) = emptyList<MealItem>()
+
+    override fun onReplacePlateItem(entryId: Long, item: MealItem) = Unit
+
+    override fun onPreferFood(query: String, key: String?) = Unit
+
+    override fun onPlateAnswer(estimateId: Long, option: Int) = Unit
+
     override fun onPlateGrams(entryId: Long, grams: Double) = Unit
 
     override fun onQuickAddRemoveStaged(entryId: Long) = Unit
@@ -942,6 +950,10 @@ internal object NoActions : DayActions {
     override fun onUpdateTime(time: LocalTime) = Unit
 
     override fun onSubmit() = Unit
+
+    override fun onQueueEstimate() = Unit
+
+    override fun onRefinePlate(estimateId: Long, instruction: String) = Unit
 
     override fun onCancelEstimate() = Unit
 

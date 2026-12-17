@@ -231,6 +231,7 @@ internal fun MealIdeasSheetContent(
             ) {
                 PlateReviewSheetContent(
                     entries = quickAddSession.plate,
+                    timeline = actions.timeline,
                     onGrams = actions.timeline::onPlateGrams,
                     onRemove = { id ->
                         actions.timeline.onQuickAddRemoveStaged(id)

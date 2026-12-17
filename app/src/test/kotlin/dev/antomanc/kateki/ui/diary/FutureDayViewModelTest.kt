@@ -107,6 +107,10 @@ class FutureDayViewModelTest {
         viewModel.onDraftChange("tofu alla piastra")
         viewModel.onSubmit()
         advanceUntilIdle()
+        viewModel.onMealClick(state.meals.last().id)
+        advanceUntilIdle()
+        viewModel.timeline.onQuickAddCommitPlate()
+        advanceUntilIdle()
         return state.meals.last().id
     }
 

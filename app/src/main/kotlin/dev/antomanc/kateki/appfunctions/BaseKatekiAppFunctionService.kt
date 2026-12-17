@@ -50,7 +50,7 @@ abstract class BaseKatekiAppFunctionService : AppFunctionService() {
      *
      * @param description Natural-language description of the food or meal eaten, including rough
      *   quantities when known.
-     * @return The logged meal's ID, status ("ready", "queued", or "error"), estimated calories and
+     * @return The logged meal's ID, status ("review", "queued", or "error"), estimated calories and
      *   macros when ready, and today's updated remaining calories.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)

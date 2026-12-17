@@ -223,6 +223,16 @@ class SyncCoreTest {
     }
 
     @Test
+    fun `review exports as a pending V1 placeholder without proposed ingredients`() {
+        val proposal = MealState.Ready(listOf(sampleItem().toDomain(id = 1L)))
+        val review = Meal(99L, LocalTime.NOON, "proposed meal", MealState.Review(proposal))
+        val synced = review.toSyncMeal(today)
+        assertThat(synced.status).isEqualTo(MealStatus.PENDING)
+        assertThat(synced.title).isEmpty()
+        assertThat(synced.items).isEmpty()
+    }
+
+    @Test
     fun `validateWeight enforces timezone date match and rejects future timestamps`() {
         val nowMs = Instant.parse("2026-12-15T12:00:00Z").toEpochMilli()
         val sameDayMs = Instant.parse("2026-12-15T08:00:00Z").toEpochMilli()

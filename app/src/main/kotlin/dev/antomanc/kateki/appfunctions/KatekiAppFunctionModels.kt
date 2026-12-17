@@ -44,7 +44,7 @@ data class LoggedMealSummary(
     val time: String,
     /** Meal title or description. */
     val title: String,
-    /** Current estimation status: "ready", "pending", "queued", or "error". */
+    /** Current estimation status: "ready", "review", "pending", "queued", or "error". */
     val status: String,
     /** Rounded calories and macros for this meal; all zeros until status is "ready". */
     val macros: MacroTotals,
@@ -80,7 +80,7 @@ data class QuickLogMealResult(
     val time: String,
     /** Estimated meal title when ready, or the submitted description while queued or failed. */
     val title: String,
-    /** Outcome status: "ready" when estimated, "queued" when saved offline, or "error" if estimation failed. */
+    /** Outcome status: "review" until confirmed in the diary, "queued" when saved offline, or "error" if estimation failed. */
     val status: String,
     /** Estimated calories and macros for the meal when status is "ready", or null otherwise. */
     val macros: MacroTotals? = null,

@@ -43,7 +43,8 @@ fun Meal.toSyncMeal(date: LocalDate): SyncMeal {
             date = date.toString(),
             time = time.format(syncTimeFormat),
             title = safeTitle,
-            status = status,
+            // Snapshot V1 readers only know the original four statuses. Review stays on the phone.
+            status = if (status == MealStatus.REVIEW) MealStatus.PENDING else status,
             groupId = groupId,
             items = safeItems,
         )
@@ -56,6 +57,7 @@ fun SyncMeal.toDomain(): Meal {
     val domainItems = items.mapIndexed { idx, item -> item.toDomain(id = idx.toLong() + 1L) }
     val mealState =
         when (status) {
+            MealStatus.REVIEW -> MealState.Review(MealState.Ready(domainItems))
             MealStatus.READY -> MealState.Ready(items = domainItems)
             MealStatus.PENDING -> MealState.Pending(MealInput(title))
             MealStatus.QUEUED -> MealState.Queued(MealInput(title))

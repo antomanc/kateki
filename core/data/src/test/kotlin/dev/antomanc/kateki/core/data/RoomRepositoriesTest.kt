@@ -142,6 +142,18 @@ class RoomRepositoriesTest {
         }
 
     @Test
+    fun `a proposed meal survives storage without entering the food history or totals`() =
+        runTest {
+            val saved = meal(1, 8, listOf(item(3, "milk", 206.0)))
+            val review = saved.copy(state = MealState.Review(saved.state as MealState.Ready))
+            diary.upsert(today, review)
+            val restored = diary.meals(today).first().single()
+            assertThat(restored).isEqualTo(review)
+            assertThat(restored.totalKcalRounded).isEqualTo(0)
+            assertThat(diary.foodHistory(today).first()).isEmpty()
+        }
+
+    @Test
     fun `a meal round-trips with its items in order, its clarification and its input`() =
         runTest {
             val question =

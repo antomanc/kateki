@@ -379,6 +379,39 @@ class AgentMealEstimationEngineTest {
         }
 
     @Test
+    fun `an optional spoon can be added or removed without a zero gram row`() =
+        runTest {
+            for (included in listOf(false, true)) {
+                val main = pastaPlan.substringBefore("],\"clarification")
+                val items = if (included) main else main.substringBefore("""{"name":"Olio""").trimEnd().removeSuffix(",")
+
+                fun option(grams: Int) = """{"label":"$grams g","is_current":${included == (grams > 0)},"item_index":1,
+                "name":"Olio EVO","search":"olive oil","ref":"","weight_state":"AS_SERVED","grams":$grams,"is_added_fat":true,
+                "per_100g":{"kcal":884,"protein":0,"carbs":0,"fat":100}}"""
+                val plan = """$items],"clarification":{"question":"Olio?","options":[${option(0)},${option(10)}]}}"""
+                val llm = ScriptedLlm(answer(plan), matches(0, 0))
+                val estimate = engine(llm).estimate(MealInput("pasta"), vegan)
+                val options = checkNotNull(estimate.clarification).options
+                assertThat(estimate.items).hasSize(if (included) 2 else 1)
+                assertThat(options.first().items).containsExactly(estimate.items.first())
+                assertThat(
+                    options
+                        .last()
+                        .items
+                        .last()
+                        .isAddedFat,
+                ).isTrue()
+                assertThat(
+                    options
+                        .last()
+                        .items
+                        .last()
+                        .grams,
+                ).isEqualTo(10.0)
+            }
+        }
+
+    @Test
     fun `a saved meal typed by name costs no call`() =
         runTest {
             val llm = ScriptedLlm()

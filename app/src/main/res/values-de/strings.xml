@@ -1008,4 +1008,11 @@
     <string name="tdee_fast">Fasten</string>
     <string name="tdee_empty">Leer</string>
     <string name="tdee_paused">Pausiert · Letzte Schätzung %1$s kcal/Tag</string>
+    <string name="meal_review">Schätzung prüfen</string>
+    <string name="quick_add_more">Mehr anzeigen</string>
+    <string name="quick_add_all_items">Alle hinzufügen</string>
+    <string name="quick_add_prefer">Für diese Suche bevorzugen</string>
+    <string name="quick_add_forget">Bevorzugung aufheben</string>
+    <string name="quick_add_queue">Bei Verbindung schätzen</string>
+    <string name="quick_add_replace">Ersetzen durch…</string>
 </resources>

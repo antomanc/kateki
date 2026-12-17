@@ -35,10 +35,7 @@ import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
 /**
- * The diary tab. What the repositories do not own lives in [Transient], one state machine per
- * concern: the [DayOverlay] (nothing, the camera with its [BarcodeScanState], one meal's sheet, the
- * macro closer, or the meal planner), the [ComposerState], and the [ActiveToast] with the undo it
- * carries ([DayToasts]).
+ * Diary interactions use [Transient] for [DayOverlay], [ComposerState] and [ActiveToast].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayViewModel(
@@ -82,6 +79,7 @@ class DayViewModel(
             viewModelScope,
             toaster,
             ::leaveOverlay,
+            italian = language == Language.IT,
         )
     private val submissions =
         DaySubmissions(
@@ -117,7 +115,7 @@ class DayViewModel(
                 repos.diary.loggedDates(day.minusDays(WEEK_WINDOW_DAYS), day.plusDays(WEEK_WINDOW_DAYS)),
                 repos.plan.targetsOn(day),
                 repos.planDrafts.observe(day.toString()),
-                repos.diary.quickAddHistory(day, transient),
+                repos.diary.quickAddHistory(day, transient, services.background.coroutineContext),
             ) { meals, logged, targets, plan, history ->
                 DaySnapshot(day, meals, day.minusDays(1) in logged, logged, targets, plan, history)
             }
@@ -178,6 +176,10 @@ class DayViewModel(
     }
 
     override fun onDraftChange(text: String) = submissions.changeDraft(text)
+
+    override fun onQueueEstimate() = submissions.queuePreview()
+
+    override fun onRefinePlate(estimateId: Long, instruction: String) = submissions.refinePlate(estimateId, instruction)
 
     override fun onCancelEstimate() = submissions.cancelPreview()
 
@@ -266,7 +268,7 @@ class DayViewModel(
 
                 else -> {
                     val closingQa = ui.quickAdd
-                    if (closingQa != null && closingQa.plate.isNotEmpty()) {
+                    if (closingQa != null && closingQa.reviewId == null && closingQa.plate.isNotEmpty()) {
                         transient.update {
                             it.copy(
                                 resumablePlate = closingQa.plate,

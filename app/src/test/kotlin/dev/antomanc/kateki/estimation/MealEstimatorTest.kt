@@ -72,6 +72,7 @@ class MealEstimatorTest {
         when (status) {
             MealStatus.PENDING -> MealState.Pending(MealInput(text))
             MealStatus.QUEUED -> MealState.Queued(MealInput(text))
+            MealStatus.REVIEW -> MealState.Review(MealState.Ready(emptyList(), input = MealInput(text)))
             MealStatus.READY -> MealState.Ready(emptyList(), input = MealInput(text))
             MealStatus.ERROR -> MealState.Failed(MealInput(text), EstimationErrorReason.PROVIDER)
         },
@@ -101,7 +102,7 @@ class MealEstimatorTest {
 
             answer("riso")
             assertThat(estimator.drainQueue()).isFalse()
-            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.READY)
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.REVIEW)
             assertThat(statusOf(tuesday, 2)).isEqualTo(MealStatus.QUEUED)
 
             answer("tofu")
@@ -197,7 +198,7 @@ class MealEstimatorTest {
 
             assertThat(first.await()).isEqualTo(EstimateOutcome.Ready)
             assertThat(asked).containsExactly("riso")
-            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.READY)
+            assertThat(statusOf(monday, 1)).isEqualTo(MealStatus.REVIEW)
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -230,7 +231,7 @@ class MealEstimatorTest {
             assertThat(estimator.retry(monday, queued)).isEqualTo(EstimateOutcome.Settled)
 
             val saved = diary.meals(monday).first().single()
-            assertThat(saved.status).isEqualTo(MealStatus.READY)
+            assertThat(saved.status).isEqualTo(MealStatus.REVIEW)
             assertThat(saved.title).isEqualTo("RISO")
             assertThat(asked).containsExactly("riso")
         }

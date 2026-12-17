@@ -6,6 +6,7 @@ import dev.antomanc.kateki.core.data.DiaryRepository
 import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -68,6 +69,11 @@ class MealEstimator(
         } finally {
             inFlight -= mealId
         }
+    }
+
+    suspend fun enqueue(day: LocalDate, pending: Meal) {
+        diary.upsert(day, pending.markQueued(checkNotNull(pending.input)))
+        scheduler.schedule()
     }
 
     /** Saves [pending] and fills it. */
@@ -177,7 +183,12 @@ class MealEstimator(
         // Apply only what the estimate owns onto the current row, preserving any groupId or time
         // changed while the meal was estimating (and skipping if the user deleted it meanwhile).
         diary.updateMeal(day, pending.id) { current ->
-            current.copy(title = meal.title, photo = meal.photo, state = meal.state)
+            val result = meal.state
+            current.copy(
+                title = meal.title,
+                photo = meal.photo,
+                state = if (result is MealState.Ready) MealState.Review(result) else result,
+            )
         }
         if (outcome == EstimateOutcome.Queued && scheduleWhenOffline) scheduler.schedule()
         return outcome

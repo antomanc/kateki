@@ -138,7 +138,8 @@ class RoomDiaryRepository(
                 (previous?.clarificationJson != null && meal.clarification == null)
         dao.upsertMeal(meal.toEntity(date, clock.zone, resolved))
         dao.deleteItems(meal.id)
-        dao.insertItems(meal.items.mapIndexed { index, item -> item.toEntity(meal.id, index) })
+        val storedItems = (meal.state as? dev.antomanc.kateki.core.model.MealState.Review)?.proposal?.items ?: meal.items
+        dao.insertItems(storedItems.mapIndexed { index, item -> item.toEntity(meal.id, index) })
     }
 }
 

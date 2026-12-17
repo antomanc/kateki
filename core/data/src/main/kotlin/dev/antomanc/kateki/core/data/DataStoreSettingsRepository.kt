@@ -64,8 +64,9 @@ class DataStoreSettingsRepository(
                 FOOD_ICON_OVERRIDES,
                 next.diaryDisplay.iconOverrides
                     .takeIf { it.isNotEmpty() }
-                    ?.let(::encodeIconOverrides),
+                    ?.let(::encodeStringMap),
             )
+            prefs.putOrRemove(PREFERRED_FOODS, next.preferredFoods.takeIf { it.isNotEmpty() }?.let(::encodeStringMap))
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
             prefs[KNOWS_ITEM_GESTURES] = next.knowsItemGestures
@@ -96,6 +97,7 @@ class DataStoreSettingsRepository(
 
     private fun Preferences.toSettings() =
         UserSettings(
+            preferredFoods = decodeStringMap(this[PREFERRED_FOODS]),
             theme = enumOr(this[THEME], defaults.theme),
             units =
                 if (asMap().isEmpty()) {
@@ -131,7 +133,7 @@ class DataStoreSettingsRepository(
                     showRowMacros = this[SHOW_ROW_MACROS] ?: defaults.diaryDisplay.showRowMacros,
                     showRowQuantity = this[SHOW_ROW_QUANTITY] ?: defaults.diaryDisplay.showRowQuantity,
                     showQuickEditPencil = this[SHOW_QUICK_EDIT_PENCIL] ?: defaults.diaryDisplay.showQuickEditPencil,
-                    iconOverrides = decodeIconOverrides(this[FOOD_ICON_OVERRIDES]),
+                    iconOverrides = decodeStringMap(this[FOOD_ICON_OVERRIDES]),
                 ),
         )
 
@@ -265,6 +267,7 @@ class DataStoreSettingsRepository(
         private val SHOW_ROW_MACROS = booleanPreferencesKey("show_row_macros")
         private val SHOW_ROW_QUANTITY = booleanPreferencesKey("show_row_quantity")
         private val SHOW_QUICK_EDIT_PENCIL = booleanPreferencesKey("show_quick_edit_pencil")
+        private val PREFERRED_FOODS = stringPreferencesKey("preferred_foods")
         private val FOOD_ICON_OVERRIDES = stringPreferencesKey("food_icon_overrides")
         private val THEME = stringPreferencesKey("theme")
         private val DIET = stringPreferencesKey("diet_profile")
@@ -313,14 +316,14 @@ class DataStoreSettingsRepository(
         private val SUPPLEMENTS = stringPreferencesKey("supplements")
 
         private val DismissalMap = MapSerializer(String.serializer(), Int.serializer())
-        private val IconOverrideMap = MapSerializer(String.serializer(), String.serializer())
+        private val StringMap = MapSerializer(String.serializer(), String.serializer())
 
-        private fun encodeIconOverrides(overrides: Map<String, String>): String = Json.encodeToString(IconOverrideMap, overrides)
+        private fun encodeStringMap(overrides: Map<String, String>): String = Json.encodeToString(StringMap, overrides)
 
-        private fun decodeIconOverrides(json: String?): Map<String, String> {
+        private fun decodeStringMap(json: String?): Map<String, String> {
             if (json == null) return emptyMap()
             return try {
-                Json.decodeFromString(IconOverrideMap, json)
+                Json.decodeFromString(StringMap, json)
             } catch (_: SerializationException) {
                 emptyMap()
             } catch (_: IllegalArgumentException) {

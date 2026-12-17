@@ -193,6 +193,7 @@ private fun MealRowContent(
 private fun peerStatusLine(meal: Meal): String? =
     when (meal.state) {
         is MealState.Pending -> null
+        is MealState.Review -> stringResource(R.string.meal_review)
         is MealState.Queued -> stringResource(R.string.meal_queued)
         is MealState.Failed -> shortErrorLabel(meal.errorReason)
         is MealState.Ready -> null
@@ -205,6 +206,7 @@ private fun metaLine(
 ): AnnotatedString {
     val time = rememberFormats().time(meal.time)
     val failed = shortErrorLabel(meal.errorReason)
+    val review = stringResource(R.string.meal_review)
     val queued = stringResource(R.string.meal_queued)
     val letters =
         listOf(
@@ -216,6 +218,7 @@ private fun metaLine(
         append(time)
         when (meal.state) {
             is MealState.Pending -> Unit
+            is MealState.Review -> append(" · $review")
             is MealState.Queued -> append(" · $queued")
             is MealState.Failed -> append(" · $failed")
             is MealState.Ready -> appendMacros(meal.totals, letters)

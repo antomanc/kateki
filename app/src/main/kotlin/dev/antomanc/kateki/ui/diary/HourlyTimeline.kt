@@ -440,6 +440,10 @@ private fun LedgerMealRow(
                                 PendingMacros(Modifier.padding(top = 5.dp))
                             }
 
+                            is MealState.Review -> {
+                                Text(stringResource(R.string.meal_review), style = type.smallMedium, color = colors.accent)
+                            }
+
                             is MealState.Queued -> {
                                 Text(
                                     stringResource(R.string.meal_queued),

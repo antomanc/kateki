@@ -159,6 +159,7 @@ internal fun DaySnapshot.present(
         products = pantry.second,
         recentFoods = if (history.draft == ui.draft.ifBlank { "" }) history.items else persistentListOf(),
         searchingFoods = matches.searching && matches.text == ui.draft,
+        localBatch = matches.batch && matches.forDraft(ui, settings).isNotEmpty(),
         localResults = matches.forDraft(ui, settings),
         settings = settings,
         hasPreviousDayMeals = hasPreviousDayMeals,

@@ -7,6 +7,7 @@ internal fun stateOf(
     input: MealInput = MealInput("test meal"),
 ): MealState =
     when (status) {
+        MealStatus.REVIEW -> MealState.Review(MealState.Ready(items, input = input))
         MealStatus.READY -> MealState.Ready(items)
         MealStatus.PENDING -> MealState.Pending(input)
         MealStatus.QUEUED -> MealState.Queued(input)

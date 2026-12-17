@@ -83,5 +83,7 @@ data class UserSettings(
     val supplements: List<Supplement> = emptyList(),
     val units: MeasurementUnits = MeasurementUnits(),
     val diaryDisplay: DiaryDisplayPreferences = DiaryDisplayPreferences(),
+    /** Local, explicitly selected defaults by lookup term. */
+    val preferredFoods: Map<String, String> = emptyMap(),
     val healthSteps: Boolean = false,
 )

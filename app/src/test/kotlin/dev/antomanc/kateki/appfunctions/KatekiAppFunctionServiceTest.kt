@@ -140,16 +140,17 @@ class KatekiAppFunctionServiceTest {
             seedOatsMeal()
 
             val logged = executeQuickLog("200g Greek yogurt").deserializeResult(QuickLogMealResult::class.java)
-            assertThat(logged.status).isEqualTo("ready")
+            assertThat(logged.status).isEqualTo("review")
             assertThat(logged.title).isEqualTo("Greek yogurt")
-            assertThat(logged.macros).isEqualTo(MacroTotals(190, 20, 8, 8))
-            assertThat(logged.remainingKcal).isEqualTo(1410)
+            assertThat(logged.macros).isNull()
+            assertThat(logged.remainingKcal).isEqualTo(1600)
 
             val remaining =
                 executeNoArgs(KatekiAppFunctionService.FUNCTION_ID_GET_REMAINING_MACROS)
                     .deserializeResult(RemainingMacrosResult::class.java)
-            assertThat(remaining.consumed).isEqualTo(MacroTotals(590, 35, 73, 16))
-            assertThat(remaining.remaining).isEqualTo(MacroTotals(1410, 105, 147, 49))
+            assertThat(remaining.consumed).isEqualTo(MacroTotals(400, 15, 65, 8))
+            assertThat(remaining.pendingMealCount).isEqualTo(1)
+            assertThat(remaining.remaining).isEqualTo(MacroTotals(1600, 125, 155, 57))
 
             val summary =
                 executeNoArgs(KatekiAppFunctionService.FUNCTION_ID_GET_TODAY_SUMMARY)

@@ -439,7 +439,7 @@ private fun SittingEntriesList(
                         MealIngredientsList(meal = meal, detail = detail, isRefining = isRefining, actions = actions)
                     }
 
-                    is MealState.Pending, is MealState.Queued, is MealState.Failed -> {
+                    is MealState.Review, is MealState.Pending, is MealState.Queued, is MealState.Failed -> {
                         NonReadyEntryRow(
                             meal = meal,
                             enabled = !isRefining,
@@ -596,6 +596,7 @@ private fun NonReadyEntryRow(
     val status =
         when (meal.state) {
             is MealState.Pending -> return
+            is MealState.Review -> stringResource(R.string.meal_review)
             is MealState.Queued -> stringResource(R.string.meal_queued)
             is MealState.Failed -> shortErrorLabel(meal.errorReason)
             is MealState.Ready -> ""
@@ -800,7 +801,7 @@ private fun RefineTargetHeader(
 }
 
 @Composable
-private fun RefineField(
+internal fun RefineField(
     meal: Meal,
     refining: Boolean,
     inSitting: Boolean,

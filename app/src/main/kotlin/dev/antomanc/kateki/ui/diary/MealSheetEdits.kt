@@ -10,6 +10,7 @@ import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.estimation.EstimateOutcome
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.ToastAction
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +96,13 @@ internal class MealSheetEdits(
         leaveOverlay: (DayOverlay) -> Unit,
     ) {
         when (meal.status) {
+            MealStatus.REVIEW -> {
+                val proposal = (meal.state as dev.antomanc.kateki.core.model.MealState.Review).proposal
+                val estimate = meal.copy(state = proposal)
+                val entries = proposal.items.map { PlateEntry(it.id, it, estimate) }
+                leaveOverlay(DayOverlay.QuickAdd(meal.time, plate = entries.toImmutableList(), focusInput = false, reviewId = meal.id))
+            }
+
             MealStatus.PENDING -> {
                 return
             }
@@ -405,8 +413,8 @@ internal class MealEntryEdits(
                             .diet
                     try {
                         val refined = services.engine.refine(meal, text, diet)
-                        val corrected = meal.withItems(refined.items).withoutClarification()
-                        repos.diary.updateMeal(day, meal.id) { it.copy(state = corrected.state) }
+                        val corrected = meal.markReady(refined.items, refined.clarification)
+                        repos.diary.updateMeal(day, meal.id) { if (it.state == meal.state) it.copy(state = corrected.state) else it }
                         transient.update { ui ->
                             ui.withMealDetail {
                                 if (it.sittingKey == detail.sittingKey) {

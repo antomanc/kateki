@@ -312,14 +312,16 @@ class KatekiAppFunctionsTest {
                     date = "2026-12-10",
                     time = "12:30",
                     title = "Chicken salad",
-                    status = "ready",
-                    macros = MacroTotals(450, 42, 15, 24),
-                    remainingKcal = 1750,
+                    status = "review",
+                    macros = null,
+                    remainingKcal = 2200,
                     message = null,
                 ),
             )
             val saved = diary.meals(today).first().single()
-            assertThat(saved.status).isEqualTo(MealStatus.READY)
+            assertThat(saved.status).isEqualTo(MealStatus.REVIEW)
+            val proposal = (saved.state as MealState.Review).proposal
+            assertThat(saved.copy(state = proposal).totalKcalRounded).isEqualTo(450)
             assertThat(saved.title).isEqualTo("Chicken salad")
         }
 
@@ -399,7 +401,7 @@ class KatekiAppFunctionsTest {
                 advanceUntilIdle()
 
                 val saved = diary.meals(today).first().single()
-                assertThat(saved.status).isEqualTo(MealStatus.READY)
+                assertThat(saved.status).isEqualTo(MealStatus.REVIEW)
                 assertThat(saved.title).isEqualTo("Espresso & croissant")
                 assertThrows(Throwable::class.java) { call.getCompleted() }
             } finally {

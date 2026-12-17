@@ -83,12 +83,13 @@ internal object PlanSchema {
         Schema.obj(
             "label" to Schema.string("One or two words."),
             "is_current" to Schema.boolean("True for the option the items already describe."),
-            "item_index" to Schema.integer("Index in items of the item this option replaces."),
+            "item_index" to Schema.integer("Index to replace, or items.size for optional added fat absent from the estimate."),
             "name" to Schema.string(),
             "search" to Schema.string(),
             "ref" to Schema.string(),
             "weight_state" to weightState,
             "grams" to Schema.number(),
+            "is_added_fat" to Schema.boolean("True for added fat, including the no-fat alternative."),
             "per_100g" to per100g,
         )
 

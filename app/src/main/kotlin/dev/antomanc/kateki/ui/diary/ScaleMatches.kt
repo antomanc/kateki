@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import java.io.IOException
 
-private const val SEARCH_SETTLE_MS = 140L
+internal const val SEARCH_SETTLE_MS = 140L
 private const val MIN_QUERY = 2
 private const val MAX_RESULTS = 24
 private const val DEFAULT_PORTION_GRAMS = 100.0
@@ -84,12 +84,14 @@ internal data class LocalFoodQuery(
     val grams: Double,
     val explicitGrams: Boolean,
     val stateHint: WeightState?,
+    val measure: String? = null,
 ) {
     companion object {
         fun parse(text: String): LocalFoodQuery? {
             val trimmed = text.trim().replace('\u00a0', ' ').replace('\u202f', ' ')
             if (trimmed.isEmpty() || compoundSeparators.containsMatchIn(trimmed)) return null
-            return parseWeighed(trimmed) ?: parsePlain(trimmed)
+            return parseWeighed(trimmed) ?: HouseholdPortion.parse(trimmed)
+                ?: parsePlain(trimmed).takeUnless { HouseholdPortion.description(trimmed) }
         }
 
         private fun parseWeighed(trimmed: String): LocalFoodQuery? =
@@ -157,6 +159,7 @@ internal data class ScaleMatches(
     val stateFilter: WeightState? = null,
     val items: ImmutableList<MealItem> = persistentListOf(),
     val searching: Boolean = false,
+    val batch: Boolean = false,
 ) {
     fun forDraft(
         ui: Transient,
@@ -187,6 +190,22 @@ internal fun scaleMatches(
     ) { (text, filter), profile -> Triple(text, filter, profile) }
         .distinctUntilChanged()
         .transformLatest { (text, filter, profile) ->
+            val parts = HouseholdPortion.parts(text)
+            if (parts != null) {
+                emit(ScaleMatches(text, profile, filter, searching = true))
+                delay(SEARCH_SETTLE_MS)
+                val items =
+                    parts.mapNotNull { part ->
+                        val portion = LocalFoodQuery.parse(part) ?: return@mapNotNull null
+                        val counted = CountedFood.portion(portion.name) != null
+                        if (!portion.explicitGrams && !counted) return@mapNotNull null
+                        val candidates = search.options(portion, profile, filter, italian)
+                        if (counted) candidates.singleOrNull() else candidates.singleOrNull { it.name.equals(portion.name, true) }
+                    }
+                val complete = items.size == parts.size
+                emit(ScaleMatches(text, profile, filter, if (complete) items.toImmutableList() else persistentListOf(), batch = complete))
+                return@transformLatest
+            }
             val query = LocalFoodQuery.parse(text)
             emit(ScaleMatches(text, profile, filter, searching = query != null))
             if (query == null) return@transformLatest
@@ -197,7 +216,7 @@ internal fun scaleMatches(
 }
 
 /** A broken asset must not stop typing, or send an extra request to the user's model. */
-private suspend fun FoodSearch.options(
+internal suspend fun FoodSearch.options(
     query: LocalFoodQuery,
     profile: DietaryProfile,
     stateFilter: WeightState?,

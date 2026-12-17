@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
+import dev.antomanc.kateki.core.model.MealState
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -85,27 +86,6 @@ class DayViewModelTest {
     private lateinit var viewModel: DayViewModel
     private val deletedPhotos = mutableListOf<String>()
     private val photos = MealPhotos { deletedPhotos += it }
-    private val soyYogurt =
-        FoodCandidate(
-            id = "off_8000000000017",
-            nameEn = "Soy protein yogurt",
-            nameIt = "Yogurt di soia proteico",
-            category = "Packaged",
-            weightState = WeightState.AS_SERVED,
-            per100g = Nutrients(54.0, 10.3, 3.0, 0.0),
-            yieldFactor = null,
-            dietClass = DietClass.PLANT,
-            source = NutritionSource.OFF,
-        )
-
-    /** A product the VEGAN profile rules out, as a shared fridge holds. */
-    private val ruledOut = soyYogurt.copy(id = "off_8000000000024", nameIt = "Formaggio fresco", dietClass = DietClass.VEGETARIAN)
-    private val products =
-        mapOf(
-            "8000000000017" to ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)),
-            "8000000000024" to ProductLookup.Found(BrandedProduct(ruledOut, servingGrams = 100.0)),
-            "80177173" to ProductLookup.Unavailable,
-        )
 
     /** Speech the test feeds in; stopping completes it like a pause would. */
     private val dictation =
@@ -185,10 +165,11 @@ class DayViewModelTest {
 
     private val state get() = viewModel.state.value
 
-    private fun TestScope.logTofu(): Long {
+    private suspend fun TestScope.logTofu(legacy: Boolean = false): Long {
         viewModel.onDraftChange("tofu e zucchine")
         viewModel.onSubmit()
         advanceUntilIdle()
+        confirmEstimate(viewModel, diary, legacy)
         return state.meals.single().id
     }
 
@@ -206,9 +187,18 @@ class DayViewModelTest {
             assertThat(state.summary.consumed.kcal).isEqualTo(0)
 
             advanceUntilIdle()
+            val pending = state.meals.single()
+            assertThat(pending.status).isEqualTo(MealStatus.REVIEW)
+            assertThat((pending.state as MealState.Review).proposal.clarification).isNotNull()
+            assertThat(state.summary.consumed.kcal).isEqualTo(0)
+            viewModel.onMealClick(pending.id)
+            advanceUntilIdle()
+            viewModel.timeline.onQuickAddCommitPlate()
+            advanceUntilIdle()
             val meal = state.meals.single()
             assertThat(meal.status).isEqualTo(MealStatus.READY)
-            assertThat(meal.clarification).isNotNull()
+            assertThat(meal.clarification).isNull()
+            assertThat(meal.totalKcalRounded).isGreaterThan(0)
             assertThat(state.summary.consumed.kcal).isEqualTo(meal.totalKcalRounded)
             assertThat(state.summary.remainingKcal).isEqualTo(Targets.DEFAULT.kcal - meal.totalKcalRounded)
         }
@@ -237,7 +227,7 @@ class DayViewModelTest {
     fun `answering a clarification swaps the items and confirms`() =
         runTest(dispatcher) {
             subscribe()
-            val mealId = logTofu()
+            val mealId = logTofu(legacy = true)
             val before = state.meals.single().totalKcalRounded
 
             viewModel.onClarificationAnswer(mealId, optionIndex = 0)
@@ -503,7 +493,7 @@ class DayViewModelTest {
     fun `removing an item or answering a clarification does not write to saved products`() =
         runTest(dispatcher) {
             subscribe()
-            val mealId = logTofu()
+            val mealId = logTofu(legacy = true)
             viewModel.onClarificationAnswer(mealId, optionIndex = 0)
             advanceUntilIdle()
             assertThat(memory.byKey.value).isEmpty()
@@ -669,7 +659,8 @@ class DayViewModelTest {
             viewModel.onMealClick(mealId)
             advanceUntilIdle()
 
-            assertThat(state.meals.single().status).isEqualTo(MealStatus.READY)
+            assertThat(state.meals.single().status).isEqualTo(MealStatus.REVIEW)
+            assertThat(state.summary.consumed.kcal).isEqualTo(0)
             assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
         }
 
@@ -689,8 +680,8 @@ class DayViewModelTest {
 
             val meal = state.meals.single()
             assertThat(meal.id).isEqualTo(mealId)
-            assertThat(meal.status).isEqualTo(MealStatus.READY)
-            assertThat(meal.items).isNotEmpty()
+            assertThat(meal.status).isEqualTo(MealStatus.REVIEW)
+            assertThat((meal.state as MealState.Review).proposal.items).isNotEmpty()
             assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
         }
 
@@ -773,3 +764,48 @@ class DayViewModelTest {
             assertThat(state.toast).isEqualTo(presetDeleted)
         }
 }
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private suspend fun TestScope.confirmEstimate(viewModel: DayViewModel, diary: InMemoryDiaryRepository, legacy: Boolean) {
+    val meal =
+        viewModel.state.value.meals
+            .single()
+    val review = meal.state as? MealState.Review
+    if (review != null) {
+        if (legacy) {
+            diary.upsert(viewModel.state.value.date, meal.copy(state = review.proposal))
+        } else {
+            viewModel.onMealClick(meal.id)
+            advanceUntilIdle()
+            viewModel.timeline.onQuickAddCommitPlate()
+        }
+        advanceUntilIdle()
+    }
+    if (review != null) {
+        viewModel.state.value.toast
+            ?.let { viewModel.onToastTimeout(it.id) }
+    }
+    advanceUntilIdle()
+}
+
+private val soyYogurt =
+    FoodCandidate(
+        id = "off_8000000000017",
+        nameEn = "Soy protein yogurt",
+        nameIt = "Yogurt di soia proteico",
+        category = "Packaged",
+        weightState = WeightState.AS_SERVED,
+        per100g = Nutrients(54.0, 10.3, 3.0, 0.0),
+        yieldFactor = null,
+        dietClass = DietClass.PLANT,
+        source = NutritionSource.OFF,
+    )
+
+/** A product the VEGAN profile rules out, as a shared fridge holds. */
+private val ruledOut = soyYogurt.copy(id = "off_8000000000024", nameIt = "Formaggio fresco", dietClass = DietClass.VEGETARIAN)
+private val products =
+    mapOf(
+        "8000000000017" to ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)),
+        "8000000000024" to ProductLookup.Found(BrandedProduct(ruledOut, servingGrams = 100.0)),
+        "80177173" to ProductLookup.Unavailable,
+    )

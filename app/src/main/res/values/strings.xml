@@ -1012,4 +1012,11 @@
     <string name="tdee_fast">Fasting</string>
     <string name="tdee_empty">Empty</string>
     <string name="tdee_paused">Paused · Last estimate %1$s kcal/day</string>
+    <string name="meal_review">Review estimate</string>
+    <string name="quick_add_more">Show more</string>
+    <string name="quick_add_all_items">Add all</string>
+    <string name="quick_add_prefer">Prefer for this search</string>
+    <string name="quick_add_forget">Remove preference</string>
+    <string name="quick_add_queue">Estimate when online</string>
+    <string name="quick_add_replace">Replace with…</string>
 </resources>

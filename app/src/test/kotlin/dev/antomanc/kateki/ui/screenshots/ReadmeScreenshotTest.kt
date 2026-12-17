@@ -70,6 +70,7 @@ import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.DayUiState
 import dev.antomanc.kateki.ui.diary.ExpandedItem
 import dev.antomanc.kateki.ui.diary.MealPanel
+import dev.antomanc.kateki.ui.diary.PlateEntry
 import dev.antomanc.kateki.ui.plan.PhaseData
 import dev.antomanc.kateki.ui.plan.PlanUiState
 import dev.antomanc.kateki.ui.plan.buildState
@@ -192,6 +193,29 @@ class ReadmeScreenshotTest {
     ) = state(dark) { copy(overlay = DayOverlay.MealDetail(pasta.id, ExpandedItem(pasta.items.first().id), activePanel = panel)) }
 
     private fun typing(dark: Boolean) = state(dark) { copy(draft = "chickpea curry with rice, one bowl") }
+
+    private fun glass(dark: Boolean) =
+        state(dark) {
+            val drinks = listOf("soy_drink", "oat_drink").map { FakeFoods.item(it, 200.0, ids, Language.EN) }
+            copy(draft = "a glass of milk", localResults = drinks.toImmutableList(), overlay = DayOverlay.QuickAdd(demo.first().time))
+        }
+
+    private fun review(dark: Boolean) =
+        state(dark) {
+            val estimate = demo.first()
+            val previous = demo.drop(1)
+            copy(
+                meals = previous.toImmutableList(),
+                summary = NutritionCalculator.summary(previous, Targets(2300, 140, 260, 75)),
+                overlay =
+                    DayOverlay.QuickAdd(
+                        estimate.time,
+                        focusInput = false,
+                        reviewId = estimate.id,
+                        plate = estimate.items.map { PlateEntry(it.id, it, estimate) }.toImmutableList(),
+                    ),
+            )
+        }
 
     private fun plannerSheet(dark: Boolean): DayUiState {
         val food = { key: String, grams: Double -> FakeFoods.item(key, grams, ids, Language.EN) }
@@ -322,6 +346,22 @@ class ReadmeScreenshotTest {
         val plan = buildState(today, snapshot, budget, userSettings, phaseData).copy(todayTargets = budget.on(today, null))
         return trend to plan
     }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun glassWashi() = shoot("glass", false, glass(false))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun glassSumi() = shoot("glass", true, glass(true))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun reviewWashi() = shoot("review", false, review(false))
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun reviewSumi() = shoot("review", true, review(true))
 
     @Test
     @Config(qualifiers = PHONE)

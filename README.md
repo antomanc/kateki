@@ -51,7 +51,21 @@ The phone validates changes on sync. Write access allows commands without a sepa
 
 ## Food logging
 
-Type, dictate, photograph or scan a meal. Search weighed foods offline, split recipes by serving or weight, and inspect each ingredient’s source. With your own AI provider, Kateki identifies foods and portions, looks up nutrition data and totals the meal in Kotlin. No account or subscription required.
+Type **“a glass of milk”** and Kateki suggests about 200 ml. Choose a local match or tap **Estimate with AI** to interpret the description. Typing alone never calls your provider. For a weighed food, try **“125 g tofu”**. For several whole foods, try **“2 oranges and 1 banana”**. When every ingredient resolves locally, you can add them together offline.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/glass_sumi.png">
+    <img width="34%" src="docs/screenshots/glass_washi.png" alt="Add suggests about 200 ml for a glass of milk and offers local alternatives.">
+  </picture>
+  &nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review_sumi.png">
+    <img width="34%" src="docs/screenshots/review_washi.png" alt="Plate review lets you choose soy or oat drink and adjust ingredients before logging.">
+  </picture>
+</p>
+
+Review a photo or text estimate before it counts toward your day. Tap an ingredient to change its weight or search for a replacement. If Kateki asks about cooking oil, choosing **None** removes the added oil while keeping your other edits. If you queue an estimate offline, tap **Review estimate** in the diary when it is ready.
 
 ## Real, reproducible benchmarks
 
@@ -68,7 +82,7 @@ Almost no calorie tracker publishes reproducible accuracy benchmarks. Kateki shi
 
 ## How an estimate works
 
-**Zero-token fast paths:** typing a weight and one food (for example *125 g tofu*) surfaces on-device SQLite matches in under 20 ms — tap a result to log that exact row without calling any model. Scanned products and single verified usuals also resolve locally when typed with weights (e.g. *125 g Tofu Verde + Oats 42.5 g*, marked **On device · no AI**), and the same syntax edits named ingredients in an open meal. Barcodes go straight to Open Food Facts (cached 30 days).
+**Zero-token fast paths:** typing a weight and one food (for example *125 g tofu*) shows matches from the on-device database. Add a result to your plate, check the portion and log it without calling a model. Scanned products and single verified usuals also resolve locally when typed with weights (e.g. *125 g Tofu Verde + Oats 42.5 g*, marked **On device · no AI**), and the same syntax edits named ingredients in an open meal. Barcodes go straight to Open Food Facts (cached 30 days).
 
 For free-form descriptions or plate photos:
 
@@ -78,13 +92,14 @@ flowchart LR
     B --> C["Parallel Lookup (Kotlin)<br/>SQLite FTS5 · Saved labels · OFF"]
     C --> D["Call 2: Match (low effort)<br/>picks candidate index"]
     D --> E["Kotlin computes totals<br/>yield conversion · Atwater check"]
-    E --> F["Diary meal (editable)"]
+    E --> F["Review portions and optional question"]
+    F -->|Confirm| G["Diary meal (editable)"]
 ```
 
 1. **Call 1 — Read** parses your meal into discrete items (cooking oils, butter, and dressings always separate with `is_added_fat = true`), with grams, raw/cooked state, and a USDA-style query. No provider tool calls are required, so Gemini, Claude, OpenAI, OpenRouter, and self-hosted models behave identically.
 2. **Parallel On-Device Lookup** searches the bundled SQLite FTS5 food table, your saved scanned labels, and Open Food Facts concurrently.
-3. **Call 2 — Match** runs at low reasoning effort and picks each item's matching candidate by integer index. Kateki reads the nutrition row itself, so hallucinated calories never reach your diary.
-4. **Kotlin Math & Guardrails** converts raw↔cooked yields, computes every item and day total from `grams / 100 × per_100g`, validates Atwater consistency, and attaches an inline one-tap clarification only when one ambiguity moves the meal meaningfully (0 ms, 0 tokens).
+3. **Call 2 — Match** runs at low reasoning effort and picks each item's matching candidate by integer index. Kateki reads matched values from the food table. When a match is unavailable, the review identifies estimated values.
+4. **Kotlin Math & Guardrails** converts raw↔cooked yields, computes every item and day total from `grams / 100 × per_100g`, validates Atwater consistency, and attaches an inline one-tap clarification when the options differ by at least 120 kcal or 5 g of protein. When the added fat changes, a 40 kcal difference also qualifies. Switching answers is local.
 
 For the full architecture, FTS5 ranking design, and benchmark tables, see [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
 

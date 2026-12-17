@@ -35,7 +35,7 @@ internal fun Meal.toEntity(
     rawInput = input?.text,
     status = status,
     errorMessage = errorReason?.name,
-    clarificationJson = clarification?.encode(),
+    clarificationJson = ((state as? MealState.Review)?.proposal?.clarification ?: clarification)?.encode(),
     clarificationResolved = clarificationResolved,
     groupId = groupId,
 )
@@ -94,12 +94,14 @@ private fun stateOf(
 ): MealState {
     val input = meal.rawInput?.let { MealInput(it, photoUri = meal.photoUri) }
     return when (meal.status) {
-        MealStatus.READY -> {
-            MealState.Ready(
-                items = items.sortedBy { it.position }.map { it.toModel() },
-                clarification = meal.clarificationJson?.let(::decodeClarification),
-                input = input,
-            )
+        MealStatus.READY, MealStatus.REVIEW -> {
+            val ready =
+                MealState.Ready(
+                    items = items.sortedBy { it.position }.map { it.toModel() },
+                    clarification = meal.clarificationJson?.let(::decodeClarification),
+                    input = input,
+                )
+            if (meal.status == MealStatus.REVIEW) MealState.Review(ready) else ready
         }
 
         MealStatus.PENDING -> {

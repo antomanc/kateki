@@ -321,8 +321,19 @@ internal class MealTransferEdits(
         transfer: DayOverlay.MealTransfer,
     ): TransferOutcome? =
         when (transfer.mode) {
-            TransferMode.COPY -> copyMeal(subject, transfer.selectedDates.sorted(), transfer.targetTime, ids, today.value)
-            TransferMode.MOVE -> moveMeal(subject, transfer.selectedDates.single(), transfer.targetTime, repos.diary, ids, today.value)
+            TransferMode.COPY -> {
+                if (subject.meal.status ==
+                    MealStatus.READY
+                ) {
+                    copyMeal(subject, transfer.selectedDates.sorted(), transfer.targetTime, ids, today.value)
+                } else {
+                    null
+                }
+            }
+
+            TransferMode.MOVE -> {
+                moveMeal(subject, transfer.selectedDates.single(), transfer.targetTime, repos.diary, ids, today.value)
+            }
         }
 
     private suspend fun buildSittingOutcome(

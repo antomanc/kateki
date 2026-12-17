@@ -1010,7 +1010,30 @@ internal fun DaySheets(
     }
 
     // 1. Single full-screen Quick-Add workspace (0-token DB + live visual bars + Plate + AI).
-    val currentQuickAdd = state.overlay as? DayOverlay.QuickAdd
+    val quickAdd = state.overlay as? DayOverlay.QuickAdd
+    if (quickAdd?.reviewId != null) {
+        InkSheet(visible = true, onDismiss = actions::onDismissSheet, dismissLabel = stringResource(R.string.sheet_close)) {
+            PlateReviewSheetContent(
+                entries = quickAdd.plate,
+                timeline = actions.timeline,
+                onGrams = actions.timeline::onPlateGrams,
+                onRemove = { id ->
+                    if (quickAdd.plate.size == 1) actions.onDismissSheet() else actions.timeline.onQuickAddRemoveStaged(id)
+                },
+                onClear = {
+                    actions.onDismissSheet()
+                    actions.onDeleteMeal(quickAdd.reviewId)
+                },
+                onCommit = actions.timeline::onQuickAddCommitPlate,
+                onClose = actions::onDismissSheet,
+                onRefine = actions::onRefinePlate,
+                refining = quickAdd.estimateRequest != null,
+                display = state.settings.diaryDisplay,
+            )
+        }
+    }
+
+    val currentQuickAdd = quickAdd?.takeIf { it.reviewId == null }
     val shownQuickAdd = rememberLastShown(currentQuickAdd)
     InkFullScreen(
         visible = currentQuickAdd != null,

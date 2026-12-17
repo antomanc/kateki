@@ -24,6 +24,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
+private const val REPLACEMENT_LIMIT = 5
 private const val MAX_PRESET_TITLES = 2
 
 /**
@@ -43,6 +44,7 @@ internal class TimelineSelectionEdits(
     private val scope: CoroutineScope,
     private val toaster: Toaster,
     private val leaveOverlay: (DayOverlay) -> Unit,
+    private val italian: Boolean,
 ) : TimelineActions {
     fun commitInlineEditIfNeeded() {
         val edit = transient.value.inlineGramEdit ?: return
@@ -138,6 +140,48 @@ internal class TimelineSelectionEdits(
         }
     }
 
+    override suspend fun plateAlternatives(text: String): List<MealItem> {
+        val query = LocalFoodQuery.parse(text) ?: return emptyList()
+        val profile = uiState().settings.diet.profile
+        return repos.search
+            ?.options(query, profile, null, italian)
+            .orEmpty()
+            .representatives()
+            .take(REPLACEMENT_LIMIT)
+    }
+
+    override fun onReplacePlateItem(entryId: Long, item: MealItem) {
+        fun replace(qa: DayOverlay.QuickAdd) =
+            qa.copy(
+                plate =
+                    qa.plate
+                        .map { entry ->
+                            if (entry.id != entryId) {
+                                entry
+                            } else {
+                                entry.copy(item = item.copy(id = entry.item.id, grams = entry.item.grams))
+                            }
+                        }.toImmutableList(),
+            )
+        transient.update { ui -> ui.copy(quickAddBack = ui.quickAddBack?.let(::replace)).withQuickAdd(::replace) }
+    }
+
+    override fun onPreferFood(query: String, key: String?) {
+        val term = query.trim().lowercase()
+        if (term.isBlank()) return
+        scope.launch {
+            repos.settings.update { settings ->
+                val updated = if (key == null) settings.preferredFoods - term else settings.preferredFoods + (term to key)
+                settings.copy(preferredFoods = updated)
+            }
+        }
+    }
+
+    override fun onPlateAnswer(estimateId: Long, option: Int) {
+        fun answer(qa: DayOverlay.QuickAdd) = qa.copy(plate = qa.plate.answerEstimate(estimateId, option, ids))
+        transient.update { ui -> ui.copy(quickAddBack = ui.quickAddBack?.let(::answer)).withQuickAdd(::answer) }
+    }
+
     override fun onPlateGrams(entryId: Long, grams: Double) {
         fun adjust(qa: DayOverlay.QuickAdd) =
             qa.copy(
@@ -166,6 +210,7 @@ internal class TimelineSelectionEdits(
 
     override fun onQuickAddClearPlate() {
         transient.update { ui ->
+            if (ui.quickAdd?.reviewId != null) return@update ui.withQuickAdd { it.copy(plate = persistentListOf()) }
             ui
                 .copy(
                     resumablePlate = persistentListOf(),
@@ -180,10 +225,13 @@ internal class TimelineSelectionEdits(
         val items = batch.map { it.item }
         val ready = estimate?.state as? MealState.Ready
         val state =
-            ready?.copy(items = items, clarification = ready.clarification.takeIf { items == ready.items })
+            ready?.copy(items = items, clarification = null)
                 ?: MealState.Ready(items)
         return Meal(ids.next(), targetTime, estimate?.title ?: items.first().name, state, photo = estimate?.photo, groupId = group)
     }
+
+    private fun plateGroup(reviewed: Meal?, anchor: Meal?, count: Int): String? =
+        reviewed?.groupId ?: anchor?.groupId ?: if (anchor != null || count > 1) "g-${ids.next()}" else null
 
     override fun onQuickAddCommitPlate() {
         val qa = transient.value.quickAdd ?: transient.value.quickAddBack ?: return
@@ -193,8 +241,10 @@ internal class TimelineSelectionEdits(
         val entries = qa.plate
         val anchor = qa.anchorId?.let { id -> uiState().meals.find { it.id == id } }
         val grouped = entries.mealBatches()
-        val group = anchor?.groupId ?: if (anchor != null || grouped.size > 1) "g-${ids.next()}" else null
+        val reviewed = qa.reviewId?.let { id -> uiState().meals.find { it.id == id && it.state is MealState.Review } ?: return }
+        val group = plateGroup(reviewed, anchor, grouped.size)
         transient.update {
+            if (reviewed != null) return@update it.copy(quickAddBack = null)
             it.copy(
                 draft = "",
                 draftPhoto = null,
@@ -205,11 +255,12 @@ internal class TimelineSelectionEdits(
             )
         }
         val meals = grouped.map { plateMeal(it, targetTime, group) }
+        val original = listOfNotNull(reviewed?.let { DatedMeal(day, it) })
         leaveOverlay(DayOverlay.None(selectedMealId = meals.firstOrNull()?.id))
         scope.launch {
             val promoted = anchor?.takeIf { it.groupId == null }?.let { DatedMeal(day, it) }
             val updates = listOfNotNull(promoted?.let { DatedMeal(day, it.meal.copy(groupId = group)) })
-            repos.diary.replaceMeals(emptyList(), updates + meals.map { DatedMeal(day, it) })
+            repos.diary.replaceMeals(listOfNotNull(reviewed?.id), updates + meals.map { DatedMeal(day, it) })
             val label =
                 if (meals.size == 1) {
                     meals.single().title
@@ -219,7 +270,7 @@ internal class TimelineSelectionEdits(
             toaster.show(
                 AppMessage.PresetAdded(label),
                 ToastAction.UNDO,
-                Undoable.Transfer(meals.map { it.id }, listOfNotNull(promoted)),
+                Undoable.Transfer(meals.map { it.id }, original + listOfNotNull(promoted)),
             )
         }
     }

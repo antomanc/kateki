@@ -1008,4 +1008,11 @@
     <string name="tdee_fast">Jejum</string>
     <string name="tdee_empty">Vazio</string>
     <string name="tdee_paused">Em pausa · Última estimativa %1$s kcal/dia</string>
+    <string name="meal_review">Revisar estimativa</string>
+    <string name="quick_add_more">Mostrar mais</string>
+    <string name="quick_add_all_items">Adicionar todos</string>
+    <string name="quick_add_prefer">Preferir nesta busca</string>
+    <string name="quick_add_forget">Remover preferência</string>
+    <string name="quick_add_queue">Estimar quando houver conexão</string>
+    <string name="quick_add_replace">Substituir por…</string>
 </resources>

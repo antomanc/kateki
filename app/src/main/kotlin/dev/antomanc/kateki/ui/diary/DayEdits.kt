@@ -187,5 +187,5 @@ internal fun Meal.freshCopy(ids: IdSource) =
 internal fun Meal.freshMoveCopy(ids: IdSource): Meal =
     when (state) {
         is MealState.Ready -> freshCopy(ids)
-        is MealState.Queued, is MealState.Failed, is MealState.Pending -> copy(id = ids.next())
+        is MealState.Review, is MealState.Queued, is MealState.Failed, is MealState.Pending -> copy(id = ids.next())
     }

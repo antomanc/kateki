@@ -21,6 +21,7 @@ import dev.antomanc.kateki.ui.diary.TimelineActions
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,6 +36,69 @@ private const val UNFOLDED = "it-w720dp-h840dp-xhdpi"
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
+    private fun glass() =
+        state {
+            val milk =
+                MealItem(
+                    0,
+                    "milk",
+                    "Latte parzialmente scremato",
+                    206.0,
+                    Nutrients(46.0, 3.4, 5.0, 1.5),
+                    WeightState.AS_SERVED,
+                    NutritionSource.USDA,
+                )
+            copy(
+                draft = "un bicchiere di latte",
+                localResults =
+                    persistentListOf(
+                        milk,
+                        milk.copy(foodKey = "whole", name = "Latte intero", per100g = Nutrients(64.0, 3.3, 5.0, 3.6)),
+                        milk.copy(foodKey = "soy", name = "Bevanda di soia", grams = 200.0, per100g = Nutrients(39.0, 3.0, 2.0, 2.0)),
+                        milk.copy(foodKey = "skim", name = "Latte scremato", per100g = Nutrients(35.0, 3.5, 5.0, 0.2)),
+                    ),
+                overlay = DayOverlay.QuickAdd(LocalTime.NOON),
+            )
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun glass360Washi() = capture("glass_360", dark = false, glass())
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun glass360Sumi() = capture("glass_360", dark = true, glass())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun glass720Washi() = capture("glass_720", dark = false, glass())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun glass720Sumi() = capture("glass_720", dark = true, glass())
+
+    private fun review() =
+        state {
+            val proposal = demo.first { it.clarification != null }
+            copy(
+                overlay =
+                    DayOverlay.QuickAdd(
+                        LocalTime.NOON,
+                        plate = proposal.items.map { PlateEntry(it.id, it, proposal) }.toImmutableList(),
+                        focusInput = false,
+                        reviewId = proposal.id,
+                    ),
+            )
+        }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun reviewWashi() = capture("review_360", false, review())
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun reviewSumi() = capture("review_720", true, review())
+
     private val quickAddLegumes =
         state {
             val chickpeas =

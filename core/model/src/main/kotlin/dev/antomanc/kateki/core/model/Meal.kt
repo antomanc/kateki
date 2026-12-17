@@ -34,7 +34,7 @@ data class MealItem(
  * estimated on its own when it is back. [ERROR]: failed for another reason; tap retries.
  * A summary of [MealState] for filters and queries; the state itself lives in [Meal.state].
  */
-enum class MealStatus { PENDING, QUEUED, READY, ERROR }
+enum class MealStatus { PENDING, QUEUED, READY, ERROR, REVIEW }
 
 /** Why an estimate failed, as the user is told. */
 enum class EstimationErrorReason {
@@ -69,6 +69,9 @@ sealed interface MealState {
     data class Queued(
         val input: MealInput,
     ) : MealState
+
+    /** Estimated ingredients are held outside diary totals until explicitly accepted. */
+    data class Review(val proposal: Ready) : MealState
 
     data class Ready(
         val items: List<MealItem>,
@@ -118,6 +121,7 @@ data class Meal(
             when (state) {
                 is MealState.Pending -> MealStatus.PENDING
                 is MealState.Queued -> MealStatus.QUEUED
+                is MealState.Review -> MealStatus.REVIEW
                 is MealState.Ready -> MealStatus.READY
                 is MealState.Failed -> MealStatus.ERROR
             }
@@ -133,6 +137,7 @@ data class Meal(
             when (state) {
                 is MealState.Pending -> state.input
                 is MealState.Queued -> state.input
+                is MealState.Review -> state.proposal.input
                 is MealState.Ready -> state.input
                 is MealState.Failed -> state.input
             }
@@ -162,8 +167,34 @@ data class Meal(
      */
     fun withItems(items: List<MealItem>): Meal =
         when (state) {
-            is MealState.Ready -> copy(state = state.copy(items = items))
-            else -> this
+            is MealState.Ready -> {
+                val changes = state.items.filterNot { it in items }
+                val next =
+                    state.clarification?.let { question ->
+                        if (items.any { item -> state.items.none { it.id == item.id } } ||
+                            question.options.any { !it.items.containsAll(changes) }
+                        ) {
+                            null
+                        } else {
+                            question.copy(
+                                options =
+                                    question.options.map { option ->
+                                        option.copy(
+                                            items =
+                                                option.items.mapNotNull { old ->
+                                                    if (old in changes) items.find { it.id == old.id } else old
+                                                },
+                                        )
+                                    },
+                            )
+                        }
+                    }
+                copy(state = state.copy(items = items, clarification = next))
+            }
+
+            else -> {
+                this
+            }
         }
 
     fun withoutClarification(): Meal =

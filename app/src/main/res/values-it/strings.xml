@@ -1008,4 +1008,11 @@
     <string name="tdee_fast">Digiuno</string>
     <string name="tdee_empty">Vuoto</string>
     <string name="tdee_paused">In pausa · Ultima stima %1$s kcal/giorno</string>
+    <string name="meal_review">Rivedi la stima</string>
+    <string name="quick_add_more">Mostra altri</string>
+    <string name="quick_add_all_items">Aggiungi tutti</string>
+    <string name="quick_add_prefer">Preferisci per questa ricerca</string>
+    <string name="quick_add_forget">Rimuovi preferenza</string>
+    <string name="quick_add_queue">Stima al ritorno della rete</string>
+    <string name="quick_add_replace">Sostituisci con…</string>
 </resources>

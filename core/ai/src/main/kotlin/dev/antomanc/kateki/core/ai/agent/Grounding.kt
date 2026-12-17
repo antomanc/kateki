@@ -64,24 +64,40 @@ internal class Grounder(
         items: List<MealItem>,
     ): Clarification? {
         if (draft.question.isBlank()) return null
+        val current = draft.options.singleOrNull { it.isCurrent } ?: return null
+        val index = current.itemIndex
+        val append = index == items.size && current.item.isAddedFat && current.item.grams == 0.0
+        if (!append && index !in items.indices) return null
+        if (append && items.any { it.isAddedFat }) return null
         val options =
             draft.options.mapNotNull { option ->
-                if (option.itemIndex !in items.indices) return@mapNotNull null
-                val replacement = item(option.item)
-                if (replacement == null) {
-                    if (option.isCurrent) return null
-                    return@mapNotNull null
-                }
-                val replaced = items.toMutableList().apply { set(option.itemIndex, replacement) }
-                val checked = AtwaterValidator.validate(replaced)
-                // Without its current option the row would select and compare against another one.
-                if (checked.rejected.isNotEmpty()) {
-                    if (option.isCurrent) return null
-                    return@mapNotNull null
-                }
+                if (option.itemIndex != index) return@mapNotNull null
+                val proposal = alternative(items, option, append) ?: return@mapNotNull null
+                val checked = AtwaterValidator.validate(proposal)
+                if (checked.rejected.isNotEmpty()) return@mapNotNull null
                 ClarificationOption(label = option.label, isCurrent = option.isCurrent, items = checked.items)
             }
-        return Clarification(draft.question, options)
+        return Clarification(draft.question, options).takeIf { options.any { it.isCurrent } }
+    }
+
+    private suspend fun alternative(items: List<MealItem>, option: DraftOption, append: Boolean): List<MealItem>? {
+        val index = option.itemIndex
+        return when {
+            option.isCurrent -> items
+            append && !option.item.isAddedFat -> null
+            option.item.grams > 0.0 -> replaceOrAppend(items, option, append)
+            append || !items[index].isAddedFat || items.size == 1 -> null
+            else -> items.filterIndexed { position, _ -> position != index }
+        }
+    }
+
+    private suspend fun replaceOrAppend(items: List<MealItem>, option: DraftOption, append: Boolean): List<MealItem>? {
+        val index = option.itemIndex
+        val replacement = item(option.item) ?: return null
+        if (append) return items + replacement
+        val original = items[index]
+        val fat = replacement.isAddedFat || (original.isAddedFat && replacement.foodKey == original.foodKey)
+        return items.toMutableList().apply { set(index, replacement.copy(id = original.id, isAddedFat = fat)) }
     }
 
     private suspend fun item(draft: DraftItem): MealItem? {

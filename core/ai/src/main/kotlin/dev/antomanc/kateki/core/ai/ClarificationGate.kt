@@ -42,9 +42,12 @@ object ClarificationGate {
         val totals = options.map { NutritionCalculator.exactTotals(it.items) }
         val kcalSpread = totals.maxOf { it.kcal } - totals.minOf { it.kcal }
         val proteinSpread = totals.maxOf { it.protein } - totals.minOf { it.protein }
-        val matters = kcalSpread >= MIN_KCAL_SPREAD || proteinSpread >= MIN_PROTEIN_SPREAD - EPSILON
+        val cookingFat = options.any { option -> option.items.filter { it.isAddedFat } != options.first().items.filter { it.isAddedFat } }
+        val matters =
+            (cookingFat && kcalSpread >= MIN_FAT_KCAL) || kcalSpread >= MIN_KCAL_SPREAD || proteinSpread >= MIN_PROTEIN_SPREAD - EPSILON
         return if (matters) clarification.copy(options = options) else null
     }
 
+    private const val MIN_FAT_KCAL = 40.0
     private const val EPSILON = 1e-9
 }

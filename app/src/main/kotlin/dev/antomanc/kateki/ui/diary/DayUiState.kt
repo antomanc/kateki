@@ -7,6 +7,7 @@ import dev.antomanc.kateki.core.model.DaySummary
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
+import dev.antomanc.kateki.core.model.MealInput
 import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.MealPlanDraft
 import dev.antomanc.kateki.core.model.MealSitting
@@ -46,6 +47,8 @@ sealed interface DayOverlay {
         val focusInput: Boolean = true,
         val anchorId: Long? = null,
         val estimateRequest: Long? = null,
+        val offlineInput: MealInput? = null,
+        val reviewId: Long? = null,
     ) : DayOverlay
 
     data class Camera(
@@ -168,6 +171,7 @@ data class PlateEntry(
     val id: Long,
     val item: MealItem,
     val estimate: Meal? = null,
+    val answer: Int? = null,
 )
 
 /** The expanded ingredient and its live, uncommitted quantity. */
@@ -294,6 +298,7 @@ data class DayUiState(
     val recentFoods: ImmutableList<MealItem> = persistentListOf(),
     val products: ImmutableList<FoodMemory> = persistentListOf(),
     val searchingFoods: Boolean = false,
+    val localBatch: Boolean = false,
     val localResults: ImmutableList<MealItem> = persistentListOf(),
     val now: LocalTime = LocalTime.NOON,
     /** Surrounding dates that already have logged/pre-logged meals, for dots in the week strip. */
@@ -549,8 +554,28 @@ interface SittingActions {
     fun onJoinPreviousSitting(mealId: Long)
 }
 
+interface PlateActions {
+    suspend fun plateAlternatives(text: String): List<MealItem>
+
+    fun onReplacePlateItem(entryId: Long, item: MealItem)
+
+    fun onPreferFood(query: String, key: String?)
+
+    fun onPlateAnswer(estimateId: Long, option: Int)
+
+    fun onPlateGrams(entryId: Long, grams: Double)
+
+    fun onQuickAddRemoveStaged(entryId: Long)
+
+    /** Clears Quick-Add's staging plate. */
+    fun onQuickAddClearPlate()
+
+    /** Logs all items staged in Quick-Add's plate to [DayOverlay.QuickAdd.targetTime] and closes Quick-Add. */
+    fun onQuickAddCommitPlate()
+}
+
 /** Timeline Quick-Add (with plate basket), inline gram editing, and multi-select bulk actions. */
-interface TimelineActions {
+interface TimelineActions : PlateActions {
     fun onOpenQuickAdd(
         targetTime: LocalTime,
         focusInput: Boolean = true,
@@ -568,17 +593,6 @@ interface TimelineActions {
 
     /** Stages several items (e.g. a usual, Rapido suggestion, or Componi recipe) into the shared plate. */
     fun onQuickAddStageItems(items: List<MealItem>)
-
-    /** Removes a staged entry from Quick-Add's plate. */
-    fun onPlateGrams(entryId: Long, grams: Double)
-
-    fun onQuickAddRemoveStaged(entryId: Long)
-
-    /** Clears Quick-Add's staging plate. */
-    fun onQuickAddClearPlate()
-
-    /** Logs all items staged in Quick-Add's plate to [DayOverlay.QuickAdd.targetTime] and closes Quick-Add. */
-    fun onQuickAddCommitPlate()
 
     fun onStartInlineGramEdit(
         mealId: Long,
@@ -649,12 +663,36 @@ interface DayActions :
     /** Unified Copy / Move intents across meals, sittings, and single items. */
     val transfer: TransferActions
 
-    /** Timeline Quick-Add, plate basket, inline gram edits, and multi-selection bulk intents. */
+    interface PlateActions {
+        suspend fun plateAlternatives(text: String): List<MealItem>
+
+        fun onReplacePlateItem(entryId: Long, item: MealItem)
+
+        fun onPreferFood(query: String, key: String?)
+
+        fun onPlateAnswer(estimateId: Long, option: Int)
+
+        fun onPlateGrams(entryId: Long, grams: Double)
+
+        fun onQuickAddRemoveStaged(entryId: Long)
+
+        /** Clears Quick-Add's staging plate. */
+        fun onQuickAddClearPlate()
+
+        /** Logs all items staged in Quick-Add's plate to [DayOverlay.QuickAdd.targetTime] and closes Quick-Add. */
+        fun onQuickAddCommitPlate()
+    }
+
+/** Timeline Quick-Add, plate basket, inline gram edits, and multi-selection bulk intents. */
     val timeline: TimelineActions
 
     fun onDraftChange(text: String)
 
     fun onSubmit()
+
+    fun onQueueEstimate()
+
+    fun onRefinePlate(estimateId: Long, instruction: String)
 
     fun onCancelEstimate()
 

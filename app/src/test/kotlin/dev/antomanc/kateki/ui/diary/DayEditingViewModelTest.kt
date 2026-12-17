@@ -155,6 +155,12 @@ class DayEditingViewModelTest {
         viewModel.onDraftChange("tofu e zucchine")
         viewModel.onSubmit()
         advanceUntilIdle()
+        viewModel.onMealClick(state.meals.single().id)
+        advanceUntilIdle()
+        viewModel.timeline.onQuickAddCommitPlate()
+        advanceUntilIdle()
+        state.toast?.let { viewModel.onToastTimeout(it.id) }
+        advanceUntilIdle()
         return state.meals.single().id
     }
 

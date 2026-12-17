@@ -1,8 +1,16 @@
 # Grounded Meal Estimation Pipeline & Eval Research
 
-Kateki estimates meals from free text, voice transcriptions, or photos using a bring-your-own-key (BYOK) LLM, while keeping every calorie and macro grounded in verified food composition tables (USDA FoodData Central, curated staples, Open Food Facts) and computed deterministically in Kotlin.
+Kateki estimates meals from free text, voice transcriptions, or photos using a bring-your-own-key (BYOK) LLM, then looks up foods in USDA FoodData Central, curated staples and Open Food Facts. Kotlin computes the totals. Unmatched foods can use estimated macros, with micronutrients left unknown.
 
 This note documents how the pipeline works, why we replaced provider tool calling with a two-call **Read → Lookup → Match** design, how we fixed FTS5 food search and grounding edge cases, and the measured results on [NutriBench](https://huggingface.co/datasets/dongx1997/NutriBench) and [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k).
+
+## Review before logging
+
+Quick-Add stages the estimate on the plate. Estimates completed outside the plate, including WorkManager retries, are saved as `REVIEW`. The proposal survives a restart and stays out of consumed totals, food history and Health Connect. Tapping the diary entry opens review. Confirmation creates a ready meal with the reviewed items.
+
+The model may propose one question with two or three options. After grounding and dietary filtering, the alternatives must differ by at least 120 kcal or 5 g of protein. When the added fat changes, a 40 kcal spread also qualifies. This is a product threshold, not a measured improvement in estimation accuracy. The benchmark results below predate this change.
+
+A cooking-fat question can target an existing row or use the index just past the last ingredient to offer an optional addition. Zero grams means absence. Choosing it removes the added row. Manual changes to unrelated ingredients survive answer changes.
 
 ## Architecture: Read → Lookup → Match
 
@@ -12,7 +20,8 @@ flowchart LR
     B --> C["Parallel Lookup (Kotlin)<br/>SQLite FTS5 + FoodRanking<br/>Personal memory · OFF"]
     C --> D["Call 2: Match (text, low effort)<br/>pick 0-based candidate index<br/>or -1 for fallback"]
     D --> E["Grounder + AtwaterValidator<br/>yield conversion · Kotlin math"]
-    E --> F["Diary meal (editable)"]
+    E --> F["Review portions and optional clarification"]
+    F -->|Confirm| G["Diary meal (editable)"]
 ```
 
 - **Fast paths (0 LLM calls):** barcode scans go straight to Open Food Facts; typing the exact name of a saved meal logs it locally.

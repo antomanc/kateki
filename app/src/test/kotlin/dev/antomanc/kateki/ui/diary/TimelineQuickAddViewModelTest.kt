@@ -391,7 +391,7 @@ class TimelineQuickAddViewModelTest {
         }
 
     @Test
-    fun `AI estimates join the plate and retain input and clarification after confirmation`() =
+    fun `AI estimates retain input and resolve the question at confirmation`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.timeline.onOpenQuickAdd(LocalTime.NOON)
@@ -406,8 +406,55 @@ class TimelineQuickAddViewModelTest {
             advanceUntilIdle()
             val meal = diary.meals(today).first().single()
             assertThat(meal.items).containsExactlyElementsIn(plate.map { it.item })
-            assertThat(meal.clarification).isNotNull()
+            assertThat(plate.first().estimate?.clarification).isNotNull()
+            assertThat(meal.clarification).isNull()
             assertThat(meal.input?.text).isEqualTo("porridge")
+        }
+
+    @Test
+    fun `household portions preserve the food and use its density`() {
+        for (text in listOf(
+            "un bicchiere di latte",
+            "a glass of milk",
+            "un vaso de leche",
+            "un verre de lait",
+            "ein Glas Milch",
+            "um copo de leite",
+        )) {
+            val parsed = checkNotNull(LocalFoodQuery.parse(text))
+            assertThat(parsed.grams).isWithin(0.01).of(206.0)
+            assertThat(parsed.measure).isEqualTo("≈ 200 ml")
+        }
+        assertThat(LocalFoodQuery.parse("due cucchiai d’olio")?.grams).isWithin(0.01).of(27.6)
+        assertThat(LocalFoodQuery.parse("una fetta di pane")?.grams).isEqualTo(35.0)
+        assertThat(LocalFoodQuery.parse("latte 150 ml")?.grams).isWithin(0.01).of(154.5)
+        assertThat(LocalFoodQuery.parse("una fetta di torta")).isNull()
+        assertThat(LocalFoodQuery.parse("un bicchiere di latte e pane")).isNull()
+    }
+
+    @Test
+    fun `answering no oil preserves a manual portion and can be reversed before saving`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.timeline.onOpenQuickAdd(LocalTime.NOON)
+            viewModel.onDraftChange("tofu e zucchine")
+            viewModel.onSubmit()
+            advanceUntilIdle()
+
+            fun plate() = (viewModel.state.value.overlay as DayOverlay.QuickAdd).plate
+            val tofu = plate().first { !it.item.isAddedFat }
+            val mealId = checkNotNull(tofu.estimate).id
+            viewModel.timeline.onPlateGrams(tofu.id, 123.0)
+            advanceUntilIdle()
+            val before = plate().plateTotals()
+            viewModel.timeline.onPlateAnswer(mealId, 0)
+            advanceUntilIdle()
+            assertThat(plate().none { it.item.isAddedFat }).isTrue()
+            assertThat(plate().plateTotals().kcal).isLessThan(before.kcal)
+            assertThat(plate().first { it.id == tofu.id }.item.grams).isEqualTo(123.0)
+            viewModel.timeline.onPlateAnswer(mealId, 1)
+            advanceUntilIdle()
+            assertThat(plate().plateTotals()).isEqualTo(before)
         }
 
     @Test

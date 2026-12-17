@@ -16,6 +16,8 @@ Approval in this example is an instruction to the assistant. The protocol allows
 
 The `metabolism` object includes `estimator` (currently `ekf`), `validIntakeDays`, `weighInCount` and `confidence`. With sufficient data it also includes `estimatedTdeeKcal`, `densityKcalPerKg` and `modelSdKcal`. If updates pause, `heldTdeeKcal` may be present instead. Treat it as historical. The standard deviation describes the model before phase adjustment and excludes systematic logging error.
 
+Meal estimates waiting for confirmation appear as `PENDING` in snapshot V1. Their proposed ingredients, title and clarification stay on the phone. Confirm the estimate in Kateki to include it in synced nutrition totals.
+
 Diary review choices and profile body fat sync with the plan. The server runs the [same filter](adaptive-expenditure.md) over up to 84 days with 28-day coverage checks, independently of the 1–28 days requested for display. Health Connect step counts stay on the phone, so its estimate may differ even at the same sync time. Check-in history can include prior local estimates.
 
 ## Quick start

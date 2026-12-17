@@ -59,7 +59,7 @@ class KatekiAppFunctions(
                 consumed = summary.consumed.toMacroTotals(),
                 target = summary.targets.toMacroTotals(),
                 dayKind = dayTargets.kind?.name?.lowercase(),
-                pendingMealCount = meals.count { it.status == MealStatus.PENDING || it.status == MealStatus.QUEUED },
+                pendingMealCount = meals.count { it.status in setOf(MealStatus.PENDING, MealStatus.QUEUED, MealStatus.REVIEW) },
             )
         }
 

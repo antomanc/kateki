@@ -123,7 +123,7 @@ internal class DaySubmissions(
         val qa = ui.quickAdd ?: return
         if (qa.estimateRequest != null) return
         val request = ids.next()
-        if (!transient.compareAndSet(ui, ui.withQuickAdd { it.copy(estimateRequest = request) })) return
+        if (!transient.compareAndSet(ui, ui.withQuickAdd { it.copy(estimateRequest = request, offlineInput = null) })) return
         previewJob =
             scope.launch {
                 val pending = Meal(request, qa.targetTime, ui.draft, MealState.Pending(input), photo = ui.draftPhoto)
@@ -136,17 +136,100 @@ internal class DaySubmissions(
                 transient.update { state ->
                     val next = if (success) state.copy(draft = "", draftPhoto = null) else state
                     next.withQuickAdd {
-                        it.copy(estimateRequest = null, plate = if (success) (it.plate + entries).toImmutableList() else it.plate)
+                        it.copy(
+                            estimateRequest = null,
+                            offlineInput = input.takeIf { valid && outcome == EstimateOutcome.Queued },
+                            plate =
+                                if (success) {
+                                    (
+                                        it.plate +
+                                            entries
+                                    ).toImmutableList()
+                                } else {
+                                    it.plate
+                                },
+                        )
                     }
                 }
                 if (valid && !success) {
-                    val failure =
-                        when (outcome) {
-                            EstimateOutcome.Queued -> EstimationException("Offline", EstimationErrorReason.OFFLINE)
-                            is EstimateOutcome.Failed -> outcome.error
-                            else -> EstimationException("Empty estimate")
+                    reportPreviewFailure(outcome)
+                }
+            }
+    }
+
+    private fun reportPreviewFailure(outcome: EstimateOutcome) {
+        val failure =
+            when (outcome) {
+                EstimateOutcome.Queued -> EstimationException("Offline", EstimationErrorReason.OFFLINE)
+                is EstimateOutcome.Failed -> outcome.error
+                else -> EstimationException("Empty estimate")
+            }
+        report(EstimateOutcome.Failed(failure), false)
+    }
+
+    fun queuePreview() {
+        val ui = transient.value
+        val qa = ui.quickAdd ?: return
+        val input = qa.offlineInput ?: return
+        if (input.text != ui.draft.trim() || input.photoUri != ui.draftPhoto) return
+        val day = date.value
+        val pending = Meal(ids.next(), qa.targetTime, input.text, MealState.Pending(input), photo = input.photoUri)
+        if (!transient.compareAndSet(ui, ui.copy(draft = "", draftPhoto = null).withQuickAdd { it.copy(offlineInput = null) })) return
+        scope.launch {
+            services.estimator.enqueue(day, pending)
+            report(EstimateOutcome.Queued, false)
+        }
+    }
+
+    fun refinePlate(estimateId: Long, instruction: String) {
+        val ui = transient.value
+        val qa = ui.quickAdd ?: return
+        val batch = qa.plate.filter { it.estimate?.id == estimateId }
+        val original = batch.firstOrNull()?.estimate ?: return
+        if (qa.estimateRequest != null || instruction.isBlank()) return
+        val request = ids.next()
+        if (!transient.compareAndSet(ui, ui.withQuickAdd { it.copy(estimateRequest = request) })) return
+        previewJob =
+            scope.launch {
+                try {
+                    val current = original.markReady(batch.map { it.item })
+                    val result = services.engine.refine(current, instruction, uiState().settings.diet)
+                    if (result.items.isEmpty()) throw EstimationException("Empty correction")
+                    val revised = current.markReady(result.items, result.clarification)
+                    val entries = result.items.map { PlateEntry(ids.next(), it, revised) }
+                    transient.update { state ->
+                        state.withQuickAdd { active ->
+                            if (active.estimateRequest != request || active.plate != qa.plate) {
+                                active
+                            } else {
+                                active.copy(
+                                    plate =
+                                        active.plate
+                                            .flatMap { entry ->
+                                                when {
+                                                    entry == batch.first() -> entries
+                                                    entry.estimate?.id == estimateId -> emptyList()
+                                                    else -> listOf(entry)
+                                                }
+                                            }.toImmutableList(),
+                                )
+                            }
                         }
-                    report(EstimateOutcome.Failed(failure), false)
+                    }
+                } catch (error: EstimationException) {
+                    report(EstimateOutcome.Failed(error), false)
+                } finally {
+                    transient.update { state ->
+                        state.withQuickAdd {
+                            if (it.estimateRequest ==
+                                request
+                            ) {
+                                it.copy(estimateRequest = null)
+                            } else {
+                                it
+                            }
+                        }
+                    }
                 }
             }
     }

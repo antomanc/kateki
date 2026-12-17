@@ -508,7 +508,8 @@ class DaySittingViewModelTest {
             advanceUntilIdle()
 
             val ui = viewModel.state.value
-            assertThat(ui.meals.all { it.status == MealStatus.READY }).isTrue()
+            assertThat(ui.meals.all { it.status == MealStatus.REVIEW }).isTrue()
+            assertThat(ui.summary.consumed.kcal).isEqualTo(0)
             assertThat(ui.sittings).hasSize(1)
             assertThat(ui.sittings.single().meals).hasSize(2)
         }

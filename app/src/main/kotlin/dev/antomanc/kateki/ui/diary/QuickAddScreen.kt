@@ -72,6 +72,8 @@ import dev.antomanc.kateki.ui.components.InkButtonKind
 import dev.antomanc.kateki.ui.components.InkIcons
 import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.MealPhoto
+import dev.antomanc.kateki.ui.components.Segment
+import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -79,6 +81,7 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalTime
 
 private val QaGutter = 20.dp
@@ -110,18 +113,14 @@ internal fun QuickAddScreen(
     var editingGrams by remember { mutableDoubleStateOf(100.0) }
     var timePickerOpen by remember { mutableStateOf(false) }
     var plateReviewOpen by remember { mutableStateOf(false) }
-    var beforeEstimate by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(quickAdd.estimateRequest) {
-        if (quickAdd.estimateRequest != null) {
-            beforeEstimate = quickAdd.plate.size
-        } else {
-            beforeEstimate?.let { previous ->
-                if (quickAdd.plate.size > previous) plateReviewOpen = true
-            }
-            beforeEstimate = null
-        }
+    val estimateIds = quickAdd.plate.mapNotNull { it.estimate?.id }.toSet()
+    var previousEstimates by remember { mutableStateOf(estimateIds) }
+    LaunchedEffect(estimateIds) {
+        if (estimateIds.any { it !in previousEstimates }) plateReviewOpen = true
+        previousEstimates = estimateIds
     }
-    var showHistory by remember { mutableStateOf(false) }
+    var showHistory by remember(state.draft) { mutableStateOf(false) }
+    var expanded by remember(state.draft, quickAdd.stateFilter) { mutableStateOf(false) }
     var showAllUsuals by remember { mutableStateOf(false) }
 
     LaunchedEffect(quickAdd.focusInput) {
@@ -142,7 +141,7 @@ internal fun QuickAddScreen(
     val products = remember(state.products) { FoodNameIndex(state.products, FoodMemory::preferredName) }
     val matchingProducts =
         remember(products, queryTerm, parsed?.grams) {
-            products.search(queryTerm, 6).map { it.toMealItem(parsed?.grams ?: 100.0) }
+            products.search(queryTerm, 2).map { it.toMealItem(parsed?.grams ?: 100.0) }
         }
     val history = if (state.draftPhoto == null) state.recentFoods else emptyList()
     val plateTotals =
@@ -165,6 +164,22 @@ internal fun QuickAddScreen(
     val hasQuery = state.draft.isNotBlank()
     val hasLocalMatches = matchingProducts.isNotEmpty() || state.localResults.isNotEmpty() || history.isNotEmpty()
 
+    val prominent =
+        hasQuery && (state.draftPhoto != null || parsed == null || parsed.measure != null || (!hasLocalMatches && !state.searchingFoods))
+    val preferred = state.settings.preferredFoods[queryTerm.lowercase()]
+    val dbRows =
+        remember(state.localResults, history, matchingProducts, expanded, state.localBatch, preferred) {
+            if (expanded || state.localBatch) {
+                state.localResults
+            } else {
+                val existing = (history.take(2) + matchingProducts).map { it.foodKey }.toSet()
+                state.localResults
+                    .filterNot { it.foodKey in existing && it.foodKey != preferred }
+                    .sortedByDescending { it.foodKey == preferred }
+                    .representatives()
+                    .take(3)
+            }
+        }
     Box(modifier.fillMaxSize().background(colors.canvas).testTag("quick_add_screen")) {
         Column(Modifier.fillMaxSize()) {
             QuickAddTopBar(
@@ -236,16 +251,36 @@ internal fun QuickAddScreen(
                         )
                     }
                 } else {
+                    val offline = quickAdd.offlineInput
+                    if (offline != null && offline.text == state.draft.trim() && offline.photoUri == state.draftPhoto) {
+                        item("queue") { InkButton(stringResource(R.string.quick_add_queue), actions::onQueueEstimate) }
+                    }
+                    if (prominent) {
+                        item("ai_action_top") {
+                            AiEstimateRow(prominent = true, measure = parsed?.measure, onClick = {
+                                keyboard?.hide()
+                                actions.onSubmit()
+                            })
+                        }
+                    }
+                    if (state.localBatch) {
+                        item("local_batch") {
+                            InkButton(
+                                stringResource(R.string.quick_add_all_items),
+                                { actions.timeline.onQuickAddStageItems(state.localResults) },
+                            )
+                        }
+                    }
                     if (history.isNotEmpty() && state.draftPhoto == null) {
                         item("history") {
-                            val more = !showHistory && history.size > 4
+                            val more = !showHistory && history.size > (if (hasQuery) 2 else 4)
                             QuickAddSectionHeader(
                                 stringResource(R.string.quick_add_history),
                                 if (more) stringResource(R.string.quick_add_filter_all) else null,
                                 if (more) ({ showHistory = true }) else null,
                             )
                         }
-                        items(if (showHistory) history else history.take(4), key = { "recent_${it.id}" }) { item ->
+                        items(if (showHistory) history else history.take(if (hasQuery) 2 else 4), key = { "recent_${it.id}" }) { item ->
                             val rowKey = "recent_${item.id}"
                             DatabaseFoodRow(
                                 item = item,
@@ -270,16 +305,6 @@ internal fun QuickAddScreen(
                         if (state.searchingFoods && !hasLocalMatches) {
                             item("searching") {
                                 PendingMacros(Modifier.padding(vertical = 24.dp), stringResource(R.string.quick_add_db_section))
-                            }
-                        } else if (!hasLocalMatches && quickAdd.stateFilter == null) {
-                            item(key = "ai_action_top") {
-                                AiEstimateRow(
-                                    prominent = true,
-                                    onClick = {
-                                        keyboard?.hide()
-                                        actions.onSubmit()
-                                    },
-                                )
                             }
                         }
                         if (matchingProducts.isNotEmpty()) {
@@ -348,7 +373,7 @@ internal fun QuickAddScreen(
                                     )
                                 }
                             }
-                            itemsIndexed(state.localResults, key = { idx, item -> "db_${item.foodKey}_$idx" }) { index, item ->
+                            itemsIndexed(dbRows, key = { idx, item -> "db_${item.foodKey}_$idx" }) { index, item ->
                                 val rowKey = "${item.foodKey}:${item.name}"
                                 DatabaseFoodRow(
                                     item = item,
@@ -370,11 +395,13 @@ internal fun QuickAddScreen(
                                         editingRowKey = null
                                         actions.timeline.onQuickAddStageItem(item.copy(grams = grams))
                                     },
+                                    preference = if (state.localBatch) null else item.foodKey == preferred,
+                                    onPrefer = { actions.timeline.onPreferFood(queryTerm, item.foodKey.takeUnless { it == preferred }) },
                                     modifier = Modifier.testTag("local_match_$index"),
                                 )
                             }
                         }
-                        if (hasLocalMatches || quickAdd.stateFilter != null) {
+                        if (!prominent) {
                             item(key = "ai_action_bottom") {
                                 AiEstimateRow(
                                     prominent = false,
@@ -383,6 +410,11 @@ internal fun QuickAddScreen(
                                         actions.onSubmit()
                                     },
                                 )
+                            }
+                        }
+                        if (!expanded && dbRows.size < state.localResults.size) {
+                            item("more_foods") {
+                                InkButton(stringResource(R.string.quick_add_more), { expanded = true }, kind = InkButtonKind.SECONDARY)
                             }
                         }
                     } else {
@@ -510,6 +542,9 @@ internal fun QuickAddScreen(
         ) {
             PlateReviewSheetContent(
                 entries = quickAdd.plate,
+                onRefine = actions::onRefinePlate,
+                refining = quickAdd.estimateRequest != null,
+                timeline = actions.timeline,
                 onGrams = actions.timeline::onPlateGrams,
                 onRemove = { id ->
                     actions.timeline.onQuickAddRemoveStaged(id)
@@ -740,6 +775,7 @@ private fun QuickAddSectionHeader(
 @Composable
 private fun AiEstimateRow(
     prominent: Boolean,
+    measure: String? = null,
     onClick: () -> Unit,
 ) {
     val colors = KatekiTheme.colors
@@ -760,12 +796,12 @@ private fun AiEstimateRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.quick_add_ai_action),
-                    style = if (prominent) type.body else type.smallMedium,
-                    color = colors.ink,
+                    style = if (prominent) type.sectionItalic else type.smallMedium,
+                    color = if (prominent) colors.accent else colors.ink,
                 )
                 if (prominent) {
                     Text(
-                        stringResource(R.string.quick_add_ai_hint),
+                        measure ?: stringResource(R.string.quick_add_ai_hint),
                         style = type.label,
                         color = colors.inkSecondary,
                         modifier = Modifier.padding(top = 2.dp),
@@ -820,6 +856,8 @@ private fun DatabaseFoodRow(
     onGramsChange: (Double) -> Unit,
     onStage: (Double) -> Unit,
     modifier: Modifier = Modifier,
+    preference: Boolean? = null,
+    onPrefer: () -> Unit = {},
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
@@ -917,6 +955,13 @@ private fun DatabaseFoodRow(
             }
         }
         if (editing) {
+            if (preference != null) {
+                InkButton(
+                    stringResource(if (preference) R.string.quick_add_forget else R.string.quick_add_prefer),
+                    onPrefer,
+                    kind = InkButtonKind.SECONDARY,
+                )
+            }
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End) {
                 ExactGramsField(
                     initialGrams = item.grams,
@@ -1018,9 +1063,10 @@ internal fun PlateStagingBar(
                     color = colors.inkSecondary,
                 )
             }
+            val needsReview = entries.any { it.estimate != null }
             InkButton(
-                label = stringResource(R.string.quick_add_plate_commit_short),
-                onClick = onCommit,
+                label = stringResource(if (needsReview) R.string.meal_review else R.string.quick_add_plate_commit_short),
+                onClick = if (needsReview) onReview else onCommit,
                 enabled = enabled,
                 modifier = Modifier.testTag("quick_add_plate_commit"),
             )
@@ -1031,11 +1077,14 @@ internal fun PlateStagingBar(
 @Composable
 internal fun PlateReviewSheetContent(
     entries: ImmutableList<PlateEntry>,
+    timeline: PlateActions,
     onGrams: (Long, Double) -> Unit,
     onRemove: (Long) -> Unit,
     onClear: () -> Unit,
     onCommit: () -> Unit,
     onClose: () -> Unit,
+    onRefine: ((Long, String) -> Unit)? = null,
+    refining: Boolean = false,
     display: DiaryDisplayPreferences = DiaryDisplayPreferences(),
 ) {
     val colors = KatekiTheme.colors
@@ -1076,6 +1125,30 @@ internal fun PlateReviewSheetContent(
         }
         Spacer(Modifier.height(6.dp))
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            entries.mealBatches().forEach { batch ->
+                val estimate = batch.first().estimate
+                val question = estimate?.clarification
+                if (question != null && batch.canAnswer()) {
+                    val current = question.options.firstOrNull { it.isCurrent } ?: question.options.first()
+                    val protein = stringResource(R.string.macro_protein_letter)
+                    QuestionAndSwitch(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(question.question, style = type.body, color = colors.ink)
+                        SegmentedSwitch(
+                            segments =
+                                question.options
+                                    .map {
+                                        Segment(
+                                            it.label,
+                                            clarificationHint(current, it, protein),
+                                        )
+                                    }.toImmutableList(),
+                            selectedIndex = batch.first().answer ?: question.options.indexOf(current),
+                            onSelect = { timeline.onPlateAnswer(estimate.id, it) },
+                        )
+                    }
+                }
+            }
+            if (refining) EstimateSkeleton(stringResource(R.string.meal_estimating))
             entries.forEach { entry ->
                 androidx.compose.runtime.key(entry.id) {
                     var editing by remember { mutableStateOf(false) }
@@ -1091,6 +1164,7 @@ internal fun PlateReviewSheetContent(
                             },
                         ) {
                             Text(entry.item.name, style = type.body, color = colors.ink)
+                            Text(entry.item.source.badge(), style = type.label, color = colors.inkSecondary)
                             Text(
                                 "${formats.portion(entry.item.grams)} · ${formats.integer(
                                     entry.item.nutrients
@@ -1128,13 +1202,30 @@ internal fun PlateReviewSheetContent(
                             Icon(InkIcons.Close, contentDescription = null, tint = colors.error, modifier = Modifier.size(16.dp))
                         }
                     }
+                    if (editing) PlateReplacement(entry, timeline) { editing = false }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+                }
+            }
+            if (onRefine != null) {
+                entries.mealBatches().forEach { batch ->
+                    val estimate = batch.first().estimate ?: return@forEach
+                    androidx.compose.runtime.key(estimate.id, batch.first().id) {
+                        if (batch.size != entries.size) Text(estimate.title, style = type.sectionItalic, color = colors.ink)
+                        RefineField(
+                            estimate.markReady(batch.map { it.item }),
+                            refining,
+                            false,
+                            { onRefine(estimate.id, it) },
+                            Modifier.padding(top = 12.dp),
+                        )
+                    }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InkButton(
+                enabled = !refining,
                 label = stringResource(R.string.quick_add_plate_clear),
                 onClick = onClear,
                 kind = InkButtonKind.SECONDARY,
@@ -1142,10 +1233,54 @@ internal fun PlateReviewSheetContent(
             )
             InkButton(
                 label = stringResource(R.string.quick_add_plate_commit_short),
+                enabled = !refining,
                 onClick = onCommit,
                 modifier = Modifier.weight(1.4f),
             )
         }
+    }
+}
+
+@Composable
+private fun PlateReplacement(entry: PlateEntry, timeline: PlateActions, onDone: () -> Unit) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    val field =
+        androidx.compose.foundation.text.input
+            .rememberTextFieldState()
+    val term = field.text.toString()
+    var results by remember { mutableStateOf(emptyList<MealItem>()) }
+    LaunchedEffect(term) {
+        results = emptyList()
+        if (term.length >= 2) {
+            kotlinx.coroutines.delay(SEARCH_SETTLE_MS)
+            results = timeline.plateAlternatives(term)
+        }
+    }
+    BasicTextField(
+        state = field,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = type.body.copy(color = colors.ink),
+        cursorBrush = SolidColor(colors.accent),
+        modifier = Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(8.dp)).padding(12.dp),
+        decorator = { inner ->
+            if (term.isEmpty()) Text(stringResource(R.string.quick_add_replace), style = type.body, color = colors.inkSecondary)
+            inner()
+        },
+    )
+    results.forEach { candidate ->
+        Text(
+            candidate.name,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .pressScale {
+                        timeline.onReplacePlateItem(entry.id, candidate)
+                        onDone()
+                    }.padding(vertical = 14.dp),
+            color = colors.ink,
+            style = type.body,
+        )
     }
 }
 

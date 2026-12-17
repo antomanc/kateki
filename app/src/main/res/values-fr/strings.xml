@@ -1016,4 +1016,11 @@
     <string name="tdee_fast">Jeûne</string>
     <string name="tdee_empty">Vide</string>
     <string name="tdee_paused">En pause · Dernière estimation %1$s kcal/jour</string>
+    <string name="meal_review">Vérifier l’estimation</string>
+    <string name="quick_add_more">Afficher plus</string>
+    <string name="quick_add_all_items">Tout ajouter</string>
+    <string name="quick_add_prefer">Préférer pour cette recherche</string>
+    <string name="quick_add_forget">Retirer la préférence</string>
+    <string name="quick_add_queue">Estimer au retour du réseau</string>
+    <string name="quick_add_replace">Remplacer par…</string>
 </resources>
