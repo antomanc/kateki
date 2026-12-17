@@ -439,10 +439,24 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
-    fun settingsHealthWashi() =
+    fun settingsHealthWashi() = healthSettings("360", false)
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun settingsHealthSumi() = healthSettings("360", true)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun settingsHealth720Washi() = healthSettings("720", false)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun settingsHealth720Sumi() = healthSettings("720", true)
+
+    private fun healthSettings(width: String, dark: Boolean) =
         capture(
-            "settings_health_360",
-            dark = false,
+            "settings_health_$width",
+            dark = dark,
             state(),
             tab = KatekiTab.SETTINGS,
             openHubTag = "settings_hub_sync",
@@ -1102,6 +1116,8 @@ internal object NoSettingsActions : SettingsActions {
     override fun onDietNotesChange(notes: String) = Unit
 
     override fun onHealthConnectChange(enabled: Boolean) = Unit
+
+    override fun onHealthStepsChange(enabled: Boolean) = Unit
 
     override fun onHealthWeightChange(enabled: Boolean) = Unit
 

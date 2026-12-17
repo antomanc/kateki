@@ -440,7 +440,16 @@ private fun TdeeBlock(
                 }
             }
         }
-        if (explained) Text(stringResource(R.string.trend_tdee_explain), style = type.small, color = colors.inkSecondary)
+        if (explained) {
+            Text(stringResource(R.string.trend_tdee_explain), style = type.small, color = colors.inkSecondary)
+            snapshot.expenditureState?.let { state ->
+                Text(
+                    stringResource(R.string.tdee_detail, state.modelSdKcal.toInt(), state.stepAdjustmentKcal),
+                    style = type.small,
+                    color = colors.inkSecondary,
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         val tdee = snapshot.estimatedTdee
         if (tdee == null) {

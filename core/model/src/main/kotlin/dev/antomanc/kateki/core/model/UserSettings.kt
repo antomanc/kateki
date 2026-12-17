@@ -83,4 +83,5 @@ data class UserSettings(
     val supplements: List<Supplement> = emptyList(),
     val units: MeasurementUnits = MeasurementUnits(),
     val diaryDisplay: DiaryDisplayPreferences = DiaryDisplayPreferences(),
+    val healthSteps: Boolean = false,
 )

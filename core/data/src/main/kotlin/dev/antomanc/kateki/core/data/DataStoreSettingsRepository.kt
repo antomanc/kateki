@@ -72,6 +72,7 @@ class DataStoreSettingsRepository(
             prefs[KNOWS_MACRO_CLOSER] = next.knowsMacroCloser
             prefs[HEALTH_CONNECT] = next.healthConnect
             prefs[HEALTH_WEIGHT] = next.healthWeight
+            prefs[HEALTH_STEPS] = next.healthSteps
             prefs[APP_FUNCTIONS] = next.appFunctions
             prefs[ONBOARDING_DONE] = next.onboardingDone
             writePlan(prefs, next.plan)
@@ -116,6 +117,7 @@ class DataStoreSettingsRepository(
             knowsMacroCloser = this[KNOWS_MACRO_CLOSER] ?: defaults.knowsMacroCloser,
             healthConnect = this[HEALTH_CONNECT] ?: defaults.healthConnect,
             healthWeight = this[HEALTH_WEIGHT] ?: defaults.healthWeight,
+            healthSteps = this[HEALTH_STEPS] ?: defaults.healthSteps,
             appFunctions = this[APP_FUNCTIONS] ?: defaults.appFunctions,
             onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
             plan = toPlan(),
@@ -278,6 +280,7 @@ class DataStoreSettingsRepository(
         private val KNOWS_ITEM_GESTURES = booleanPreferencesKey("knows_item_gestures")
         private val KNOWS_MACRO_CLOSER = booleanPreferencesKey("knows_macro_closer")
         private val HEALTH_CONNECT = booleanPreferencesKey("health_connect")
+        private val HEALTH_STEPS = booleanPreferencesKey("health_steps")
         private val HEALTH_WEIGHT = booleanPreferencesKey("health_weight")
         private val APP_FUNCTIONS = booleanPreferencesKey("app_functions")
         private val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")

@@ -8,6 +8,7 @@ import dev.antomanc.kateki.core.data.plan.targetKcalIn
 import dev.antomanc.kateki.core.model.CoachContextBuilder
 import dev.antomanc.kateki.core.model.EnergyMath
 import dev.antomanc.kateki.core.model.MetabolicEngine
+import dev.antomanc.kateki.core.model.MetabolicSignals
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutrientPanel
 import dev.antomanc.kateki.core.model.NutrientReport
@@ -34,6 +35,7 @@ fun metabolicSnapshots(
     diary: DiaryRepository,
     plan: PlanRepository,
     settings: SettingsRepository,
+    steps: Flow<Map<LocalDate, Long>> = kotlinx.coroutines.flow.flowOf(emptyMap()),
 ): Flow<MetabolicSnapshot> {
     val from = day.minusDays(WINDOW_DAYS)
     val anchor = combine(plan.observeActivePhase(), plan.observeCheckInLogs()) { phase, logs -> phase?.let { graceAnchor(it, logs, day) } }
@@ -42,12 +44,23 @@ fun metabolicSnapshots(
         diary.dailyTotals(from, day),
         plan.targetKcalIn(from, day),
         plan.budgets,
-        combine(settings.settings, anchor, ::Pair),
-    ) { entries, intakes, targetKcalOn, budgets, (current, grace) ->
+        combine(settings.settings, anchor, steps, ::Triple),
+    ) { entries, intakes, targetKcalOn, budgets, (current, grace, counts) ->
         val reference =
             EnergyMath.estimatedTdee(current.plan.profile, entries.lastOrNull { it.date <= day }?.weightKg, day.year)
                 ?: PlanBudget.on(budgets, day).average.kcal
-        MetabolicEngine.analyze(day, entries, intakes, targetKcalOn, reference, grace?.date, grace?.tdeeKcal, current.plan.intakeReviews)
+        val signals = MetabolicSignals(current.plan.profile.bodyFatPct, if (current.healthSteps) counts else emptyMap())
+        MetabolicEngine.analyze(
+            day,
+            entries,
+            intakes,
+            targetKcalOn,
+            reference,
+            grace?.date,
+            grace?.tdeeKcal,
+            current.plan.intakeReviews,
+            signals,
+        )
     }
 }
 

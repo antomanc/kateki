@@ -39,6 +39,8 @@ interface SettingsActions {
     fun onHealthConnectChange(enabled: Boolean)
 
     /** Turns weight sync with Health Connect (read and write) on (permissions granted) or off. */
+    fun onHealthStepsChange(enabled: Boolean)
+
     fun onHealthWeightChange(enabled: Boolean)
 
     /** Turns on-device Android AppFunctions exposure on or off. */

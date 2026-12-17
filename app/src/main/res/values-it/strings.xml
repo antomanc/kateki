@@ -74,7 +74,8 @@
     <string name="macro_carbs_name">Carboidrati</string>
     <string name="macro_fat_name">Grassi</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Scrive ogni pasto registrato in Health Connect come dato nutrizionale e sincronizza il peso in entrambe le direzioni. Kateki non legge nient’altro.</string>
+    <string name="settings_health_body">Scegli cosa condividere. I passi giornalieri correggono la stima del dispendio solo su questo telefono.</string>
+    <string name="health_steps">Passi per il dispendio (sola lettura)</string>
     <plurals name="meal_count">
         <item quantity="one">· %d pasto</item>
         <item quantity="other">· %d pasti</item>
@@ -290,7 +291,8 @@
     <string name="tab_settings">Impostazioni</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Obiettivo del giorno, apri il piano</string>
-    <string name="trend_tdee_explain">Quanta energia consumi al giorno, ricavata da come si muove il peso di tendenza rispetto a ciò che registri.</string>
+    <string name="trend_tdee_explain">Un filtro di Kalman usa pasti e pesate per separare le oscillazioni temporanee dalle variazioni dei tessuti. Verifica i giorni incompleti qui sotto.</string>
+    <string name="tdee_detail">Deviazione standard del modello %1$d kcal/giorno · Passi %2$+d kcal/giorno. Gli errori sistematici del diario restano esclusi.</string>
     <string name="trend_tdee_explain_cd">Che cos’è?</string>
     <string name="trend_adherence">%1$d%% del piano</string>
     <string name="trend_today_saved_cd">Salvato per oggi</string>

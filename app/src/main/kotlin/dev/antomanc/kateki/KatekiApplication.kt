@@ -35,6 +35,7 @@ import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.backup.BackupService
 import dev.antomanc.kateki.core.data.db.KatekiDatabase
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
+import dev.antomanc.kateki.core.data.health.HealthConnectSteps
 import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.data.health.MirroredDiaryRepository
 import dev.antomanc.kateki.core.data.health.RoomPendingHealthChanges
@@ -102,6 +103,7 @@ class AppGraph(
                 .country,
         )
     val settings: SettingsRepository = preferences
+    val steps = HealthConnectSteps({ HealthConnectClient.getOrCreate(context) }, clock)
 
     /** Today's and future days' meal plans, in their own preferences file: on this device only, outside backups. */
     val mealPlanDrafts: MealPlanDraftRepository =

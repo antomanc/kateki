@@ -66,6 +66,17 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `step access is independent of weight and off by default`() =
+        runTest(dispatcher) {
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+            assertThat(viewModel.state.value.settings.healthSteps).isFalse()
+            viewModel.onHealthStepsChange(true)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.settings.healthSteps).isTrue()
+            assertThat(viewModel.state.value.settings.healthWeight).isFalse()
+        }
+
+    @Test
     fun `the weight switch persists`() =
         runTest(dispatcher) {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }

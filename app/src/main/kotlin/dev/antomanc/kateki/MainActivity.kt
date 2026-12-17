@@ -122,7 +122,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun planRepositories(graph: AppGraph) = PlanRepositories(graph.settings, graph.plan, graph.weights, graph.diary)
+    private fun planRepositories(graph: AppGraph) =
+        PlanRepositories(
+            graph.settings,
+            graph.plan,
+            graph.weights,
+            graph.diary,
+            graph.steps.daily,
+        )
 
     private val settings: SettingsViewModel by viewModels {
         viewModelFactory {
@@ -169,6 +176,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 val graph = (application as KatekiApplication).graph
                 launch { graph.syncHealthConnect() }
+                launch { graph.steps.whileResumed(graph.settings) }
                 launch { graph.syncRemote() }
             }
         }

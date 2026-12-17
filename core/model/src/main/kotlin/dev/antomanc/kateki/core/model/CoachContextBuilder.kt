@@ -9,7 +9,7 @@ data class PhaseGraceAnchor(
     val tdeeKcal: Int?,
 )
 
-/** Raw inputs required to compute a 28-day metabolic snapshot and full coach context. */
+/** Raw inputs required to compute a metabolic snapshot and full coach context. */
 data class CoachContextSource(
     val today: LocalDate,
     val daysWindow: Int = CoachSummary.DAYS,
@@ -28,7 +28,7 @@ data class CoachContextSource(
 /**
  * Pure domain builder for metabolic snapshots, nutrient reports, guardrails, and [CoachInput].
  * Shared between the Android app (`TrendViewModel`, `Metabolism.kt`) and the JVM MCP server so
- * both compute identical EWMA, adaptive TDEE (28-day window), and coach summaries.
+ * both use the same filter. Device-only step data can change the Android estimate.
  */
 object CoachContextBuilder {
     const val METABOLIC_WINDOW_DAYS = 84L
@@ -66,7 +66,7 @@ object CoachContextBuilder {
         return PhaseGraceAnchor(date, before)
     }
 
-    /** Computes [MetabolicSnapshot] on the full 28-day window ending on [source.today] (excluding future pre-logged days). */
+    /** Computes [MetabolicSnapshot] with up to 84 days of history ending on [source.today] (excluding future pre-logged days). */
     fun metabolicSnapshot(source: CoachContextSource): MetabolicSnapshot {
         val day = source.today
         val from = day.minusDays(METABOLIC_WINDOW_DAYS)
@@ -101,10 +101,11 @@ object CoachContextBuilder {
             grace?.date,
             grace?.tdeeKcal,
             source.plan.intakeReviews,
+            MetabolicSignals(source.plan.profile.bodyFatPct),
         )
     }
 
-    /** Builds the complete [CoachInput] (daily window up to [source.today], 28-day metabolism, nutrients, guardrails). */
+    /** Builds the complete [CoachInput] (daily window up to [source.today], adaptive expenditure, nutrients, guardrails). */
     fun build(source: CoachContextSource): CoachInput {
         val day = source.today
         val window = source.daysWindow.coerceAtLeast(1)

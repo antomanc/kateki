@@ -74,7 +74,8 @@
     <string name="macro_carbs_name">Kohlenhydrate</string>
     <string name="macro_fat_name">Fett</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Schreibt jede erfasste Mahlzeit als Ernährungseintrag in Health Connect und gleicht das Körpergewicht in beide Richtungen ab. Kateki liest nichts anderes.</string>
+    <string name="settings_health_body">Wähle die Daten aus. Schritte fließen nur auf diesem Gerät in den Energieverbrauch ein.</string>
+    <string name="health_steps">Schritte für Energieverbrauch (nur lesen)</string>
     <plurals name="meal_count">
         <item quantity="one">· %d Mahlzeit</item>
         <item quantity="other">· %d Mahlzeiten</item>
@@ -290,7 +291,8 @@
     <string name="tab_settings">Einstellungen</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Tagesziel, Plan öffnen</string>
-    <string name="trend_tdee_explain">Wie viel Energie du pro Tag verbrennst, berechnet daraus, wie sich dein Trendgewicht im Vergleich zu dem entwickelt, was du einträgst.</string>
+    <string name="trend_tdee_explain">Ein Kalman-Filter nutzt Mahlzeiten und Gewicht, um kurzfristige Schwankungen von Gewebeänderungen zu trennen. Prüfe unten unvollständige Tage.</string>
+    <string name="tdee_detail">Modell-Standardabweichung %1$d kcal/Tag · Schritte %2$+d kcal/Tag. Systematische Protokollfehler sind ausgenommen.</string>
     <string name="trend_tdee_explain_cd">Was ist das?</string>
     <string name="trend_adherence">%1$d%% des Plans</string>
     <string name="trend_today_saved_cd">Für heute gespeichert</string>

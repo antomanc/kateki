@@ -128,7 +128,7 @@ object McpToolSchemas {
         tool(
             name = "get_coach_context",
             description =
-                "Read Kateki's structured coaching context: active phase, 28-day metabolic EWMA & adaptive TDEE, " +
+                "Read phase, weight trend, Kalman TDEE, model uncertainty, diary coverage, " +
                     "weekly adherence, biofeedback, guardrails, micronutrients, supplements, diet profile/notes, " +
                     "and recent daily logs (plus optional Markdown summary).",
             properties =

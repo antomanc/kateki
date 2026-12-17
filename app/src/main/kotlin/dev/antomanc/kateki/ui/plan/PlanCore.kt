@@ -27,8 +27,10 @@ import dev.antomanc.kateki.core.model.WeeklyCheckInLog
 import dev.antomanc.kateki.ui.shared.AppMessage
 import dev.antomanc.kateki.ui.shared.Toast
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,6 +43,7 @@ class PlanRepositories(
     val plan: PlanRepository,
     val weights: WeightRepository,
     val diary: DiaryRepository,
+    val steps: Flow<Map<LocalDate, Long>> = flowOf(emptyMap()),
 )
 
 /** The plan as saved right now, read for each change instead of from the screen's last state. */
@@ -142,7 +145,7 @@ internal class PlanCore(
             day = day,
             settings = repos.settings.settings.first(),
             budgets = repos.plan.budgets.first(),
-            snapshot = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings).first(),
+            snapshot = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps).first(),
             phase = repos.plan.observeActivePhase().first(),
             history = repos.plan.observePhaseHistory().first(),
             logs = repos.plan.observeCheckInLogs().first(),

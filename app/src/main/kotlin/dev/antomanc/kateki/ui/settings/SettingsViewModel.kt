@@ -67,6 +67,8 @@ class SettingsViewModel(
 
     override fun onHealthConnectChange(enabled: Boolean) = update { it.copy(healthConnect = enabled) }
 
+    override fun onHealthStepsChange(enabled: Boolean) = update { it.copy(healthSteps = enabled) }
+
     override fun onHealthWeightChange(enabled: Boolean) = update { it.copy(healthWeight = enabled) }
 
     override fun onAppFunctionsChange(enabled: Boolean) = update { it.copy(appFunctions = enabled) }

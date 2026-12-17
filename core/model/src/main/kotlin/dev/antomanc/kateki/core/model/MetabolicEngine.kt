@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  *
  * - **EWMA Trend:** gap-aware exponential moving average with a 6-day half-life (`alpha = 1 - exp(-ln(2) * dt / 6)`),
  *   filtering water/glycogen fluctuations while staying responsive when weigh-ins are missed.
- * - **Adaptive TDEE:** robust energy balance between weigh-ins with coverage and noise regularization.
+ * - **Adaptive TDEE:** three-state extended Kalman filter over paired daily intake and weigh-ins.
  * - **Transition grace window:** for 10 days after a phase change or a diet break starting or ending, the estimate
  *   stays anchored to the expenditure before it, so the glycogen and water shift is not read as metabolism.
  * The weekly check-in that turns the estimate into a proposal lives in [CheckIns].
@@ -29,14 +29,7 @@ object MetabolicEngine {
     private const val MIN_WEEK_LOGS = 4
     private const val MIN_COVERAGE = 0.60
     private const val CONFIDENT_COVERAGE = 0.75
-    private const val MAX_MEDIAN_ERROR_KG = 0.5
-    private const val FULL_SPAN = 12.0
-    private const val FULL_WEIGHTS = 7.0
-    private const val ESTIMATE_WEIGHT = 0.5
-
-    // Heuristic ratio of daily missing-intake scatter to prior expenditure scatter.
-    private const val MISSING_TO_PRIOR_SD = 2.5
-    private const val NOISE_SCALE = 100.0
+    private const val CONFIDENT_SD = 250.0
 
     /** The least data for a first (preliminary) estimate. */
     const val MIN_SPAN_DAYS = 7
@@ -47,11 +40,7 @@ object MetabolicEngine {
     private const val MIN_INTAKE_CONFIDENT = 7
     private const val INCOMPLETE_DAY_RATIO = 0.60
     private const val INCOMPLETE_DAY_FLOOR_KCAL = 500
-    private const val MIN_TDEE = 1000.0
-    private const val MAX_TDEE = 6000.0
     private const val PERCENT_SCALE = 100.0
-    private const val HUBER_DELTA_KG = 0.4
-    private const val HUBER_ITERATIONS = 3
 
     /** Days after a transition during which the estimate leans on the expenditure before it. */
     const val GRACE_WINDOW_DAYS = 10
@@ -108,29 +97,22 @@ object MetabolicEngine {
         lastPhaseTransition: LocalDate? = null,
         preTransitionTdee: Int? = null,
         reviews: Map<String, IntakeReview> = emptyMap(),
+        signals: MetabolicSignals = MetabolicSignals(),
     ): MetabolicSnapshot {
         val trend = computeEwma(weights.filter { it.date <= today })
         val windowStart = today.minusDays(WINDOW_DAYS)
         val windowTrend = trend.filter { it.date >= windowStart }
-        val history =
-            (CoachContextBuilder.METABOLIC_WINDOW_DAYS downTo 1L).map { offset ->
-                val date = today.minusDays(offset)
-                val nutrients = intakes[date] ?: RoundedNutrients.ZERO
-                val target = targetKcalOn(date)
-                val review = reviews[date.toString()]?.takeIf { (it == IntakeReview.FAST) == (nutrients.kcal == 0) }
-                val complete =
-                    when (review) {
-                        IntakeReview.FAST, IntakeReview.COMPLETE, IntakeReview.ESTIMATED -> true
-                        IntakeReview.INCOMPLETE -> false
-                        null -> nutrients.kcal >= max(INCOMPLETE_DAY_FLOOR_KCAL, (target * INCOMPLETE_DAY_RATIO).roundToInt())
-                    }
-                DayIntake(date, nutrients, target, complete, review)
-            }
+        val history = intakeHistory(today, intakes, targetKcalOn, reviews)
         val days = history.takeLast(WINDOW_DAYS.toInt())
         val weekly = computeWeeklySummary(days.takeLast(WEEK_DAYS))
         val latest = trend.lastOrNull()
-        val (solved, confidence) = estimateTdee(today, windowTrend, days, referenceKcal)
-        val held = if (solved == null) lastEstimate(today, trend, history, referenceKcal) else null
+        val readings = trend.filter { it.date >= history.first().date }
+        val segment = uninterruptedWeights(readings, history)
+        val restart = segment.firstOrNull()?.date?.takeIf { segment.size < readings.size && it > windowStart }
+        val prior = restart?.let { lastEstimate(it, readings, history, referenceKcal, signals) } ?: referenceKcal
+        val (state, confidence) = estimateTdee(today, segment, history, prior, signals)
+        val solved = state?.expenditureKcal
+        val held = if (solved == null) lastEstimate(today, readings, history, referenceKcal, signals) else null
         val share = lastPhaseTransition?.let { graceShare(ChronoUnit.DAYS.between(it, today)) }
         val anchor = preTransitionTdee.takeIf { share != null }
         val tdee =
@@ -151,6 +133,7 @@ object MetabolicEngine {
             validIntakeDays = days.count { it.complete },
             diaryWindow = days,
             heldTdee = held,
+            expenditureState = state,
             weighInCount = windowTrend.size,
             weighInSpanDays = span,
             weeklySummary = weekly,
@@ -178,20 +161,28 @@ object MetabolicEngine {
         return (latest.ewmaKg - anchor.ewmaKg) * (WEEK_DAYS.toDouble() / span.toDouble())
     }
 
-    // Replay only dates with a new scale reading. Frozen estimates are display-only.
-    private fun lastEstimate(today: LocalDate, trend: List<WeightTrendPoint>, history: List<DayIntake>, reference: Int): Int? =
+    // Replay weigh-in dates for the paused display or the prior after a logging gap.
+    private fun lastEstimate(
+        today: LocalDate,
+        trend: List<WeightTrendPoint>,
+        history: List<DayIntake>,
+        reference: Int,
+        signals: MetabolicSignals,
+    ): Int? =
         trend
             .asReversed()
             .asSequence()
             .filter { it.date < today && it.date >= history.first().date.plusDays(WINDOW_DAYS) }
             .mapNotNull { point ->
-                val from = point.date.minusDays(WINDOW_DAYS)
+                val from = history.first().date
+                val earlier = history.filter { it.date < point.date }
                 estimateTdee(
                     point.date,
-                    trend.filter { it.date in from..point.date },
-                    history.filter { it.date >= from && it.date < point.date },
+                    uninterruptedWeights(trend.filter { it.date in from..point.date }, earlier),
+                    earlier,
                     reference,
-                ).first
+                    signals,
+                ).first?.expenditureKcal
             }.firstOrNull()
 
     private fun uninterruptedWeights(points: List<WeightTrendPoint>, days: List<DayIntake>): List<WeightTrendPoint> {
@@ -217,102 +208,57 @@ object MetabolicEngine {
         points: List<WeightTrendPoint>,
         days: List<DayIntake>,
         referenceKcal: Int,
-    ): Pair<Int?, TdeeConfidence> {
+        signals: MetabolicSignals,
+    ): Pair<ExpenditureState?, TdeeConfidence> {
         val missing = null to TdeeConfidence.INSUFFICIENT
         val last = points.lastOrNull()?.date ?: return missing
         if (last < today.minusDays(MAX_WEIGHT_AGE) || days.takeLast(WEEK_DAYS).count { it.complete } < MIN_WEEK_LOGS) return missing
-        val sample = uninterruptedWeights(points, days)
-        val first = sample.firstOrNull()?.date ?: last
+        val cutoff = today.minusDays(WINDOW_DAYS)
+        val recent = points.filter { it.date >= cutoff }
+        val first = recent.firstOrNull()?.date ?: last
         val interval = days.filter { it.date >= first && it.date < last }
         val valid = interval.filter { it.complete }
-        val span = interval.size
-        val coverage = valid.size.toDouble() / span
-        val enoughWeights = sample.size >= MIN_WEIGHINS && span >= MIN_SPAN_DAYS
+        val coverage = valid.size.toDouble() / interval.size.coerceAtLeast(1)
+        val enoughWeights = recent.size >= MIN_WEIGHINS && interval.size >= MIN_SPAN_DAYS
         if (!enoughWeights || valid.size < MIN_INTAKE_DAYS || coverage < MIN_COVERAGE) return missing
 
-        return solve(sample, interval, valid, referenceKcal)
+        val paired = days.filter { it.date >= points.first().date && it.date < last }
+        val state = ExpenditureFilter.fit(paired, points, referenceKcal, signals)
+        return state to confidence(state, interval.size, recent.size, valid, coverage)
     }
 
-    private fun solve(
-        sample: List<WeightTrendPoint>,
-        interval: List<DayIntake>,
+    private fun confidence(
+        state: ExpenditureState,
+        span: Int,
+        readings: Int,
         valid: List<DayIntake>,
-        referenceKcal: Int,
-    ): Pair<Int, TdeeConfidence> {
-        val span = interval.size
-        val coverage = valid.size.toDouble() / span
-        val estimated = valid.count { it.review == IntakeReview.ESTIMATED }
-        val mean = valid.map { it.nutrients.kcal }.average()
-        // Remove cumulative deviations from mean intake before fitting slope. Unknown days
-        // add no deviation. Morning weights include the previous day's energy balance.
-        val density = EnergyMath.kcalPerKg(robustFit(sample).first)
-        var deviation = 0.0
-        val offsets =
-            interval.associate { day ->
-                val offset = deviation
-                if (day.complete) deviation += (day.nutrients.kcal - mean) / density
-                day.date to offset
-            }
-        val (slope, noise) = robustFit(sample.map { it.copy(rawKg = it.rawKg - (offsets[it.date] ?: deviation)) })
-        val observed = mean - slope * density
-        val reliable =
-            span >= MIN_SPAN_CONFIDENT && sample.size >= MIN_WEIGHINS_CONFIDENT &&
-                valid.size >= MIN_INTAKE_CONFIDENT && coverage >= CONFIDENT_COVERAGE && estimated * 2 < valid.size &&
-                noise < MAX_MEDIAN_ERROR_KG
-        val maturity = (span / FULL_SPAN).coerceAtMost(1.0) * (sample.size / FULL_WEIGHTS).coerceAtMost(1.0)
-        // Independent gaps add variance to the sum. Divide by span squared for the mean.
-        // Clustered gaps are handled separately by the continuity and coverage gates.
-        val missingVariance = (span - valid.size) * MISSING_TO_PRIOR_SD * MISSING_TO_PRIOR_SD / (span * span)
-        val quality = 1.0 - estimated * ESTIMATE_WEIGHT / valid.size
-        val signal = maturity * quality / (1.0 + missingVariance + noise * noise * NOISE_SCALE / span)
-        val prior = referenceKcal.coerceIn(MIN_TDEE.toInt(), MAX_TDEE.toInt())
-        val estimate = prior + signal * (observed.coerceIn(MIN_TDEE, MAX_TDEE) - prior)
-        return estimate.roundToInt() to if (reliable) TdeeConfidence.CONFIDENT else TdeeConfidence.PRELIMINARY
+        coverage: Double,
+    ): TdeeConfidence {
+        val dense = span >= MIN_SPAN_CONFIDENT && readings >= MIN_WEIGHINS_CONFIDENT && valid.size >= MIN_INTAKE_CONFIDENT
+        val measured = valid.count { it.review == IntakeReview.ESTIMATED } * 2 < valid.size
+        val reliable = dense && measured && coverage >= CONFIDENT_COVERAGE && state.modelSdKcal < CONFIDENT_SD
+        return if (reliable) TdeeConfidence.CONFIDENT else TdeeConfidence.PRELIMINARY
     }
 
-    /**
-     * Huber iteratively reweighted least-squares slope (kg/day). Unbiased on steady linear trends
-     * (no EWMA warmup lag) while down-weighting single-day water/glycogen spikes (>0.4 kg residual).
-     */
-    private fun robustFit(points: List<WeightTrendPoint>): Pair<Double, Double> {
-        val origin = points.first().date
-        val xs = DoubleArray(points.size) { ChronoUnit.DAYS.between(origin, points[it].date).toDouble() }
-        val ys = DoubleArray(points.size) { points[it].rawKg }
-        val weights = DoubleArray(points.size) { 1.0 }
-        var slope = 0.0
-        var intercept = ys[0]
-
-        repeat(HUBER_ITERATIONS) {
-            var sumW = 0.0
-            var sumWX = 0.0
-            var sumWY = 0.0
-            for (i in xs.indices) {
-                sumW += weights[i]
-                sumWX += weights[i] * xs[i]
-                sumWY += weights[i] * ys[i]
-            }
-
-            val meanX = sumWX / sumW
-            val meanY = sumWY / sumW
-
-            var cov = 0.0
-            var varX = 0.0
-            for (i in xs.indices) {
-                val dx = xs[i] - meanX
-                cov += weights[i] * dx * (ys[i] - meanY)
-                varX += weights[i] * dx * dx
-            }
-
-            slope = cov / varX
-            intercept = meanY - slope * meanX
-
-            for (i in xs.indices) {
-                val residual = abs(ys[i] - (intercept + slope * xs[i]))
-                weights[i] = if (residual <= HUBER_DELTA_KG) 1.0 else HUBER_DELTA_KG / residual
-            }
+    private fun intakeHistory(
+        today: LocalDate,
+        intakes: Map<LocalDate, RoundedNutrients>,
+        targetKcalOn: (LocalDate) -> Int,
+        reviews: Map<String, IntakeReview>,
+    ): List<DayIntake> =
+        (CoachContextBuilder.METABOLIC_WINDOW_DAYS downTo 1L).map { offset ->
+            val date = today.minusDays(offset)
+            val nutrients = intakes[date] ?: RoundedNutrients.ZERO
+            val target = targetKcalOn(date)
+            val review = reviews[date.toString()]?.takeIf { (it == IntakeReview.FAST) == (nutrients.kcal == 0) }
+            val complete =
+                when (review) {
+                    IntakeReview.FAST, IntakeReview.COMPLETE, IntakeReview.ESTIMATED -> true
+                    IntakeReview.INCOMPLETE -> false
+                    null -> nutrients.kcal >= max(INCOMPLETE_DAY_FLOOR_KCAL, (target * INCOMPLETE_DAY_RATIO).roundToInt())
+                }
+            DayIntake(date, nutrients, target, complete, review)
         }
-        return slope to xs.indices.map { abs(ys[it] - intercept - slope * xs[it]) }.sorted()[xs.size / 2]
-    }
 
     private fun computeWeeklySummary(bars: List<DayIntake>): WeeklyIntakeSummary {
         val valid = bars.filter { it.complete }

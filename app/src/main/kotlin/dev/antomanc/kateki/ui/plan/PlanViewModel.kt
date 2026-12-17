@@ -55,7 +55,7 @@ class PlanViewModel(
     override val phases: PhaseFlowActions get() = phaseFlows
 
     private val snapshot =
-        today.flatMapLatest { day -> metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings) }
+        today.flatMapLatest { day -> metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps) }
 
     private val dayTargets =
         today.flatMapLatest { day ->

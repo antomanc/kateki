@@ -73,7 +73,7 @@ class HealthConnectWeights(
     companion object {
         private const val PAGE_SIZE = 1000
 
-        /** Read and write body weight; nothing else is ever read. */
+        /** Read and write body weight independently of the optional steps permission. */
         val PERMISSIONS: Set<String> =
             setOf(
                 HealthPermission.getReadPermission(WeightRecord::class),

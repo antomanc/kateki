@@ -127,7 +127,7 @@ class TrendViewModel(
 
     private val week =
         today.flatMapLatest { day ->
-            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings)
+            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps)
             combine(withNutrients(day, snapshots, repos.diary, repos.settings), history) { (snapshot, nutrients), chart ->
                 TrendUiState(
                     today = day,
@@ -190,7 +190,7 @@ class TrendViewModel(
                     val targets = PlanBudget.on(budgets, date).on(date, kinds[date])
                     CoachDay(date, meals[date].orEmpty(), targets.targets, targets.kind, weights[date])
                 }
-            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings)
+            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps)
             val (snapshot, nutrients) = withNutrients(day, snapshots, repos.diary, repos.settings).first()
             val guardrails =
                 Guardrails.evaluate(

@@ -486,6 +486,14 @@ internal object CoachJsonFormatters {
             snap.latestEwmaKg?.let { put("latestEwmaKg", it) }
             snap.weeklyWeightDeltaKg?.let { put("weeklyWeightDeltaKg", it) }
             snap.estimatedTdee?.let { put("estimatedTdeeKcal", it) }
+            put("estimator", "ekf")
+            put("validIntakeDays", snap.validIntakeDays)
+            put("weighInCount", snap.weighInCount)
+            snap.heldTdee?.let { put("heldTdeeKcal", it) }
+            snap.expenditureState?.let { state ->
+                put("modelSdKcal", state.modelSdKcal)
+                put("densityKcalPerKg", state.densityKcalPerKg)
+            }
             put("confidence", snap.confidence.name)
             put("inTransitionGraceWindow", snap.inTransitionGraceWindow)
             put("weeklyAvgKcal", snap.weeklySummary.avgKcal)

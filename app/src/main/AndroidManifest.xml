@@ -8,8 +8,9 @@
     <!-- Meal photos and barcodes, asked for on the first tap of the camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <!-- Health Connect: meals are written, never read; body weight is read and written. -->
+    <!-- Health Connect writes meals, syncs body weight and optionally reads daily steps. -->
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
 

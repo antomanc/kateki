@@ -63,6 +63,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.data.health.HealthConnectSink
+import dev.antomanc.kateki.core.data.health.HealthConnectSteps
 import dev.antomanc.kateki.core.data.health.HealthConnectWeights
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodIcon
@@ -305,9 +306,19 @@ private fun SettingsHub(
             )
             val syncSub =
                 when {
-                    settings.healthConnect || settings.healthWeight -> stringResource(R.string.settings_sync_summary_hc)
-                    settings.appFunctions -> stringResource(R.string.settings_assistant)
-                    else -> stringResource(R.string.settings_sync_summary_off)
+                    settings.healthConnect || settings.healthWeight || settings.healthSteps -> {
+                        stringResource(
+                            R.string.settings_sync_summary_hc,
+                        )
+                    }
+
+                    settings.appFunctions -> {
+                        stringResource(R.string.settings_assistant)
+                    }
+
+                    else -> {
+                        stringResource(R.string.settings_sync_summary_off)
+                    }
                 }
             HubRow(
                 icon = InkIcons.Repeat,
@@ -787,6 +798,13 @@ private fun HealthSection(
             enabled = settings.healthWeight,
             permissions = HealthConnectWeights.PERMISSIONS.toImmutableSet(),
             onChange = actions::onHealthWeightChange,
+            onProblem = { problem = it },
+        )
+        HealthSwitch(
+            label = stringResource(R.string.health_steps),
+            enabled = settings.healthSteps,
+            permissions = HealthConnectSteps.PERMISSIONS.toImmutableSet(),
+            onChange = actions::onHealthStepsChange,
             onProblem = { problem = it },
         )
         problem?.let {

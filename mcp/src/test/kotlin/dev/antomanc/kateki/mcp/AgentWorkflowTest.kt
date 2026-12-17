@@ -125,6 +125,9 @@ class AgentWorkflowTest {
             assertThat(summary.toString().length).isLessThan(day.toString().length)
             val coach = call("get_coach_context")
             assertThat(coach.keys).doesNotContain("markdown")
+            val metabolism = coach.getValue("metabolism").jsonObject
+            assertThat(metabolism.str("estimator")).isEqualTo("ekf")
+            assertThat(metabolism.keys).containsAtLeast("validIntakeDays", "weighInCount", "confidence")
             assertThat(
                 coach
                     .getValue("days")

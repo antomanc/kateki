@@ -68,6 +68,7 @@ data class MetabolicSnapshot(
     val inTransitionGraceWindow: Boolean = false,
     val diaryWindow: List<DayIntake> = emptyList(),
     val heldTdee: Int? = null,
+    val expenditureState: ExpenditureState? = null,
 ) {
     /** What the check-in needs from this snapshot. */
     fun checkInInputs(): CheckInInputs =

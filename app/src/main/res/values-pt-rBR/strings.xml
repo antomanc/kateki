@@ -74,7 +74,8 @@
     <string name="macro_carbs_name">Carboidratos</string>
     <string name="macro_fat_name">Gorduras</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Grava cada refeição registrada no Health Connect como um registro de nutrição e sincroniza o peso corporal nos dois sentidos. O Kateki não lê mais nada.</string>
+    <string name="settings_health_body">Escolha o que compartilhar. Os passos diários ajustam o gasto energético apenas neste celular.</string>
+    <string name="health_steps">Passos para o gasto (somente leitura)</string>
     <plurals name="meal_count">
         <item quantity="one">· %d refeição</item>
         <item quantity="other">· %d refeições</item>
@@ -290,7 +291,8 @@
     <string name="tab_settings">Configurações</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Meta diária, abrir o plano</string>
-    <string name="trend_tdee_explain">Quanta energia você queima por dia, calculada a partir de como seu peso de tendência varia em relação ao que você registra.</string>
+    <string name="trend_tdee_explain">Um filtro de Kalman usa refeições e pesagens para separar flutuações temporárias de mudanças nos tecidos. Confira os dias incompletos abaixo.</string>
+    <string name="tdee_detail">Desvio padrão do modelo %1$d kcal/dia · Passos %2$+d kcal/dia. Erros sistemáticos do diário ficam de fora.</string>
     <string name="trend_tdee_explain_cd">O que é isto?</string>
     <string name="trend_adherence">%1$d%% do plano</string>
     <string name="trend_today_saved_cd">Salvo para hoje</string>

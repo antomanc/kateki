@@ -74,7 +74,8 @@
     <string name="macro_carbs_name">Glucides</string>
     <string name="macro_fat_name">Lipides</string>
     <string name="settings_health">Health Connect</string>
-    <string name="settings_health_body">Écrit chaque repas enregistré dans Health Connect sous forme d\'entrée nutritionnelle et synchronise le poids dans les deux sens. Kateki ne lit rien d\'autre.</string>
+    <string name="settings_health_body">Choisis les données à partager. Les pas ajustent la dépense énergétique sur ce téléphone uniquement.</string>
+    <string name="health_steps">Pas pour la dépense (lecture seule)</string>
     <plurals name="meal_count">
         <item quantity="one">· %d repas</item>
         <item quantity="many">· %d repas</item>
@@ -295,7 +296,8 @@
     <string name="tab_settings">Réglages</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Objectif quotidien, ouvrir le plan</string>
-    <string name="trend_tdee_explain">L\'énergie que tu brûles par jour, calculée d\'après l\'évolution de ton poids de tendance par rapport à ce que tu enregistres.</string>
+    <string name="trend_tdee_explain">Un filtre de Kalman utilise repas et pesées pour distinguer les fluctuations temporaires des variations des tissus. Vérifie les jours incomplets ci-dessous.</string>
+    <string name="tdee_detail">Écart type du modèle %1$d kcal/jour · Pas %2$+d kcal/jour. Les erreurs systématiques du journal sont exclues.</string>
     <string name="trend_tdee_explain_cd">De quoi s\'agit-il ?</string>
     <string name="trend_adherence">%1$d%% du plan</string>
     <string name="trend_today_saved_cd">Enregistré pour aujourd\'hui</string>
