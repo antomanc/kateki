@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="#install"><b>Install</b></a> · <a href="#adaptive-expenditure">Adaptive TDEE</a> · <a href="#your-assistant-in-kateki">MCP</a> · <a href="#real-reproducible-benchmarks">Benchmarks</a> · <a href="#a-quick-tour">Tour</a> · <a href="#how-an-estimate-works">How it works</a> · <a href="#features">Features</a> · <a href="#privacy">Privacy</a> · <a href="#faq">FAQ</a>
+  <a href="#install"><b>Install</b></a> · <a href="#adaptive-expenditure">Adaptive TDEE</a> · <a href="#your-assistant-in-kateki">MCP</a> · <a href="#real-reproducible-benchmarks">Benchmarks</a> · <a href="#how-an-estimate-works">How it works</a> · <a href="#features">Features</a> · <a href="#privacy">Privacy</a> · <a href="#faq">FAQ</a>
 </p>
 
 ---
@@ -65,62 +65,6 @@ Almost no calorie tracker publishes reproducible accuracy benchmarks. Kateki shi
 | **[On-Device FTS5 Search](docs/estimation-pipeline.md#3-replacing-bm25-with-tiered-fts5--lexical-ranking)** *(88 common staples)* | **41 → 64** top-1 · **65 → 82** top-5<br>**< 20 ms** average lookup latency | Tiered SQLite FTS5 relaxation + lexical ranking with English/Italian plural stemming, head-segment scoring, and raw/cooked hints. 100% offline. |
 
 > Run the estimator eval against any provider or local model yourself: see [`eval/README.md`](eval/README.md) and [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
-
-## A quick tour
-
-https://github.com/user-attachments/assets/daa45567-bb28-41d3-a963-e4d370474186
-
-<table>
-  <tr>
-    <td width="33%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/log_sumi.png">
-        <img src="docs/screenshots/log_washi.png" alt="Typing a meal into the dock with an inline clarification chip">
-      </picture>
-      <p><b>Log in three seconds.</b> Type, dictate, photograph, scan, or pick an offline USDA match. Inline 1-tap clarifications appear only when an ambiguity meaningfully moves your day.</p>
-    </td>
-    <td width="33%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/meal_sumi.png">
-        <img src="docs/screenshots/meal_washi.png" alt="A meal opened, showing ingredient quantities, sources and macros">
-      </picture>
-      <p><b>Verify &amp; fix to the gram.</b> Every ingredient shows its source (<code>USDA</code>, <code>CREA</code>, <code>OFF</code>) and raw/cooked state. Tap a quantity to type its replacement or refine in words.</p>
-    </td>
-    <td width="33%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/trend_sumi.png">
-        <img src="docs/screenshots/trend_washi.png" alt="Trend tab showing an active inverse cut phase, progress timeline, guardrails, and weight trend chart">
-      </picture>
-      <p><b>Adaptive TDEE &amp; diet phases.</b> Weight trend, Kalman expenditure estimate, phase progress timeline, Diet Breaks, 7 metabolic guardrails, and a 30-second weekly check-in.</p>
-    </td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/planner_sumi.png">
-        <img src="docs/screenshots/planner_washi.png" alt="Plan a meal sheet showing a grounded tofu, rice and zucchini bowl">
-      </picture>
-      <p><b>Plan before you cook.</b> Tell <em>Plan a meal</em> what is in your fridge, snap a photo, or scan a barcode. Pin an ingredient (like 150 g tofu) and let the solver dose the rest against today’s or next week’s remaining macros.</p>
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/portions_sumi.png">
-        <img src="docs/screenshots/portions_washi.png" alt="Splitting a cooked batch into equal servings or by weight">
-      </picture>
-      <p><b>Batch prep &amp; pre-logging.</b> Pre-log up to 7 days ahead (with a <em>Weigh</em> scale walkthrough and tare), or split a cooked pot into equal servings or by weight and save your share to Usuals.</p>
-    </td>
-  </tr>
-</table>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/more-sumi.png">
-  <img src="docs/images/more-washi.png" alt="Left: the two-pane layout on an unfolded foldable, hero and usual meals beside the diary. Right: the home screen widget in its 4x2 and one-row sizes, with buttons to write, dictate or open the camera.">
-</picture>
-
-Built natively in Kotlin & Jetpack Compose for phones and foldables (bottom bar on cover screens, navigation rail and 2-pane layouts from 600 dp up), with Glance home screen widgets, light (*Washi*) and dark (*Sumi*) themes, and six languages: English, Italian, Spanish, French, German, and Brazilian Portuguese.
 
 ## How an estimate works
 
