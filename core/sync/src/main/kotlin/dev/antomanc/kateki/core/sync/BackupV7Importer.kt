@@ -9,6 +9,7 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.GuardrailKind
 import dev.antomanc.kateki.core.model.GuardrailLevel
+import dev.antomanc.kateki.core.model.IntakeReview
 import dev.antomanc.kateki.core.model.MacroStyle
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -178,6 +179,7 @@ private data class RawBackupPlan(
     val bodyFatPct: Double? = null,
     val autoMacros: Boolean = true,
     val dismissedGuardrails: Map<String, Int> = emptyMap(),
+    val intakeReviews: Map<String, IntakeReview> = emptyMap(),
 ) {
     fun toSync() =
         SyncPlanSettings(
@@ -198,6 +200,7 @@ private data class RawBackupPlan(
             lastCheckIn = lastCheckIn,
             autoMacros = autoMacros,
             dismissedGuardrails = dismissedGuardrails,
+            intakeReviews = intakeReviews,
         )
 }
 

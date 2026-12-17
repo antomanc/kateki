@@ -230,4 +230,18 @@ class TrendViewModelTest {
             assertThat(report.days).isEqualTo(3)
             assertThat(report.statuses.single { it.nutrient == Nutrient.IRON }.average!!).isWithin(1e-9).of(12.0)
         }
+
+    @Test
+    fun `reviewing a day recalculates the week and can be undone`() =
+        runTest(dispatcher) {
+            subscribe()
+            seedFlatFortnight()
+            advanceUntilIdle()
+            viewModel.onReview(today.minusDays(1), dev.antomanc.kateki.core.model.IntakeReview.INCOMPLETE)
+            advanceUntilIdle()
+            assertThat(state.snapshot!!.weeklySummary.daysLogged).isEqualTo(6)
+            viewModel.onReview(today.minusDays(1), null)
+            advanceUntilIdle()
+            assertThat(state.snapshot!!.weeklySummary.daysLogged).isEqualTo(7)
+        }
 }

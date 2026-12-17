@@ -45,9 +45,9 @@ fun metabolicSnapshots(
         combine(settings.settings, anchor, ::Pair),
     ) { entries, intakes, targetKcalOn, budgets, (current, grace) ->
         val reference =
-            EnergyMath.estimatedTdee(current.plan.profile, entries.lastOrNull()?.weightKg, day.year)
+            EnergyMath.estimatedTdee(current.plan.profile, entries.lastOrNull { it.date <= day }?.weightKg, day.year)
                 ?: PlanBudget.on(budgets, day).average.kcal
-        MetabolicEngine.analyze(day, entries, intakes, targetKcalOn, reference, grace?.date, grace?.tdeeKcal)
+        MetabolicEngine.analyze(day, entries, intakes, targetKcalOn, reference, grace?.date, grace?.tdeeKcal, current.plan.intakeReviews)
     }
 }
 

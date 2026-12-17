@@ -9,6 +9,7 @@ import dev.antomanc.kateki.core.model.CoachSummary
 import dev.antomanc.kateki.core.model.GuardrailInputs
 import dev.antomanc.kateki.core.model.Guardrails
 import dev.antomanc.kateki.core.model.IdSource
+import dev.antomanc.kateki.core.model.IntakeReview
 import dev.antomanc.kateki.core.model.MetabolicEngine
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.NutrientReport
@@ -69,7 +70,9 @@ data class TrendUiState(
 
 /** What the Andamento tab does: log the morning weight. The plan has its own actions. */
 interface TrendActions {
-    /** The tab came on screen: the day may have changed, and Health Connect may have new weights. */
+    fun onReview(date: LocalDate, review: IntakeReview?)
+
+    /** The day may have changed and Health Connect may have new weights. */
     fun onShown()
 
     fun onLogWeight(weightKg: Double)
@@ -141,6 +144,18 @@ class TrendViewModel(
     val state: StateFlow<TrendUiState> =
         combine(week, toast) { current, message -> current.copy(toast = message) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrendUiState(LocalDate.now(clock)))
+
+    override fun onReview(date: LocalDate, review: IntakeReview?) {
+        if (date >= LocalDate.now(clock)) return
+        viewModelScope.launch {
+            repos.settings.update { settings ->
+                val key = date.toString()
+                val old = settings.plan.intakeReviews
+                val updated = if (review == null) old - key else old + (key to review)
+                settings.copy(plan = settings.plan.copy(intakeReviews = updated))
+            }
+        }
+    }
 
     override fun onShown() {
         today.value = LocalDate.now(clock)

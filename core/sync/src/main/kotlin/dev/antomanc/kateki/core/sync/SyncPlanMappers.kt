@@ -75,6 +75,7 @@ fun SyncPlanSettings.toDomain(): PlanSettings =
         lastCheckIn = lastCheckIn?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
         autoMacros = autoMacros,
         dismissedGuardrails = dismissedGuardrails,
+        intakeReviews = intakeReviews,
     )
 
 fun PlanSettings.toSyncPlanSettings(): SyncPlanSettings =
@@ -96,6 +97,7 @@ fun PlanSettings.toSyncPlanSettings(): SyncPlanSettings =
         lastCheckIn = lastCheckIn?.toString(),
         autoMacros = autoMacros,
         dismissedGuardrails = dismissedGuardrails,
+        intakeReviews = intakeReviews,
     )
 
 fun SyncSettings.dietPreferences(): DietPreferences = DietPreferences(dietProfile, dietNotes)

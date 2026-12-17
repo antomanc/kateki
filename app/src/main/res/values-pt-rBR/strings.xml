@@ -997,4 +997,13 @@
     <string name="settings_row_show_macros">Macros (P · C · G)</string>
     <string name="settings_row_show_quantity">Quantidade</string>
     <string name="settings_row_show_pencil">Lápis de edição rápida</string>
+    <string name="tdee_review">Revisar diário · 28 dias</string>
+    <string name="tdee_help">Toque no dia para corrigir. Dias vazios e totais baixos são excluídos. Para estimar, registre primeiro as refeições que faltam.</string>
+    <string name="tdee_auto">Automático</string>
+    <string name="tdee_complete">Completo</string>
+    <string name="tdee_incomplete">Incompleto</string>
+    <string name="tdee_estimated">Estimado</string>
+    <string name="tdee_fast">Jejum</string>
+    <string name="tdee_empty">Vazio</string>
+    <string name="tdee_paused">Em pausa · Última estimativa %1$s kcal/dia</string>
 </resources>

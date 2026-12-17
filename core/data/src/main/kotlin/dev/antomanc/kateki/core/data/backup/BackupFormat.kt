@@ -21,6 +21,7 @@ import dev.antomanc.kateki.core.model.DayKind
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.GoalDirection
+import dev.antomanc.kateki.core.model.IntakeReview
 import dev.antomanc.kateki.core.model.MacroStyle
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.NutritionSource
@@ -155,6 +156,7 @@ internal data class PlanBackup(
     val bodyFatPct: Double? = null,
     val autoMacros: Boolean = true,
     val dismissedGuardrails: Map<String, Int> = emptyMap(),
+    val intakeReviews: Map<String, IntakeReview> = emptyMap(),
 ) {
     fun toModel() =
         PlanSettings(
@@ -168,6 +170,7 @@ internal data class PlanBackup(
             lastCheckIn = lastCheckIn?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
             autoMacros = autoMacros,
             dismissedGuardrails = dismissedGuardrails,
+            intakeReviews = intakeReviews,
         )
 }
 
@@ -190,6 +193,7 @@ internal fun PlanSettings.toBackup() =
         bodyFatPct = profile.bodyFatPct,
         autoMacros = autoMacros,
         dismissedGuardrails = dismissedGuardrails,
+        intakeReviews = intakeReviews,
     )
 
 @Serializable

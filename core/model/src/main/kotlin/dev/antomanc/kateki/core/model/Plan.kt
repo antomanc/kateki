@@ -108,6 +108,7 @@ data class PlanSettings(
      * dismissed. A dismissed guardrail stays quiet until its severity rises.
      */
     val dismissedGuardrails: Map<String, Int> = emptyMap(),
+    val intakeReviews: Map<String, IntakeReview> = emptyMap(),
 ) {
     /** These settings with [guardrail] acknowledged at its current severity. */
     fun dismiss(

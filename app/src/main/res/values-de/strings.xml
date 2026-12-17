@@ -997,4 +997,13 @@
     <string name="settings_row_show_macros">Makros (E · K · F)</string>
     <string name="settings_row_show_quantity">Menge</string>
     <string name="settings_row_show_pencil">Schnellbearbeitungs-Stift</string>
+    <string name="tdee_review">Tagebuch prüfen · 28 Tage</string>
+    <string name="tdee_help">Tippe zum Korrigieren auf einen Tag. Leere Tage und niedrige Summen werden ausgeschlossen. Trage für eine Schätzung zuerst fehlende Mahlzeiten ein.</string>
+    <string name="tdee_auto">Automatisch</string>
+    <string name="tdee_complete">Vollständig</string>
+    <string name="tdee_incomplete">Unvollständig</string>
+    <string name="tdee_estimated">Geschätzt</string>
+    <string name="tdee_fast">Fasten</string>
+    <string name="tdee_empty">Leer</string>
+    <string name="tdee_paused">Pausiert · Letzte Schätzung %1$s kcal/Tag</string>
 </resources>

@@ -31,7 +31,7 @@ data class CoachContextSource(
  * both compute identical EWMA, adaptive TDEE (28-day window), and coach summaries.
  */
 object CoachContextBuilder {
-    const val METABOLIC_WINDOW_DAYS = 28L
+    const val METABOLIC_WINDOW_DAYS = 84L
     private const val WEEK_DAYS = 7L
 
     /**
@@ -100,6 +100,7 @@ object CoachContextBuilder {
             reference,
             grace?.date,
             grace?.tdeeKcal,
+            source.plan.intakeReviews,
         )
     }
 

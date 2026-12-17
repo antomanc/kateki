@@ -2,8 +2,11 @@ package dev.antomanc.kateki.ui.trend
 
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.google.common.truth.Truth.assertThat
+import dev.antomanc.kateki.core.model.IntakeReview
+import dev.antomanc.kateki.core.model.RoundedNutrients
 import dev.antomanc.kateki.ui.app.KatekiTab
 import dev.antomanc.kateki.ui.screenshots.ScreenshotHarness
 import dev.antomanc.kateki.ui.theme.KatekiTheme
@@ -42,6 +45,24 @@ class WeeklySummaryTest : ScreenshotHarness() {
         compose.onNodeWithTag("week_axis_CARBS").performClick().assertIsSelected()
         compose.onNodeWithTag("week_open").performClick()
         assertThat(opened).isEqualTo(today.minusDays(1))
+    }
+
+    @Test
+    fun blankDayRequiresExplicitFast() {
+        var result: IntakeReview? = null
+        val blank =
+            demoSnapshot.weeklySummary.dailyBars
+                .last()
+                .copy(nutrients = RoundedNutrients.ZERO, complete = false)
+        val snapshot = demoSnapshot.copy(diaryWindow = listOf(blank))
+        compose.setContent {
+            KatekiTheme(dark = false) { ReviewDays(snapshot, { _, review -> result = review }) {} }
+        }
+        compose.onNodeWithText("Verifica diario", substring = true).performClick()
+        compose.onNodeWithText("Vuoto", substring = true).performClick()
+        compose.onNodeWithText("Completo").assertDoesNotExist()
+        compose.onNodeWithText("Digiuno").performClick()
+        assertThat(result).isEqualTo(IntakeReview.FAST)
     }
 
     @Test

@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.model.BodyProfile
 import dev.antomanc.kateki.core.model.DiaryDisplayPreferences
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.IntakeReview
 import dev.antomanc.kateki.core.model.MeasurementUnits
 import dev.antomanc.kateki.core.model.PlanGoal
 import dev.antomanc.kateki.core.model.PlanSettings
@@ -153,6 +154,7 @@ class DataStoreSettingsRepository(
         prefs.putOrRemove(LAST_CHECK_IN, plan.lastCheckIn?.toString())
         prefs[AUTO_MACROS] = plan.autoMacros
         prefs.putOrRemove(DISMISSED_GUARDRAILS, plan.dismissedGuardrails.takeIf { it.isNotEmpty() }?.let(::encodeDismissals))
+        prefs.putOrRemove(REVIEWS, plan.intakeReviews.takeIf { it.isNotEmpty() }?.let { Json.encodeToString(it) })
     }
 
     /** Before the plan was saved for the first time, an old weight goal still says what it wants. */
@@ -183,6 +185,7 @@ class DataStoreSettingsRepository(
             lastCheckIn = this[LAST_CHECK_IN]?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
             autoMacros = this[AUTO_MACROS] ?: base.autoMacros,
             dismissedGuardrails = decodeDismissals(this[DISMISSED_GUARDRAILS]),
+            intakeReviews = this[REVIEWS]?.let { Json.decodeFromString<Map<String, IntakeReview>>(it) }.orEmpty(),
         )
     }
 
@@ -303,6 +306,7 @@ class DataStoreSettingsRepository(
         private val BODY_FAT_PCT = doublePreferencesKey("profile_body_fat_pct")
         private val AUTO_MACROS = booleanPreferencesKey("auto_macros")
         private val DISMISSED_GUARDRAILS = stringPreferencesKey("dismissed_guardrails")
+        private val REVIEWS = stringPreferencesKey("intake_reviews")
         private val SUPPLEMENTS = stringPreferencesKey("supplements")
 
         private val DismissalMap = MapSerializer(String.serializer(), Int.serializer())

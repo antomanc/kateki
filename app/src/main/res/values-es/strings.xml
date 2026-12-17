@@ -997,4 +997,13 @@
     <string name="settings_row_show_macros">Macros (P · C · G)</string>
     <string name="settings_row_show_quantity">Cantidad</string>
     <string name="settings_row_show_pencil">Lápiz de edición rápida</string>
+    <string name="tdee_review">Revisar diario · 28 días</string>
+    <string name="tdee_help">Toca un día para corregirlo. Se excluyen días vacíos y totales bajos. Para estimar, registra primero lo que falta.</string>
+    <string name="tdee_auto">Automático</string>
+    <string name="tdee_complete">Completo</string>
+    <string name="tdee_incomplete">Incompleto</string>
+    <string name="tdee_estimated">Estimado</string>
+    <string name="tdee_fast">Ayuno</string>
+    <string name="tdee_empty">Vacío</string>
+    <string name="tdee_paused">En pausa · Última estimación %1$s kcal/día</string>
 </resources>

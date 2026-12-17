@@ -997,4 +997,13 @@
     <string name="settings_row_show_macros">Macro (P · C · F)</string>
     <string name="settings_row_show_quantity">Quantità</string>
     <string name="settings_row_show_pencil">Matita di modifica rapida</string>
+    <string name="tdee_review">Verifica diario · 28 giorni</string>
+    <string name="tdee_help">Tocca un giorno per correggerlo. Giorni vuoti e totali bassi sono esclusi in automatico. Per una stima, registra prima i pasti mancanti.</string>
+    <string name="tdee_auto">Automatico</string>
+    <string name="tdee_complete">Completo</string>
+    <string name="tdee_incomplete">Incompleto</string>
+    <string name="tdee_estimated">Stimato</string>
+    <string name="tdee_fast">Digiuno</string>
+    <string name="tdee_empty">Vuoto</string>
+    <string name="tdee_paused">In pausa · Ultima stima %1$s kcal/giorno</string>
 </resources>

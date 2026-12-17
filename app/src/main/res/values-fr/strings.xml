@@ -1005,4 +1005,13 @@
     <string name="settings_row_show_macros">Macros (P · G · L)</string>
     <string name="settings_row_show_quantity">Quantité</string>
     <string name="settings_row_show_pencil">Crayon d’édition rapide</string>
+    <string name="tdee_review">Vérifier le journal · 28 jours</string>
+    <string name="tdee_help">Touche un jour pour le corriger. Les jours vides et les totaux faibles sont exclus. Pour une estimation, ajoute les repas manquants.</string>
+    <string name="tdee_auto">Automatique</string>
+    <string name="tdee_complete">Complet</string>
+    <string name="tdee_incomplete">Incomplet</string>
+    <string name="tdee_estimated">Estimé</string>
+    <string name="tdee_fast">Jeûne</string>
+    <string name="tdee_empty">Vide</string>
+    <string name="tdee_paused">En pause · Dernière estimation %1$s kcal/jour</string>
 </resources>

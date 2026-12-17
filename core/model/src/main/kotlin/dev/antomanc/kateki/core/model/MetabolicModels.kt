@@ -16,7 +16,9 @@ data class WeightTrendPoint(
     val ewmaKg: Double,
 )
 
-/** How much weight and intake data backs the estimated TDEE. */
+/** Explicit diary correction. Absence means automatic classification. */
+enum class IntakeReview { COMPLETE, INCOMPLETE, ESTIMATED, FAST }
+
 enum class TdeeConfidence { INSUFFICIENT, PRELIMINARY, CONFIDENT }
 
 /** Logged nutrition totals for a single day, and that day's kcal target. */
@@ -25,6 +27,7 @@ data class DayIntake(
     val nutrients: RoundedNutrients,
     val targetKcal: Int = 0,
     val complete: Boolean = false,
+    val review: IntakeReview? = null,
 )
 
 /** Rolling 7-day intake summary; [adherencePct] is the average intake against the days' own targets. */
@@ -63,6 +66,8 @@ data class MetabolicSnapshot(
     val weeklySummary: WeeklyIntakeSummary,
     /** The estimate is anchored to the expenditure before a recent phase or diet-break change (`assestamento`). */
     val inTransitionGraceWindow: Boolean = false,
+    val diaryWindow: List<DayIntake> = emptyList(),
+    val heldTdee: Int? = null,
 ) {
     /** What the check-in needs from this snapshot. */
     fun checkInInputs(): CheckInInputs =

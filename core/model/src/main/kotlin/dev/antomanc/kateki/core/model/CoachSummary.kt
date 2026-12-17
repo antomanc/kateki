@@ -65,7 +65,7 @@ object CoachSummary {
             person(input)
             guardrails(input.guardrails)
             body(input.snapshot)
-            days(input.days)
+            days(input.days, input.snapshot?.diaryWindow.orEmpty())
             week(input.snapshot, input.nutrients)
             supplements(input.supplements)
             checkIns(input.checkInLogs)
@@ -121,16 +121,23 @@ object CoachSummary {
         }
     }
 
-    private fun StringBuilder.days(days: List<CoachDay>) {
+    private fun StringBuilder.days(days: List<CoachDay>, diary: List<DayIntake>) {
         section("Days")
         appendLine("| Date | Day | kcal | Target | Protein g | Carbs g | Fat g | Weight kg |")
         appendLine("|---|---|---|---|---|---|---|---|")
         days.forEach { day ->
             val eaten = NutritionCalculator.consumed(day.meals)
-            val label = "${day.date.dayOfWeek.short()} ${day.date}"
+            val entry = diary.firstOrNull { it.date == day.date }
+            val qualifier =
+                when {
+                    entry?.review != null -> " (${entry.review.name.lowercase()})"
+                    entry != null && !entry.complete && eaten.kcal > 0 -> " (excluded)"
+                    else -> ""
+                }
+            val label = "${day.date.dayOfWeek.short()} ${day.date}$qualifier"
             val kind = day.kind?.name?.lowercase() ?: "-"
             val weight = day.weightKg?.let(::one) ?: "-"
-            if (day.meals.none { it.status == MealStatus.READY }) {
+            if (entry?.review != IntakeReview.FAST && day.meals.none { it.status == MealStatus.READY }) {
                 appendLine(
                     "| $label | $kind | not logged | ${day.targets.kcal} | —/${day.targets.protein} | " +
                         "—/${day.targets.carbs} | —/${day.targets.fat} | $weight |",

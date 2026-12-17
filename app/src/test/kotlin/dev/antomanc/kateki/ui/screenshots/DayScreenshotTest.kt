@@ -11,6 +11,7 @@ import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.EstimationErrorReason
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.Guardrail
+import dev.antomanc.kateki.core.model.IntakeReview
 import dev.antomanc.kateki.core.model.MacroFocus
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
@@ -1128,6 +1129,8 @@ internal object NoTrendActions : TrendActions {
     override fun onShown() = Unit
 
     override fun onLogWeight(weightKg: Double) = Unit
+
+    override fun onReview(date: java.time.LocalDate, review: IntakeReview?) = Unit
 
     override fun onCopyForCoach() = Unit
 

@@ -110,6 +110,7 @@ class BackupServiceTest {
                     lastCheckIn = LocalDate.of(2026, 11, 30),
                     autoMacros = false,
                     dismissedGuardrails = mapOf("CUT_DURATION" to 21),
+                    intakeReviews = mapOf("2026-10-10" to dev.antomanc.kateki.core.model.IntakeReview.FAST),
                 ),
             supplements =
                 listOf(
@@ -464,6 +465,7 @@ class BackupServiceTest {
                     profile = mine.plan.profile.copy(experience = null, bodyFatPct = null),
                     autoMacros = true,
                     dismissedGuardrails = emptyMap(),
+                    intakeReviews = emptyMap(),
                 ),
             )
         }
@@ -558,7 +560,7 @@ class BackupServiceTest {
         val exported = (if (version < NUTRIENTS_VERSION) stripNutrients(parsed) else parsed).jsonObject
         // Backups before version 5 carry no supplements; before version 6, no phases, check-ins or their settings.
         val exportedSettings = exported.getValue("settings").jsonObject
-        val olderPlan = exportedSettings["plan"]?.let { "plan" to JsonObject(it.jsonObject - PHASE_PLAN_FIELDS) }
+        val olderPlan = exportedSettings["plan"]?.let { "plan" to JsonObject(it.jsonObject - PHASE_PLAN_FIELDS - "intakeReviews") }
         val unknown = if (version < SUPPLEMENTS_VERSION) setOf("supplements") else emptySet()
         val olderSettings = JsonObject(exportedSettings - unknown + listOfNotNull(olderPlan))
         val root = JsonObject(exported - setOf("phases", "checkInLogs") + ("settings" to olderSettings))

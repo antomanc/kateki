@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.window.core.layout.WindowSizeClass
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.core.model.DayIntake
+import dev.antomanc.kateki.core.model.IntakeReview
 import dev.antomanc.kateki.core.model.MetabolicSnapshot
 import dev.antomanc.kateki.core.model.TdeeConfidence
 import dev.antomanc.kateki.core.model.WeeklyIntakeSummary
@@ -197,6 +198,7 @@ private fun CompactTrend(
 
         Hairline()
         WeeklySummaryBlock(snapshot.weeklySummary, plan.onOpenDay)
+        ReviewDays(snapshot, actions::onReview, plan.onOpenDay)
 
         state.nutrients?.let { report ->
             Hairline()
@@ -281,6 +283,7 @@ private fun WideTrend(
 
             Hairline()
             WeeklySummaryBlock(snapshot.weeklySummary, plan.onOpenDay)
+            ReviewDays(snapshot, actions::onReview, plan.onOpenDay)
 
             state.nutrients?.let { report ->
                 Hairline()
@@ -442,7 +445,8 @@ private fun TdeeBlock(
         val tdee = snapshot.estimatedTdee
         if (tdee == null) {
             val text =
-                plan.profileTdee?.let { stringResource(R.string.plan_expenditure_profile, formats.integer(it)) }
+                snapshot.heldTdee?.let { stringResource(R.string.tdee_paused, formats.integer(it)) }
+                    ?: plan.profileTdee?.let { stringResource(R.string.plan_expenditure_profile, formats.integer(it)) }
                     ?: stringResource(R.string.plan_expenditure_none)
             Text(text, style = type.small, color = colors.inkSecondary)
             return@Column
@@ -640,5 +644,76 @@ private fun DayReading(day: DayIntake, onOpenDay: (LocalDate) -> Unit) {
         }
         Text(stringResource(R.string.tab_diary), style = type.small, color = colors.accent)
         Icon(InkIcons.ChevronRight, null, Modifier.size(16.dp), tint = colors.accent)
+    }
+}
+
+@Composable
+internal fun ReviewDays(
+    snapshot: MetabolicSnapshot,
+    onReview: (LocalDate, IntakeReview?) -> Unit,
+    onOpenDay: (LocalDate) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    val formats = rememberFormats()
+    val days = snapshot.diaryWindow
+    val excluded = days.count { !it.complete && it.nutrients.kcal > 0 }
+    val title = stringResource(R.string.tdee_review)
+    Column {
+        ReviewAction(if (excluded == 0) title else "$title · $excluded ${stringResource(R.string.trend_partial)}") { expanded = !expanded }
+        if (!expanded) return@Column
+        Text(stringResource(R.string.tdee_help), style = KatekiTheme.type.small, color = KatekiTheme.colors.inkSecondary)
+        days.asReversed().forEach { day ->
+            val empty = day.nutrients.kcal == 0
+            val status =
+                when {
+                    day.review != null -> reviewLabel(day.review)
+                    empty -> stringResource(R.string.tdee_empty)
+                    day.complete -> stringResource(R.string.tdee_auto)
+                    else -> stringResource(R.string.trend_partial)
+                }
+            val active = selected == day.date
+            ReviewAction("${formats.dayMonth(day.date)} · ${formats.integer(day.nutrients.kcal)} kcal · $status") {
+                selected = if (active) null else day.date
+            }
+            if (active) {
+                Column(Modifier.padding(start = 16.dp)) {
+                    val choices =
+                        if (empty) {
+                            listOf(
+                                IntakeReview.FAST,
+                            )
+                        } else {
+                            listOf(IntakeReview.COMPLETE, IntakeReview.INCOMPLETE, IntakeReview.ESTIMATED)
+                        }
+                    (choices + null).forEach { choice ->
+                        ReviewAction(reviewLabel(choice)) {
+                            onReview(day.date, choice)
+                            selected = null
+                        }
+                    }
+                    ReviewAction(stringResource(R.string.trend_open_day, formats.dayMonth(day.date))) { onOpenDay(day.date) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun reviewLabel(review: IntakeReview?): String =
+    stringResource(
+        when (review) {
+            IntakeReview.COMPLETE -> R.string.tdee_complete
+            IntakeReview.INCOMPLETE -> R.string.tdee_incomplete
+            IntakeReview.ESTIMATED -> R.string.tdee_estimated
+            IntakeReview.FAST -> R.string.tdee_fast
+            null -> R.string.tdee_auto
+        },
+    )
+
+@Composable
+private fun ReviewAction(label: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).pressScale { onClick() }, contentAlignment = Alignment.CenterStart) {
+        Text(label, style = KatekiTheme.type.label, color = KatekiTheme.colors.accent)
     }
 }

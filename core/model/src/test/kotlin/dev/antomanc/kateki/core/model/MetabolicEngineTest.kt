@@ -188,4 +188,62 @@ class MetabolicEngineTest {
         assertThat(later.inTransitionGraceWindow).isFalse()
         assertThat(later.estimatedTdee).isEqualTo(raw.estimatedTdee)
     }
+
+    @Test
+    fun `blank partial fast and confirmed low intake have distinct meanings`() {
+        val low = today.minusDays(1)
+        val partial = today.minusDays(2)
+        val fast = today.minusDays(3)
+        val meals = mapOf(low to RoundedNutrients.ZERO.copy(kcal = 300), partial to RoundedNutrients.ZERO.copy(kcal = 1800))
+        val reviews =
+            mapOf(
+                low.toString() to IntakeReview.COMPLETE,
+                partial.toString() to IntakeReview.INCOMPLETE,
+                fast.toString() to IntakeReview.FAST,
+            )
+        val result = MetabolicEngine.analyze(today, emptyList(), meals, { 2000 }, 2000, reviews = reviews)
+        assertThat(result.weeklySummary.completeDays).containsExactly(low, fast)
+        assertThat(result.weeklySummary.avgKcal).isEqualTo(150)
+        assertThat(
+            result.diaryWindow
+                .single { it.date == partial }
+                .nutrients.kcal,
+        ).isEqualTo(1800)
+        assertThat(analyze(emptyList(), meals, 2000).weeklySummary.completeDays).containsExactly(partial)
+    }
+
+    @Test
+    fun `a holiday freezes the last estimate until fresh paired observations arrive`() {
+        val dates = (10L..35L).map { today.minusDays(it) }
+        val meals = dates.associateWith { RoundedNutrients.ZERO.copy(kcal = 2400) }
+        val weights = dates.map { WeightEntry(it, 80.0) } + WeightEntry(today, 82.0)
+        val result = analyze(weights, meals, 2100)
+        assertThat(result.heldTdee).isEqualTo(2400)
+        assertThat(result.checkInInputs().estimatedTdee).isNull()
+    }
+
+    @Test
+    fun `intakes after last morning weight cannot change the fitted balance`() {
+        val dates = (1L..21L).map { today.minusDays(it) }
+        val meals = dates.associateWith { RoundedNutrients.ZERO.copy(kcal = 2400) }
+        val weights = dates.map { WeightEntry(it, 80.0) }
+        val feast = meals + (dates.first() to RoundedNutrients.ZERO.copy(kcal = 6000))
+        assertThat(analyze(weights, feast, 2100).estimatedTdee).isEqualTo(2400)
+        val estimated = dates.associate { it.toString() to IntakeReview.ESTIMATED }
+        val result = MetabolicEngine.analyze(today, weights, meals, { 2100 }, 2100, reviews = estimated)
+        assertThat(result.confidence).isEqualTo(TdeeConfidence.PRELIMINARY)
+        assertThat(result.estimatedTdee).isIn(2101..2399)
+    }
+
+    @Test
+    fun `isolated missing days retain the signal of a sustained deficit despite a low prior`() {
+        val dates = (28L downTo 0L).map { today.minusDays(it) }
+        val weights = dates.mapIndexed { index, date -> WeightEntry(date, 80.0 - index * 500.0 / 7700.0) }
+        val meals =
+            dates
+                .filterIndexed { index, _ -> index % 5 != 1 }
+                .associateWith { RoundedNutrients.ZERO.copy(kcal = 2000) }
+        val result = analyze(weights, meals, 2000)
+        assertThat(result.estimatedTdee).isIn(2450..2500)
+    }
 }

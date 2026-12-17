@@ -1001,4 +1001,13 @@
     <string name="settings_row_show_macros">Macros (P · C · F)</string>
     <string name="settings_row_show_quantity">Quantity</string>
     <string name="settings_row_show_pencil">Quick-edit pencil</string>
+    <string name="tdee_review">Review diary · 28 days</string>
+    <string name="tdee_help">Tap a day to correct it. Empty days and low totals are excluded automatically. For a rough estimate, log the missing food first.</string>
+    <string name="tdee_auto">Automatic</string>
+    <string name="tdee_complete">Complete</string>
+    <string name="tdee_incomplete">Incomplete</string>
+    <string name="tdee_estimated">Estimated</string>
+    <string name="tdee_fast">Fasting</string>
+    <string name="tdee_empty">Empty</string>
+    <string name="tdee_paused">Paused · Last estimate %1$s kcal/day</string>
 </resources>

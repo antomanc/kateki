@@ -227,6 +227,7 @@ class DataStoreSettingsRepositoryTest {
                     mode = PlanMode.COLLABORATIVE,
                     profile = BodyProfile(Sex.FEMALE, 1992, 165, ActivityLevel.MODERATE, TrainingExperience.ADVANCED, 24.5),
                     autoMacros = false,
+                    intakeReviews = mapOf("2026-10-10" to dev.antomanc.kateki.core.model.IntakeReview.FAST),
                     dismissedGuardrails = mapOf("CUT_DURATION" to 22, "LOW_FAT" to 20),
                 )
 
