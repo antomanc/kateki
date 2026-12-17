@@ -1,4 +1,6 @@
-Kateki ist ein kostenloses, quelloffenes Kalorien- und Makrotagebuch für Android. Erfasse ein Rezept einmal, teile es nach Gewicht oder Portionen auf und speichere deinen Anteil für morgen.
+Kateki schätzt deinen Energieverbrauch aus Mahlzeiten und Gewicht auf Android. Prüfe wöchentlich deine Ziele und markiere unvollständige Tage. Optional fließen Schritte aus Health Connect lokal in die Schätzung ein.
+
+Über deinen eigenen MCP-Server kann ein KI-Assistent eine synchronisierte Kopie des Tagebuchs lesen, Portionen berechnen und Mahlzeiten an dein Handy senden.
 
 Suche abgewogene Lebensmittel offline, passe die Grammzahl an und überprüfe die Quellen. Kein Konto und kein KI-Schlüssel nötig. Für Beschreibungen und Fotos kannst du deinen eigenen KI-Anbieter nutzen. Schätzungen brauchen Zeit und können ungenau sein.
 

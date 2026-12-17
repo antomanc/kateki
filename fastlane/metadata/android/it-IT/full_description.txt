@@ -1,4 +1,6 @@
-Kateki è un diario gratuito e open source per calorie e macronutrienti su Android. Registra una ricetta una volta sola, dividi il totale per peso o numero di porzioni e salva la tua parte per domani.
+Kateki stima il dispendio energetico giornaliero da pasti e pesate su Android. Rivedi gli obiettivi settimanali e segnala i giorni incompleti. Puoi usare i passi di Health Connect per affinare la stima sul telefono.
+
+Collega un assistente IA al tuo server MCP per consultare una copia sincronizzata del diario, calcolare le porzioni e inviare pasti al telefono.
 
 Puoi cercare gli alimenti pesati offline, correggere i grammi e controllare le fonti senza account né chiave AI. Per descrizioni e foto puoi usare il tuo provider AI. Le stime richiedono tempo e possono essere imprecise.
 

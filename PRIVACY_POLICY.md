@@ -15,7 +15,7 @@ These requests go to external services, which can see ordinary connection detail
 - **GitHub release builds:** Optional stable update checks contact GitHub’s public API. Automatic checks are off by default. Switch them off at any time under **Settings → About & updates**. Manual checks do not enable periodic checks. Downloading an APK contacts GitHub and its release asset host only when requested. No diary content, AI credentials, installation ID or analytics are sent. Update preferences and metadata are local to this installation.
 - **Project links:** Opening release notes or the optional star link hands the URL to another app. Kateki cannot see your GitHub account or whether you gave a star.
 - **Coach export:** Copying a report puts the selected summary on the Android clipboard, not on a server. Review it before sharing.
-- **Self-hosted Agent Sync (MCP, optional):** Disabled by default. If you enable **Settings → Agent sync (MCP)** and configure your own HTTPS server and Keystore-encrypted sync token, Kateki uploads a structured nutrition snapshot (meals, presets, scanned products, plan, phases, check-ins, weight log, and dietary preferences — never photos, raw prompts, AI API keys, or system integration switches) to your server and pulls validated meal/weight commands back to your phone. No developer-run server is involved.
+- **Self-hosted Agent Sync (MCP, optional):** Disabled by default. If you enable **Settings → Agent sync (MCP)** and configure your own HTTPS server and Keystore-encrypted sync token, Kateki uploads a structured nutrition snapshot (meals, presets, scanned products, plan, diary completeness choices, phases, check-ins, weight log, and dietary preferences — never photos, raw prompts, AI API keys, or system integration switches) to your server and pulls validated meal/weight commands back to your phone. No developer-run server is involved.
 
 ## Optional Android Health Connect integration
 
@@ -23,8 +23,9 @@ Health Connect sync is disabled by default. If you enable it in Settings:
 
 - **Meals:** Kateki writes logged meals to Health Connect as `NutritionRecord` entries (and removes them if you delete a meal).
 - **Body weight:** Kateki writes your weigh-ins to Health Connect and reads body-weight records from the last 90 days to update your weight trend.
+- **Steps:** With separate read permission, Kateki retrieves daily totals for the previous 28 completed days while the app is in the foreground. It uses them in memory to adjust estimated expenditure. Step counts are excluded from backups, AI requests and Agent Sync.
 
-Kateki reads no other Health Connect data types and never sends Health Connect data to any third party.
+Imported weigh-ins become part of your local weight log. They can appear in backups, coach exports and optional Agent Sync. Derived expenditure values may reflect walking activity, including values saved in check-in history. Connected assistants may send tool results to their providers. Choose a server and assistant you trust.
 
 ## Backups & deletion
 

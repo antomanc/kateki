@@ -1,11 +1,11 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-sumi.png">
-  <img src="docs/images/hero-washi.png" alt="Kateki: log a meal in three seconds. Calories from food tables, not guesses. The day screen and an opened meal on two phones.">
+  <img src="docs/images/hero-washi.png" alt="Kateki on Android. The Trend and Today screens show an active cut, weight history and the remaining meal budget.">
 </picture>
 
 <p align="center">
-  <b>An open-source, local-first AI calorie tracker and adaptive TDEE coach for Android.</b><br>
-  Type, dictate, photograph, or scan what you ate. Kateki grounds every item in real food tables (USDA, curated staples, Open Food Facts), computes every total on your phone, and guides your weight trend &amp; diet phases — without an account or a subscription.<br><br>
+  <b>Adaptive nutrition coaching for Android, with an open MCP server.</b><br>
+  Estimate daily energy expenditure from your meals and weigh-ins. Review a new target each week. Connect an AI assistant to plan meals, fit portions and update your diary through a server you control.<br><br>
   <a href="https://github.com/antomanc/kateki/releases/latest"><b>Download signed APK</b></a> · <a href="https://kateki.antomanc.com/">Website</a> · <a href="#real-reproducible-benchmarks">Benchmarks</a> · <a href="#get-started">Try offline without a key</a>
 </p>
 
@@ -18,18 +18,40 @@
 </p>
 
 <p align="center">
-  <a href="#install"><b>Install</b></a> · <a href="#real-reproducible-benchmarks">Benchmarks</a> · <a href="#a-quick-tour">Tour</a> · <a href="#how-an-estimate-works">How it works</a> · <a href="#features">Features</a> · <a href="#privacy">Privacy</a> · <a href="#faq">FAQ</a>
+  <a href="#install"><b>Install</b></a> · <a href="#adaptive-expenditure">Adaptive TDEE</a> · <a href="#your-assistant-in-kateki">MCP</a> · <a href="#real-reproducible-benchmarks">Benchmarks</a> · <a href="#a-quick-tour">Tour</a> · <a href="#how-an-estimate-works">How it works</a> · <a href="#features">Features</a> · <a href="#privacy">Privacy</a> · <a href="#faq">FAQ</a>
 </p>
 
 ---
 
-## Why Kateki
+## Adaptive expenditure
 
-- **Log in three seconds — online or offline.** Type *"chickpea curry with rice, one bowl"*, dictate, photograph a plate, scan a barcode (with label-photo fallback), or type *"125 g tofu"* to log straight from the on-device database with **0 tokens**. Inline one-tap clarifications appear only when an ambiguity meaningfully moves your day.
-- **Grounded food math, not LLM guesses.** Most AI food loggers ask a model for calories and print whatever it guesses. In Kateki, the model identifies foods and grams while calories, macros, and **34 micronutrients** come from verified tables (USDA FoodData Central, curated staples, Open Food Facts). Totals are computed deterministically in Kotlin, checked against Atwater factors, and editable in grams or ounces.
-- **MacroFactor-class adaptive coaching, zero subscription.** Smooths weigh-ins into an EWMA trend, solves your real daily expenditure (TDEE), and runs science-based diet phases (Inverse Cut, Linear Cut, Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk) with first-class Diet Breaks, 7 hormonal & metabolic guardrails, and a 30-second weekly check-in.
-- **Connect your own AI agent (self-hosted MCP).** Run the bundled `:mcp` server (Docker + Tailscale) to connect Claude Code or your personal voice/chat assistant to Kateki over Streamable HTTP. Your agent reads your real 28-day TDEE, phase, micronutrients, and pantry, looks up online restaurant menus, grounds every item in Kateki's real `nutrition_core.db` + Open Food Facts + `PortionFit` solver, and queues pre-logged days straight onto your phone — keeping your phone 100% local-first.
-- **Yours forever.** 100% GPL-3.0, zero Google Play Services, no account, no ads, no telemetry. Bring your own AI key (Gemini — including its free tier — Claude, OpenAI, OpenRouter, or any self-hosted Ollama/vLLM server), or use Kateki completely offline.
+**How much energy am I using each day?** Kateki estimates your total daily energy expenditure (TDEE) on your phone. The estimate feeds a weekly check-in for cutting, maintaining or gaining weight. You see the proposed calories and macros before deciding whether to apply them.
+
+- **Separate scale noise from tissue change.** An extended Kalman filter tracks tissue weight, temporary fluctuations and expenditure together. A body fat estimate, if available, changes the energy cost of weight change. Optional Health Connect steps account for changes in walking.
+- **Keep a messy week useful.** Open **Trend → Review diary** to mark a partial day, confirm an unusually low intake, record a fast or flag a rough estimate. An empty day is unknown. If coverage drops too far, updates pause.
+- **See what supports the number.** Tap **?** beside expenditure for model uncertainty and the step adjustment. The model cannot detect every missing meal. Review your diary before changing targets.
+
+[How the filter works and where it struggles](docs/adaptive-expenditure.md) · [Monte Carlo tests](core/model/src/test/kotlin/dev/antomanc/kateki/core/model/ExpenditureMonteCarloTest.kt)
+
+## Your assistant in Kateki
+
+> “Check my targets for tomorrow. Plan a lunch around 150 g of tofu. Adjust the rice and oil to fit, show me the portions, then wait for my approval.”
+
+Connect a compatible AI assistant through **Model Context Protocol (MCP)**. The optional self-hosted server gives it access to the latest synced diary, phase, estimated expenditure, nutrients and saved foods. Kateki’s portion solver handles the arithmetic. An assistant with write access can queue meals up to seven days ahead, adjust portions, replace or delete meals, record weight and set training or rest days.
+
+| Ask your assistant | What happens |
+| --- | --- |
+| “How reliable is my estimate this week?” | `get_coach_context` returns the estimate when available, confidence, coverage and phase. |
+| “Keep the tofu fixed and fit the rest of lunch.” | `search_foods` and `fit_portions` turn food references and targets into gram quantities. |
+| “Save lunch for tomorrow. Did my phone accept it?” | `queue_meal` submits a command. `get_sync_status` distinguishes pending, applied, rejected and conflicting changes. |
+
+The phone validates changes on sync. Write access allows commands without a separate confirmation screen. Use a read-only token for advice alone. The Android app works independently of the server.
+
+[Connect an assistant with Docker and HTTPS](docs/mcp-sync.md#quick-start) · [Explore the MCP tools](docs/mcp-sync.md)
+
+## Food logging
+
+Type, dictate, photograph or scan a meal. Search weighed foods offline, split recipes by serving or weight, and inspect each ingredient’s source. With your own AI provider, Kateki identifies foods and portions, looks up nutrition data and totals the meal in Kotlin. No account or subscription required.
 
 ## Real, reproducible benchmarks
 
@@ -37,6 +59,7 @@ Almost no calorie tracker publishes reproducible accuracy benchmarks. Kateki shi
 
 | Benchmark | Measured Result | Scope & Details |
 | --- | --- | --- |
+| **[Adaptive TDEE](docs/adaptive-expenditure.md)** · 1,600 synthetic histories | **54 kcal/day** maintenance MAE · **118 kcal/day** after an abrupt expenditure drop | Eight simulated scenarios. Lower error than the previous solver in six of seven scored scenarios. All 200 vacation cases paused. Real-world accuracy remains unverified. |
 | **[AI Meal Estimation](docs/estimation-pipeline.md)** *(NutriBench + Nutrition5k)* | **97.3% grounded** · **0 Atwater errors**<br>**90.4 kcal** dev MAE · **81.9 kcal** photo MAE<br>**31.5 kcal** (9.8% medAPE) plant-based | 105 dev meals (64 text + 41 overhead photos), v4 with SubQ Savant 1.4, **105/105 completed**, **~$0.002/meal** (up from 0% grounding with naive tool+schema calls). Untouched 35-meal holdout (v2): **57.9 kcal MAE** (42.4 kcal NutriBench), **95.7% grounded**. |
 | **[Portion Solver & Scale-First](eval/scale-first.md)** *(1,000 synthetic cases)* | **1,000 / 1,000** targets hit *(up from 951)*<br>**0.281 kcal** MAE · **0.010 g** macro MAE<br>**1.9 µs** median · **0 API calls** for saved labels | Reachable targets within 7% kcal and 6 g per requested macro while preserving pinned foods. Also verifies 1,000/1,000 exact weighed saved-label entries resolve locally, even during provider outages. |
 | **[On-Device FTS5 Search](docs/estimation-pipeline.md#3-replacing-bm25-with-tiered-fts5--lexical-ranking)** *(88 common staples)* | **41 → 64** top-1 · **65 → 82** top-5<br>**< 20 ms** average lookup latency | Tiered SQLite FTS5 relaxation + lexical ranking with English/Italian plural stemming, head-segment scoring, and raw/cooked hints. 100% offline. |
@@ -68,7 +91,7 @@ https://github.com/user-attachments/assets/daa45567-bb28-41d3-a963-e4d370474186
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/trend_sumi.png">
         <img src="docs/screenshots/trend_washi.png" alt="Trend tab showing an active inverse cut phase, progress timeline, guardrails, and weight trend chart">
       </picture>
-      <p><b>Adaptive TDEE &amp; diet phases.</b> EWMA weight trend, solved expenditure, phase progress timeline, Diet Breaks, 7 metabolic guardrails, and a 30-second weekly check-in.</p>
+      <p><b>Adaptive TDEE &amp; diet phases.</b> Weight trend, Kalman expenditure estimate, phase progress timeline, Diet Breaks, 7 metabolic guardrails, and a 30-second weekly check-in.</p>
     </td>
   </tr>
 </table>
@@ -126,23 +149,24 @@ For the full architecture, FTS5 ranking design, and benchmark tables, see [`docs
 - **Fast logging:** text, dictation, plate photo, gallery pick, Share to Kateki, on-device barcode scan (with nutrition-label photo fallback), offline weighed search, usual meals, repeat, batch portions, and peer meal sittings
 - **Grounded nutrition:** on-device SQLite FTS5 database (USDA + curated plant-based staples), Open Food Facts cache, deterministic Kotlin totals, direct quantity editing, and conversational refine (*"it was breast, not thigh"*)
 - **Pre-logging, Meal Planner & Macro Closer:** navigate up to 7 days ahead to pre-log meals, toggle Training/Rest days, follow the *Weigh* cooking walkthrough with cumulative scale & tare, use *Plan a meal* with pinned ingredients and live tradeoff previews, or tap the hero macros for the 0-token *Macro Closer*
-- **Science-based phases & adaptive TDEE:** EWMA weight trend, adaptive TDEE, Inverse/Linear/Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk, first-class Diet Breaks, 3-level hormonal & metabolic guardrails, weekly biofeedback, 30-second weekly check-in ritual, interactive weekly kcal/macro explorer, and phase archive
+- **Science-based phases & adaptive TDEE:** Kalman expenditure model, optional step adjustment, Inverse/Linear/Mini-cut, Dynamic Maintenance, Lean/Moderate Bulk, first-class Diet Breaks, 3-level hormonal & metabolic guardrails, weekly biofeedback, 30-second weekly check-in ritual, interactive weekly kcal/macro explorer, and phase archive
 - **34 micronutrients & AI coach export:** per-meal and weekly nutrient averages against EFSA references (with scheduled supplements), plus one-tap 14-day Markdown export for any AI coach
-- **Self-hosted MCP server & Agent Sync (opt-in):** run `:mcp` via Docker or Gradle to expose Kateki's nutrition engine (`nutrition_core.db` FTS5, Open Food Facts, `PortionFit`, `AtwaterCheck`, 28-day `CoachSummary`) over MCP Streamable HTTP (`POST /mcp`). External agents can inspect your context, plan tomorrow or the rest of today, fit exact grams, and queue/replace/delete meals via a conflict-checked Snapshot + Inbox sync — phone stays the sole Source of Truth ([`docs/mcp-sync.md`](docs/mcp-sync.md))
-- **Android-first integrations:** Glance home screen widgets (4×2 and 1-row), launcher shortcuts, optional Health Connect sync (meals written with deferred mirroring for future pre-logged days; weight synced two-way), and opt-in Android 16 AppFunctions for on-device assistants such as Gemini
+- **Self-hosted MCP server & Agent Sync (opt-in):** run `:mcp` via Docker or Gradle to expose Kateki's nutrition engine (`nutrition_core.db` FTS5, Open Food Facts, `PortionFit`, `AtwaterCheck`, `CoachSummary` with up to 28 diary days) over MCP Streamable HTTP (`POST /mcp`). External agents can inspect your context, plan tomorrow or the rest of today, fit exact grams, and queue/replace/delete meals via a conflict-checked Snapshot + Inbox sync — phone stays the sole Source of Truth ([`docs/mcp-sync.md`](docs/mcp-sync.md))
+- **Android-first integrations:** Glance home screen widgets (4×2 and 1-row), launcher shortcuts, optional Health Connect sync (meals written with deferred mirroring for future pre-logged days; weight synced two-way, steps read locally), and opt-in Android 16 AppFunctions for on-device assistants such as Gemini
 - **Offline & private:** WorkManager offline estimation queue, Android Keystore-encrypted API keys, full zip backup & restore (keys and device switches excluded), 6 languages, Washi & Sumi themes, zero Google Play Services
 
 ## Privacy
 
 | What | Where it goes |
 | --- | --- |
-| Your diary, photos, usual meals, saved scanned products, phases, settings | Stay on the phone (Room database, app-private files) |
+| Your diary, photos, usual meals, saved scanned products, phases, settings | Stored locally by default. Opt-in sharing is listed below. |
 | Search-as-you-type results, weighed label shortcuts, and exact gram corrections | Local only; these paths never call an AI provider |
 | Estimates and meal plans that need AI | Your chosen provider receives text/photo, dietary context, and relevant stored food details; see [How an estimate works](#how-an-estimate-works) |
 | Optional 14-day coach export | Copied to the clipboard; only paste it where you intend to share it |
 | Optional Agent Sync (MCP), if you turn it on | Syncs a photo-free, key-free snapshot and validated meal commands exclusively with your own self-hosted HTTPS server (Keystore-encrypted token) |
 | Barcodes and packaged-product searches | Open Food Facts (cached locally for 30 days) |
 | Logged meals, if you turn it on | Health Connect on the phone (written once the meal's day arrives, never read) |
+| Steps, if you turn them on | Daily Health Connect totals for the last 28 completed days, kept in memory on the phone and excluded from MCP sync and backups |
 | Weigh-ins, if you turn it on | Health Connect on the phone (written and read for the last 90 days) |
 | Update checks (GitHub build only) | Manual or opt-in daily checks use GitHub’s public releases API. No diary, key, or tracking token |
 | API keys | Encrypted with the Android Keystore, never in logs or backups |
@@ -207,7 +231,7 @@ Every grounded item uses real USDA/Open Food Facts values and deterministic Kotl
 <details>
 <summary><b>How is it different from MacroFactor, MyFitnessPal, Cronometer, or Cal AI?</b></summary>
 
-Kateki combines fast natural-language/photo logging with grounded food-table math and MacroFactor-style adaptive TDEE &amp; phase coaching — without accounts, subscriptions, ads, or cloud lock-in.
+Kateki combines fast natural-language/photo logging with grounded food-table math and adaptive TDEE &amp; phase coaching — without accounts, subscriptions, ads, or cloud lock-in.
 </details>
 
 <details>
@@ -219,7 +243,7 @@ Yes. Zero Google Play Services or proprietary binary blobs. Barcode scanning use
 <details>
 <summary><b>Does it sync with Health Connect?</b></summary>
 
-Optionally. Kateki can write logged meals to Health Connect (holding future pre-logged meals locally until their day arrives) and sync weigh-ins both ways, so a smart scale connected to Health Connect feeds your weight trend automatically.
+Optionally. Kateki can write logged meals to Health Connect (holding future pre-logged meals locally until their day arrives) and sync weigh-ins both ways, so a smart scale connected to Health Connect feeds your weight trend automatically. A separate switch lets the model use daily step totals locally.
 </details>
 
 <details>
@@ -244,6 +268,7 @@ If Kateki is useful to you, a [star on GitHub](https://github.com/antomanc/katek
 
 - [`SPEC.md`](SPEC.md): product and technical specification; [`DESIGN.md`](DESIGN.md): the *Sumi & Washi* visual system
 - [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md): two-call grounded estimation architecture, FTS5 ranking, and NutriBench/Nutrition5k eval results
+- [`docs/adaptive-expenditure.md`](docs/adaptive-expenditure.md) explains the Kalman model, uncertainty and reproducible simulations.
 - [`docs/mcp-sync.md`](docs/mcp-sync.md): self-hosted MCP Streamable HTTP server (`:mcp`), Docker + Tailscale setup, and Snapshot + Inbox sync protocol
 - [`AGENTS.md`](AGENTS.md): contributor & coding-agent conventions; [`llms.txt`](llms.txt): compact summary for language models
 - [`eval/README.md`](eval/README.md): measuring and improving the estimator

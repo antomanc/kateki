@@ -183,14 +183,14 @@ def hero(theme: Theme) -> Image.Image:
     mark(canvas, MARGIN + 2, 138, theme)
     draw.text((MARGIN, 250), "Kateki", font=font("newsreader_display_light.ttf", 176), fill=theme.ink)
     tagline = font("inter_regular.ttf", 36)
-    draw.text((MARGIN + 6, 500), "Log a meal in three seconds.", font=tagline, fill=theme.ink)
-    draw.text((MARGIN + 6, 552), "Calories from food tables, not guesses.", font=tagline, fill=theme.secondary)
+    draw.text((MARGIN + 6, 500), "Adaptive TDEE on your phone.", font=tagline, fill=theme.ink)
+    draw.text((MARGIN + 6, 552), "Plan with your AI assistant via MCP.", font=tagline, fill=theme.secondary)
     label = font("jetbrains_mono_regular.ttf", 22)
     draw.text((MARGIN + 6, 660), "ANDROID 14+  ·  OPEN SOURCE  ·  BYOK AI", font=label, fill=theme.secondary)
 
-    # Two phones side by side, bleeding off the bottom edge: the day, then one meal opened.
-    left = phone(SHOTS / f"day_{theme.name}.png", 340, theme)
-    right = phone(SHOTS / f"meal_{theme.name}.png", 340, theme)
+    # Two phones side by side, bleeding off the bottom edge: the trend, then the day.
+    left = phone(SHOTS / f"trend_{theme.name}.png", 340, theme)
+    right = phone(SHOTS / f"day_{theme.name}.png", 340, theme)
     x = WIDTH - 80 - 2 * 340 - 40 - 60
     canvas.alpha_composite(left, (x, 40))
     canvas.alpha_composite(right, (x + 340 + 40, 130))

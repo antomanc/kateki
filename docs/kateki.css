@@ -539,3 +539,15 @@ footer > span { font: italic 1.5rem/1 var(--serif); letter-spacing: -.04em; }
   details[open] > p { animation: settle .26s ease-out; }
   @keyframes settle { from { transform: translateY(8px); opacity: .2; } to { transform: none; opacity: 1; } }
 }
+
+.coaching {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: clamp(36px, 7vw, 108px);
+  padding-block: clamp(56px, 7vw, 108px);
+  border-bottom: 1px solid var(--line);
+}
+.coaching article { scroll-margin-top: 40px; }
+.coaching h2 { font-size: clamp(2.35rem, 4vw, 4rem); }
+.coaching p:not(.eyebrow) { margin-block: 20px; color: var(--muted); line-height: 1.6; max-width: 52ch; }
+.hero-copy h1 { font-size: clamp(2.55rem, 5.5vw, 5.6rem); }

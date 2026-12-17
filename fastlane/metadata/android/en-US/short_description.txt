@@ -1,1 +1,1 @@
-Calorie and macro tracker: log meals by text, voice, photo or barcode.
+Adaptive TDEE, meal planning and AI assistants via MCP

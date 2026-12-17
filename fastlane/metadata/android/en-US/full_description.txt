@@ -1,4 +1,6 @@
-Kateki is a free, open-source calorie and macro tracker for Android. Log a recipe once and split it by weight or by number of servings. Save your portion to log it again tomorrow.
+Kateki estimates your daily energy expenditure from meals and weigh-ins on Android. Review weekly targets and mark incomplete days. Optional Health Connect steps refine the estimate locally.
+
+Connect an AI assistant through your own MCP server to read a synced diary snapshot, fit portions and queue meals for your phone.
 
 Search weighed foods offline, correct grams and review sources without an account or AI key. For descriptions and photos you can use your own AI provider. Estimates take time and may need corrections.
 

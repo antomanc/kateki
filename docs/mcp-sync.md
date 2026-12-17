@@ -2,6 +2,22 @@
 
 Kateki stays **local-first, offline-capable, and zero-account**. On top of that, power users can optionally run a self-hosted **Kateki MCP server** (`:mcp` module) on their own machine (e.g. a home server over Tailscale) so external personal AI agents (Claude Code, voice/chat assistants, custom coaching agents) can read Kateki's full nutrition context, search grounded food tables, fit portions deterministically, and queue diary updates back to the phone.
 
+## Example conversation
+
+> “Check my remaining calories and protein for tomorrow. Leave my planned dinner alone. Fit a lunch with 150 g tofu, rice and olive oil. Show me the gram amounts before saving.”
+
+1. The assistant checks `get_sync_status` for freshness, then reads `get_day` and `get_coach_context`. The latter reports the server’s adaptive expenditure estimate, diary coverage and phase.
+2. It looks up foods with `search_foods`, pins the tofu and uses `fit_portions` to adjust the rice and oil.
+3. After your requested approval, an assistant with write access can call `queue_meal`. The phone validates the command when it syncs. Ask the assistant to check `get_sync_status` for an applied receipt.
+
+Approval in this example is an instruction to the assistant. The protocol allows a write-enabled client to submit changes directly. For advice alone, configure `KATEKI_MCP_READONLY_TOKEN` and give that token to the assistant. A read-only client can still access sensitive diary data.
+
+## Expenditure in coach context
+
+The `metabolism` object includes `estimator` (currently `ekf`), `validIntakeDays`, `weighInCount` and `confidence`. With sufficient data it also includes `estimatedTdeeKcal`, `densityKcalPerKg` and `modelSdKcal`. If updates pause, `heldTdeeKcal` may be present instead. Treat it as historical. The standard deviation describes the model before phase adjustment and excludes systematic logging error.
+
+Diary review choices and profile body fat sync with the plan. The server runs the [same filter](adaptive-expenditure.md) over up to 84 days with 28-day coverage checks, independently of the 1–28 days requested for display. Health Connect step counts stay on the phone, so its estimate may differ even at the same sync time. Check-in history can include prior local estimates.
+
 ## Quick start
 
 Install Git and a current Docker with Compose v2 or newer. Start Docker, then run these commands on Linux, macOS or Windows with WSL and Docker integration.
@@ -100,7 +116,7 @@ When an agent queues a meal and immediately asks *"what macros are left for dinn
 | Tool | Kind | Description |
 | --- | --- | --- |
 | `get_day` | Read | Targets (including training/rest split), logged & overlaid meals (with `mealId`, `fingerprint`, `pendingSync`), and remaining kcal/macros for a date (`YYYY-MM-DD`, up to `today + 7`). |
-| `get_coach_context` | Read | Structured 7-day diary (override with `days`, 1–28) & 28-day metabolic context (active phase, EWMA weight, adaptive TDEE, adherence, biofeedback, guardrails, weekly micronutrients, supplements, diet profile/notes) with Markdown only when `include_markdown: true`. |
+| `get_coach_context` | Read | Structured 7-day diary (override with `days`, 1–28) & adaptive metabolic context (active phase, EWMA weight, adaptive TDEE, adherence, biofeedback, guardrails, weekly micronutrients, supplements, diet profile/notes) with Markdown only when `include_markdown: true`. |
 | `get_pantry_and_presets` | Read | Usual portions, presets, scanned products and saved custom foods. These are habits, never a stock count. |
 | `search_foods` | Grounding | Search local foods, presets and saved products by name or barcode. Pass `query` or up to 12 `queries` at once. |
 | `lookup_off` | Grounding | Open Food Facts lookup by barcode or search query. |

@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kateki · Open-source AI calorie tracker &amp; adaptive TDEE coach for Android</title>
-  <meta name="description" content="Log a meal in three seconds on Android. Calories, macros, and 34 micronutrients grounded in USDA &amp; Open Food Facts tables, adaptive TDEE &amp; diet phases, and reproducible benchmarks. Free, open source, local-first, BYOK AI.">
+  <title>Kateki · Adaptive TDEE coaching and MCP for Android</title>
+  <meta name="description" content="Estimate daily energy expenditure from meals and weigh-ins. Plan portions and update your diary with your own AI assistant via self-hosted MCP. Open source and local-first.">
   <link rel="canonical" href="https://kateki.antomanc.com/">
   <meta name="theme-color" content="#F6F3EC" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#16191F" media="(prefers-color-scheme: dark)">
 
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://kateki.antomanc.com/">
-  <meta property="og:title" content="Kateki · Log a meal in three seconds. Real food math, zero subscription.">
-  <meta property="og:description" content="Open-source Android calorie tracker and adaptive TDEE coach. Grounded in USDA &amp; Open Food Facts, 97.3% table grounding on NutriBench &amp; Nutrition5k, 0 Atwater violations, local-first, BYOK AI.">
+  <meta property="og:title" content="Kateki · Adaptive TDEE coaching and MCP for Android">
+  <meta property="og:description" content="Estimate daily energy expenditure from meals and weigh-ins. Plan portions and update your diary with your own AI assistant via self-hosted MCP. Open source and local-first.">
   <meta property="og:image" content="https://kateki.antomanc.com/images/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Kateki · Open-source AI calorie tracker &amp; adaptive TDEE coach">
-  <meta name="twitter:description" content="Log by text, voice, photo, or barcode. Grounded in real food tables, adaptive TDEE &amp; diet phases, reproducible benchmarks, no account or subscription.">
+  <meta name="twitter:title" content="Kateki · Adaptive TDEE coaching and MCP for Android">
+  <meta name="twitter:description" content="Estimate daily energy expenditure from meals and weigh-ins. Plan portions and update your diary with your own AI assistant via self-hosted MCP. Open source and local-first.">
   <meta name="twitter:image" content="https://kateki.antomanc.com/images/social-preview.png">
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%23F6F3EC'/%3E%3Ccircle cx='54' cy='31' r='7.2' fill='%23A4452C'/%3E%3Cpath d='M25,45 H83 C83,65 70,76.5 54,76.5 C38,76.5 25,65 25,45 Z' fill='%231C1B18'/%3E%3Cpath d='M43.3,79.5 H64.7 A2.3,2.3 0,0 1,67 81.8 A2.3,2.3 0,0 1,64.7 84.1 H43.3 A2.3,2.3 0,0 1,41 81.8 A2.3,2.3 0,0 1,43.3 79.5 Z' fill='%231C1B18'/%3E%3C/svg%3E">
@@ -38,7 +38,7 @@
       "price": "0",
       "priceCurrency": "USD"
     },
-    "description": "Open-source, local-first Android calorie tracker and adaptive TDEE coach. Grounded in USDA and Open Food Facts tables with bring-your-own AI."
+    "description": "Estimate daily energy expenditure from meals and weigh-ins. Plan portions and update your diary with your own AI assistant via self-hosted MCP. Open source and local-first."
   }
   </script>
   <link rel="preload" href="fonts/newsreader_display_light.woff2" as="font" type="font/woff2" crossorigin>
@@ -72,44 +72,44 @@
     <section class="hero width" aria-labelledby="headline">
       <div class="hero-copy">
         <p class="eyebrow">Android 14+ · Open source · Local-first · BYOK AI</p>
-        <h1 id="headline">Log a meal in<br><em>three seconds.</em></h1>
-        <p class="lead">An open-source AI calorie tracker and adaptive TDEE coach for Android. Type, speak, photograph, or scan — every calorie, macro, and micronutrient is grounded in real food tables, computed on your phone, and editable to the gram.</p>
+        <h1 id="headline">Your changing<br><em>energy needs.</em></h1>
+        <p class="lead">Kateki estimates your daily energy expenditure from meals and weigh-ins on Android. Review your targets each week, then plan the next meal with your own AI assistant via MCP.</p>
         <div class="actions">
           <a class="cta" href="#install">Download APK <span aria-hidden="true">↓</span></a>
-          <a href="#benchmarks" class="under">See real benchmarks →</a>
+          <a href="#mcp" class="under">Connect an assistant →</a>
         </div>
         <p class="fine">No account <span>·</span> No subscription <span>·</span> No telemetry <span>·</span> Works offline</p>
       </div>
 
-      <div class="hero-stage" aria-label="Kateki Diary and Meal Breakdown screens">
+      <div class="hero-stage" aria-label="Kateki Trend and Diary screens">
         <div class="phone-pair">
           <figure class="device primary">
             <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/day_sumi.png">
-              <img width="720" height="1560" fetchpriority="high" src="screenshots/day_washi.png" alt="Kateki Diary showing remaining calories, macro bars, an inline one-tap clarification chip, logged meals, and the quick-log dock">
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/trend_sumi.png">
+              <img width="720" height="1560" fetchpriority="high" src="screenshots/trend_washi.png" alt="Trend with phase progress, weigh-ins and a weight chart">
             </picture>
           </figure>
           <figure class="device secondary">
             <picture>
-              <source media="(prefers-color-scheme: dark)" srcset="screenshots/meal_sumi.png">
-              <img width="720" height="1560" fetchpriority="high" src="screenshots/meal_washi.png" alt="Kateki Meal sheet showing every ingredient with USDA and CREA source badges, micronutrients, and an inline gram ruler">
+              <source media="(prefers-color-scheme: dark)" srcset="screenshots/day_sumi.png">
+              <img width="720" height="1560" fetchpriority="high" src="screenshots/day_washi.png" alt="Today’s remaining energy, macros and meals">
             </picture>
           </figure>
         </div>
       </div>
     </section>
 
-    <section class="proof-band" aria-label="Measured highlights">
+    <section class="proof-band" aria-label="Highlights">
       <div class="width proof-grid">
         <div class="proof-item">
-          <p class="proof-num">97.3%</p>
-          <p class="proof-label">Grounded in real food tables</p>
-          <p class="proof-sub">USDA, curated staples &amp; Open Food Facts</p>
+          <p class="proof-num">3 states</p>
+          <p class="proof-label">Adaptive TDEE</p>
+          <p class="proof-sub">Tissue weight, transient mass and energy expenditure</p>
         </div>
         <div class="proof-item">
-          <p class="proof-num">0</p>
-          <p class="proof-label">Atwater math violations</p>
-          <p class="proof-sub">Deterministic Kotlin totals, never LLM guesses</p>
+          <p class="proof-num">7 days</p>
+          <p class="proof-label">Plan ahead via MCP</p>
+          <p class="proof-sub">Queue meals from a compatible assistant</p>
         </div>
         <div class="proof-item">
           <p class="proof-num">1,000<span class="proof-unit">/1k</span></p>
@@ -122,6 +122,23 @@
           <p class="proof-sub">0 tokens for offline search, barcodes &amp; edits</p>
         </div>
       </div>
+    </section>
+
+    <section class="width coaching" aria-label="Adaptive coaching and agent sync">
+      <article id="tdee">
+        <p class="eyebrow">01 · Adaptive TDEE</p>
+        <h2>What changed<br><em>this week?</em></h2>
+        <p>One high weigh-in can follow a salty dinner. Kateki uses an extended Kalman filter to separate short-term fluctuations from longer-term tissue change. Optional body fat and step data refine the estimate.</p>
+        <p>Review incomplete days, confirm a fast or flag a rough estimate. When there’s too little evidence, updates pause. You decide whether to accept the next target.</p>
+        <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/adaptive-expenditure.md">Explore the model and simulations ↗</a>
+      </article>
+      <article id="mcp">
+        <p class="eyebrow">02 · Self-hosted MCP</p>
+        <h2>“Plan tomorrow<br><em>around dinner.”</em></h2>
+        <p>Connect an AI assistant to your own Kateki server. It can check your remaining targets, look up foods and fit lunch portions while keeping your dinner plans intact.</p>
+        <p>Grant read-only access for advice or allow diary edits. Your phone validates queued changes at sync. Ask the assistant to check the receipt before it calls a meal saved.</p>
+        <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md#quick-start">Set up MCP with Docker ↗</a>
+      </article>
     </section>
 
     <section id="features" class="tour width" aria-labelledby="app-title">
@@ -144,7 +161,7 @@
         </details>
         <details name="screen" data-tab="Coach" data-image="trend" data-alt="Trend tab showing an active Inverse Cut phase, progress timeline, 7 guardrails, and EWMA weight trend chart">
           <summary>Adaptive TDEE &amp; diet phases</summary>
-          <p>MacroFactor-class coaching without a subscription. Kateki smooths weigh-ins into an EWMA trend, solves your real expenditure, and guides Inverse, Linear, or Mini-cuts, Dynamic Maintenance, and Bulks — complete with Diet Breaks, 7 metabolic guardrails, and a 30-second weekly check-in.</p>
+          <p>Follow a cut, maintenance phase or bulk. Track progress, schedule diet breaks and review suggested changes at your weekly check-in.</p>
         </details>
         <details name="screen" data-tab="Plan" data-image="planner" data-alt="Meal planner balancing a tofu, rice and zucchini bowl around a pinned 150 g tofu serving">
           <summary>Plan meals before you cook</summary>
@@ -161,7 +178,7 @@
       <div class="width">
         <div class="section-head">
           <p class="eyebrow">Architecture</p>
-          <h2 id="pipeline-title">Why it doesn’t<br><em>hallucinate calories.</em></h2>
+          <h2 id="pipeline-title">Where the<br><em>numbers come from.</em></h2>
           <p>Most AI food loggers ask a model for calories and print whatever it guesses. Kateki separates food recognition from nutrition math — and skips AI completely whenever local data suffices.</p>
         </div>
         <ol class="steps">
@@ -278,18 +295,18 @@
         </picture>
       </figure>
 
-      <div class="cap-grid" id="mcp">
+      <div class="cap-grid">
         <article>
           <h3>34 micronutrients &amp; Coach export</h3>
           <p>Per-meal and weekly nutrient averages against EFSA references, scheduled supplements, and a one-tap 14-day Markdown export for any AI coach.</p>
         </article>
         <article>
           <h3>Self-hosted MCP for your AI agents</h3>
-          <p>Run the bundled <code>:mcp</code> server (Docker + Tailscale) so Claude Code or your voice/chat agent reads your real 28-day TDEE &amp; pantry, fits portions with <code>PortionFit</code>, and pre-logs tomorrow straight into Kateki’s Weigh mode. <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md">Setup guide ↗</a></p>
+          <p>Run the bundled <code>:mcp</code> server (Docker + Tailscale) so Claude Code or your voice/chat agent reads your synced expenditure estimate and saved foods, fits portions with <code>PortionFit</code>, and pre-logs tomorrow straight into Kateki’s Weigh mode. <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md">Setup guide ↗</a></p>
         </article>
         <article>
           <h3>Health Connect &amp; Android 16 AppFunctions</h3>
-          <p>Two-way weight sync (smart scales feed your trend automatically), deferred meal mirroring for pre-logged days, and opt-in on-device Gemini AppFunctions.</p>
+          <p>Optional daily steps for expenditure, two-way weight sync, deferred meal mirroring for pre-logged days, and opt-in on-device Gemini AppFunctions.</p>
         </article>
         <article>
           <h3>Any AI provider — or self-hosted</h3>
@@ -346,7 +363,7 @@
           </details>
           <details>
             <summary>What leaves my phone?</summary>
-            <p>Your diary, photos, phases, and settings stay on your phone. AI requests go directly from your device to the provider you choose. Barcode lookups contact Open Food Facts (cached 30 days). Health Connect, GitHub update checks, and self-hosted Agent Sync (MCP) are all opt-in. There is no Kateki cloud server or telemetry.</p>
+            <p>Your data lives on the phone by default. Agent Sync shares a snapshot including meals, weights and phases with your own server. It excludes photos, step counts and AI keys. AI requests go directly from your device to the provider you choose. Barcode lookups contact Open Food Facts (cached 30 days). Health Connect, GitHub update checks, and self-hosted Agent Sync (MCP) are all opt-in. There is no Kateki cloud server or telemetry.</p>
             <a class="under" href="https://github.com/antomanc/kateki/blob/main/PRIVACY_POLICY.md">Read the privacy policy ↗</a>
           </details>
           <details>
