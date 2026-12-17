@@ -1,0 +1,19 @@
+# Only build inputs. Never send local credentials, diaries or build output.
+**
+!gradlew
+!gradlew.bat
+!gradle.properties
+!build.gradle.kts
+!gradle/**
+!config/**
+!build-logic/*.kts
+!build-logic/src/**
+!core/model/build.gradle.kts
+!core/model/src/main/**
+!core/nutrition/build.gradle.kts
+!core/nutrition/src/main/**
+!core/sync/build.gradle.kts
+!core/sync/src/main/**
+!core/data/src/main/assets/nutrition_core.db
+!mcp/build.gradle.kts
+!mcp/src/main/**

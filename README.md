@@ -162,6 +162,10 @@ Kateki requires **Android 14+**.
 - **In-app updates (GitHub APKs from v1.5.0):** open **Settings → About & updates** to check manually or enable daily stable checks. Review release notes, skip a version, or download the verified APK. [How verification works](docs/releasing.md#update-channels).
 - **Already using Obtainium?** Leave in-app checks off and [add Kateki to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki) in one tap, or paste `https://github.com/antomanc/kateki` into [Obtainium](https://github.com/ImranR98/Obtainium).
 
+### Optional MCP server
+
+With Docker Compose running, clone this repository and run `./mcp/start` from its root (Linux, macOS or WSL). This generates separate agent and phone credentials and starts the server on localhost. No Android SDK or AI key is required. [Connect your agent and phone](docs/mcp-sync.md#quick-start).
+
 ## Get started
 
 Try it immediately without an API key: type **125 g tofu** into Today, tap a matching food from the local database, and tap its amount to edit it. You can also enter **4 oz tofu**. In Settings, choose kg or lb for weight, cm or ft/in for height, and g or oz for food independently.

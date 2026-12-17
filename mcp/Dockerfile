@@ -13,19 +13,19 @@ COPY core/nutrition ./core/nutrition
 COPY core/sync ./core/sync
 COPY mcp ./mcp
 # Build only the pure-JVM modules needed by :mcp (avoids requiring Android SDK / :app).
-RUN printf '%s\n' \
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked printf '%s\n' \
     'enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")' \
     'pluginManagement {' \
     '    includeBuild("build-logic")' \
     '    repositories { google(); mavenCentral(); gradlePluginPortal() }' \
     '}' \
     'dependencyResolutionManagement {' \
-    '    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_RES)' \
+    '    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)' \
     '    repositories { google(); mavenCentral() }' \
     '}' \
     'rootProject.name = "kateki"' \
     'include(":core:model", ":core:nutrition", ":core:sync", ":mcp")' \
-    | sed 's/FAIL_ON_PROJECT_RES/FAIL_ON_PROJECT_REPOS/' > settings.gradle.kts \
+    > settings.gradle.kts \
     && ./gradlew :mcp:installDist --no-daemon
 
 FROM eclipse-temurin:21-jre

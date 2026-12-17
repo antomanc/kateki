@@ -2,6 +2,38 @@
 
 Kateki stays **local-first, offline-capable, and zero-account**. On top of that, power users can optionally run a self-hosted **Kateki MCP server** (`:mcp` module) on their own machine (e.g. a home server over Tailscale) so external personal AI agents (Claude Code, voice/chat assistants, custom coaching agents) can read Kateki's full nutrition context, search grounded food tables, fit portions deterministically, and queue diary updates back to the phone.
 
+## Quick start
+
+Install Git and a current Docker with Compose v2 or newer. Start Docker, then run these commands on Linux, macOS or Windows with WSL and Docker integration.
+
+```sh
+git clone --depth 1 https://github.com/antomanc/kateki.git
+cd kateki
+./mcp/start
+```
+
+The first build downloads Java and Gradle inside Docker and can take several minutes. The command waits for a healthy server, prints its local endpoint and leaves it running. It creates private, random tokens in `mcp/.env` only if that file is missing. Open it locally in an editor. Keep the two values separate and out of chat, URLs and logs.
+
+1. **Agent on this computer** — Choose Streamable HTTP, enter `http://127.0.0.1:8787/mcp` and use the value of `KATEKI_MCP_TOKEN` as the bearer token. For a client with custom headers, set `Authorization` to `Bearer <token>`. Try asking it to search for “cocomero”. Food search works before phone pairing.
+2. **Phone or remote agent** — Use a private HTTPS reverse proxy. With both devices on your Tailscale network, run `tailscale serve --bg --https=8461 http://127.0.0.1:8787` on the server. Use the HTTPS URL it prints. A remote agent needs the same URL with `/mcp` appended.
+3. **Kateki on Android** — In Settings → Agent Sync (MCP), enter the HTTPS base URL including the port, without `/mcp` or `/sync`. Enter the value of `KATEKI_SYNC_TOKEN`, enable sync and check that the first sync succeeds. The phone remains the source of truth.
+
+### Manage the server
+
+Run from the repository root. Updating the Android APK leaves your server unchanged.
+
+```sh
+docker compose -f mcp/docker-compose.yml ps
+docker compose -f mcp/docker-compose.yml logs --tail 50
+docker compose -f mcp/docker-compose.yml stop
+./mcp/start                     # start again with existing credentials and data
+git pull --ff-only && ./mcp/start  # update code and food catalog together
+```
+
+The host port binds to loopback. If 8787 is busy, add `KATEKI_HOST_PORT=8790` to `mcp/.env` after the first run, rerun `./mcp/start` and adjust the local URL and proxy target. Check `http://127.0.0.1:8787/health` on the chosen port. For HTTP 401, check which token you copied. Browser clients may also need `KATEKI_ALLOWED_ORIGINS` in [the configuration](../mcp/.env.example).
+
+Keep the same Compose project and its named volume mounted at `/state`. Back up that volume while stopped and keep a separate secure copy of `mcp/.env`. Removing volumes with `down -v` deletes server state. For a custom deployment, rebuild [the Docker image](../mcp/Dockerfile) from the repository root and keep your existing credentials and state mount.
+
 ## Design Principles
 
 - **Phone is the sole Source of Truth.** No multi-master bidirectional Room sync, no CRDTs, no conflict-prone background database merges. If the server is offline or removed, the Android app continues unchanged.
@@ -143,20 +175,3 @@ KATEKI_MCP_TOKEN=your-mcp-secret \
 KATEKI_SYNC_TOKEN=your-sync-secret \
   ./gradlew :mcp:run
 ```
-
-### Docker Compose + Tailscale Serve (Recommended for Home Server)
-
-See [mcp/docker-compose.yml](../mcp/docker-compose.yml) and [mcp/Dockerfile](../mcp/Dockerfile):
-
-```bash
-cd mcp
-cp .env.example .env   # set KATEKI_MCP_TOKEN and KATEKI_SYNC_TOKEN
-docker compose up -d --build
-
-# Expose privately over HTTPS on your tailnet (zero public ports):
-tailscale serve --bg https / http://127.0.0.1:8787
-```
-
-Then:
-1. Point your MCP client (Claude Code, Muse, etc.) at `https://<your-host>.<your-tailnet>.ts.net/mcp` with `Authorization: Bearer <KATEKI_MCP_TOKEN>`.
-2. In Kateki Android **Settings → Agent Sync (MCP)**, enable sync, paste `https://<your-host>.<your-tailnet>.ts.net`, and enter `<KATEKI_SYNC_TOKEN>`.

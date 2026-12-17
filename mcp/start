@@ -1,0 +1,30 @@
+#!/bin/sh
+# Start or update the local Kateki server without replacing existing credentials.
+set -eu
+cd "$(dirname "$0")"
+if ! docker compose version >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+    echo "Install Docker with Compose v2 or newer and start the Docker engine." >&2
+    exit 1
+fi
+
+if [ ! -e .env ]; then
+    umask 077
+    tmp=$(mktemp .env.XXXXXX)
+    trap 'rm -f "$tmp"' EXIT
+    for name in MCP SYNC; do
+        token=$(od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]')
+        [ "${#token}" -eq 64 ] || exit 1
+        printf 'KATEKI_%s_TOKEN=%s\n' "$name" "$token" >>"$tmp"
+    done
+    ln "$tmp" .env
+    echo "Created private credentials in mcp/.env. Keep a safe copy."
+fi
+
+if grep -q '^KATEKI_.*TOKEN=replace-with-' .env; then
+    echo "Replace the example credentials in mcp/.env with distinct random tokens." >&2
+    exit 1
+fi
+docker compose up -d --build --wait --wait-timeout 90
+address=$(docker compose port kateki-mcp 8787)
+printf 'Agent endpoint: http://%s/mcp (Bearer KATEKI_MCP_TOKEN from mcp/.env)\n' "$address"
+echo "Android: use the private HTTPS base URL and KATEKI_SYNC_TOKEN. See docs/mcp-sync.md."
