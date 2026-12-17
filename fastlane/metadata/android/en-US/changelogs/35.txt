@@ -1,0 +1,1 @@
+Type “a glass of milk” to see an estimated portion and the AI action above local matches. Browse a shorter list or show more results. Review ingredients, change portions and answer a question about cooking oil before logging. Estimates queued offline now wait for your confirmation before they count toward the day.
