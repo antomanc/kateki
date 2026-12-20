@@ -35,8 +35,6 @@
 
 ## Your assistant in Kateki
 
-> This README tracks `main`. The updated diary, agent activity, shared memory and shopping lists require development builds until the next signed release.
-
 > “Check my targets for tomorrow. Plan a lunch around 150 g of tofu. Adjust the rice and oil to fit, show me the portions, then wait for my approval.”
 
 Connect a compatible AI assistant through **Model Context Protocol (MCP)**. The optional self-hosted server gives it access to the latest synced diary, phase, estimated expenditure, nutrients and saved foods. Kateki’s portion solver handles the arithmetic. An assistant with write access can queue meals up to seven days ahead, adjust portions, replace or delete meals, record weight and set training or rest days.
