@@ -94,6 +94,7 @@ class StateStore(
                     "Refusing to overwrite live state DB (deviceId=$existingDevice) in simulation mode."
                 }
                 db.execSQL("DELETE FROM snapshot_state")
+                db.execSQL("DELETE FROM write_intents")
                 db.execSQL("DELETE FROM inbox_commands")
                 db.execSQL("DELETE FROM custom_foods")
                 cachedSnapshot = null
@@ -136,6 +137,7 @@ class StateStore(
                     return@inTransaction SnapshotUploadOutcome.StaleRevision(existing.snapshotRevision, incoming.snapshotRevision)
                 }
                 if (existing != null && existing.syncEpoch != incoming.syncEpoch) {
+                    db.execSQL("UPDATE inbox_commands SET idempotency_key=NULL")
                     InboxQueries.rejectEpochCommands(db, existing.syncEpoch, incoming.syncEpoch, Instant.now(clock).toString())
                 }
                 cachedSnapshot = null
@@ -152,15 +154,19 @@ class StateStore(
         }
     }
 
-    internal suspend fun enqueue(command: SyncCommand, foods: List<CustomFood> = emptyList()): EnqueueOutcome =
+    internal suspend fun enqueue(command: SyncCommand, digest: String, preview: Boolean, foods: List<CustomFood> = emptyList()): EnqueueOutcome =
         withDb { db ->
             inTransaction(db) {
-                val key = command.idempotencyKey?.takeIf { it.isNotBlank() }
-                if (key != null) {
-                    InboxQueries.findByIdempotencyKey(db, key)?.let {
+                val current = overlay(db) ?: conflict()
+                if (current.snapshot.syncEpoch != command.syncEpoch) conflict()
+                if (!preview) {
+                    db.retry(command.idempotencyKey, digest, command.syncEpoch)?.let {
                         return@inTransaction EnqueueOutcome(it, deduplicated = true)
                     }
                 }
+                current.checkTarget(command)
+                if (preview) return@inTransaction EnqueueOutcome(command, false)
+                db.remember(command, digest)
                 foods.forEach { it.insert(db, command.syncEpoch) }
                 enqueueNew(db, command)
             }
@@ -201,6 +207,7 @@ internal data class SnapshotMeta(
 internal object SnapshotQueries {
     fun openAndMigrate(dbPath: String): SQLiteConnection {
         val db = BundledSQLiteDriver().open(dbPath)
+        db.execSQL("CREATE TABLE IF NOT EXISTS write_intents(command_id TEXT PRIMARY KEY, digest TEXT NOT NULL)")
         db.execSQL("PRAGMA journal_mode = WAL")
         db.execSQL("PRAGMA busy_timeout = 5000")
         db.execSQL(
@@ -433,7 +440,8 @@ internal object InboxQueries {
     ): StoredCommandStatus? =
         db
             .prepare(
-                "SELECT command_id, sync_epoch, status, resolved_meal_id, message, created_at, processed_at " +
+                "SELECT command_id, sync_epoch, CASE WHEN status='QUEUED' AND delivered_at IS NOT NULL THEN 'DELIVERED' " +
+                    "ELSE status END, resolved_meal_id, message, created_at, processed_at " +
                     "FROM inbox_commands WHERE command_id = ?",
             ).use { st ->
                 st.bindAll(commandId)
@@ -446,8 +454,9 @@ internal object InboxQueries {
     ): List<StoredCommandStatus> =
         db
             .prepare(
-                "SELECT command_id, sync_epoch, status, resolved_meal_id, message, created_at, processed_at " +
-                    "FROM inbox_commands ORDER BY seq DESC LIMIT ?",
+                "SELECT command_id, sync_epoch, CASE WHEN status='QUEUED' AND delivered_at IS NOT NULL THEN 'DELIVERED' " +
+                    "ELSE status END, resolved_meal_id, message, created_at, processed_at " +
+                    "FROM inbox_commands WHERE sync_epoch=(SELECT sync_epoch FROM snapshot_state) ORDER BY seq DESC LIMIT ?",
             ).use { st ->
                 st.bindAll(limit.toLong())
                 buildList { while (st.step()) add(readStatus(st)) }
@@ -489,16 +498,18 @@ private fun StateStore.enqueueNew(db: SQLiteConnection, command: SyncCommand): E
 /** Fit against exactly the same inbox and snapshot that receive the replacement. No network under lock. */
 internal suspend fun StateStore.adjust(
     key: String?,
+    digest: String,
     build: (SyncOverlayState, (SyncCommand.ReplaceMeal) -> EnqueueOutcome) -> ToolCallResult,
 ): ToolCallResult =
     withDb { db ->
         inTransaction(db) {
             val current = overlay(db) ?: return@inTransaction McpToolExecutor.noSnapshotError()
-            val previous = key?.let { InboxQueries.findByIdempotencyKey(db, it) }
+            val previous = db.retry(key, digest, current.snapshot.syncEpoch)
             if (previous != null) {
                 return@inTransaction adjustmentRetry(previous, current.snapshot.syncEpoch)
             }
-            build(current) { enqueueNew(db, it) }
+            build(current) { db.remember(it,digest)
+                enqueueNew(db, it) }
         }
     }
 

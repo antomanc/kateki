@@ -75,7 +75,26 @@ class McpToolExecutor(
             return errorResult("Write tool '$name' is not permitted with a read-only MCP token.")
         }
         val handler = handlers[name] ?: return errorResult("Unknown tool: $name")
-        return handler(arguments)
+        val preview = arguments.bool("preview")
+        if ("preview" in arguments && preview == null) return errorResult("preview must be boolean.")
+        return try {
+            val result = handler(arguments)
+            if (result.isError || name !in McpToolSchemas.WRITE_TOOL_NAMES) return result
+            val data = result.payload as JsonObject
+            if (preview == true) {
+                return ToolCallResult(buildJsonObject {
+                    (data - listOf("commandId","status","deduplicated")).forEach { (k,v) -> put(k,v) }
+                    put("preview",true)
+                })
+            }
+            val status = data.str("commandId")?.let { store.commandStatus(it) }
+            ToolCallResult(buildJsonObject {
+                data.forEach { (k,v) -> put(k,v) }
+                if (status != null && data.str("status") != "APPLIED_IN_INBOX") put("status", status.status)
+            })
+        } catch (e: WriteConflict) {
+            errorResult(e.message.orEmpty(), e.code)
+        }
     }
 
     private suspend fun handleGetDay(args: JsonObject): ToolCallResult {
@@ -207,8 +226,10 @@ class McpToolExecutor(
                 put("fat", fat)
             }
 
-        internal fun errorResult(message: String): ToolCallResult =
-            ToolCallResult(buildJsonObject { put("error", message) }, isError = true)
+        internal fun errorResult(message: String, code: String = if (message.startsWith("CONFLICT")) "CONFLICT" else "INVALID_REQUEST"): ToolCallResult =
+            ToolCallResult(buildJsonObject { put("error", message)
+                put("code",code)
+                put("suggestedAction",when(code) { "CONFLICT" -> "get_day"; "IDEMPOTENCY_CONFLICT" -> "get_sync_status"; else -> "check_arguments" }) }, isError = true)
 
         internal fun noSnapshotError(): ToolCallResult =
             errorResult("No Kateki snapshot loaded yet. Pair your Kateki Android app or start the server with --backup=...")

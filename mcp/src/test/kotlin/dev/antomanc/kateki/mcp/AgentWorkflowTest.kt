@@ -85,6 +85,36 @@ class AgentWorkflowTest {
     }
 
     @Test
+    fun `a delete key cannot acknowledge a replacement and stale meals cannot be queued`() = runBlocking {
+        val fp = sampleSnapshot().meals.single().fingerprint
+        val target = """"meal_id":"5001","expected_date":"2026-12-15","expected_fingerprint":"$fp""""
+        val delete = """{"operation":"delete",$target,"idempotency_key":"same"}"""
+        val replace = """{"operation":"replace",$target,"replacement":$dinner,"idempotency_key":"same"}"""
+        call("delete_or_replace_meal", delete.replaceFirst("{", """{"preview":true,"""))
+        assertThat(store.pendingCommands()).isEmpty()
+        val accepted = call("delete_or_replace_meal", delete)
+        store.close()
+        assertThat(call("delete_or_replace_meal", replace, error=true).str("code")).isEqualTo("IDEMPOTENCY_CONFLICT")
+        assertThat(call("delete_or_replace_meal", replace.replace("same","other"), error=true).str("code")).isEqualTo("CONFLICT")
+        assertThat(store.deliverPendingInbox()!!.commands).hasSize(1)
+        assertThat(call("delete_or_replace_meal", delete).str("status")).isEqualTo("DELIVERED")
+        store.applySnapshotUpload(SyncSnapshotUpload(sampleSnapshot().copy(syncEpoch="restored")))
+        assertThat(call("delete_or_replace_meal", replace)["commandId"]).isNotEqualTo(accepted["commandId"])
+        assertThat(call("get_day").kcal("planned")).isEqualTo(290)
+    }
+
+    @Test
+    fun `a changed portion cannot reuse an adjustment key`() = runBlocking {
+        val q = call("queue_meal", dinner)
+        val args = """{"command_id":${q["commandId"]},"expected_fingerprint":${q["fingerprint"]},
+            "set_grams":{"0":50},"idempotency_key":"portion"}"""
+        call("adjust_meal", args)
+        val error = call("adjust_meal",args.replace(":50}",":60}"),error=true)
+        assertThat(error.str("code")).isEqualTo("IDEMPOTENCY_CONFLICT")
+        assertThat(call("get_day").kcal("planned")).isEqualTo(190)
+    }
+
+    @Test
     fun `Italian synonym keeps the canonical label and translated hits include the source name`() =
         runBlocking {
             val alias = call("search_foods", """{"query":"cocomero","limit":1}""")["results"]!!.jsonArray.first().jsonObject

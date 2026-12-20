@@ -46,7 +46,10 @@ object McpToolSchemas {
             put("description", description)
             putJsonObject("inputSchema") {
                 put("type", "object")
-                put("properties", properties)
+                putJsonObject("properties") {
+                    properties.forEach { (key,value) -> put(key,value) }
+                    if (name in WRITE_TOOL_NAMES) putJsonObject("preview") { put("type","boolean") }
+                }
                 if (required.isNotEmpty()) {
                     putJsonArray("required") { required.forEach { add(JsonPrimitive(it)) } }
                 }

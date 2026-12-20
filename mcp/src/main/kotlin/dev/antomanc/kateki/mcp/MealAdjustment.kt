@@ -61,7 +61,7 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
         if ("preview" in args && args.bool("preview") == null) return errorResult("preview must be boolean.")
         val preview = args.bool("preview") == true
         val key = args.str("idempotency_key")?.takeUnless { preview || it.isBlank() }
-        return store.adjust(key) { overlay, enqueue ->
+        return store.adjust(key, intent(if (additions.isEmpty()) "adjust_meal" else "add_meal_items", args)) { overlay, enqueue ->
             val entry =
                 overlay.meals.singleOrNull {
                     if (commandId != null) it.commandId == commandId else it.mealId == mealId

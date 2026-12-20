@@ -11,6 +11,7 @@ import dev.antomanc.kateki.core.sync.SyncSnapshotV1
 import dev.antomanc.kateki.core.sync.SyncValidation
 import dev.antomanc.kateki.core.sync.SyncValidationResult
 import dev.antomanc.kateki.core.sync.toDomain
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.bool
 import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.dbl
 import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.errorResult
 import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.macroJson
@@ -53,7 +54,7 @@ internal class McpWriteTools(
                 idempotencyKey = args.str("idempotency_key"),
                 meal = draft,
             )
-        val outcome = store.enqueue(command, foods)
+        val outcome = store.enqueue(command, intent("queue_meal", args), args.bool("preview") == true, foods)
         val queued = (outcome.command as? SyncCommand.QueueMeal)?.meal ?: return errorResult("Idempotency key already used.")
         val totals = NutritionCalculator.mealTotals(queued.items.mapIndexed { i, item -> item.toDomain(i.toLong() + 1L) })
         return ToolCallResult(
@@ -109,7 +110,7 @@ internal class McpWriteTools(
                     replacement = draft,
                 )
             }
-        val outcome = store.enqueue(command, foods)
+        val outcome = store.enqueue(command, intent("delete_or_replace_meal", args), args.bool("preview") == true, foods)
         return ToolCallResult(
             buildJsonObject {
                 put("commandId", outcome.command.commandId)
@@ -143,7 +144,7 @@ internal class McpWriteTools(
                 date = validDate.toString(),
                 kind = kind,
             )
-        val outcome = store.enqueue(command)
+        val outcome = store.enqueue(command, intent("set_day_kind", args), args.bool("preview") == true)
         return ToolCallResult(
             buildJsonObject {
                 put("commandId", outcome.command.commandId)
@@ -180,7 +181,7 @@ internal class McpWriteTools(
                 weightKg = weightKg,
                 measuredAtMs = measuredAtMs,
             )
-        val outcome = store.enqueue(command)
+        val outcome = store.enqueue(command, intent("queue_weight", args), args.bool("preview") == true)
         return ToolCallResult(
             buildJsonObject {
                 put("commandId", outcome.command.commandId)
@@ -189,7 +190,7 @@ internal class McpWriteTools(
                 put("simulationMode", store.simulationMode)
                 put("date", validDate.toString())
                 put("weightKg", weightKg)
-                put("measuredAtMs", measuredAtMs)
+                put("measuredAtMs", (outcome.command as SyncCommand.QueueWeight).measuredAtMs)
             },
         )
     }
@@ -247,7 +248,11 @@ internal class McpWriteTools(
 
     private suspend fun resolveTarget(args: JsonObject): SyncValidationResult<SyncMealTarget> {
         val commandId = args.str("command_id")?.trim()?.takeIf { it.isNotEmpty() }
-        if (commandId != null) return resolvePendingTarget(commandId)
+        if (commandId != null) {
+            if ("meal_id" in args) return SyncValidationResult.Invalid("Choose one target.")
+            args.str("expected_fingerprint")?.let { return SyncValidationResult.Valid(SyncMealTarget.PendingCommand(commandId, it)) }
+            return resolvePendingTarget(commandId)
+        }
         val mealId = args.str("meal_id")?.trim()?.takeIf { it.isNotEmpty() }
         val expectedDate = args.str("expected_date")?.trim()?.takeIf { it.isNotEmpty() }
         val expectedFp = args.str("expected_fingerprint")?.trim()?.takeIf { it.isNotEmpty() }
