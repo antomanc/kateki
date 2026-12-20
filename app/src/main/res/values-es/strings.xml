@@ -998,7 +998,6 @@
     <string name="settings_row_elements_title">Mostrar en cada fila</string>
     <string name="settings_row_show_macros">Macros (P · C · G)</string>
     <string name="settings_row_show_quantity">Cantidad</string>
-    <string name="settings_row_show_pencil">Lápiz de edición rápida</string>
     <string name="tdee_review">Revisar diario · 28 días</string>
     <string name="tdee_help">Toca un día para corregirlo. Se excluyen días vacíos y totales bajos. Para estimar, registra primero lo que falta.</string>
     <string name="tdee_auto">Automático</string>

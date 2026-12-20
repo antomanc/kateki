@@ -503,9 +503,7 @@ private fun DiaryDisplaySection(
                 }
             }
             Text("46", style = type.rowKcal, color = colors.ink)
-            if (display.showQuickEditPencil) {
-                Icon(InkIcons.Edit, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
-            }
+            Icon(InkIcons.Edit, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
         }
 
         SectionTitle(stringResource(R.string.settings_icon_style_title))
@@ -536,12 +534,6 @@ private fun DiaryDisplaySection(
             checked = display.showRowQuantity,
             onToggle = { actions.onDiaryDisplayChange(display.copy(showRowQuantity = it)) },
             modifier = Modifier.testTag("settings_row_quantity"),
-        )
-        SwitchRow(
-            title = stringResource(R.string.settings_row_show_pencil),
-            checked = display.showQuickEditPencil,
-            onToggle = { actions.onDiaryDisplayChange(display.copy(showQuickEditPencil = it)) },
-            modifier = Modifier.testTag("settings_row_pencil"),
         )
     }
 }

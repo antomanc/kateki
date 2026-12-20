@@ -22,19 +22,12 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.concurrent.atomic.AtomicLong
 
-/** Where the camera sends a product it found while open for the planner. */
-internal fun interface PlannedProducts {
-    /**
-     * Adds [product], scanned as [code], to the planner the camera covers and goes back to it, if
-     * the camera still waits in [expected]. False when the product's values are impossible.
-     */
-    suspend fun add(
-        code: String,
-        product: BrandedProduct,
-        expected: BarcodeScanState.Session,
-        italian: Boolean,
-    ): Boolean
-}
+data class ScannedFood(
+    val code: String,
+    val product: BrandedProduct,
+    val day: LocalDate,
+    val target: CameraTarget,
+)
 
 /**
  * The camera's barcode reading ([BarcodeScanState]). The camera reports codes at frame rate: one
@@ -56,7 +49,7 @@ internal class BarcodeScan(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val toaster: Toaster,
-    private val planned: PlannedProducts,
+    private val planned: MealPlannerFlow,
     private val resolveSitting: suspend (LocalDate, LocalTime) -> SittingAssignment?,
 ) {
     private var lookupJob: Job? = null
@@ -75,7 +68,7 @@ internal class BarcodeScan(
             scope.launch {
                 when (val lookup = services.barcodes.product(code)) {
                     is ProductLookup.Found -> {
-                        if (!log(
+                        if (!offer(
                                 lookup.product,
                                 lookingUp,
                                 day,
@@ -140,7 +133,7 @@ internal class BarcodeScan(
                     val product = services.labels.extract(uri).toProduct(code)
                     // The user paid for this reading: it is kept even if the camera closed meanwhile.
                     services.productCache.cacheProduct(code, product)
-                    if (!log(product, extracting, day, time, italian)) fallBack(extracting, EstimationErrorReason.UNREADABLE)
+                    if (!offer(product, extracting, day, time, italian)) fallBack(extracting, EstimationErrorReason.UNREADABLE)
                 } catch (e: EstimationException) {
                     fallBack(extracting, e.reason)
                 } finally {
@@ -171,44 +164,74 @@ internal class BarcodeScan(
         toaster.show(AppMessage.EstimateFailed(reason), if (fixInSettings) ToastAction.OPEN_SETTINGS else null, null)
     }
 
-    /**
-     * Logs [product] and opens it on its editor, if the camera is still waiting in [expected]; a
-     * camera opened for the planner hands it to the plan instead. False only when the product's
-     * values are impossible and nothing was logged.
-     */
-    private suspend fun log(
+    private fun offer(
         product: BrandedProduct,
         expected: BarcodeScanState.Session,
         day: LocalDate,
         time: LocalTime,
         italian: Boolean,
     ): Boolean {
-        if (transient.value.scanState != expected) return true
-        if (transient.value.cameraTarget is CameraTarget.Planner) return planned.add(expected.code, product, expected, italian)
         val checked = edits.productItem(product, italian) ?: return false
-        val parent = (transient.value.cameraTarget as? CameraTarget.QuickAdd)?.quickAdd
-        if (parent != null) {
-            edits.rememberScan(checked, product)
-            val plate = (parent.plate + PlateEntry(checked.id, checked)).toImmutableList()
-            transient.update { ui ->
-                if (ui.scanState == expected) ui.copy(overlay = parent.copy(plate = plate, focusInput = false)) else ui
+        val ui = transient.value
+        val camera = ui.overlay as? DayOverlay.Camera ?: return true
+        if (camera.scanState != expected) return true
+        val scan = ScannedFood(expected.code, product, day, camera.target)
+        val dose = LocalFoodQuery.parse(ui.draft)?.doseFor(checked.foodKey)
+        if (camera.target is CameraTarget.QuickAdd && dose != null) {
+            confirm(scan, checked.copy(grams = dose), time)
+        } else {
+            transient.update { current ->
+                if (current.scanState != expected) {
+                    current
+                } else {
+                    current.copy(overlay = DayOverlay.FoodEditor(FoodEditorMode.AddToPlate(checked, time, scan = scan)))
+                }
             }
-            return true
-        }
-        val assignment = resolveSitting(day, time)
-        val meal = edits.logProductItem(checked, product, day, assignment?.entryTime ?: time, groupId = assignment?.groupId)
-        val sittingKey = assignment?.groupId?.let { "g:$it" } ?: "m:${meal.id}"
-        val opened =
-            DayOverlay.MealDetail(
-                sittingKey = sittingKey,
-                anchorMealId = meal.id,
-                expandedItem = ExpandedItem(itemId = meal.items.single().id, mealId = meal.id),
-            )
-        transient.update { ui -> if (ui.scanState == expected) ui.copy(overlay = opened) else ui }
-        if (assignment != null) {
-            toaster.show(AppMessage.AddedToSitting(assignment.startTime), ToastAction.SEPARATE, assignment.undoable(day, meal.id))
         }
         return true
+    }
+
+    fun confirm(scan: ScannedFood, item: dev.antomanc.kateki.core.model.MealItem, time: LocalTime) {
+        when (val target = scan.target) {
+            is CameraTarget.Planner -> {
+                planned.addScanned(target.planner, scan.code, item)
+            }
+
+            is CameraTarget.QuickAdd -> {
+                val parent = target.quickAdd
+                val plate = (parent.plate + PlateEntry(item.id, item)).toImmutableList()
+                transient.update {
+                    it.copy(
+                        draft = "",
+                        quickAddTime = time,
+                        overlay =
+                            parent.copy(
+                                plate = plate,
+                                targetTime = time,
+                                anchorId = parent.anchorId.takeIf { time == parent.targetTime },
+                                focusInput = true,
+                                stateFilter = null,
+                            ),
+                    )
+                }
+                scope.launch { edits.rememberScan(item, scan.product) }
+            }
+
+            CameraTarget.Dock -> {
+                transient.update { it.copy(overlay = DayOverlay.None(), quickAddTime = null) }
+                scope.launch {
+                    val assignment = resolveSitting(scan.day, time)
+                    val meal = edits.logProductItem(item, scan.product, scan.day, assignment?.entryTime ?: time, assignment?.groupId)
+                    if (assignment != null) {
+                        toaster.show(
+                            AppMessage.AddedToSitting(assignment.startTime),
+                            ToastAction.SEPARATE,
+                            assignment.undoable(scan.day, meal.id),
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun rest(

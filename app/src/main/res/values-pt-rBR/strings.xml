@@ -998,7 +998,6 @@
     <string name="settings_row_elements_title">Mostrar em cada linha</string>
     <string name="settings_row_show_macros">Macros (P · C · G)</string>
     <string name="settings_row_show_quantity">Quantidade</string>
-    <string name="settings_row_show_pencil">Lápis de edição rápida</string>
     <string name="tdee_review">Revisar diário · 28 dias</string>
     <string name="tdee_help">Toque no dia para corrigir. Dias vazios e totais baixos são excluídos. Para estimar, registre primeiro as refeições que faltam.</string>
     <string name="tdee_auto">Automático</string>

@@ -74,6 +74,7 @@ import dev.antomanc.kateki.ui.components.InkSheet
 import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
+import dev.antomanc.kateki.ui.components.StarFilled
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -109,8 +110,6 @@ internal fun QuickAddScreen(
     val focusRequester = remember { FocusRequester() }
     val still = LocalReducedMotion.current
 
-    var editingRowKey by remember { mutableStateOf<String?>(null) }
-    var editingGrams by remember { mutableDoubleStateOf(100.0) }
     var timePickerOpen by remember { mutableStateOf(false) }
     var plateReviewOpen by remember { mutableStateOf(false) }
     val estimateIds = quickAdd.plate.mapNotNull { it.estimate?.id }.toSet()
@@ -120,7 +119,6 @@ internal fun QuickAddScreen(
         previousEstimates = estimateIds
     }
     var showHistory by remember(state.draft) { mutableStateOf(false) }
-    var expanded by remember(state.draft, quickAdd.stateFilter) { mutableStateOf(false) }
     var showAllUsuals by remember { mutableStateOf(false) }
 
     LaunchedEffect(quickAdd.focusInput) {
@@ -132,10 +130,6 @@ internal fun QuickAddScreen(
             }
         }
     }
-    LaunchedEffect(state.draft) {
-        editingRowKey = null
-    }
-
     val parsed = remember(state.draft) { LocalFoodQuery.parse(state.draft) }
     val queryTerm = parsed?.name ?: state.draft.trim()
     val products = remember(state.products) { FoodNameIndex(state.products, FoodMemory::preferredName) }
@@ -144,17 +138,7 @@ internal fun QuickAddScreen(
             products.search(queryTerm, 2).map { it.toMealItem(parsed?.grams ?: 100.0) }
         }
     val history = if (state.draftPhoto == null) state.recentFoods else emptyList()
-    val plateTotals =
-        remember(quickAdd.plate, editingRowKey, editingGrams, state.localResults, matchingProducts, history) {
-            var sum = quickAdd.plate.plateTotals()
-            val preview =
-                editingRowKey?.let { key ->
-                    history.firstOrNull { "recent_${it.id}" == key }
-                        ?: (matchingProducts + state.localResults).firstOrNull { "${it.foodKey}:${it.name}" == key }
-                }
-            if (preview != null) sum += preview.copy(grams = editingGrams).nutrients.rounded()
-            sum
-        }
+    val plateTotals = quickAdd.plate.plateTotals()
     val dayLabel =
         when (state.date) {
             state.today -> stringResource(R.string.day_today)
@@ -162,24 +146,32 @@ internal fun QuickAddScreen(
             else -> formats.dayMonth(state.date)
         }
     val hasQuery = state.draft.isNotBlank()
-    val hasLocalMatches = matchingProducts.isNotEmpty() || state.localResults.isNotEmpty() || history.isNotEmpty()
-
-    val prominent =
-        hasQuery && (state.draftPhoto != null || parsed == null || parsed.measure != null || (!hasLocalMatches && !state.searchingFoods))
     val preferred = state.settings.preferredFoods[queryTerm.lowercase()]
-    val dbRows =
-        remember(state.localResults, history, matchingProducts, expanded, state.localBatch, preferred) {
-            if (expanded || state.localBatch) {
-                state.localResults
-            } else {
-                val existing = (history.take(2) + matchingProducts).map { it.foodKey }.toSet()
-                state.localResults
-                    .filterNot { it.foodKey in existing && it.foodKey != preferred }
-                    .sortedByDescending { it.foodKey == preferred }
-                    .representatives()
-                    .take(3)
+    val results =
+        remember(history, matchingProducts, state.localResults, quickAdd.stateFilter, preferred, state.localBatch, hasQuery) {
+            when {
+                !hasQuery -> {
+                    history
+                }
+
+                state.localBatch -> {
+                    state.localResults
+                }
+
+                else -> {
+                    (history.take(2) + matchingProducts + state.localResults + history.drop(2))
+                        .filter { quickAdd.stateFilter == null || it.weightState == quickAdd.stateFilter }
+                        .distinctBy { it.foodKey.ifBlank { it.name } }
+                        .sortedByDescending { it.foodKey == preferred }
+                }
             }
         }
+    val pending = hasQuery && state.searchingFoods
+    var previous by remember { mutableStateOf(emptyList<MealItem>()) }
+    LaunchedEffect(results, pending, hasQuery) {
+        if (!pending) previous = if (hasQuery) results else emptyList()
+    }
+    val shown = if (pending) previous else results
     Box(modifier.fillMaxSize().background(colors.canvas).testTag("quick_add_screen")) {
         Column(Modifier.fillMaxSize()) {
             QuickAddTopBar(
@@ -215,8 +207,14 @@ internal fun QuickAddScreen(
                 onRemovePhoto = actions::onRemovePhoto,
             )
 
+            if (hasQuery && quickAdd.estimateRequest == null) {
+                SearchActions(quickAdd.stateFilter, parsed?.measure, actions.timeline::onQuickAddStateFilter, onEstimate = {
+                    keyboard?.hide()
+                    actions.onSubmit()
+                })
+            }
             LazyColumn(
-                Modifier.fillMaxWidth().weight(1f),
+                Modifier.fillMaxWidth().weight(1f).imePadding(),
                 contentPadding = PaddingValues(start = QaGutter, end = QaGutter, top = 8.dp, bottom = 120.dp),
             ) {
                 if (quickAdd.estimateRequest != null) {
@@ -255,14 +253,6 @@ internal fun QuickAddScreen(
                     if (offline != null && offline.text == state.draft.trim() && offline.photoUri == state.draftPhoto) {
                         item("queue") { InkButton(stringResource(R.string.quick_add_queue), actions::onQueueEstimate) }
                     }
-                    if (prominent) {
-                        item("ai_action_top") {
-                            AiEstimateRow(prominent = true, measure = parsed?.measure, onClick = {
-                                keyboard?.hide()
-                                actions.onSubmit()
-                            })
-                        }
-                    }
                     if (state.localBatch) {
                         item("local_batch") {
                             InkButton(
@@ -271,153 +261,73 @@ internal fun QuickAddScreen(
                             )
                         }
                     }
-                    if (history.isNotEmpty() && state.draftPhoto == null) {
+                    if (!hasQuery && history.isNotEmpty()) {
                         item("history") {
-                            val more = !showHistory && history.size > (if (hasQuery) 2 else 4)
+                            val more = !showHistory && history.size > 4
                             QuickAddSectionHeader(
                                 stringResource(R.string.quick_add_history),
                                 if (more) stringResource(R.string.quick_add_filter_all) else null,
                                 if (more) ({ showHistory = true }) else null,
                             )
                         }
-                        items(if (showHistory) history else history.take(if (hasQuery) 2 else 4), key = { "recent_${it.id}" }) { item ->
-                            val rowKey = "recent_${item.id}"
-                            DatabaseFoodRow(
-                                item = item,
-                                display = state.settings.diaryDisplay,
-                                editing = editingRowKey == rowKey,
-                                editingGrams = editingGrams,
-                                onOpenEditor = { actions.timeline.onOpenQuickAddFoodEditor(item) },
-                                onToggleEdit = {
-                                    editingRowKey = if (editingRowKey == rowKey) null else rowKey
-                                    editingGrams = item.grams
+                    }
+                    val visible = if (hasQuery || showHistory) shown else shown.take(4)
+                    itemsIndexed(visible, key = { index, item ->
+                        when {
+                            state.localBatch -> "batch_$index"
+                            !hasQuery -> "recent_${item.id}_${item.foodKey}_${item.name}"
+                            else -> "food_${item.foodKey.ifBlank { item.name }}"
+                        }
+                    }) { index, item ->
+                        val dose = if (state.localBatch) item.grams else parsed?.doseFor(item.foodKey)
+                        DatabaseFoodRow(
+                            item = item,
+                            display = state.settings.diaryDisplay,
+                            enabled = !pending,
+                            explicit = dose != null,
+                            preference =
+                                if (hasQuery && !state.localBatch &&
+                                    item in state.localResults
+                                ) {
+                                    item.foodKey == preferred
+                                } else {
+                                    null
                                 },
-                                onGramsChange = { editingGrams = it },
-                                onStage = { grams ->
-                                    editingRowKey = null
+                            onPrefer = { actions.timeline.onPreferFood(queryTerm, item.foodKey.takeUnless { it == preferred }) },
+                            modifier = Modifier.testTag("local_match_$index"),
+                            onChoose = {
+                                if (dose != null) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    actions.timeline.onQuickAddStageItem(item.copy(grams = grams))
-                                },
-                            )
+                                    actions.timeline.onQuickAddStageItem(item.copy(grams = dose))
+                                    focusRequester.requestFocus()
+                                    keyboard?.show()
+                                } else {
+                                    actions.timeline.onOpenQuickAddFoodEditor(item)
+                                }
+                            },
+                        )
+                    }
+                    val showEmpty = hasQuery && !pending && visible.isEmpty()
+                    if (showEmpty && state.draftPhoto == null) {
+                        item("empty") {
+                            if (quickAdd.stateFilter != null) {
+                                InkButton(
+                                    stringResource(R.string.quick_add_reset_filter),
+                                    { actions.timeline.onQuickAddStateFilter(null) },
+                                    kind = InkButtonKind.SECONDARY,
+                                    modifier = Modifier.testTag("reset_food_filter"),
+                                )
+                            } else {
+                                Text(
+                                    stringResource(R.string.quick_add_db_empty),
+                                    style = type.small,
+                                    color = colors.inkSecondary,
+                                    modifier = Modifier.padding(vertical = 16.dp),
+                                )
+                            }
                         }
                     }
-                    if (hasQuery) {
-                        if (state.searchingFoods && !hasLocalMatches) {
-                            item("searching") {
-                                PendingMacros(Modifier.padding(vertical = 24.dp), stringResource(R.string.quick_add_db_section))
-                            }
-                        }
-                        if (matchingProducts.isNotEmpty()) {
-                            item(key = "saved_hdr") {
-                                QuickAddSectionHeader(
-                                    title = stringResource(R.string.quick_add_saved_section),
-                                    filterLabel = null,
-                                    onFilterClick = null,
-                                )
-                            }
-                            itemsIndexed(matchingProducts, key = { idx, item -> "saved_${item.foodKey}_$idx" }) { _, item ->
-                                val rowKey = "${item.foodKey}:${item.name}"
-                                DatabaseFoodRow(
-                                    item = item,
-                                    display = state.settings.diaryDisplay,
-                                    editing = editingRowKey == rowKey,
-                                    editingGrams = editingGrams,
-                                    onOpenEditor = { actions.timeline.onOpenQuickAddFoodEditor(item) },
-                                    onToggleEdit = {
-                                        if (editingRowKey == rowKey) {
-                                            editingRowKey = null
-                                        } else {
-                                            editingRowKey = rowKey
-                                            editingGrams = item.grams
-                                        }
-                                    },
-                                    onGramsChange = { editingGrams = it },
-                                    onStage = { grams ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        editingRowKey = null
-                                        actions.timeline.onQuickAddStageItem(item.copy(grams = grams))
-                                    },
-                                )
-                            }
-                        }
-                        if (state.localResults.isNotEmpty() || quickAdd.stateFilter != null) {
-                            item(key = "db_hdr") {
-                                val filterText =
-                                    when (quickAdd.stateFilter) {
-                                        null -> stringResource(R.string.quick_add_filter_label)
-                                        WeightState.COOKED -> stringResource(R.string.state_cooked)
-                                        WeightState.RAW -> stringResource(R.string.state_raw)
-                                        WeightState.AS_SERVED -> stringResource(R.string.quick_add_filter_label)
-                                    }
-                                QuickAddSectionHeader(
-                                    title = stringResource(R.string.quick_add_db_section),
-                                    filterLabel = filterText,
-                                    onFilterClick = {
-                                        val next =
-                                            when (quickAdd.stateFilter) {
-                                                null -> WeightState.COOKED
-                                                WeightState.COOKED -> WeightState.RAW
-                                                else -> null
-                                            }
-                                        actions.timeline.onQuickAddStateFilter(next)
-                                    },
-                                )
-                            }
-                            if (!state.searchingFoods && state.localResults.isEmpty()) {
-                                item("reset_filter") {
-                                    InkButton(
-                                        stringResource(R.string.quick_add_reset_filter),
-                                        { actions.timeline.onQuickAddStateFilter(null) },
-                                        kind = InkButtonKind.SECONDARY,
-                                        modifier = Modifier.testTag("reset_food_filter"),
-                                    )
-                                }
-                            }
-                            itemsIndexed(dbRows, key = { idx, item -> "db_${item.foodKey}_$idx" }) { index, item ->
-                                val rowKey = "${item.foodKey}:${item.name}"
-                                DatabaseFoodRow(
-                                    item = item,
-                                    display = state.settings.diaryDisplay,
-                                    editing = editingRowKey == rowKey,
-                                    editingGrams = editingGrams,
-                                    onOpenEditor = { actions.timeline.onOpenQuickAddFoodEditor(item) },
-                                    onToggleEdit = {
-                                        if (editingRowKey == rowKey) {
-                                            editingRowKey = null
-                                        } else {
-                                            editingRowKey = rowKey
-                                            editingGrams = item.grams
-                                        }
-                                    },
-                                    onGramsChange = { editingGrams = it },
-                                    onStage = { grams ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        editingRowKey = null
-                                        actions.timeline.onQuickAddStageItem(item.copy(grams = grams))
-                                    },
-                                    preference = if (state.localBatch) null else item.foodKey == preferred,
-                                    onPrefer = { actions.timeline.onPreferFood(queryTerm, item.foodKey.takeUnless { it == preferred }) },
-                                    modifier = Modifier.testTag("local_match_$index"),
-                                )
-                            }
-                        }
-                        if (!prominent) {
-                            item(key = "ai_action_bottom") {
-                                AiEstimateRow(
-                                    prominent = false,
-                                    onClick = {
-                                        keyboard?.hide()
-                                        actions.onSubmit()
-                                    },
-                                )
-                            }
-                        }
-                        if (!expanded && dbRows.size < state.localResults.size) {
-                            item("more_foods") {
-                                InkButton(stringResource(R.string.quick_add_more), { expanded = true }, kind = InkButtonKind.SECONDARY)
-                            }
-                        }
-                    } else {
+                    if (!hasQuery) {
                         if (state.draftPhoto != null) {
                             item(key = "ai_photo_action") {
                                 AiEstimateRow(
@@ -726,15 +636,15 @@ private fun QuickAddSearchBar(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .pressScale(onClickLabel = stringResource(R.string.dock_camera), onClick = onCamera),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(InkIcons.Camera, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
-                }
+            }
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .pressScale(onClickLabel = stringResource(R.string.dock_camera), onClick = onCamera),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(InkIcons.Camera, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -846,133 +756,133 @@ private fun IdeaNavRow(
 }
 
 @Composable
+private fun SearchActions(
+    filter: WeightState?,
+    measure: String?,
+    onFilter: (WeightState?) -> Unit,
+    onEstimate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = QaGutter), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("quick_add_ai_action")
+                    .pressScale(onClick = onEstimate),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(InkIcons.Sparkles, null, Modifier.size(18.dp), tint = colors.accent)
+                Text(
+                    stringResource(R.string.quick_add_ai_action),
+                    style = type.smallMedium,
+                    color = colors.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (measure != null) Text(measure, style = type.label, color = colors.inkSecondary, maxLines = 1)
+            }
+            val label =
+                when (filter) {
+                    WeightState.COOKED -> R.string.state_cooked
+                    WeightState.RAW -> R.string.state_raw
+                    else -> R.string.quick_add_filter_label
+                }
+            Row(
+                Modifier.heightIn(min = 48.dp).testTag("quick_add_filter").pressScale {
+                    onFilter(
+                        when (filter) {
+                            null -> WeightState.COOKED
+                            WeightState.COOKED -> WeightState.RAW
+                            else -> null
+                        },
+                    )
+                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(stringResource(label), style = type.smallMedium, color = if (filter == null) colors.inkSecondary else colors.accent)
+                Icon(InkIcons.ChevronDown, null, Modifier.size(14.dp), tint = colors.inkSecondary)
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = QaGutter)
+                .height(1.dp)
+                .background(colors.rule),
+        )
+    }
+}
+
+@Composable
 private fun DatabaseFoodRow(
     item: MealItem,
     display: DiaryDisplayPreferences,
-    editing: Boolean,
-    editingGrams: Double,
-    onOpenEditor: () -> Unit,
-    onToggleEdit: () -> Unit,
-    onGramsChange: (Double) -> Unit,
-    onStage: (Double) -> Unit,
+    enabled: Boolean,
+    explicit: Boolean,
+    preference: Boolean?,
+    onPrefer: () -> Unit,
+    onChoose: () -> Unit,
     modifier: Modifier = Modifier,
-    preference: Boolean? = null,
-    onPrefer: () -> Unit = {},
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
+    val rounded = item.nutrients.rounded()
     val letters = macroLetters()
-    val displayItem = if (editing) item.copy(grams = editingGrams) else item
-    val rounded = displayItem.nutrients.rounded()
-
-    Column(modifier.fillMaxWidth()) {
+    val label = if (explicit) stringResource(R.string.quick_add_add_to_plate) else stringResource(R.string.item_grams_input, item.name)
+    Column(modifier) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(vertical = 8.dp),
+                .heightIn(min = 72.dp)
+                .pressScale(enabled = enabled, onClickLabel = label, onClick = onChoose)
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FoodIconView(item = item, display = display, size = 26.dp)
-            Column(Modifier.weight(1f).pressScale(onClick = onOpenEditor)) {
-                Text(
-                    item.name,
-                    style = type.presetTitle,
-                    color = colors.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val macroLine = buildAnnotatedString { appendMacros(rounded, letters, leadingSeparator = false, compact = true) }
-                if (macroLine.isNotEmpty()) {
-                    Text(
-                        macroLine,
-                        style = type.label,
-                        color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+            FoodIconView(item = item, display = display, size = 28.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(item.name, style = type.body, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val macros =
+                    buildAnnotatedString {
+                        append(formats.portion(item.grams))
+                        appendMacros(rounded, letters, leadingSeparator = true, compact = true)
+                    }
+                Text(macros, style = type.label, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Box(
-                Modifier.widthIn(min = 56.dp).heightIn(min = 40.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Box(
-                    Modifier
-                        .heightIn(min = 40.dp)
-                        .pressScale(onClick = onToggleEdit)
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Text(
-                        CountedFood.gramsFor(item.foodKey)?.takeIf { displayItem.grams % it == 0.0 }?.let {
-                            "${(displayItem.grams / it).toInt()} ×\n≈ ${formats.portion(displayItem.grams)}"
-                        } ?: formats.portion(displayItem.grams),
-                        style = type.label,
-                        color = colors.ink,
-                        maxLines = 2,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                        modifier =
-                            Modifier.drawBehind {
-                                drawLine(
-                                    color = colors.rule,
-                                    start = Offset(0f, size.height + 1.dp.toPx()),
-                                    end = Offset(size.width, size.height + 1.dp.toPx()),
-                                    strokeWidth = 1.dp.toPx(),
-                                )
-                            },
-                    )
-                }
-            }
-            Box(Modifier.widthIn(min = 36.dp), contentAlignment = Alignment.CenterEnd) {
-                Text(formats.integer(rounded.kcal), style = type.itemKcal, color = colors.ink)
-            }
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .pressScale(onClickLabel = stringResource(if (editing) R.string.sheet_close else R.string.quick_add_add_to_plate)) {
-                        if (editing) onToggleEdit() else onStage(item.grams)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    if (editing) InkIcons.Close else InkIcons.Plus,
-                    contentDescription =
-                        if (editing) {
-                            stringResource(
-                                R.string.sheet_close,
-                            )
-                        } else {
-                            stringResource(R.string.usual_add, item.name)
-                        },
-                    tint = colors.ink,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-        if (editing) {
             if (preference != null) {
-                InkButton(
-                    stringResource(if (preference) R.string.quick_add_forget else R.string.quick_add_prefer),
-                    onPrefer,
-                    kind = InkButtonKind.SECONDARY,
-                )
+                val action = stringResource(if (preference) R.string.quick_add_forget else R.string.quick_add_prefer)
+                Box(
+                    Modifier.size(40.dp).pressScale(enabled = enabled, onClickLabel = action, onClick = onPrefer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (preference) InkIcons.StarFilled else InkIcons.Star,
+                        action,
+                        Modifier.size(16.dp),
+                        tint = if (preference) colors.accent else colors.inkSecondary,
+                    )
+                }
             }
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End) {
-                ExactGramsField(
-                    initialGrams = item.grams,
-                    pieceGrams = CountedFood.gramsFor(item.foodKey),
-                    label = stringResource(R.string.item_grams_input, item.name),
-                    onPreview = { onGramsChange(it ?: item.grams) },
-                    onCommit = onStage,
-                )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(formats.integer(rounded.kcal), style = type.itemKcal, color = colors.ink)
+                Text(item.source.badge(), style = type.label, color = colors.inkSecondary, maxLines = 1)
             }
+            Icon(if (explicit) InkIcons.Plus else InkIcons.ChevronRight, null, Modifier.size(16.dp), tint = colors.accent)
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 38.dp)
+                .height(1.dp)
+                .background(colors.hairline),
+        )
     }
 }
 

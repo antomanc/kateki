@@ -76,6 +76,7 @@ class DayViewModel(
             ::now,
             { state.value },
             transferFlow,
+            { product, item, time -> scan.confirm(product, item, time) },
             viewModelScope,
             toaster,
             ::leaveOverlay,
@@ -98,7 +99,7 @@ class DayViewModel(
             toaster,
         ) { outcome, keepQuiet -> report(outcome, keepQueuedQuiet = keepQuiet) }
     private val plannerFlow: MealPlannerFlow =
-        MealPlannerFlow(transient, repos, services, edits, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
+        MealPlannerFlow(transient, repos, services, dock, ids, viewModelScope, toaster, ::plannerDay, ::leaveOverlay)
     private val scan =
         BarcodeScan(transient, services, edits, clock, viewModelScope, toaster, plannerFlow) { day, time ->
             sittingFlow.claimTargetForNewMeal(day, day == today.value, time)
@@ -249,7 +250,7 @@ class DayViewModel(
     override fun onDismissSheet() {
         if (transient.value.quickAdd?.estimateRequest != null) onCancelEstimate()
         val ui = transient.value
-        val target = ui.cameraTarget
+        val target = ui.cameraTarget ?: ui.overlay.scannedFood()?.target
         val backQa = ui.quickAddBack
         val next =
             when {
@@ -382,7 +383,7 @@ class DayViewModel(
         timelineFlow.commitInlineEditIfNeeded()
         transient.update {
             it.copy(
-                selectedMealIds = persistentSetOf(),
+                selectedRows = persistentSetOf(),
                 quickMoveHourOpen = false,
                 quickAddBack = null,
                 resumablePlate = persistentListOf(),

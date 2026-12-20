@@ -59,7 +59,6 @@ class DataStoreSettingsRepository(
             prefs[FOOD_ICON_STYLE] = next.diaryDisplay.iconStyle.name
             prefs[SHOW_ROW_MACROS] = next.diaryDisplay.showRowMacros
             prefs[SHOW_ROW_QUANTITY] = next.diaryDisplay.showRowQuantity
-            prefs[SHOW_QUICK_EDIT_PENCIL] = next.diaryDisplay.showQuickEditPencil
             prefs.putOrRemove(
                 FOOD_ICON_OVERRIDES,
                 next.diaryDisplay.iconOverrides
@@ -132,7 +131,6 @@ class DataStoreSettingsRepository(
                     iconStyle = enumOr(this[FOOD_ICON_STYLE], defaults.diaryDisplay.iconStyle),
                     showRowMacros = this[SHOW_ROW_MACROS] ?: defaults.diaryDisplay.showRowMacros,
                     showRowQuantity = this[SHOW_ROW_QUANTITY] ?: defaults.diaryDisplay.showRowQuantity,
-                    showQuickEditPencil = this[SHOW_QUICK_EDIT_PENCIL] ?: defaults.diaryDisplay.showQuickEditPencil,
                     iconOverrides = decodeStringMap(this[FOOD_ICON_OVERRIDES]),
                 ),
         )
@@ -266,7 +264,6 @@ class DataStoreSettingsRepository(
         private val FOOD_ICON_STYLE = stringPreferencesKey("food_icon_style")
         private val SHOW_ROW_MACROS = booleanPreferencesKey("show_row_macros")
         private val SHOW_ROW_QUANTITY = booleanPreferencesKey("show_row_quantity")
-        private val SHOW_QUICK_EDIT_PENCIL = booleanPreferencesKey("show_quick_edit_pencil")
         private val PREFERRED_FOODS = stringPreferencesKey("preferred_foods")
         private val FOOD_ICON_OVERRIDES = stringPreferencesKey("food_icon_overrides")
         private val THEME = stringPreferencesKey("theme")

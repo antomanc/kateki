@@ -132,8 +132,9 @@ internal fun FoodEditorScreen(
                         sitting = null,
                         mealId = null,
                         isLogged = false,
-                        isExistingPlateItem = mode.plateEntryId != null,
-                        focusQuantity = false,
+                        isExistingPlateItem =
+                            mode.plateEntryId != null || (mode.scan != null && mode.scan.target !is CameraTarget.QuickAdd),
+                        focusQuantity = true,
                     )
                 }
             }

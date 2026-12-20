@@ -156,6 +156,9 @@ class DayLabelScanViewModelTest {
 
             viewModel.onLabelPhotoTaken(PHOTO, label)
             advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            viewModel.timeline.onCommitFoodEditor(30.0, null)
+            advanceUntilIdle()
 
             val meal = state.meals.single()
             val item = meal.items.single()
@@ -163,12 +166,15 @@ class DayLabelScanViewModelTest {
             assertThat(item.grams).isEqualTo(30.0)
             assertThat(item.source).isEqualTo(NutritionSource.OFF)
             assertThat(item.micronutrientsPer100g[Nutrient.SODIUM]).isEqualTo(500.0)
-            assertThat(state.overlay).isEqualTo(DayOverlay.MealDetail(meal.id, ExpandedItem(item.id)))
+            assertThat(state.overlay).isEqualTo(DayOverlay.None())
             assertThat(cached.getValue(CODE).food.id).isEqualTo("off_$CODE")
             assertThat(deletedPhotos).containsExactly(PHOTO)
 
             viewModel.onOpenCamera()
             viewModel.onBarcode(CODE)
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            viewModel.timeline.onCommitFoodEditor(30.0, null)
             advanceUntilIdle()
             assertThat(state.meals).hasSize(2)
             assertThat(labelPhotos).containsExactly(PHOTO)

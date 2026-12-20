@@ -52,7 +52,7 @@ internal class MealTransferEdits(
                 open?.takeIf { it.subject is TransferSubject.SingleItem }?.selectedDates?.singleOrNull()
             }.distinctUntilChanged()
             .flatMapLatest { targetDay ->
-                if (targetDay == null) flowOf(emptyList()) else repos.diary.meals(targetDay).map(MealSittings::group)
+                if (targetDay == null) flowOf(emptyList()) else repos.diary.meals(targetDay).map(::hourlySittings)
             }
 
     private fun now(): LocalTime = LocalTime.now(clock).truncatedTo(ChronoUnit.MINUTES)
@@ -66,7 +66,7 @@ internal class MealTransferEdits(
             onOpenForMeal(sitting.primaryId)
             return
         }
-        val groupId = sitting.groupId ?: return
+        val members = sitting.meals.map { it.id }
         val sourceDay = date.value
         scope.launch {
             portions.commitExpanded(detail)
@@ -74,8 +74,8 @@ internal class MealTransferEdits(
                 repos.diary
                     .meals(sourceDay)
                     .first()
-                    .filter { it.groupId == groupId }
-            val freshSitting = if (freshMeals.size >= 2) MealSittings.group(freshMeals).singleOrNull() ?: sitting else sitting
+                    .filter { it.id in members }
+            val freshSitting = if (freshMeals.size >= 2) hourlySittings(freshMeals).singleOrNull() ?: sitting else sitting
             if (freshSitting.readyMeals.isEmpty()) return@launch
             val latest = transient.value.mealDetail?.takeIf { it.sittingKey == detail.sittingKey && !it.isRefining } ?: return@launch
             openTransfer(
@@ -135,6 +135,7 @@ internal class MealTransferEdits(
 
     override fun onOpenForMeals(mealIds: Set<Long>) {
         if (mealIds.isEmpty()) return
+        val rows = transient.value.selectedRows
         val sourceDay = date.value
         scope.launch {
             val freshMeals =
@@ -142,10 +143,11 @@ internal class MealTransferEdits(
                     .meals(sourceDay)
                     .first()
                     .filter { it.id in mealIds }
+                    .mapNotNull { if (rows.isEmpty()) it else it.selectedPart(rows) }
                     .sortedBy { it.time }
             if (freshMeals.isEmpty()) return@launch
             val subject =
-                if (freshMeals.size == 1) {
+                if (freshMeals.size == 1 && rows.isEmpty()) {
                     TransferSubject.SingleMeal(
                         meal = freshMeals.single(),
                         sourceDate = sourceDay,
@@ -160,7 +162,7 @@ internal class MealTransferEdits(
                         returnTo = DayOverlay.None(),
                     )
                 }
-            transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
+            transient.update { it.copy(selectedRows = persistentSetOf(), quickMoveHourOpen = false) }
             openTransfer(subject)
         }
     }

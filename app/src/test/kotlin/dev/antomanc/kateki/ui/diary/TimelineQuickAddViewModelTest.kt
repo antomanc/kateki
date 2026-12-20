@@ -283,6 +283,34 @@ class TimelineQuickAddViewModelTest {
         )
 
     @Test
+    fun `moving one ingredient into an occupied hour preserves the rest and undo restores the meal`() =
+        runTest(dispatcher) {
+            subscribe()
+            val base = sampleMeal(1, 9, "Yogurt", chickpeas.per100g)
+            val extra = sampleMeal(2, 9, "Banana", chickpeas.per100g).items.single()
+            val breakfast = base.withItems(base.items + extra)
+            val lunch = sampleMeal(3, 13, "Ceci", chickpeas.per100g).copy(time = LocalTime.of(13, 48))
+            diary.upsert(today, breakfast)
+            diary.upsert(today, lunch)
+            advanceUntilIdle()
+            viewModel.timeline.onToggleSelectItem(breakfast.id, extra.id)
+            viewModel.timeline.onBulkMoveTime(LocalTime.of(13, 0))
+            advanceUntilIdle()
+            val hours = viewModel.state.value.sittings
+            assertThat(hours).hasSize(2)
+            assertThat(hours.first().allItems).containsExactlyElementsIn(base.items)
+            assertThat(hours.last().allItems.map { it.name }).containsExactly("Banana", "Ceci").inOrder()
+            assertThat(hours.last().startTime).isEqualTo(LocalTime.of(13, 0))
+            assertThat(hours.last().endTime).isEqualTo(lunch.time)
+            viewModel.onToastAction(
+                viewModel.state.value.toast!!
+                    .id,
+            )
+            advanceUntilIdle()
+            assertThat(diary.meals(today).first()).containsExactly(breakfast, lunch)
+        }
+
+    @Test
     fun `multi select moves meals to another hour, saves usual, and deletes with undo`() =
         runTest(dispatcher) {
             subscribe()
@@ -375,13 +403,10 @@ class TimelineQuickAddViewModelTest {
             viewModel.timeline.onQuickAddCommitPlate()
             advanceUntilIdle()
             val sitting = viewModel.state.value.sittingForMeal(lunch.id)!!
-            assertThat(sitting.meals).hasSize(4)
-            assertThat(sitting.totals.kcal).isEqualTo(lunch.totals.kcal * 4)
-            assertThat(
-                viewModel.state.value
-                    .sittingForMeal(separate.id)!!
-                    .isGroup,
-            ).isFalse()
+            assertThat(sitting.meals).hasSize(5)
+            assertThat(sitting.totals.kcal).isEqualTo(lunch.totals.kcal * 5)
+            assertThat(viewModel.state.value.sittingForMeal(separate.id)).isEqualTo(sitting)
+            assertThat(sitting.meals.single { it.id == separate.id }.groupId).isNull()
             viewModel.onToastAction(
                 viewModel.state.value.toast!!
                     .id,

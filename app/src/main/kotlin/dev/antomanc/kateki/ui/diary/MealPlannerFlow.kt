@@ -42,7 +42,6 @@ internal class MealPlannerFlow(
     private val transient: MutableStateFlow<Transient>,
     private val repos: DayRepositories,
     private val services: DayServices,
-    private val edits: DayEdits,
     private val dock: DockDraft,
     private val ids: IdSource,
     private val scope: CoroutineScope,
@@ -50,7 +49,6 @@ internal class MealPlannerFlow(
     private val today: () -> PlannerDay?,
     private val show: (DayOverlay) -> Unit,
 ) : PlannerActions,
-    PlannedProducts,
     PlannedItemRestore {
     private var openJob: Job? = null
     private var planJob: Job? = null
@@ -142,24 +140,10 @@ internal class MealPlannerFlow(
         replaced?.let(::deletePhoto)
     }
 
-    override suspend fun add(
-        code: String,
-        product: BrandedProduct,
-        expected: BarcodeScanState.Session,
-        italian: Boolean,
-    ): Boolean {
-        val item = edits.productItem(product, italian) ?: return false
-        var back: DayOverlay.MealPlanner? = null
-        transient.update { ui ->
-            back = null
-            val camera = ui.overlay as? DayOverlay.Camera
-            val planner = (camera?.target as? CameraTarget.Planner)?.planner
-            if (camera?.scanState != expected || planner == null) return@update ui
-            back = planner.withScanned(PlannedBarcodeProduct(code, item))
-            ui.copy(overlay = back)
-        }
-        back?.let { repos.planDrafts.save(it.draft) }
-        return true
+    fun addScanned(planner: DayOverlay.MealPlanner, code: String, item: dev.antomanc.kateki.core.model.MealItem) {
+        val back = planner.withScanned(PlannedBarcodeProduct(code, item))
+        transient.update { it.copy(overlay = back) }
+        save(back.draft)
     }
 
     override fun onPlannerRemovePhoto() {
@@ -380,6 +364,6 @@ internal class MealPlannerFlow(
     }
 
     private companion object {
-        fun DayOverlay.cameraTarget(): CameraTarget? = (this as? DayOverlay.Camera)?.target
+        fun DayOverlay.cameraTarget(): CameraTarget? = (this as? DayOverlay.Camera)?.target ?: scannedFood()?.target
     }
 }

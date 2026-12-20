@@ -179,6 +179,21 @@ class DayOverlayViewModelTest {
         }
 
     @Test
+    fun `cancelling the scan quantity leaves the diary and repository unchanged`() =
+        runTest(dispatcher) {
+            subscribe()
+            answer = CompletableDeferred(ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)))
+            viewModel.onOpenCamera()
+            viewModel.onBarcode("8000000000017")
+            advanceUntilIdle()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            viewModel.onDismissSheet()
+            advanceUntilIdle()
+            assertThat(state.meals).isEmpty()
+            assertThat(diary.meals(today).first()).isEmpty()
+        }
+
+    @Test
     fun `a product found after the camera closed is not logged`() =
         runTest(dispatcher) {
             subscribe()
@@ -223,9 +238,12 @@ class DayOverlayViewModelTest {
 
             second.complete(ProductLookup.Found(BrandedProduct(soyYogurt, servingGrams = 170.0)))
             advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            viewModel.timeline.onCommitFoodEditor(170.0, null)
+            advanceUntilIdle()
             assertThat(state.meals).hasSize(1)
             assertThat(diary.meals(today).first()).isEmpty()
-            assertThat(state.overlay).isInstanceOf(DayOverlay.MealDetail::class.java)
+            assertThat(state.overlay).isInstanceOf(DayOverlay.None::class.java)
         }
 
     @Test
@@ -286,8 +304,14 @@ class DayOverlayViewModelTest {
             viewModel.onOpenCamera()
             viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            viewModel.timeline.onCommitFoodEditor(170.0, null)
+            advanceUntilIdle()
             val meal = state.meals.single()
             val item = meal.items.single()
+
+            viewModel.onMealClick(meal.id, item.id)
+            advanceUntilIdle()
 
             fun displayedItem() =
                 state.meals

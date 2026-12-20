@@ -56,7 +56,6 @@ data class DiaryDisplayPreferences(
     val iconStyle: FoodIconStyle = FoodIconStyle.COLOR,
     val showRowMacros: Boolean = true,
     val showRowQuantity: Boolean = true,
-    val showQuickEditPencil: Boolean = false,
     val iconOverrides: Map<String, String> = emptyMap(),
 )
 

@@ -46,6 +46,10 @@ internal class DaySubmissions(
         if (ui.draft != text || ui.draftPhoto != null || ui.composer != ComposerState.Idle) return
         val inQuickAdd = ui.overlay is DayOverlay.QuickAdd
         val time = ui.targetTimeOr(now())
+        if (LocalFoodQuery.parse(text)?.doseFor(item.foodKey) == null) {
+            askForQuantity(ui, item, time)
+            return
+        }
         val updated =
             ui.copy(
                 draft = "",
@@ -64,6 +68,12 @@ internal class DaySubmissions(
                 toaster.show(AppMessage.PresetAdded(item.name), ToastAction.UNDO, Undoable.DirectAdd(day, meal.id))
             }
         }
+    }
+
+    private fun askForQuantity(ui: Transient, item: MealItem, time: LocalTime) {
+        val parent = ui.quickAdd ?: DayOverlay.QuickAdd(time)
+        val editor = DayOverlay.FoodEditor(FoodEditorMode.AddToPlate(item, time))
+        transient.compareAndSet(ui, ui.copy(quickAddBack = parent, overlay = editor, quickAddTime = time))
     }
 
     fun submit() {

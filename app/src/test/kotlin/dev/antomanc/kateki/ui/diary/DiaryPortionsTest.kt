@@ -86,27 +86,23 @@ class DiaryPortionsTest : ScreenshotHarness() {
     }
 
     @Test
-    fun tappingFoodRowOpensUnifiedFoodEditorAndFutureDaysAllowInlineGramEdit() {
+    fun tappingFoodRowSelectsAndPencilOpensEditorIncludingOnFutureDays() {
+        var selected: Pair<Long, Long>? = null
         var openedEditor: Triple<Long, Long, Boolean>? = null
-        var inlineEdited: Pair<Long, Long>? = null
         val actions =
             object : DayActions by NoActions {
                 override val timeline: TimelineActions =
                     object : TimelineActions by NoActions.timeline {
+                        override fun onToggleSelectItem(mealId: Long, itemId: Long) {
+                            selected = mealId to itemId
+                        }
+
                         override fun onOpenFoodEditor(mealId: Long, itemId: Long, focusQuantity: Boolean) {
                             openedEditor = Triple(mealId, itemId, focusQuantity)
                         }
-
-                        override fun onStartInlineGramEdit(mealId: Long, itemId: Long) {
-                            inlineEdited = mealId to itemId
-                        }
                     }
             }
-        var currentState by mutableStateOf(
-            state(listOf(pasta)) {
-                copy(settings = settings.copy(diaryDisplay = settings.diaryDisplay.copy(showQuickEditPencil = true)))
-            },
-        )
+        var currentState by mutableStateOf(state(listOf(pasta)))
         compose.setContent {
             CompositionLocalProvider(LocalReducedMotion provides true) {
                 KatekiTheme(dark = false) { DayScreen(currentState, actions, DayLinks({}), camera = {}) }
@@ -114,15 +110,16 @@ class DiaryPortionsTest : ScreenshotHarness() {
         }
         val firstItem = pasta.items.first()
         compose.onNodeWithTag("diary_ingredient_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
-        assertThat(openedEditor).isEqualTo(Triple(pasta.id, firstItem.id, false))
+        assertThat(selected).isEqualTo(pasta.id to firstItem.id)
+        assertThat(openedEditor).isNull()
 
         compose.onNodeWithTag("diary_pencil_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
         assertThat(openedEditor).isEqualTo(Triple(pasta.id, firstItem.id, true))
 
-        // Future pre-logged days expose 1-tap inline gram editing for weighing.
+        selected = null
         currentState = state(listOf(pasta)) { copy(date = today.plusDays(1)) }
-        compose.onNodeWithTag("timeline_gram_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
-        assertThat(inlineEdited).isEqualTo(pasta.id to firstItem.id)
+        compose.onNodeWithTag("diary_ingredient_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
+        assertThat(selected).isEqualTo(pasta.id to firstItem.id)
     }
 
     @Test
@@ -135,7 +132,7 @@ class DiaryPortionsTest : ScreenshotHarness() {
         compose.setContent {
             KatekiTheme(dark = false) { DayScreen(state, NoActions, DayLinks({}), camera = {}) }
         }
-        compose.onNodeWithText("7,5 g").assertIsDisplayed()
+        compose.onNodeWithText("7,5 g", substring = true).assertIsDisplayed()
         compose.onNodeWithTag("diary_ingredient_${pasta.id}_${pasta.items.first().id}").assertExists()
     }
 }

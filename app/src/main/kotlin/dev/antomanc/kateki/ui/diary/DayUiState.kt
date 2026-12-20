@@ -162,6 +162,7 @@ sealed interface FoodEditorMode {
         val item: MealItem,
         val targetTime: LocalTime,
         val plateEntryId: Long? = null,
+        val scan: ScannedFood? = null,
     ) : FoodEditorMode
 }
 
@@ -304,7 +305,7 @@ data class DayUiState(
     /** Surrounding dates that already have logged/pre-logged meals, for dots in the week strip. */
     val loggedDates: ImmutableSet<LocalDate> = persistentSetOf(),
     /** Selected meals during timeline multi-select mode. */
-    val selectedMealIds: ImmutableSet<Long> = persistentSetOf(),
+    val selectedRows: ImmutableSet<SelectedRow> = persistentSetOf(),
     /** Active 1-tap inline gram edit directly on the timeline. */
     val inlineGramEdit: InlineGramEdit? = null,
     /** Whether the fast hour-picker sheet is open for moving multi-selected meals. */
@@ -315,9 +316,10 @@ data class DayUiState(
     val resumablePlate: ImmutableList<PlateEntry> = persistentListOf(),
     val resumablePlateTime: LocalTime? = null,
 ) {
-    val isSelecting: Boolean get() = selectedMealIds.isNotEmpty()
+    val selectedMealIds: Set<Long> get() = selectedRows.mapTo(mutableSetOf()) { it.mealId }
+    val isSelecting: Boolean get() = selectedRows.isNotEmpty()
 
-    val sittings: List<MealSitting> by lazy { MealSittings.group(meals) }
+    val sittings: List<MealSitting> by lazy { hourlySittings(meals) }
 
     val isToday: Boolean get() = date == today
 
@@ -612,6 +614,8 @@ interface TimelineActions : PlateActions {
 
     fun onCancelInlineGramEdit()
 
+    fun onToggleSelectItem(mealId: Long, itemId: Long)
+
     fun onToggleSelectMeal(mealId: Long)
 
     fun onToggleSelectHour(hour: Int)
@@ -765,3 +769,6 @@ interface DayActions :
     /** The dock focused the field, started dictation or opened the camera for [DayUiState.quickLog]. */
     fun onQuickLogHandled()
 }
+
+internal fun DayOverlay.scannedFood(): ScannedFood? =
+    ((this as? DayOverlay.FoodEditor)?.mode as? FoodEditorMode.AddToPlate)?.scan

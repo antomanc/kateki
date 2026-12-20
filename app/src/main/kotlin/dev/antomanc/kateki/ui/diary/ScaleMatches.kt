@@ -86,6 +86,10 @@ internal data class LocalFoodQuery(
     val stateHint: WeightState?,
     val measure: String? = null,
 ) {
+    /** A number in a product name is not a portion. Piece weights apply only to their reference food. */
+    fun doseFor(foodKey: String): Double? =
+        if (explicitGrams) grams else CountedFood.portion(name)?.takeIf { it.first == foodKey }?.second
+
     companion object {
         fun parse(text: String): LocalFoodQuery? {
             val trimmed = text.trim().replace('\u00a0', ' ').replace('\u202f', ' ')

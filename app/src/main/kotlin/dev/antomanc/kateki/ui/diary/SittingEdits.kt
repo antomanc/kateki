@@ -159,7 +159,7 @@ internal class SittingEdits(
         sitting: MealSitting,
         time: LocalTime,
     ) {
-        val groupId = sitting.groupId ?: return
+        val members = sitting.meals.map { it.id }
         val day = date.value
         val normalized = time.truncatedTo(ChronoUnit.MINUTES)
         transient.update { ui ->
@@ -170,7 +170,7 @@ internal class SittingEdits(
                 repos.diary
                     .meals(day)
                     .first()
-                    .filter { it.groupId == groupId }
+                    .filter { it.id in members }
                     .sortedBy { it.time }
             if (originals.isEmpty()) return@launch
             if (originals.minOf { it.time.truncatedTo(ChronoUnit.MINUTES) } == normalized) return@launch
@@ -266,15 +266,10 @@ internal class SittingEdits(
         val day = date.value
         scope.launch {
             portions.commitExpanded(detail)
-            val liveMeals =
-                sitting.groupId
-                    ?.let { groupId ->
-                        repos.diary
-                            .meals(day)
-                            .first()
-                            .filter { it.groupId == groupId }
-                    }.orEmpty()
-            val liveSitting = if (liveMeals.size >= 2) MealSittings.group(liveMeals).singleOrNull() ?: sitting else sitting
+            val liveSitting =
+                hourlySittings(repos.diary.meals(day).first()).firstOrNull { candidate ->
+                    candidate.meals.any { it.id == sitting.primaryId }
+                } ?: return@launch
             val items = liveSitting.allItems
             if (items.isEmpty()) return@launch
             val preset =

@@ -41,6 +41,7 @@ internal class TimelineSelectionEdits(
     private val now: () -> LocalTime,
     private val uiState: () -> DayUiState,
     private val transfer: TransferActions,
+    private val confirmScan: (ScannedFood, MealItem, LocalTime) -> Unit,
     private val scope: CoroutineScope,
     private val toaster: Toaster,
     private val leaveOverlay: (DayOverlay) -> Unit,
@@ -70,7 +71,7 @@ internal class TimelineSelectionEdits(
             }
         transient.update {
             it.copy(
-                selectedMealIds = persistentSetOf(),
+                selectedRows = persistentSetOf(),
                 quickMoveHourOpen = false,
                 quickAddTime = effectiveTime,
                 quickAddBack = null,
@@ -123,7 +124,7 @@ internal class TimelineSelectionEdits(
             when {
                 ui.quickAdd != null -> {
                     ui.copy(draft = "").withQuickAdd { qa ->
-                        qa.copy(plate = (qa.plate + entries).toImmutableList(), stateFilter = null)
+                        qa.copy(plate = (qa.plate + entries).toImmutableList(), stateFilter = null, focusInput = true)
                     }
                 }
 
@@ -284,7 +285,7 @@ internal class TimelineSelectionEdits(
         commitInlineEditIfNeeded()
         transient.update {
             it.copy(
-                selectedMealIds = persistentSetOf(),
+                selectedRows = persistentSetOf(),
                 quickMoveHourOpen = false,
                 inlineGramEdit = InlineGramEdit(mealId = mealId, itemId = itemId),
             )
@@ -321,100 +322,97 @@ internal class TimelineSelectionEdits(
         transient.update { it.copy(inlineGramEdit = null) }
     }
 
-    override fun onToggleSelectMeal(mealId: Long) {
-        commitInlineEditIfNeeded()
-        transient.update { ui ->
-            val next =
-                if (mealId in ui.selectedMealIds) {
-                    ui.selectedMealIds - mealId
-                } else {
-                    ui.selectedMealIds + mealId
-                }
-            ui.copy(
-                selectedMealIds = next.toImmutableSet(),
-                quickMoveHourOpen = ui.quickMoveHourOpen && next.isNotEmpty(),
-            )
-        }
-    }
+    override fun onToggleSelectItem(mealId: Long, itemId: Long) = toggleRows(listOf(SelectedRow(mealId, itemId)))
 
-    override fun onToggleSelectHour(hour: Int) {
-        commitInlineEditIfNeeded()
-        val hourMealIds =
+    override fun onToggleSelectMeal(mealId: Long) =
+        toggleRows(
             uiState()
                 .meals
-                .filter { it.time.hour == hour && it.status != MealStatus.PENDING }
-                .map { it.id }
-                .toSet()
-        if (hourMealIds.isEmpty()) return
-        transient.update { ui ->
-            val allSelected = hourMealIds.all { it in ui.selectedMealIds }
-            val next = if (allSelected) ui.selectedMealIds - hourMealIds else ui.selectedMealIds + hourMealIds
-            ui.copy(
-                selectedMealIds = next.toImmutableSet(),
-                quickMoveHourOpen = ui.quickMoveHourOpen && next.isNotEmpty(),
-            )
-        }
-    }
+                .firstOrNull { it.id == mealId }
+                ?.selectionRows()
+                .orEmpty(),
+        )
 
-    override fun onToggleSelectAll() {
-        commitInlineEditIfNeeded()
-        val allIds =
+    override fun onToggleSelectHour(hour: Int) =
+        toggleRows(
             uiState()
-                .meals
-                .filter { it.status != MealStatus.PENDING }
-                .map { it.id }
-                .toSet()
-        if (allIds.isEmpty()) return
+                .sittings
+                .filter { it.startTime.hour == hour }
+                .flatMap { it.meals }
+                .flatMap { it.selectionRows() },
+        )
+
+    override fun onToggleSelectAll() = toggleRows(uiState().meals.flatMap { it.selectionRows() })
+
+    private fun toggleRows(rows: List<SelectedRow>) {
+        commitInlineEditIfNeeded()
         transient.update { ui ->
-            val next = if (ui.selectedMealIds.containsAll(allIds)) persistentSetOf() else allIds.toImmutableSet()
-            ui.copy(selectedMealIds = next, quickMoveHourOpen = false)
+            val next = if (ui.selectedRows.containsAll(rows)) ui.selectedRows - rows.toSet() else ui.selectedRows + rows
+            ui.copy(selectedRows = next.toImmutableSet(), quickMoveHourOpen = false)
         }
     }
 
     override fun onClearSelection() {
-        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
+        transient.update { it.copy(selectedRows = persistentSetOf(), quickMoveHourOpen = false) }
     }
 
     override fun onToggleQuickMoveHour(open: Boolean) {
         transient.update { ui ->
-            ui.copy(quickMoveHourOpen = open && ui.selectedMealIds.isNotEmpty())
+            ui.copy(quickMoveHourOpen = open && ui.selectedRows.isNotEmpty())
         }
     }
 
     override fun onBulkMoveTime(targetTime: LocalTime) {
-        val selected = transient.value.selectedMealIds
+        val selected = transient.value.selectedRows
         if (selected.isEmpty()) return
         val normalized = targetTime.truncatedTo(ChronoUnit.MINUTES)
         val day = date.value
-        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
+        transient.update { it.copy(selectedRows = persistentSetOf(), quickMoveHourOpen = false) }
         scope.launch {
             val dayMeals = repos.diary.meals(day).first()
-            val targets = dayMeals.filter { it.id in selected && it.status != MealStatus.PENDING }
+            val targets = dayMeals.mapNotNull { meal -> meal.selectedPart(selected)?.let { meal to it } }
             if (targets.isEmpty()) return@launch
-            val upserts = targets.map { DatedMeal(day, it.copy(time = normalized, groupId = null)) }
-            val restore = targets.map { DatedMeal(day, it) }
+            val created = mutableListOf<Long>()
+            val upserts =
+                buildList {
+                    for ((original, part) in targets) {
+                        val rest = original.remainder(part)
+                        if (rest != null) add(DatedMeal(day, rest))
+                        val moved =
+                            if (rest ==
+                                null
+                            ) {
+                                part
+                            } else {
+                                part.freshCopy(ids).copy(photo = null, title = part.items.first().name).also { created += it.id }
+                            }
+                        add(DatedMeal(day, moved.copy(time = normalized, groupId = null)))
+                    }
+                }
+            val restore = targets.map { DatedMeal(day, it.first) }
             repos.diary.replaceMeals(emptyList(), upserts)
-            toaster.show(AppMessage.MovedToTime(normalized), ToastAction.UNDO, Undoable.Transfer(emptyList(), restore))
+            toaster.show(AppMessage.MovedToTime(normalized), ToastAction.UNDO, Undoable.Transfer(created, restore))
         }
     }
 
     override fun onBulkOpenTransfer() {
-        val selected = transient.value.selectedMealIds
+        val selected = transient.value.selectedRows
         if (selected.isEmpty()) return
-        transfer.onOpenForMeals(selected)
+        transfer.onOpenForMeals(selected.mapTo(mutableSetOf()) { it.mealId })
     }
 
     override fun onBulkSaveAsPreset() {
-        val selected = transient.value.selectedMealIds
+        val selected = transient.value.selectedRows
         if (selected.isEmpty()) return
         val day = date.value
-        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
+        transient.update { it.copy(selectedRows = persistentSetOf(), quickMoveHourOpen = false) }
         scope.launch {
             val ready =
                 repos.diary
                     .meals(day)
                     .first()
-                    .filter { it.id in selected && it.status == MealStatus.READY }
+                    .mapNotNull { it.selectedPart(selected) }
+                    .filter { it.status == MealStatus.READY }
                     .sortedBy { it.time }
             val items = ready.flatMap { it.items }
             if (items.isEmpty()) return@launch
@@ -442,31 +440,18 @@ internal class TimelineSelectionEdits(
     }
 
     override fun onBulkDeleteSelected() {
-        val selected = transient.value.selectedMealIds
+        val selected = transient.value.selectedRows
         if (selected.isEmpty()) return
         val day = date.value
-        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false) }
+        transient.update { it.copy(selectedRows = persistentSetOf(), quickMoveHourOpen = false) }
         scope.launch {
             val dayMeals = repos.diary.meals(day).first()
-            val toDelete = dayMeals.filter { it.id in selected && it.status != MealStatus.PENDING }
-            if (toDelete.isEmpty()) return@launch
-            val deleteIds = toDelete.map { it.id }
-            val deletedSet = deleteIds.toSet()
-            val demoted = mutableListOf<DatedMeal>()
-            val restore = toDelete.map { DatedMeal(day, it) }.toMutableList()
-            val remainingByGroup =
-                dayMeals
-                    .filterNot { it.id in deletedSet }
-                    .filter { !it.groupId.isNullOrBlank() }
-                    .groupBy { it.groupId }
-            remainingByGroup.values.filter { it.size == 1 }.forEach { lone ->
-                val meal = lone.single()
-                if (toDelete.any { it.groupId == meal.groupId }) {
-                    restore += DatedMeal(day, meal)
-                    demoted += DatedMeal(day, meal.copy(groupId = null))
-                }
-            }
-            repos.diary.replaceMeals(deleteIds, demoted)
+            val targets = dayMeals.mapNotNull { meal -> meal.selectedPart(selected)?.let { meal to it } }
+            if (targets.isEmpty()) return@launch
+            val restore = targets.map { DatedMeal(day, it.first) }
+            val remaining = targets.mapNotNull { (meal, part) -> meal.remainder(part)?.let { DatedMeal(day, it) } }
+            val deleteIds = targets.map { it.first.id } - remaining.map { it.meal.id }.toSet()
+            repos.diary.replaceMeals(deleteIds, remaining)
             toaster.show(AppMessage.MealDeleted, ToastAction.UNDO, Undoable.Transfer(emptyList(), restore))
         }
     }
@@ -478,7 +463,7 @@ internal class TimelineSelectionEdits(
     ) {
         commitInlineEditIfNeeded()
         val sittingKey = uiState().sittingForMeal(mealId)?.key ?: "m:$mealId"
-        transient.update { it.copy(selectedMealIds = persistentSetOf(), quickMoveHourOpen = false, quickAddBack = null) }
+        transient.update { it.copy(selectedRows = persistentSetOf(), quickMoveHourOpen = false, quickAddBack = null) }
         leaveOverlay(DayOverlay.FoodEditor(FoodEditorMode.EditLogged(mealId, itemId, sittingKey, focusQuantity)))
     }
 
@@ -511,40 +496,50 @@ internal class TimelineSelectionEdits(
             }
 
             is FoodEditorMode.AddToPlate -> {
-                val backQa = transient.value.quickAddBack
-                if (backQa == null) {
-                    leaveOverlay(DayOverlay.None())
-                    return
-                }
-                val updatedTime = time?.truncatedTo(ChronoUnit.MINUTES) ?: backQa.targetTime
-                val updatedPlate =
-                    if (mode.plateEntryId != null) {
-                        backQa.plate.map { entry ->
-                            if (entry.id == mode.plateEntryId) {
-                                entry.copy(item = entry.item.copy(grams = safeGrams))
-                            } else {
-                                entry
-                            }
-                        }
-                    } else {
-                        backQa.plate + PlateEntry(id = ids.next(), item = mode.item.copy(id = ids.next(), grams = safeGrams))
-                    }
-                val restored =
-                    backQa.copy(
-                        targetTime = updatedTime,
-                        plate = updatedPlate.toImmutableList(),
-                        stateFilter = null,
-                    )
-                transient.update {
-                    it.copy(
-                        draft = if (mode.plateEntryId == null) "" else it.draft,
-                        quickAddTime = updatedTime,
-                        quickAddBack = null,
-                    )
-                }
-                leaveOverlay(restored)
+                commitAddition(mode, safeGrams, time)
             }
         }
+    }
+
+    private fun commitAddition(mode: FoodEditorMode.AddToPlate, safeGrams: Double, time: LocalTime?) {
+        mode.scan?.let { scan ->
+            confirmScan(scan, mode.item.copy(grams = safeGrams), time?.truncatedTo(ChronoUnit.MINUTES) ?: mode.targetTime)
+            return
+        }
+        val backQa = transient.value.quickAddBack
+        if (backQa == null) {
+            leaveOverlay(DayOverlay.None())
+            return
+        }
+        val updatedTime = time?.truncatedTo(ChronoUnit.MINUTES) ?: backQa.targetTime
+        val updatedPlate =
+            if (mode.plateEntryId != null) {
+                backQa.plate.map { entry ->
+                    if (entry.id == mode.plateEntryId) {
+                        entry.copy(item = entry.item.copy(grams = safeGrams))
+                    } else {
+                        entry
+                    }
+                }
+            } else {
+                backQa.plate + PlateEntry(id = ids.next(), item = mode.item.copy(id = ids.next(), grams = safeGrams))
+            }
+        val restored =
+            backQa.copy(
+                targetTime = updatedTime,
+                anchorId = backQa.anchorId.takeIf { updatedTime == backQa.targetTime },
+                focusInput = mode.plateEntryId == null,
+                plate = updatedPlate.toImmutableList(),
+                stateFilter = null,
+            )
+        transient.update {
+            it.copy(
+                draft = if (mode.plateEntryId == null) "" else it.draft,
+                quickAddTime = updatedTime,
+                quickAddBack = null,
+            )
+        }
+        leaveOverlay(restored)
     }
 
     override fun onSetFoodIconOverride(foodKey: String, iconId: String?) {

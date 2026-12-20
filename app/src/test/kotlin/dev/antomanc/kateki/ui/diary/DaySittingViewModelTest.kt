@@ -207,7 +207,7 @@ class DaySittingViewModelTest {
             advanceUntilIdle()
 
             val afterSeparate = viewModel.state.value
-            assertThat(afterSeparate.sittings).hasSize(2)
+            assertThat(afterSeparate.sittings.single().meals).hasSize(2)
             assertThat(afterSeparate.meals.all { it.groupId == null }).isTrue()
         }
 
@@ -225,7 +225,11 @@ class DaySittingViewModelTest {
             viewModel.onSubmit()
             advanceUntilIdle()
 
-            assertThat(viewModel.state.value.sittings).hasSize(2)
+            assertThat(
+                viewModel.state.value.sittings
+                    .single()
+                    .meals,
+            ).hasSize(2)
             assertThat(
                 viewModel.state.value.meals
                     .all { it.groupId == null },
@@ -240,6 +244,9 @@ class DaySittingViewModelTest {
 
             viewModel.onOpenCamera()
             viewModel.onBarcode("8000000000017")
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            viewModel.timeline.onCommitFoodEditor(170.0, null)
             advanceUntilIdle()
 
             val ui = viewModel.state.value
@@ -300,7 +307,11 @@ class DaySittingViewModelTest {
             viewModel.sittings.onDetachMeal(1)
             advanceUntilIdle()
 
-            assertThat(viewModel.state.value.sittings).hasSize(2)
+            assertThat(
+                viewModel.state.value.sittings
+                    .single()
+                    .meals,
+            ).hasSize(2)
             assertThat(
                 viewModel.state.value.meals
                     .all { it.groupId == null },
@@ -534,7 +545,11 @@ class DaySittingViewModelTest {
             gate.complete(Unit)
             advanceUntilIdle()
 
-            assertThat(viewModel.state.value.sittings).hasSize(2)
+            assertThat(
+                viewModel.state.value.sittings
+                    .single()
+                    .meals,
+            ).hasSize(3)
             assertThat(
                 viewModel.state.value.meals
                     .last()

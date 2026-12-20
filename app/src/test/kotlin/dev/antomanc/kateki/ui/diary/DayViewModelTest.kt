@@ -686,7 +686,7 @@ class DayViewModelTest {
         }
 
     @Test
-    fun `a scanned product is logged at its serving and opens on the ruler`() =
+    fun `a scanned product waits for confirmation at its serving`() =
         runTest(dispatcher) {
             subscribe()
             viewModel.onBarcode("8000000000017")
@@ -697,6 +697,12 @@ class DayViewModelTest {
             viewModel.onBarcode("8000000000017")
             viewModel.onBarcode("8000000000017")
             advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            assertThat(state.meals).isEmpty()
+            val mode = (state.overlay as DayOverlay.FoodEditor).mode as FoodEditorMode.AddToPlate
+            assertThat(mode.item.grams).isEqualTo(170.0)
+            viewModel.timeline.onCommitFoodEditor(170.0, null)
+            advanceUntilIdle()
 
             val meal = state.meals.single()
             assertThat(meal.title).isEqualTo("Yogurt di soia proteico")
@@ -704,7 +710,7 @@ class DayViewModelTest {
             val item = meal.items.single()
             assertThat(item.grams).isEqualTo(170.0)
             assertThat(item.source).isEqualTo(NutritionSource.OFF)
-            assertThat(state.overlay).isEqualTo(DayOverlay.MealDetail(meal.id, ExpandedItem(item.id)))
+            assertThat(state.overlay).isEqualTo(DayOverlay.None())
             assertThat(meal.totalKcalRounded).isEqualTo(92)
             // In the pantry: typed later, it grounds to this label.
             val kept = checkNotNull(memory.byKey.value[item.foodKey])
@@ -718,6 +724,9 @@ class DayViewModelTest {
             subscribe()
             viewModel.onOpenCamera()
             viewModel.onBarcode("8000000000024")
+            advanceUntilIdle()
+            assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            viewModel.timeline.onCommitFoodEditor(100.0, null)
             advanceUntilIdle()
 
             assertThat(state.meals.single().title).isEqualTo("Formaggio fresco")

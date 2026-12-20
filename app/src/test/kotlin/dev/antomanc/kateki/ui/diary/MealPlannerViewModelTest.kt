@@ -601,8 +601,7 @@ class MealPlannerViewModelTest {
             openPlanned()
             plan.onPlannerOpenCamera()
 
-            viewModel.onBarcode("8001")
-            advanceUntilIdle()
+            scanGranola(viewModel)
 
             val scanned = open.draft.scannedProducts.single()
             assertThat(scanned.barcode).isEqualTo("8001")
@@ -634,8 +633,7 @@ class MealPlannerViewModelTest {
             plan.onOpenMealPlanner()
             advanceUntilIdle()
             plan.onPlannerOpenCamera()
-            viewModel.onBarcode("8001")
-            advanceUntilIdle()
+            scanGranola(viewModel)
 
             plan.onPlannerRemoveScannedProduct("8001")
             advanceUntilIdle()
@@ -702,8 +700,7 @@ class MealPlannerViewModelTest {
             openPlanned()
             val historyBefore = open.draft.history
             plan.onPlannerOpenCamera()
-            viewModel.onBarcode("8001")
-            advanceUntilIdle()
+            scanGranola(viewModel)
             plan.onPlannerTargetModeChange(MealPlanTargetMode.CUSTOM)
             plan.onPlannerCustomFieldChange(PlannerTargetField.KCAL, "550")
             advanceUntilIdle()
@@ -729,8 +726,7 @@ class MealPlannerViewModelTest {
             assertThat(open.draft.excludedNames).containsExactly(name)
 
             plan.onPlannerOpenCamera()
-            viewModel.onBarcode("8001")
-            advanceUntilIdle()
+            scanGranola(viewModel)
 
             assertThat(open.draft.excludedNames).isEmpty()
             assertThat(open.draft.scannedProducts.map { it.barcode }).containsExactly("8001")
@@ -783,3 +779,12 @@ private val granola =
         ),
         servingGrams = 40.0,
     )
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.scanGranola(viewModel: DayViewModel) {
+    viewModel.onBarcode("8001")
+    advanceUntilIdle()
+    assertThat(viewModel.state.value.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+    viewModel.timeline.onCommitFoodEditor(40.0, null)
+    advanceUntilIdle()
+}

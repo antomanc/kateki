@@ -18,10 +18,11 @@ import dev.antomanc.kateki.ui.diary.DayOverlay
 import dev.antomanc.kateki.ui.diary.DayScreen
 import dev.antomanc.kateki.ui.diary.PlateEntry
 import dev.antomanc.kateki.ui.diary.TimelineActions
+import dev.antomanc.kateki.ui.diary.selectionRows
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -195,6 +196,42 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
         compose.runOnIdle { assertThat(requests).containsExactly(LocalTime.of(8, 38) to 10L, LocalTime.of(9, 0) to null).inOrder() }
     }
 
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun resultOpensQuantityUnlessTheQueryAlreadySpecifiesIt() {
+        var opened: MealItem? = null
+        var staged: MealItem? = null
+        val current = androidx.compose.runtime.mutableStateOf(quickAddLegumes.copy(draft = "legumi"))
+        val actions =
+            object : DayActions by NoActions {
+                override val timeline =
+                    object : TimelineActions by NoActions.timeline {
+                        override fun onOpenQuickAddFoodEditor(item: MealItem, plateEntryId: Long?) {
+                            opened = item
+                        }
+
+                        override fun onQuickAddStageItem(item: MealItem) {
+                            staged = item
+                        }
+                    }
+            }
+        compose.setContent {
+            KatekiTheme(dark = false) { DayScreen(current.value, actions, DayLinks(openSettings = {}), camera = {}) }
+        }
+        compose.onNodeWithTag("local_match_0").performClick()
+        compose.runOnIdle {
+            assertThat(opened).isEqualTo(quickAddLegumes.localResults.first())
+            assertThat(staged).isNull()
+            opened = null
+            current.value = quickAddLegumes
+        }
+        compose.onNodeWithTag("local_match_0").performClick()
+        compose.runOnIdle {
+            assertThat(opened).isNull()
+            assertThat(staged?.grams).isEqualTo(150.0)
+        }
+    }
+
     private val estimating =
         state {
             copy(
@@ -259,7 +296,7 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
         compose.runOnIdle { assertThat(cancelled).isTrue() }
     }
 
-    private val timelineSelecting = state { copy(selectedMealIds = persistentSetOf(demo[1].id, demo[2].id)) }
+    private val timelineSelecting = state { copy(selectedRows = (demo[1].selectionRows() + demo[2].selectionRows()).toImmutableSet()) }
 
     @Test
     @Config(qualifiers = COMPACT)
@@ -280,6 +317,18 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
     @Test
     @Config(qualifiers = COMPACT)
     fun timelineSelectSumi() = capture("timeline_select_360", dark = true, timelineSelecting)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun quickAddLegumes720Sumi() = capture("quick_add_legumes_720", dark = true, quickAddLegumes)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun timelineSelect720Washi() = capture("timeline_select_720", dark = false, timelineSelecting)
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun timelineSelect720Sumi() = capture("timeline_select_720", dark = true, timelineSelecting)
 
     private val history =
         state {

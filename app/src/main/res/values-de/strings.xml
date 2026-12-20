@@ -998,7 +998,6 @@
     <string name="settings_row_elements_title">In jeder Zeile anzeigen</string>
     <string name="settings_row_show_macros">Makros (E · K · F)</string>
     <string name="settings_row_show_quantity">Menge</string>
-    <string name="settings_row_show_pencil">Schnellbearbeitungs-Stift</string>
     <string name="tdee_review">Tagebuch prüfen · 28 Tage</string>
     <string name="tdee_help">Tippe zum Korrigieren auf einen Tag. Leere Tage und niedrige Summen werden ausgeschlossen. Trage für eine Schätzung zuerst fehlende Mahlzeiten ein.</string>
     <string name="tdee_auto">Automatisch</string>

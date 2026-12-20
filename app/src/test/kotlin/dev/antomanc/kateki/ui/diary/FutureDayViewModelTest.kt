@@ -143,7 +143,7 @@ class FutureDayViewModelTest {
             viewModel.transfer.onConfirm()
             advanceUntilIdle()
             assertThat(state.date).isEqualTo(tomorrow)
-            assertThat(state.meals).hasSize(3)
+            assertThat(state.meals).hasSize(4)
             assertThat(state.toast?.message).isEqualTo(AppMessage.CopiedToDay(tomorrow, today))
         }
 

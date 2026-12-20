@@ -895,6 +895,8 @@ internal object NoTimelineActions : TimelineActions {
 
     override fun onCancelInlineGramEdit() = Unit
 
+    override fun onToggleSelectItem(mealId: Long, itemId: Long) = Unit
+
     override fun onToggleSelectMeal(mealId: Long) = Unit
 
     override fun onToggleSelectHour(hour: Int) = Unit

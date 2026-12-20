@@ -94,12 +94,12 @@ internal suspend fun moveSitting(
     today: LocalDate,
 ): TransferOutcome? {
     if (targetDate == subject.sourceDate) return null
-    val groupId = subject.sitting.groupId ?: return null
+    val members = subject.sitting.meals.map { it.id }
     val originals =
         diary
             .meals(subject.sourceDate)
             .first()
-            .filter { it.groupId == groupId }
+            .filter { it.id in members }
             .sortedBy { it.time }
     if (originals.isEmpty() || originals.any { it.status == MealStatus.PENDING }) return null
     val shifted = MealSittings.shiftTimes(originals, targetTime)
@@ -126,7 +126,7 @@ internal suspend fun copyItem(
         val targetDate = dates.single()
         val targetMeals = diary.meals(targetDate).first()
         val sitting =
-            MealSittings.group(targetMeals).let { sittings ->
+            hourlySittings(targetMeals).let { sittings ->
                 sittings.firstOrNull { it.key == destination.sittingKey }
                     ?: sittings.firstOrNull { s -> s.meals.any { it.id == destination.anchorMealId } }
             }
@@ -178,7 +178,7 @@ internal suspend fun moveItem(
     val targetMeals = if (targetDate == subject.sourceDate) sourceMeals else diary.meals(targetDate).first()
     val sitting =
         (destination as? ItemDestination.ExistingSitting)?.let { dest ->
-            val sittings = MealSittings.group(targetMeals.filterNot { it.id in deleteIds })
+            val sittings = hourlySittings(targetMeals.filterNot { it.id in deleteIds })
             sittings.firstOrNull { it.key == dest.sittingKey }
                 ?: sittings.firstOrNull { s -> s.meals.any { it.id == dest.anchorMealId } }
         }
@@ -233,7 +233,8 @@ internal suspend fun moveBatch(
     ids: IdSource,
     today: LocalDate,
 ): TransferOutcome? {
-    val idsToMove = subject.meals.mapTo(mutableSetOf()) { it.id }
+    val parts = subject.meals.associateBy { it.id }
+    val idsToMove = parts.keys
     val sourceMeals = diary.meals(subject.sourceDate).first()
     val originals = sourceMeals.filter { it.id in idsToMove }.sortedBy { it.time }
     if (originals.isEmpty() || originals.any { it.status == MealStatus.PENDING }) return null
@@ -253,7 +254,10 @@ internal suspend fun moveBatch(
     }
     val movedMeals =
         originals.map { meal ->
-            DatedMeal(targetDate, meal.freshMoveCopy(ids).copy(time = targetTime, groupId = null))
+            val part = parts.getValue(meal.id)
+            val rest = meal.remainder(part)
+            if (rest != null) upserts += DatedMeal(subject.sourceDate, rest)
+            DatedMeal(targetDate, part.freshMoveCopy(ids).copy(time = targetTime, groupId = null))
         }
     upserts += movedMeals
     val message =
@@ -263,7 +267,7 @@ internal suspend fun moveBatch(
             AppMessage.MovedToDay(targetDate, today)
         }
     return TransferOutcome(
-        deleteIds = originals.map { it.id },
+        deleteIds = originals.filter { it.remainder(parts.getValue(it.id)) == null }.map { it.id },
         upsertMeals = upserts,
         message = message,
         undoable = Undoable.Transfer(movedMeals.map { it.meal.id }, restore),

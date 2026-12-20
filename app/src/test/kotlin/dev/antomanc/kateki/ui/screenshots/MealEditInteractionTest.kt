@@ -55,7 +55,7 @@ class MealEditInteractionTest : ScreenshotHarness() {
     @Config(qualifiers = "en-w360dp-h640dp-xxhdpi")
     fun moreRevealsLastAction() {
         val detail = DayOverlay.MealDetail(pasta.id)
-        val previous = demo.first().copy(time = pasta.time.minusMinutes(15))
+        val previous = demo.first().copy(time = pasta.time.minusHours(1))
         var day by mutableStateOf(state(listOf(previous, pasta)) { copy(overlay = detail) })
         val actions =
             object : DayActions by NoActions {

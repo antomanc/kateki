@@ -146,6 +146,25 @@ class DayDockViewModelTest {
     private val state get() = viewModel.state.value
 
     @Test
+    fun `an unweighed dock result asks for quantity and returns to a focused plate`() =
+        runTest(dispatcher) {
+            subscribe()
+            viewModel.onDraftChange("tofu")
+            advanceUntilIdle()
+            viewModel.onLogLocal(state.draft, state.localResults.single())
+            advanceUntilIdle()
+            assertThat(state.overlay).isInstanceOf(DayOverlay.FoodEditor::class.java)
+            assertThat(state.meals).isEmpty()
+            viewModel.timeline.onCommitFoodEditor(87.0, null)
+            advanceUntilIdle()
+            val plate = state.overlay as DayOverlay.QuickAdd
+            assertThat(plate.focusInput).isTrue()
+            val entry = plate.plate.single()
+            assertThat(entry.item.grams).isEqualTo(87.0)
+            assertThat(state.draft).isEmpty()
+        }
+
+    @Test
     fun `a local dressing keeps the fine ruler when logged`() =
         runTest(dispatcher) {
             subscribe()

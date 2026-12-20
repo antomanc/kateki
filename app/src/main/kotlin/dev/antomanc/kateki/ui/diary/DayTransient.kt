@@ -30,7 +30,7 @@ internal data class Transient(
     val toast: ActiveToast? = null,
     val quickLog: QuickLog? = null,
     val dockTarget: DockTarget = DockTarget.Auto,
-    val selectedMealIds: ImmutableSet<Long> = persistentSetOf(),
+    val selectedRows: ImmutableSet<SelectedRow> = persistentSetOf(),
     val inlineGramEdit: InlineGramEdit? = null,
     val quickMoveHourOpen: Boolean = false,
     val quickAddTime: LocalTime? = null,
@@ -142,8 +142,8 @@ internal fun DaySnapshot.present(
 ): DayUiState {
     val rows = entries.withDraft(ui.overlay, ui.inlineGramEdit)
     val totals = if (rows === entries) summary else NutritionCalculator.summary(rows, targets.targets)
-    val validIds = rows.mapTo(HashSet()) { it.id }
-    val activeSelection = ui.selectedMealIds.filterTo(LinkedHashSet()) { it in validIds }.toImmutableSet()
+    val validIds = rows.flatMap { it.selectionRows() }.toHashSet()
+    val activeSelection = ui.selectedRows.filterTo(LinkedHashSet()) { it in validIds }.toImmutableSet()
     val validInline =
         ui.inlineGramEdit?.takeIf { edit ->
             rows.any { meal -> meal.id == edit.mealId && meal.items.any { it.id == edit.itemId } }
@@ -158,7 +158,9 @@ internal fun DaySnapshot.present(
         presets = pantry.first,
         products = pantry.second,
         recentFoods = if (history.draft == ui.draft.ifBlank { "" }) history.items else persistentListOf(),
-        searchingFoods = matches.searching && matches.text == ui.draft,
+        searchingFoods =
+            ui.draftPhoto == null && matches.profile != null &&
+                (matches.searching || matches.text != ui.draft || matches.stateFilter != ui.quickAdd?.stateFilter),
         localBatch = matches.batch && matches.forDraft(ui, settings).isNotEmpty(),
         localResults = matches.forDraft(ui, settings),
         settings = settings,
@@ -172,7 +174,7 @@ internal fun DaySnapshot.present(
         quickLog = ui.quickLog,
         plannerEntry = PlannerEntry.of(planDraft),
         dockTargetSitting = target(rows),
-        selectedMealIds = activeSelection,
+        selectedRows = activeSelection,
         inlineGramEdit = validInline,
         quickMoveHourOpen = ui.quickMoveHourOpen && activeSelection.isNotEmpty(),
         quickAddSession = ui.quickAdd ?: ui.quickAddBack,

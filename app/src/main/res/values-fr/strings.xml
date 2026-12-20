@@ -1006,7 +1006,6 @@
     <string name="settings_row_elements_title">Afficher sur chaque ligne</string>
     <string name="settings_row_show_macros">Macros (P · G · L)</string>
     <string name="settings_row_show_quantity">Quantité</string>
-    <string name="settings_row_show_pencil">Crayon d’édition rapide</string>
     <string name="tdee_review">Vérifier le journal · 28 jours</string>
     <string name="tdee_help">Touche un jour pour le corriger. Les jours vides et les totaux faibles sont exclus. Pour une estimation, ajoute les repas manquants.</string>
     <string name="tdee_auto">Automatique</string>
