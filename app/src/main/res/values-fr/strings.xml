@@ -296,9 +296,10 @@
     <string name="tab_settings">Réglages</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Objectif quotidien, ouvrir le plan</string>
-    <string name="trend_tdee_explain">Un filtre de Kalman utilise repas et pesées pour distinguer les fluctuations temporaires des variations des tissus. Vérifie les jours incomplets ci-dessous.</string>
-    <string name="tdee_detail">Écart type du modèle %1$d kcal/jour · Pas %2$+d kcal/jour. Les erreurs systématiques du journal sont exclues.</string>
+    <string name="trend_tdee_explain">Estimé à partir de tes repas et pesées, en lissant les variations quotidiennes normales. Vérifie les jours incomplets ci-dessous.</string>
+    <string name="tdee_detail">Marge ±%1$d kcal/jour · Pas %2$+d kcal/jour.</string>
     <string name="trend_tdee_explain_cd">De quoi s\'agit-il ?</string>
+    <string name="trend_tdee_chart_cd">Graphique de dépense estimée sur %1$d jours</string>
     <string name="trend_adherence">%1$d%% du plan</string>
     <string name="trend_today_saved_cd">Enregistré pour aujourd\'hui</string>
     <string name="trend_update_weight">Mettre à jour le poids</string>
@@ -920,6 +921,10 @@
     <string name="timeline_select_mode">Sélectionner des repas</string>
     <string name="timeline_select_all">Tout</string>
     <string name="timeline_selected_count">%1$d sélectionnés</string>
+    <plurals name="timeline_selected_count">
+        <item quantity="one">%1$d sélectionné</item>
+        <item quantity="other">%1$d sélectionnés</item>
+    </plurals>
     <string name="timeline_bulk_move_hour">Heure</string>
     <string name="timeline_bulk_transfer">Copier/Dépl.</string>
     <string name="timeline_bulk_usual">Habitude</string>

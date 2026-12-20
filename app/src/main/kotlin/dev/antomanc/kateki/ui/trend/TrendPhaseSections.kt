@@ -108,10 +108,11 @@ internal fun TrendPhaseHero(
         Column(modifier) {
             PlanSummaryRow(state, plan.onOpen)
             if (state.isGuided) {
+                Spacer(Modifier.height(10.dp))
                 InkButton(
                     label = stringResource(R.string.plan_start_phase),
                     onClick = plan.actions.phases::onOpenPhaseSetup,
-                    kind = InkButtonKind.TEXT,
+                    kind = InkButtonKind.SECONDARY,
                     modifier = Modifier.testTag("trend_start_phase"),
                 )
             }

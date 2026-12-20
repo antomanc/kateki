@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.buildAnnotatedString
@@ -92,6 +93,7 @@ internal fun LazyListScope.mealLedger(
     gutter: Dp = LedgerGutter,
 ) {
     val byHour = state.sittings.groupBy { it.startTime.hour }
+    val selectedHours = state.selectedHours()
     val start = if (state.isSelecting) 0 else byHour.keys.minOrNull() ?: if (state.isToday) minOf(state.now.hour, 7) else 7
     if (!state.isSelecting && start > 0) {
         item(key = "earlier_hours") {
@@ -134,12 +136,23 @@ internal fun LazyListScope.mealLedger(
             item(key = "free_$hour") { FreeHour(hour, actions, gutter, state.isSelecting) }
         }
         sittings.forEach { sitting ->
+            val currentOnly = selectedHours.size == 1 && hour in selectedHours
             item(key = sitting.key) {
-                SittingLedgerEntry(sitting, state, actions, gutter)
+                SittingLedgerEntry(sitting, state, actions, gutter, showMoveTarget = !currentOnly)
             }
         }
     }
 }
+
+private fun DayUiState.selectedHours(): Set<Int> =
+    if (!isSelecting) {
+        emptySet()
+    } else {
+        meals
+            .filter { meal -> meal.selectionRows().any { it in selectedRows } }
+            .map { it.time.hour }
+            .toSet()
+    }
 
 @Composable
 private fun FreeHour(hour: Int, actions: DayActions, gutter: Dp, selecting: Boolean) {
@@ -201,7 +214,16 @@ private fun MoveHere(time: LocalTime, actions: DayActions) {
         },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(InkIcons.ArrowLeft, label, Modifier.size(32.dp).background(colors.accent, CircleShape).padding(6.dp), tint = colors.canvas)
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(colors.field)
+                .border(1.dp, colors.accent.copy(alpha = 0.45f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(InkIcons.ArrowLeft, label, Modifier.size(14.dp), tint = colors.accent)
+        }
     }
 }
 
@@ -223,7 +245,13 @@ private fun AddMark(label: String, active: Boolean) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SittingLedgerEntry(sitting: MealSitting, state: DayUiState, actions: DayActions, gutter: Dp) {
+private fun SittingLedgerEntry(
+    sitting: MealSitting,
+    state: DayUiState,
+    actions: DayActions,
+    gutter: Dp,
+    showMoveTarget: Boolean = true,
+) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val formats = rememberFormats()
@@ -249,7 +277,11 @@ private fun SittingLedgerEntry(sitting: MealSitting, state: DayUiState, actions:
                 HourMark(sitting.startTime, active = true)
             }
             if (state.isSelecting) {
-                MoveHere(sitting.startTime, actions)
+                if (showMoveTarget) {
+                    MoveHere(sitting.startTime, actions)
+                } else {
+                    Spacer(Modifier.width(12.dp))
+                }
             } else {
                 Box(
                     Modifier
@@ -533,7 +565,7 @@ private fun TimelineFoodRow(
                     else -> Color.Transparent
                 },
             ).combinedClickable(onClick = openEditor, onLongClick = onLongClick)
-            .padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
+            .padding(start = 6.dp, end = if (state.isSelecting) 10.dp else 0.dp, top = 6.dp, bottom = 6.dp)
             .testTag("diary_ingredient_${mealId}_${item.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -633,40 +665,43 @@ internal fun SelectionTopBar(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(start = 10.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
-            .testTag("selection_top_bar"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
+    Column(modifier.fillMaxWidth().background(colors.canvas)) {
+        Row(
             Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .pressScale(onClickLabel = stringResource(R.string.sheet_close), onClick = onClear),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(start = 10.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+                .testTag("selection_top_bar"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(InkIcons.Close, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .pressScale(onClickLabel = stringResource(R.string.sheet_close), onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(InkIcons.Close, contentDescription = null, tint = colors.ink, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                pluralStringResource(R.plurals.timeline_selected_count, selectedCount, selectedCount),
+                style = type.body.copy(fontWeight = FontWeight.Medium),
+                color = colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .heightIn(min = 38.dp)
+                    .clip(CircleShape)
+                    .pressScale(onClick = onSelectAll)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.timeline_select_all), style = type.labelMedium, color = colors.accent)
+            }
         }
-        Text(
-            stringResource(R.string.timeline_selected_count, selectedCount),
-            style = type.body.copy(fontWeight = FontWeight.Medium),
-            color = colors.ink,
-            modifier = Modifier.weight(1f),
-        )
-        Box(
-            Modifier
-                .heightIn(min = 38.dp)
-                .clip(CircleShape)
-                .pressScale(onClick = onSelectAll)
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(stringResource(R.string.timeline_select_all), style = type.labelMedium, color = colors.accent)
-        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
     }
 }
 
@@ -690,7 +725,6 @@ internal fun BulkSelectionBar(
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp)
                 .height(1.dp)
                 .background(colors.hairline),
         )

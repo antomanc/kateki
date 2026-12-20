@@ -201,13 +201,15 @@ private fun CompactDay(
             } else {
                 DayHeader(state, actions, links, CompactGutter, Modifier.statusBarsPadding())
             }
-            WeekStrip(
-                selectedDate = state.date,
-                today = state.today,
-                loggedDates = state.loggedDates,
-                gutter = CompactGutter,
-                onSelectDate = actions::onOpenDiaryDate,
-            )
+            if (!state.isSelecting) {
+                WeekStrip(
+                    selectedDate = state.date,
+                    today = state.today,
+                    loggedDates = state.loggedDates,
+                    gutter = CompactGutter,
+                    onSelectDate = actions::onOpenDiaryDate,
+                )
+            }
             // StickyBudgetBar overlays the list top edge so scrolling never shifts LazyColumn.
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(

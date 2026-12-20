@@ -64,10 +64,11 @@ fun KatekiNavigation(
     wide: Boolean,
     modifier: Modifier = Modifier,
     pendingUpdate: Boolean = false,
+    hideBottomBar: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = KatekiTheme.colors
-    val showBar = !wide
+    val showBar = !wide && !hideBottomBar
     var barHeight by remember { mutableIntStateOf(0) }
     Row(modifier.fillMaxSize().background(colors.canvas)) {
         if (wide) {

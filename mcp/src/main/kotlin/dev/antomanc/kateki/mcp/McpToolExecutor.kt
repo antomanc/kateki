@@ -86,7 +86,8 @@ class McpToolExecutor(
         val preview = arguments.bool("preview")
         if ("preview" in arguments && preview == null) return errorResult("preview must be boolean.")
         val started = System.nanoTime()
-        val result = dispatch(name, arguments, readOnly, preview)
+        val raw = dispatch(name, arguments, readOnly, preview)
+        val result = raw.copy(payload = compactJsonFloats(raw.payload))
         if (name in handlers || name == "get_context") {
             diagnostics?.record(
                 name,

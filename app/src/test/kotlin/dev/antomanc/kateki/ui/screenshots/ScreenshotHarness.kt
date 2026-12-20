@@ -25,6 +25,8 @@ import dev.antomanc.kateki.core.model.DayIntake
 import dev.antomanc.kateki.core.model.DietPreferences
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.EstimationErrorReason
+import dev.antomanc.kateki.core.model.ExpenditurePoint
+import dev.antomanc.kateki.core.model.ExpenditureState
 import dev.antomanc.kateki.core.model.FoodMemory
 import dev.antomanc.kateki.core.model.GoalDirection
 import dev.antomanc.kateki.core.model.Meal
@@ -230,6 +232,26 @@ abstract class ScreenshotHarness {
             latestEwmaKg = 75.0,
             weeklyWeightDeltaKg = -0.35,
             estimatedTdee = 2480,
+            expenditureState =
+                ExpenditureState(
+                    tissueKg = 75.0,
+                    transientKg = -0.2,
+                    expenditureKcal = 2480,
+                    modelSdKcal = 85.0,
+                    stepAdjustmentKcal = 25,
+                    densityKcalPerKg = 7700.0,
+                    series =
+                        listOf(
+                            ExpenditurePoint(today.minusDays(13), 2410),
+                            ExpenditurePoint(today.minusDays(11), 2425),
+                            ExpenditurePoint(today.minusDays(9), 2435),
+                            ExpenditurePoint(today.minusDays(7), 2450),
+                            ExpenditurePoint(today.minusDays(5), 2460),
+                            ExpenditurePoint(today.minusDays(3), 2465),
+                            ExpenditurePoint(today.minusDays(1), 2475),
+                            ExpenditurePoint(today, 2480),
+                        ),
+                ),
             confidence = TdeeConfidence.CONFIDENT,
             weighInCount = 8,
             validIntakeDays = 14,

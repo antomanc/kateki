@@ -291,9 +291,10 @@
     <string name="tab_settings">Impostazioni</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Obiettivo del giorno, apri il piano</string>
-    <string name="trend_tdee_explain">Un filtro di Kalman usa pasti e pesate per separare le oscillazioni temporanee dalle variazioni dei tessuti. Verifica i giorni incompleti qui sotto.</string>
-    <string name="tdee_detail">Deviazione standard del modello %1$d kcal/giorno · Passi %2$+d kcal/giorno. Gli errori sistematici del diario restano esclusi.</string>
+    <string name="trend_tdee_explain">Stimato da pasti e pesate, filtrando le normali oscillazioni giornaliere. Verifica i giorni incompleti qui sotto.</string>
+    <string name="tdee_detail">Margine ±%1$d kcal/giorno · Passi %2$+d kcal/giorno.</string>
     <string name="trend_tdee_explain_cd">Che cos’è?</string>
+    <string name="trend_tdee_chart_cd">Grafico del consumo stimato con %1$d giorni</string>
     <string name="trend_adherence">%1$d%% del piano</string>
     <string name="trend_today_saved_cd">Salvato per oggi</string>
     <string name="trend_update_weight">Aggiorna peso</string>
@@ -912,6 +913,10 @@
     <string name="timeline_select_mode">Seleziona pasti</string>
     <string name="timeline_select_all">Tutti</string>
     <string name="timeline_selected_count">%1$d selezionati</string>
+    <plurals name="timeline_selected_count">
+        <item quantity="one">%1$d selezionato</item>
+        <item quantity="other">%1$d selezionati</item>
+    </plurals>
     <string name="timeline_bulk_move_hour">Ora</string>
     <string name="timeline_bulk_transfer">Copia/Sposta</string>
     <string name="timeline_bulk_usual">Abituale</string>

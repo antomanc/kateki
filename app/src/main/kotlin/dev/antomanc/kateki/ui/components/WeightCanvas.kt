@@ -39,7 +39,7 @@ val WeightCanvasHeight = 200.dp
 val WeightCanvasExpandedHeight = 300.dp
 
 private val TopPad = 18.dp
-private val BottomPad = 8.dp
+private val BottomPad = 20.dp
 private val TrendStroke = 2.dp
 private val ProjectionStroke = 2.dp
 private val RawRadius = 2.5.dp
@@ -136,6 +136,11 @@ fun WeightCanvas(
             val layout = axisLabels.measure(formats.axisWeight(kg, axis.decimals))
             drawText(layout, topLeft = Offset(plot.right + 6.dp.toPx(), y(kg) - layout.size.height / 2f))
         }
+        val dateY = plot.bottom + 4.dp.toPx()
+        val startDateLayout = axisLabels.measure(formats.dayMonth(data.range.start))
+        val endDateLayout = axisLabels.measure(formats.dayMonth(data.range.end))
+        drawText(startDateLayout, topLeft = Offset(plot.left, dateY))
+        drawText(endDateLayout, topLeft = Offset((plot.right - endDateLayout.size.width).coerceAtLeast(plot.left), dateY))
         clipRect(plot.left, 0f, plot.right, size.height) {
             data.maintenanceBand?.let { band ->
                 val from = x.of(band.from).coerceAtLeast(plot.left)

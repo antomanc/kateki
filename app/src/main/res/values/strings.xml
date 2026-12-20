@@ -292,9 +292,10 @@
     <string name="tab_settings">Settings</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Daily target, open the plan</string>
-    <string name="trend_tdee_explain">A Kalman filter uses food logs and weigh-ins to separate short-term fluctuations from tissue change. Check incomplete days below.</string>
-    <string name="tdee_detail">Model SD %1$d kcal/day · Steps %2$+d kcal/day. Uncertainty excludes systematic logging errors.</string>
+    <string name="trend_tdee_explain">Estimated from your meals and weigh-ins, smoothing out day-to-day water shifts. Review incomplete days below.</string>
+    <string name="tdee_detail">Margin ±%1$d kcal/day · Steps %2$+d kcal/day.</string>
     <string name="trend_tdee_explain_cd">What is this?</string>
+    <string name="trend_tdee_chart_cd">Estimated expenditure chart with %1$d days</string>
     <string name="trend_adherence">%1$d%% of plan</string>
     <string name="trend_today_saved_cd">Saved for today</string>
     <string name="trend_update_weight">Update weight</string>
@@ -916,6 +917,10 @@
     <string name="timeline_select_mode">Select meals</string>
     <string name="timeline_select_all">All</string>
     <string name="timeline_selected_count">%1$d selected</string>
+    <plurals name="timeline_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="timeline_bulk_move_hour">Time</string>
     <string name="timeline_bulk_transfer">Copy/Move</string>
     <string name="timeline_bulk_usual">Usual</string>

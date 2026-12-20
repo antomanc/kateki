@@ -16,6 +16,12 @@ data class WeightTrendPoint(
     val ewmaKg: Double,
 )
 
+/** One day's estimated daily expenditure from the adaptive solver. */
+data class ExpenditurePoint(
+    val date: LocalDate,
+    val kcal: Int,
+)
+
 /** Explicit diary correction. Absence means automatic classification. */
 enum class IntakeReview { COMPLETE, INCOMPLETE, ESTIMATED, FAST }
 

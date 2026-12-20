@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -85,6 +86,7 @@ import dev.antomanc.kateki.ui.shared.pigmentMacroLetters
 import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
+import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -311,16 +313,20 @@ private fun CoachExport(
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
     val label = stringResource(R.string.trend_coach_copy)
-    Column(
+    Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .pressScale(onClickLabel = label, onClick = onCopy)
             .padding(vertical = 6.dp)
             .testTag("trend_coach_copy"),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = type.body, color = colors.ink)
-        Text(stringResource(R.string.trend_coach_copy_body), style = type.small, color = colors.inkSecondary)
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, style = type.body, color = colors.ink)
+            Text(stringResource(R.string.trend_coach_copy_body), style = type.small, color = colors.inkSecondary)
+        }
+        Icon(InkIcons.ChevronRight, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -393,15 +399,18 @@ internal fun WeightHeaderAndRuler(
             accessibilityLabel = weightString(R.string.trend_weight_ruler_cd),
         )
         Spacer(Modifier.height(10.dp))
-        InkButton(
-            label = saveLabel,
-            onClick = {
-                focus.clearFocus()
-                onSave()
-            },
-            modifier = Modifier.testTag("trend_save_weight_button"),
-            kind = if (saved) InkButtonKind.SECONDARY else InkButtonKind.PRIMARY,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            InkButton(
+                label = saveLabel,
+                onClick = {
+                    focus.clearFocus()
+                    onSave()
+                },
+                modifier = Modifier.testTag("trend_save_weight_button"),
+                kind = if (saved) InkButtonKind.SECONDARY else InkButtonKind.PRIMARY,
+            )
+        }
     }
 }
 
@@ -461,7 +470,7 @@ private fun TdeeBlock(
             return@Column
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(formats.integer(tdee), style = type.title, color = colors.ink, modifier = Modifier.alignByBaseline())
+            Text(formats.integer(tdee), style = type.headline, color = colors.ink, modifier = Modifier.alignByBaseline())
             Spacer(Modifier.width(6.dp))
             Text(
                 stringResource(R.string.trend_kcal_per_day),
@@ -474,7 +483,26 @@ private fun TdeeBlock(
                 stringResource(
                     if (snapshot.confidence == TdeeConfidence.CONFIDENT) R.string.trend_confidence_high else R.string.trend_confidence_low,
                 )
-            Text(confidence, style = type.label, color = colors.inkSecondary, modifier = Modifier.alignByBaseline())
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(colors.field)
+                    .border(1.dp, colors.hairline, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(confidence, style = type.label, color = colors.inkSecondary)
+            }
+        }
+        val series =
+            remember(snapshot.expenditureState?.series) {
+                snapshot.expenditureState
+                    ?.series
+                    .orEmpty()
+                    .toImmutableList()
+            }
+        if (series.size >= 2) {
+            Spacer(Modifier.height(14.dp))
+            ExpenditureChart(series)
         }
         if (plan.inGraceWindow) {
             Text(
@@ -668,8 +696,33 @@ internal fun ReviewDays(
     val days = snapshot.diaryWindow
     val excluded = days.count { !it.complete && it.nutrients.kcal > 0 }
     val title = stringResource(R.string.tdee_review)
+    val colors = KatekiTheme.colors
+    val type = KatekiTheme.type
     Column {
-        ReviewAction(if (excluded == 0) title else "$title · $excluded ${stringResource(R.string.trend_partial)}") { expanded = !expanded }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .pressScale(onClickLabel = title) { expanded = !expanded }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = type.small, color = colors.ink, modifier = Modifier.weight(1f))
+            if (excluded > 0) {
+                Text(
+                    "$excluded ${stringResource(R.string.trend_partial)}",
+                    style = type.label,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
+            Icon(
+                InkIcons.ChevronDown,
+                contentDescription = null,
+                tint = colors.inkSecondary,
+                modifier = Modifier.size(16.dp).rotate(if (expanded) 180f else 0f),
+            )
+        }
         if (!expanded) return@Column
         Text(stringResource(R.string.tdee_help), style = KatekiTheme.type.small, color = KatekiTheme.colors.inkSecondary)
         days.asReversed().forEach { day ->

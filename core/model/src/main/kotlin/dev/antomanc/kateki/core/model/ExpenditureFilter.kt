@@ -18,6 +18,7 @@ data class ExpenditureState(
     val modelSdKcal: Double,
     val stepAdjustmentKcal: Int,
     val densityKcalPerKg: Double,
+    val series: List<ExpenditurePoint> = emptyList(),
 )
 
 internal object TissueEnergy {
@@ -94,6 +95,7 @@ internal class ExpenditureFilter(
         val scale = weights.associate { it.date to it.rawKg }
         val mean = days.filter { it.complete }.map { it.nutrients.kcal }.average()
         val movement = stepOffsets(days)
+        val history = ArrayList<ExpenditurePoint>(days.size)
         for (day in days) {
             val intake = if (day.complete) day.nutrients.kcal.toDouble() else mean
             val sd =
@@ -103,12 +105,15 @@ internal class ExpenditureFilter(
                     day.review == IntakeReview.FAST -> 0.0
                     else -> LOGGED_SD
                 }
-            predict(intake, sd, movement[day.date] ?: 0.0)
+            val move = movement[day.date] ?: 0.0
+            predict(intake, sd, move)
             scale[day.date.plusDays(1)]?.let(::observe)
+            val daily = (burn + move).coerceIn(MIN_BURN, MAX_BURN).roundToInt()
+            history += ExpenditurePoint(day.date, daily)
         }
         val adjustment = days.takeLast(WEEK).map { movement[it.date] ?: 0.0 }.average()
         val expenditure = (burn + adjustment).coerceIn(MIN_BURN, MAX_BURN)
-        return ExpenditureState(tissue, water, expenditure.roundToInt(), sqrt(bb), adjustment.roundToInt(), density)
+        return ExpenditureState(tissue, water, expenditure.roundToInt(), sqrt(bb), adjustment.roundToInt(), density, history)
     }
 
     private fun stepOffsets(days: List<DayIntake>): Map<LocalDate, Double> {

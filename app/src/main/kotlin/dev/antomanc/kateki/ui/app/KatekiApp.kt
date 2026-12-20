@@ -175,7 +175,13 @@ fun KatekiApp(
                     },
             )
         Box(modifier.fillMaxSize()) {
-            KatekiNavigation(tab, onTabSelect, wide, pendingUpdate = settings.slots.pendingUpdate) {
+            KatekiNavigation(
+                selected = tab,
+                onSelect = onTabSelect,
+                wide = wide,
+                pendingUpdate = settings.slots.pendingUpdate,
+                hideBottomBar = tab == KatekiTab.DIARY && day.isSelecting,
+            ) {
                 Box(Modifier.fillMaxSize().turnPage(tab.ordinal)) {
                     when (tab) {
                         KatekiTab.DIARY -> {

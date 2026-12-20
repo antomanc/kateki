@@ -291,9 +291,10 @@
     <string name="tab_settings">Ajustes</string>
     <!-- The calorie plan, its weekly check-in and the first-launch setup. -->
     <string name="hero_open_plan">Objetivo diario, abrir el plan</string>
-    <string name="trend_tdee_explain">Un filtro de Kalman usa comidas y pesajes para separar las fluctuaciones temporales de los cambios en los tejidos. Revisa los días incompletos abajo.</string>
-    <string name="tdee_detail">Desviación estándar del modelo %1$d kcal/día · Pasos %2$+d kcal/día. No incluye errores sistemáticos del diario.</string>
+    <string name="trend_tdee_explain">Estimado a partir de tus comidas y pesajes, filtrando las variaciones diarias normales. Revisa los días incompletos abajo.</string>
+    <string name="tdee_detail">Margen ±%1$d kcal/día · Pasos %2$+d kcal/día.</string>
     <string name="trend_tdee_explain_cd">¿Qué es esto?</string>
+    <string name="trend_tdee_chart_cd">Gráfico de gasto estimado con %1$d días</string>
     <string name="trend_adherence">%1$d%% del plan</string>
     <string name="trend_today_saved_cd">Guardado para hoy</string>
     <string name="trend_update_weight">Actualizar peso</string>
@@ -912,6 +913,10 @@
     <string name="timeline_select_mode">Seleccionar comidas</string>
     <string name="timeline_select_all">Todas</string>
     <string name="timeline_selected_count">%1$d seleccionadas</string>
+    <plurals name="timeline_selected_count">
+        <item quantity="one">%1$d seleccionado</item>
+        <item quantity="other">%1$d seleccionados</item>
+    </plurals>
     <string name="timeline_bulk_move_hour">Hora</string>
     <string name="timeline_bulk_transfer">Copiar/Mover</string>
     <string name="timeline_bulk_usual">Habitual</string>

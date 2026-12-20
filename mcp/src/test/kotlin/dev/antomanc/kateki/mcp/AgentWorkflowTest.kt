@@ -614,6 +614,22 @@ class AgentWorkflowTest {
             store.applySnapshotUpload(SyncSnapshotUpload(sampleSnapshot().copy(syncEpoch = "new")))
             assertThat(call("search_foods", """{"query":"1234567890123"}""").getValue("results").jsonArray).isEmpty()
         }
+
+    @Test
+    fun `mcp responses round floating-point noise without altering integers or trace values`() {
+        val raw =
+            SyncJson.parseToJsonElement(
+                """{"fiber":28.444999999999997,"coverage":1.0,"trace":0.0042,"id":1797775253341,"nested":[12.3456,-0.0]}""",
+            )
+        val compact = compactJsonFloats(raw).jsonObject
+        assertThat(compact.getValue("fiber").jsonPrimitive.content).isEqualTo("28.44")
+        assertThat(compact.getValue("coverage").jsonPrimitive.content).isEqualTo("1.0")
+        assertThat(compact.getValue("trace").jsonPrimitive.content).isEqualTo("0.004")
+        assertThat(compact.getValue("id").jsonPrimitive.content).isEqualTo("1797775253341")
+        val nested = compact.getValue("nested").jsonArray
+        assertThat(nested[0].jsonPrimitive.content).isEqualTo("12.35")
+        assertThat(nested[1].jsonPrimitive.content).isEqualTo("0.0")
+    }
 }
 
 private fun JsonObject.kcal(field: String) =
