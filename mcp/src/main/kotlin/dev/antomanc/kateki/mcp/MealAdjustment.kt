@@ -13,6 +13,7 @@ import dev.antomanc.kateki.core.sync.OverlayMeal
 import dev.antomanc.kateki.core.sync.SyncCommand
 import dev.antomanc.kateki.core.sync.SyncFingerprint
 import dev.antomanc.kateki.core.sync.SyncMealDraft
+import dev.antomanc.kateki.core.sync.SyncMealItem
 import dev.antomanc.kateki.core.sync.SyncMealTarget
 import dev.antomanc.kateki.core.sync.SyncValidation
 import dev.antomanc.kateki.core.sync.SyncValidationResult
@@ -36,7 +37,24 @@ import java.time.LocalDate
 import java.util.UUID
 
 internal class MealAdjustment(private val store: StateStore, private val clock: Clock) {
-    suspend fun execute(args: JsonObject): ToolCallResult {
+    suspend fun execute(args: JsonObject): ToolCallResult = change(args, emptyList())
+
+    suspend fun append(args: JsonObject, writer: McpWriteTools): ToolCallResult {
+        val snapshot = store.currentSnapshot() ?: return errorResult("Sync the diary first.")
+        val foods = mutableListOf<CustomFood>()
+        return when (val result = writer.resolveItems(args, snapshot, foods)) {
+            is SyncValidationResult.Invalid -> {
+                errorResult(result.reason)
+            }
+
+            is SyncValidationResult.Valid -> {
+                if (foods.isNotEmpty()) return errorResult("Use a saved custom food reference or omit source.")
+                change(args, result.value)
+            }
+        }
+    }
+
+    private suspend fun change(args: JsonObject, additions: List<SyncMealItem>): ToolCallResult {
         val mealId = args.str("meal_id")
         val commandId = args.str("command_id")
         if ((mealId == null) == (commandId == null)) return errorResult("Provide exactly one meal_id or command_id.")
@@ -54,7 +72,7 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
             val today = LocalDate.now(clock.withZone(overlay.zoneId))
             val day = overlay.dayView(entry.date, today)
             val draft =
-                when (val result = replacement(args, entry, day, today)) {
+                when (val result = replacement(args, entry, day, today, additions)) {
                     is SyncValidationResult.Invalid -> return@adjust errorResult(result.reason)
                     is SyncValidationResult.Valid -> result.value
                 }
@@ -80,8 +98,20 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
         entry: OverlayMeal,
         day: OverlayDayView,
         today: LocalDate,
+        additions: List<SyncMealItem>,
     ): SyncValidationResult<SyncMealDraft> {
         val items = entry.meal.items
+        if (additions.isNotEmpty()) {
+            val draft =
+                SyncMealDraft(
+                    entry.date.toString(),
+                    entry.meal.time.toString(),
+                    entry.meal.title,
+                    entry.meal.groupId,
+                    items.map { it.toSyncItem() } + additions,
+                )
+            return SyncValidation.validateDraft(draft, today)
+        }
         if (listOf("target_kcal", "target_day_kcal", "set_grams").count { it in args } != 1) {
             return SyncValidationResult.Invalid("Choose target_kcal, target_day_kcal or set_grams.")
         }
@@ -142,7 +172,10 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
                 put("remainingAfterPlanned", macroJson(summary.remaining))
                 putJsonArray("changes") {
                     updated.items.forEachIndexed { index, item ->
-                        val before = entry.meal.items[index].grams
+                        val before =
+                            entry.meal.items
+                                .getOrNull(index)
+                                ?.grams ?: 0.0
                         if (item.grams != before) {
                             add(
                                 buildJsonObject {

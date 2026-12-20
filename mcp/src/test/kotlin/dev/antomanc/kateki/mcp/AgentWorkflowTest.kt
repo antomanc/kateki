@@ -139,6 +139,23 @@ class AgentWorkflowTest {
         }
 
     @Test
+    fun `append to planned dinner previews without writing and retries exactly once`() =
+        runBlocking {
+            val dinnerId = call("queue_meal", dinner)
+            val args = """{"command_id":${dinnerId["commandId"]},"expected_fingerprint":${dinnerId["fingerprint"]},
+                "items":[{"ref":"db:usda_167765","grams":100}],"idempotency_key":"snack"}"""
+            call("add_meal_items", args, error = true, readOnly = true)
+            val preview = call("add_meal_items", args.replaceFirst("{", """{"preview":true,"""))
+            assertThat(preview.kcal("totals")).isEqualTo(320)
+            assertThat(call("get_day").kcal("planned")).isEqualTo(290)
+            val edit = call("add_meal_items", args)
+            assertThat(call("add_meal_items", args)["commandId"]).isEqualTo(edit["commandId"])
+            assertThat(call("get_day").kcal("planned")).isEqualTo(320)
+            call("add_meal_items", args.replace("snack", "stale"), error = true)
+            Unit
+        }
+
+    @Test
     fun `adjust pending meal once with pinned oil and guard against retries and stale edits`() =
         runBlocking {
             val q = call("queue_meal", dinner)

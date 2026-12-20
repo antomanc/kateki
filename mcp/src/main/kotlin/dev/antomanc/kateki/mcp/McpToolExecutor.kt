@@ -59,6 +59,7 @@ class McpToolExecutor(
             "fit_portions" to ::handleFitPortions,
             "get_sync_status" to ::handleGetSyncStatus,
             "queue_meal" to writer::queueMeal,
+            "add_meal_items" to { MealAdjustment(store, clock).append(it, writer) },
             "adjust_meal" to MealAdjustment(store, clock)::execute,
             "delete_or_replace_meal" to writer::deleteOrReplaceMeal,
             "set_day_kind" to writer::setDayKind,

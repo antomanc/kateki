@@ -124,6 +124,7 @@ When an agent queues a meal and immediately asks *"what macros are left for dinn
 | `lookup_off` | Grounding | Open Food Facts lookup by barcode or search query. |
 | `fit_portions` | Math | Deterministic portion solver (`PortionFit`) that adjusts unpinned grams to hit target kcal/macros, returning original vs fitted grams and tolerance hit count. |
 | `queue_meal` | Write | Validates and queues a meal (today or pre-logged up to `+7` days). Grounded refs (`db:`, `preset:`, `mem:`, `off:`) resolve server-side with micronutrients and `WeightConversion`; `AI_ESTIMATE` items pass `AtwaterCheck` and never carry micronutrients. |
+| `add_meal_items` | Write | Append one or more `items` to a READY meal using `meal_id` or pending `command_id` and `expected_fingerprint` from `get_day`. Accepts `preview` and `idempotency_key`. Use food references or AI items without a new source attribution. Keeps the date, time, title and group. |
 | `adjust_meal` | Write | Change quantities by index or fit a meal to a meal/day kcal target with optional pins. Returns a diff and projected totals. |
 | `delete_or_replace_meal` | Write | Deletes or replaces a pending inbox command (`command_id`) or a synced `READY` meal (`meal_id` + `expected_date` + `expected_fingerprint`). |
 | `set_day_kind` | Write | Sets a date to `TRAINING` or `REST`. |

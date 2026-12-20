@@ -14,6 +14,7 @@ object McpToolSchemas {
     val WRITE_TOOL_NAMES: Set<String> =
         setOf(
             "queue_meal",
+            "add_meal_items",
             "adjust_meal",
             "delete_or_replace_meal",
             "set_day_kind",
@@ -241,6 +242,22 @@ internal object McpWriteToolSchemas {
     fun all(): List<JsonObject> =
         listOf(
             queueMealTool(),
+            McpToolSchemas.tool(
+                name = "add_meal_items",
+                description =
+                    "Append foods to a READY meal by meal_id or pending command_id from get_day. " +
+                        "Keeps time and title. Omit source.",
+                properties =
+                    buildJsonObject {
+                        putJsonObject("meal_id") { put("type", "string") }
+                        putJsonObject("command_id") { put("type", "string") }
+                        putJsonObject("expected_fingerprint") { put("type", "string") }
+                        putJsonObject("preview") { put("type", "boolean") }
+                        putJsonObject("idempotency_key") { put("type", "string") }
+                        put("items", McpToolSchemas.mealItemsArraySchema())
+                    },
+                required = listOf("expected_fingerprint", "items"),
+            ),
             adjustMealTool(),
             deleteOrReplaceMealTool(),
             setDayKindTool(),

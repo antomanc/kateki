@@ -202,6 +202,27 @@ internal class McpWriteTools(
         val date = obj.str("date") ?: return SyncValidationResult.Invalid("Missing required 'date'.")
         val time = obj.str("time") ?: return SyncValidationResult.Invalid("Missing required 'time'.")
         val title = obj.str("title") ?: return SyncValidationResult.Invalid("Missing required 'title'.")
+        val resolvedItems =
+            when (val result = resolveItems(obj, snapshot, foods)) {
+                is SyncValidationResult.Invalid -> return result
+                is SyncValidationResult.Valid -> result.value
+            }
+        val draft =
+            SyncMealDraft(
+                date = date,
+                time = time,
+                title = title,
+                groupId = obj.str("group_id"),
+                items = resolvedItems,
+            )
+        return SyncValidation.validateDraft(draft, todayFor(snapshot, clock))
+    }
+
+    suspend fun resolveItems(
+        obj: JsonObject,
+        snapshot: SyncSnapshotV1,
+        foods: MutableList<CustomFood>,
+    ): SyncValidationResult<List<SyncMealItem>> {
         val rawItems = (obj["items"] as? JsonArray).orEmpty()
         if (rawItems.size > SyncValidation.MAX_ITEMS_PER_MEAL) return SyncValidationResult.Invalid("Too many items.")
         if (rawItems.isEmpty()) return SyncValidationResult.Invalid("'items' must be a non-empty array.")
@@ -221,15 +242,7 @@ internal class McpWriteTools(
                 }
             }
         }
-        val draft =
-            SyncMealDraft(
-                date = date,
-                time = time,
-                title = title,
-                groupId = obj.str("group_id"),
-                items = resolvedItems,
-            )
-        return SyncValidation.validateDraft(draft, todayFor(snapshot, clock))
+        return SyncValidationResult.Valid(resolvedItems)
     }
 
     private suspend fun resolveTarget(args: JsonObject): SyncValidationResult<SyncMealTarget> {
