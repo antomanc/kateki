@@ -30,7 +30,7 @@ import java.util.zip.ZipInputStream
 
 /**
  * Pure JVM importer that reads a Kateki backup (`kateki-backup.zip` or `kateki-backup.json`,
- * v1–v7) into a clean [SyncSnapshotV1] for isolated simulation mode. Mirrors `BackupFormat.kt`
+ * v1–v10) into a clean [SyncSnapshotV1] for isolated simulation mode. Mirrors `BackupFormat.kt`
  * flat fields while stripping photos, AI config, and raw prompts.
  */
 object BackupV7Importer {
@@ -88,6 +88,8 @@ object BackupV7Importer {
             capturedAt = dto.exportedAt ?: Instant.now().toString(),
             zoneId = zoneId.id,
             settings = dto.settings.toSync(),
+            agentMemory = dto.settings.agentMemory,
+            capabilities = setOf(AGENT_MEMORY, MEAL_BATCH),
             meals = dto.meals.map { it.toSync() },
             presets = dto.presets.map { it.toSync() },
             foodMemory = dto.foodMemory.map { it.toSync() },
@@ -128,6 +130,7 @@ private data class RawBackupFile(
 
 @Serializable
 private data class RawBackupSettings(
+    val agentMemory: Map<String, String> = emptyMap(),
     val diet: RawBackupDiet = RawBackupDiet(),
     val plan: RawBackupPlan? = null,
     val supplements: List<RawBackupSupplement>? = null,

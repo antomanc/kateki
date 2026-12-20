@@ -17,6 +17,8 @@ import dev.antomanc.kateki.core.data.plan.toModel
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.sync.AGENT_MEMORY
+import dev.antomanc.kateki.core.sync.AgentRecord
 import dev.antomanc.kateki.core.sync.MAX_BATCH_CHANGES
 import dev.antomanc.kateki.core.sync.MEAL_BATCH
 import dev.antomanc.kateki.core.sync.SyncCommand
@@ -31,6 +33,7 @@ import dev.antomanc.kateki.core.sync.SyncSnapshotUpload
 import dev.antomanc.kateki.core.sync.SyncSnapshotV1
 import dev.antomanc.kateki.core.sync.SyncValidation
 import dev.antomanc.kateki.core.sync.SyncValidationResult
+import dev.antomanc.kateki.core.sync.applyRecord
 import dev.antomanc.kateki.core.sync.asDraft
 import dev.antomanc.kateki.core.sync.mergeIndependent
 import dev.antomanc.kateki.core.sync.toDomain
@@ -93,8 +96,26 @@ class RemoteSyncEngine(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val onHealthChanged: suspend () -> Unit = {},
 ) {
+    internal val notices = kotlinx.coroutines.flow.MutableSharedFlow<AgentNotice>(extraBufferCapacity = 1)
+    val changes: kotlinx.coroutines.flow.SharedFlow<AgentNotice> = notices
+    private val mutableActivity = kotlinx.coroutines.flow.MutableStateFlow<List<dev.antomanc.kateki.core.sync.AgentActivity>>(emptyList())
+    val activity: kotlinx.coroutines.flow.StateFlow<List<dev.antomanc.kateki.core.sync.AgentActivity>> = mutableActivity
+
+    suspend fun undo(id: String) {
+        val config = syncConfig.current()
+        val token = tokenStore.read() ?: return
+        if (!config.isReady || mutableActivity.value.none { it.id == id && it.canUndo }) return
+        val accepted =
+            try {
+                transport.undo(config.serverUrl, token, id)
+            } catch (_: SyncTransportException) {
+                false
+            }
+        if (accepted) syncNow() else syncConfig.update { it.copy(lastError = "Undo unavailable") }
+    }
+
     private val mutex = Mutex()
-    private val applier = InboxCommandApplier(database, ids, clock)
+    private val applier = InboxCommandApplier(database, ids, clock, settings)
 
     suspend fun whileResumed() {
         syncConfig.config.map { it.serverUrl.takeIf { _ -> it.isReady } }.distinctUntilChanged().collectLatest { url ->
@@ -142,6 +163,7 @@ class RemoteSyncEngine(
      */
     suspend fun <T> runExclusiveRestore(block: suspend () -> T): T =
         mutex.withLock {
+            mutableActivity.value = emptyList()
             syncConfig.rotateEpoch()
             try {
                 block()
@@ -166,6 +188,7 @@ class RemoteSyncEngine(
     suspend fun rebindServerUrl(newUrl: String) {
         val normalized = newUrl.trim().trimEnd('/')
         mutex.withLock {
+            mutableActivity.value = emptyList()
             val current = syncConfig.ensureIdentity()
             if (current.serverUrl != normalized) {
                 tokenStore.write(null)
@@ -194,9 +217,15 @@ class RemoteSyncEngine(
         }
         if (healthTouched) onHealthChanged()
         val nextRevision = config.snapshotRevision + 1L
-        val (snapshot, pendingReceipts) = captureSnapshotAndReceipts(config, nextRevision, userSettings)
+        val (snapshot, pendingReceipts) = captureSnapshotAndReceipts(config, nextRevision, settings.settings.first())
         val upload = SyncSnapshotUpload(snapshot = snapshot, receipts = pendingReceipts.map { it.toProtocol() })
         val ack = transport.uploadSnapshot(config.serverUrl, token, upload)
+        mutableActivity.value = ack.activity
+        notifyDiary(ack.activity, upload.receipts)
+        val products = ack.savedProducts.filterKeys { it.startsWith("custom:") }
+        if (products.any { (key, value) -> snapshot.agentMemory[key] != value }) {
+            settings.update { it.copy(agentMemory = it.agentMemory + products) }
+        }
         if (pendingReceipts.isNotEmpty()) {
             database.syncReceipts().markUploaded(pendingReceipts.map { it.commandId })
         }
@@ -256,7 +285,8 @@ class RemoteSyncEngine(
                         dayKinds = dayKinds,
                         phases = phases,
                         checkInLogs = checkIns,
-                        capabilities = setOf(MEAL_BATCH),
+                        agentMemory = userSettings.agentMemory,
+                        capabilities = setOf(MEAL_BATCH, AGENT_MEMORY, dev.antomanc.kateki.core.sync.LABEL_NUTRIENTS),
                     )
                 snapshot to receipts
             }
@@ -273,6 +303,7 @@ internal class InboxCommandApplier(
     private val database: KatekiDatabase,
     private val ids: IdSource,
     private val clock: Clock,
+    private val settings: SettingsRepository,
 ) {
     suspend fun applyIfNew(
         command: SyncCommand,
@@ -284,12 +315,35 @@ internal class InboxCommandApplier(
                     return@immediateTransaction ApplyOutcome(applied = false, touchedHealth = false)
                 }
                 when (command) {
-                    is SyncCommand.MealBatch -> applyBatch(command, userSettings.healthConnect)
-                    is SyncCommand.QueueMeal -> applyQueueMeal(command, userSettings.healthConnect)
-                    is SyncCommand.ReplaceMeal -> applyReplaceMeal(command, userSettings.healthConnect)
-                    is SyncCommand.DeleteMeal -> applyDeleteMeal(command, userSettings.healthConnect)
-                    is SyncCommand.SetDayKind -> applySetDayKind(command)
-                    is SyncCommand.QueueWeight -> applyQueueWeight(command, userSettings.healthWeight)
+                    is SyncCommand.Memory -> {
+                        val status = settings.applyMemory(command)
+                        recordReceipt(command.commandId, status)
+                        ApplyOutcome(status == SyncReceiptStatus.APPLIED, false)
+                    }
+
+                    is SyncCommand.MealBatch -> {
+                        applyBatch(command, userSettings.healthConnect)
+                    }
+
+                    is SyncCommand.QueueMeal -> {
+                        applyQueueMeal(command, userSettings.healthConnect)
+                    }
+
+                    is SyncCommand.ReplaceMeal -> {
+                        applyReplaceMeal(command, userSettings.healthConnect)
+                    }
+
+                    is SyncCommand.DeleteMeal -> {
+                        applyDeleteMeal(command, userSettings.healthConnect)
+                    }
+
+                    is SyncCommand.SetDayKind -> {
+                        applySetDayKind(command)
+                    }
+
+                    is SyncCommand.QueueWeight -> {
+                        applyQueueWeight(command, userSettings.healthWeight)
+                    }
                 }
             }
         }
@@ -553,4 +607,31 @@ private suspend fun validBatch(batch: SyncCommand.MealBatch, today: LocalDate, r
                     }
                 }
         }
+}
+
+private suspend fun SettingsRepository.applyMemory(command: SyncCommand.Memory): SyncReceiptStatus {
+    val value = command.value
+    if (value != null && AgentRecord.decode(value)?.key != command.key) return SyncReceiptStatus.REJECTED
+    var status = SyncReceiptStatus.CONFLICT
+    update { current ->
+        val found = current.agentMemory[command.key]
+        if (found == command.expected || found == value) {
+            status = SyncReceiptStatus.APPLIED
+            current.copy(agentMemory = current.agentMemory.applyRecord(command.key, value))
+        } else {
+            current
+        }
+    }
+    return status
+}
+
+data class AgentNotice(val changed: Set<Long>, val undoId: String?, val conflict: Boolean)
+
+private fun RemoteSyncEngine.notifyDiary(activity: List<dev.antomanc.kateki.core.sync.AgentActivity>, receipts: List<SyncReceipt>) {
+    if (receipts.isEmpty()) return
+    val current = activity.filter { event -> receipts.any { it.commandId == event.id } }
+    val ids = receipts.mapNotNull { it.resolvedMealId?.toLongOrNull() }.toSet()
+    val conflict = receipts.any { it.status == SyncReceiptStatus.CONFLICT || it.status == SyncReceiptStatus.REJECTED }
+    val undoId = current.singleOrNull { it.canUndo }?.id
+    if (ids.isNotEmpty() || conflict) notices.tryEmit(AgentNotice(ids, undoId, conflict))
 }

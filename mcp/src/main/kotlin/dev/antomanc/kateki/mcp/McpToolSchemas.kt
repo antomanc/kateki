@@ -13,6 +13,8 @@ import kotlinx.serialization.json.putJsonObject
 object McpToolSchemas {
     val WRITE_TOOL_NAMES: Set<String> =
         setOf(
+            "undo",
+            "manage_memory",
             "edit_meal",
             "queue_meal",
             "add_meal_items",
@@ -35,6 +37,18 @@ object McpToolSchemas {
             )
             add(getDayTool())
             add(reportSchema())
+            add(plannerSchema(false))
+            add(plannerSchema(true))
+            add(
+                tool(
+                    "get_shopping_list",
+                    "Upcoming meals from date (default today) for days (default 1), minus unexpired stock.",
+                    buildJsonObject {
+                        putJsonObject("date") { put("type", "string") }
+                        putJsonObject("days") { put("type", "integer") }
+                    },
+                ),
+            )
             add(getCoachContextTool())
             add(getPantryAndPresetsTool())
             add(searchFoodsTool())
@@ -70,6 +84,8 @@ object McpToolSchemas {
                             "delete_or_replace_meal",
                             "edit_meal",
                             "get_report",
+                            "plan_days",
+                            "find_substitutions",
                         )
                     ) {
                         putJsonObject("nutrients") {
@@ -111,6 +127,7 @@ object McpToolSchemas {
                             }
                             putJsonArray("required") { add(JsonPrimitive("type")) }
                         }
+                        put("label_nutrients_per_100g", labelNutrientsSchema())
                         putJsonObject("save_to_pantry") {
                             put("type", "boolean")
                             put("description", "Save attributed custom macros for reuse by name/barcode on this MCP server.")
@@ -263,6 +280,7 @@ object McpToolSchemas {
                     "(QUEUED, APPLIED, REJECTED, CONFLICT, CANCELLED).",
             properties =
                 buildJsonObject {
+                    putJsonObject("diagnostics") { put("type", "boolean") }
                     putJsonObject("command_id") {
                         put("type", "string")
                         put("description", "Optional specific command_id to inspect.")
@@ -276,6 +294,8 @@ internal object McpWriteToolSchemas {
         listOf(
             queueMealTool(),
             editSchema(),
+            memorySchema(),
+            undoSchema(),
             McpToolSchemas.tool(
                 name = "add_meal_items",
                 description =
@@ -443,3 +463,13 @@ internal object McpWriteToolSchemas {
             required = listOf("date", "weight_kg"),
         )
 }
+
+private fun labelNutrientsSchema() =
+    buildJsonObject {
+        put("type", "object")
+        put("description", "Only explicit user-transcribed label values, with source.type=label. Never estimate.")
+        putJsonObject("additionalProperties") {
+            put("type", "number")
+            put("minimum", 0)
+        }
+    }

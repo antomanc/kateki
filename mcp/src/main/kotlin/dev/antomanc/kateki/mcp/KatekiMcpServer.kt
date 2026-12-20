@@ -1,6 +1,5 @@
 package dev.antomanc.kateki.mcp
 
-import dev.antomanc.kateki.core.sync.SyncInboxResponse
 import dev.antomanc.kateki.core.sync.SyncJson
 import dev.antomanc.kateki.core.sync.SyncSnapshotAckResponse
 import dev.antomanc.kateki.core.sync.SyncSnapshotUpload
@@ -89,28 +88,7 @@ private fun Route.registerSyncRoutes(
         }
     }
 
-    get("/sync/signal") {
-        if (!call.hasSyncAuth(config.syncToken)) {
-            call.respondJsonError(HttpStatusCode.Unauthorized, "Unauthorized sync token.")
-            return@get
-        }
-        call.respondText(if (store.awaitPending()) "pending" else "idle")
-    }
-    get("/sync/inbox") {
-        if (!call.hasSyncAuth(config.syncToken)) {
-            call.respondJsonError(HttpStatusCode.Unauthorized, "Unauthorized sync token.")
-            return@get
-        }
-        val payload = store.deliverPendingInbox()
-        if (payload == null) {
-            call.respondJsonError(HttpStatusCode.NotFound, "No snapshot registered yet.")
-            return@get
-        }
-        call.respondText(
-            text = SyncJson.encodeToString(SyncInboxResponse.serializer(), payload),
-            contentType = ContentType.Application.Json,
-        )
-    }
+    registerInboxRoutes(config, store)
 }
 
 private fun Route.registerMcpRoutes(
@@ -161,7 +139,7 @@ private fun ApplicationCall.bearerToken(): String? {
     return header.substring(BEARER_PREFIX_LEN).trim().takeIf { it.isNotEmpty() }
 }
 
-private fun ApplicationCall.hasSyncAuth(expected: String?): Boolean {
+internal fun ApplicationCall.hasSyncAuth(expected: String?): Boolean {
     val provided = bearerToken() ?: return false
     return !expected.isNullOrBlank() && constantTimeEquals(provided, expected)
 }
@@ -210,7 +188,7 @@ private fun normalizedPort(
         else -> null
     }
 
-private suspend fun ApplicationCall.respondJsonError(
+internal suspend fun ApplicationCall.respondJsonError(
     status: HttpStatusCode,
     message: String,
 ) {

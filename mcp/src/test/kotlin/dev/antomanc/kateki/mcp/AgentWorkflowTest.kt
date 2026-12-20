@@ -85,6 +85,205 @@ class AgentWorkflowTest {
     }
 
     @Test
+    fun `label transcription requires capability and restores saved products on re-pairing`() =
+        runBlocking {
+            val fields = """ "source":{"type":"label"},"label_nutrients_per_100g":{"fiber":3.5},"save_to_pantry":true,"""
+            val args = dinner.replaceFirst(""""name":"Rice"""", fields + """"name":"Rice"""")
+            call("queue_meal", args, error = true)
+            val snap = sampleSnapshot().copy(capabilities = setOf("label_nutrients_v1"))
+            store.applySnapshotUpload(SyncSnapshotUpload(snap))
+            call("queue_meal", args.replaceFirst("label", "estimate"), error = true)
+            val meal = call("queue_meal", args)
+            assertThat(
+                meal
+                    .getValue("nutrients")
+                    .jsonObject
+                    .getValue("fiber")
+                    .jsonObject
+                    .str("amount"),
+            ).isEqualTo("3.5")
+            val ack = store.applySnapshotUpload(SyncSnapshotUpload(snap)) as SnapshotUploadOutcome.Accepted
+            assertThat(ack.response.savedProducts).hasSize(1)
+            store.applySnapshotUpload(SyncSnapshotUpload(snap.copy(syncEpoch = "restore", agentMemory = ack.response.savedProducts)))
+            val saved =
+                call("get_pantry_and_presets")
+                    .getValue("customFoods")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertThat(saved.str("source")).isEqualTo("USER_LABEL")
+        }
+
+    @Test
+    fun `automatic suggestions reuse catalog meals and skip estimates without contacting external services`() =
+        runBlocking {
+            val snapshot = sampleSnapshot(2)
+            val meal = snapshot.meals.single()
+            val item = meal.items.single().copy(foodKey = "usda_167765")
+            val recent = meal.copy(items = listOf(item), fingerprint = "")
+            val estimate = recent.copy(id = "5002", items = listOf(item.copy(source = NutritionSource.AI_ESTIMATE, foodKey = "ai_rice")))
+            store.applySnapshotUpload(SyncSnapshotUpload(snapshot.copy(meals = listOf(recent, estimate))))
+            val day =
+                call("plan_days", readOnly = true)
+                    .getValue("days")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            val choice =
+                day
+                    .getValue("choices")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertThat(
+                choice
+                    .getValue("items")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+                    .str("ref"),
+            ).isEqualTo("db:usda_167765")
+            assertThat(remote).isEmpty()
+            assertThat(store.pendingCommands()).isEmpty()
+        }
+
+    @Test
+    fun `plans respect package increments and report infeasible constraints without writing`() =
+        runBlocking {
+            val ingredient = """{"ref":"db:usda_167765","grams":100,"min_grams":50,"max_grams":200,"step_grams":50}"""
+            val args = """{"days":2,"alternatives":[[$ingredient]],"target_kcal":45,"min_protein":100}"""
+            val plans = call("plan_days", args, readOnly = true).getValue("days").jsonArray
+            assertThat(plans).hasSize(2)
+            val choice =
+                plans
+                    .first()
+                    .jsonObject
+                    .getValue("choices")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertThat(choice.str("meetsConstraints")).isEqualTo("false")
+            assertThat(choice.getValue("unmet").toString()).contains("min_protein")
+            val grams =
+                choice
+                    .getValue("items")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+                    .str("grams")
+                    .toDouble()
+            assertThat(grams % 50.0).isEqualTo(0.0)
+            call("plan_days", args.replaceFirst(":2,", ":29,"), error = true)
+            assertThat(store.pendingCommands()).isEmpty()
+        }
+
+    @Test
+    fun `food reports exclude incomplete days and compare finished periods`() =
+        runBlocking {
+            val result = call("get_report", """{"days":7,"compare":true}""")
+            assertThat(result.getValue("period").jsonObject.str("completeDays")).isEqualTo("0")
+            assertThat(result.getValue("previous").jsonObject.str("status")).isEqualTo("insufficient_data")
+        }
+
+    @Test
+    fun `shopping for tomorrow excludes dinner today and respects expiry and package sizes`() =
+        runBlocking {
+            val snapshot = sampleSnapshot(2)
+            val oats = snapshot.meals.single()
+            val today = oats.copy(time = "20:00")
+            val tomorrow = oats.copy(id = "5002", date = "2026-12-16")
+            val state = snapshot.copy(capabilities = setOf("agent_memory_v1"), meals = listOf(today, tomorrow))
+            store.applySnapshotUpload(SyncSnapshotUpload(state))
+            val stock = """{"section":"pantry","name":"Oats","value":"usda_oats","grams":50,"package_grams":40,"expires":"2026-12-15"}"""
+            call("manage_memory", stock)
+            val request = """{"date":"2026-12-16"}"""
+            val shopping = call("get_shopping_list", request, readOnly = true)
+            assertThat(shopping.str("mealCount")).isEqualTo("1")
+            val item =
+                shopping
+                    .getValue("items")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertThat(item.str("buyGrams")).isEqualTo("80.0")
+            assertThat(item.str("packages")).isEqualTo("2")
+            val tonight =
+                call("get_shopping_list")
+                    .getValue("items")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertThat(tonight.str("buyGrams")).isEqualTo("30.0")
+            assertThat(store.pendingCommands()).hasSize(1)
+        }
+
+    @Test
+    fun `memory respects permissions and explicit quantities override aliases`() =
+        runBlocking {
+            val args = """{"section":"alias","name":"estate","value":"cocomero","grams":250}"""
+            call("manage_memory", args, error = true, readOnly = true)
+            call("manage_memory", args, error = true)
+            store.applySnapshotUpload(SyncSnapshotUpload(sampleSnapshot().copy(capabilities = setOf("agent_memory_v1"))))
+            call("manage_memory", args)
+            val hits = call("search_foods", """{"queries":["estate","80 g estate"]}""").getValue("queries").jsonArray
+            val portions =
+                hits.map {
+                    it.jsonObject
+                        .getValue("results")
+                        .jsonArray
+                        .first()
+                        .jsonObject
+                        .str("requestedGrams")
+                }
+            assertThat(portions).containsExactly("250.0", "80.0").inOrder()
+            call("manage_memory", """{"section":"alias","name":"estate","forget":true}""")
+            assertThat(call("get_pantry_and_presets").getValue("memory").jsonArray).isEmpty()
+        }
+
+    @Test
+    fun `conflicts show the phone portion and proposal without offering undo`() =
+        runBlocking {
+            val snapshot = sampleSnapshot(2)
+            val oats = snapshot.meals.single()
+            val edit = call("adjust_meal", """{"meal_id":"5001","expected_fingerprint":"${oats.fingerprint}","set_grams":{"0":40}}""")
+            val receipt = SyncReceipt(edit.str("commandId"), SyncReceiptStatus.CONFLICT, processedAt = clock.instant().toString())
+            val ack = store.applySnapshotUpload(SyncSnapshotUpload(snapshot, listOf(receipt))) as SnapshotUploadOutcome.Accepted
+            val event = ack.response.activity.single()
+            assertThat(event.phone).contains("80.0 g")
+            assertThat(event.proposal).contains("40.0 g")
+            assertThat(event.canUndo).isFalse()
+        }
+
+    @Test
+    fun `undo uses confirmed identity and protects later changes`() =
+        runBlocking {
+            val snapshot = sampleSnapshot()
+            val oats = snapshot.meals.single()
+            val edit = call("adjust_meal", """{"meal_id":"5001","expected_fingerprint":"${oats.fingerprint}","set_grams":{"0":40}}""")
+            val id = edit.str("commandId")
+            val args = """{"command_id":"$id","idempotency_key":"undo1"}"""
+            call("undo", args, error = true)
+            val receipt = SyncReceipt(id, SyncReceiptStatus.APPLIED, "5001", processedAt = clock.instant().toString())
+            val changed = oats.copy(items = listOf(oats.items.single().copy(grams = 40.0)), fingerprint = edit.str("fingerprint"))
+            store.applySnapshotUpload(SyncSnapshotUpload(snapshot.copy(meals = listOf(changed)), listOf(receipt)))
+            val preview = call("undo", args.replaceFirst("{", """{"preview":true,"""))
+            val change =
+                preview
+                    .getValue("changes")
+                    .jsonArray
+                    .single()
+                    .jsonObject
+            assertThat(change.str("before")).contains("40.0 g")
+            assertThat(change.str("after")).contains("80.0 g")
+            assertThat(store.pendingCommands()).isEmpty()
+            val undo = call("undo", args)
+            assertThat(call("undo", args)["commandId"]).isEqualTo(undo["commandId"])
+            assertThat(call("get_day").kcal("eaten")).isEqualTo(311)
+            call("undo", args.replace("undo1", "undo2"), error = true)
+            Unit
+        }
+
+    @Test
     fun `Italian and English portions resolve only on the correct products`() =
         runBlocking {
             val batch = call("search_foods", """{"queries":["2 uova","80 g cocomero","two tablespoons of oil"],"limit":1}""")

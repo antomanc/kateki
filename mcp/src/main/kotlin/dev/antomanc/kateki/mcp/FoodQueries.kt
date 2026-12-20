@@ -26,9 +26,15 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
         val batch = "queries" in args
         val state = WeightState.entries.find { it.name == args.str("weight_state") }
         val limit = (args.int("limit") ?: if (batch) BATCH_LIMIT else SINGLE_LIMIT).coerceIn(1, MAX_LIMIT)
-        val snapshot = store.currentSnapshot()
+        val snapshot = store.currentOverlay()?.snapshot
         val saved = snapshot?.let { store.savedFoods(it.syncEpoch) }.orEmpty()
-        val parsed = queries.associateWith { LocalFoodQuery.parse(it) }
+        val aliases =
+            snapshot
+                ?.records()
+                .orEmpty()
+                .filter { it.section == "alias" }
+                .associateBy { it.name.lowercase() }
+        val parsed = queries.associateWith { parseAlias(it, aliases) }
         val local = lookup(parsed, snapshot, saved, state, limit)
         val weak = local.filterValues { hits -> hits.none { it.confidence == "high" } }
         val fallback = if (args.bool("off_fallback") == true) fallback(weak.keys.take(MAX_REMOTE), snapshot) else emptyMap()
@@ -110,4 +116,12 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
         private const val MAX_REMOTE = 3
         private const val REMOTE_TIMEOUT_MS = 2500L
     }
+}
+
+private fun parseAlias(query: String, aliases: Map<String, dev.antomanc.kateki.core.sync.AgentRecord>): LocalFoodQuery? {
+    val parsed = LocalFoodQuery.parse(query)
+    val alias = aliases[(parsed?.name ?: query).lowercase()] ?: return parsed
+    val resolved = LocalFoodQuery.parse(alias.value) ?: return parsed
+    val grams = parsed?.takeIf { it.explicitGrams }?.grams ?: alias.grams ?: return resolved
+    return resolved.copy(grams = grams, explicitGrams = true)
 }

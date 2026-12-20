@@ -132,6 +132,90 @@ class RemoteSyncEngineTest {
         )
 
     @Test
+    fun `explicit agent memory is captured in the same round and stale changes conflict`() =
+        runTest {
+            val h = harness()
+            try {
+                val record =
+                    dev.antomanc.kateki.core.sync
+                        .AgentRecord("alias", "Breakfast", "Oats", 80.0)
+                val write =
+                    SyncCommand.Memory(
+                        "alias",
+                        "epoch-1",
+                        clock.instant().toString(),
+                        key = record.key,
+                        expected = null,
+                        value = record.encode(),
+                    )
+                h.transport.nextInbox = SyncInboxResponse("epoch-1", listOf(write))
+                h.engine.syncNow()
+                assertThat(
+                    h.transport.uploads
+                        .last()
+                        .snapshot.agentMemory[record.key],
+                ).isEqualTo(record.encode())
+                h.transport.nextInbox =
+                    SyncInboxResponse(
+                        "epoch-1",
+                        listOf(write.copy(commandId = "other", value = record.copy(grams = 40.0).encode())),
+                    )
+                h.engine.syncNow()
+                assertThat(
+                    h.transport.uploads
+                        .last()
+                        .receipts
+                        .single()
+                        .status,
+                ).isEqualTo(SyncReceiptStatus.CONFLICT)
+                assertThat(
+                    h.transport.uploads
+                        .last()
+                        .snapshot.agentMemory[record.key],
+                ).isEqualTo(record.encode())
+            } finally {
+                h.db.close()
+            }
+        }
+
+    @Test
+    fun `independent phone portions survive a simultaneous agent append`() =
+        runTest {
+            val h = harness()
+            try {
+                val meal = seedSyncedMeal(h)
+                val original = SyncMealDraft(meal.date, meal.time, meal.title, meal.groupId, meal.items)
+                val target = SyncMealTarget.SyncedMeal(meal.id, meal.date, meal.fingerprint)
+                val portion =
+                    SyncCommand.ReplaceMeal(
+                        "first",
+                        "epoch-1",
+                        clock.instant().toString(),
+                        target = target,
+                        replacement = original.copy(items = listOf(tofuItem(125.0))),
+                    )
+                val append =
+                    portion.copy(
+                        commandId = "second",
+                        replacement = original.copy(items = meal.items + tofuItem(50.0)),
+                        original = original,
+                    )
+                h.transport.nextInbox = SyncInboxResponse("epoch-1", listOf(portion, append))
+                h.engine.syncNow()
+                assertThat(
+                    h.transport.uploads
+                        .last()
+                        .snapshot.meals
+                        .single()
+                        .items
+                        .map { it.grams },
+                ).containsExactly(125.0, 50.0).inOrder()
+            } finally {
+                h.db.close()
+            }
+        }
+
+    @Test
     fun `atomic batch with stale second target leaves no partial meals receipts or health records`() =
         runTest {
             val h = harness()

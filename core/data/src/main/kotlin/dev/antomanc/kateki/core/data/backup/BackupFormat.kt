@@ -106,6 +106,7 @@ internal data class SettingsBackup(
     val plan: PlanBackup? = null,
     /** Version 5; older backups have none and leave the current supplements alone. */
     val supplements: List<SupplementJson>? = null,
+    val agentMemory: Map<String, String> = emptyMap(),
     /** Versions 1 and 2. */
     val targets: TargetsBackup? = null,
     val trainingTargets: TrainingTargetsBackup? = null,
@@ -114,6 +115,7 @@ internal data class SettingsBackup(
     fun applyTo(current: UserSettings) =
         current.copy(
             theme = theme,
+            agentMemory = agentMemory,
             diet = DietPreferences(diet.profile, diet.notes.replace('\n', ' ')),
             ai = ai?.let { AiConfig(it.provider, it.model, it.baseUrl, it.fastModel) },
             knowsItemGestures = knowsItemGestures || current.knowsItemGestures,

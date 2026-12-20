@@ -105,6 +105,7 @@ class StateStore(
                     "Refusing to overwrite live state DB (deviceId=$existingDevice) in simulation mode."
                 }
                 db.execSQL("DELETE FROM snapshot_state")
+                db.execSQL("DELETE FROM undo_items")
                 db.execSQL("DELETE FROM write_intents")
                 db.execSQL("DELETE FROM inbox_commands")
                 db.execSQL("DELETE FROM custom_foods")
@@ -148,17 +149,22 @@ class StateStore(
                     return@inTransaction SnapshotUploadOutcome.StaleRevision(existing.snapshotRevision, incoming.snapshotRevision)
                 }
                 if (existing != null && existing.syncEpoch != incoming.syncEpoch) {
+                    db.execSQL("DELETE FROM undo_items")
                     db.execSQL("UPDATE inbox_commands SET idempotency_key=NULL")
                     InboxQueries.rejectEpochCommands(db, existing.syncEpoch, incoming.syncEpoch, Instant.now(clock).toString())
                 }
                 cachedSnapshot = null
                 SnapshotQueries.writeSnapshotRow(db, incoming)
+                if (!sameEpoch) db.restoreProducts(incoming)
                 upload.receipts.forEach { InboxQueries.applyReceipt(db, it) }
+                upload.receipts.forEach { if (it.status == SyncReceiptStatus.APPLIED) db.resolveUndo(it.commandId, it.resolvedMealId) }
                 SnapshotUploadOutcome.Accepted(
                     SyncSnapshotAckResponse(
                         acceptedRevision = incoming.snapshotRevision,
                         syncEpoch = incoming.syncEpoch,
                         pendingCommands = InboxQueries.countPending(db, incoming.syncEpoch),
+                        activity = db.activity(clock.instant(), incoming.meals.associateBy { it.id }),
+                        savedProducts = db.savedProducts(incoming.syncEpoch),
                     ),
                 )
             }
@@ -224,6 +230,10 @@ internal data class SnapshotMeta(
 internal object SnapshotQueries {
     fun openAndMigrate(dbPath: String): SQLiteConnection {
         val db = BundledSQLiteDriver().open(dbPath)
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS undo_items(parent TEXT,id TEXT PRIMARY KEY,created_ms INTEGER," +
+                "payload TEXT,meal_id TEXT,undone_by TEXT)",
+        )
         db.execSQL("CREATE TABLE IF NOT EXISTS write_intents(command_id TEXT PRIMARY KEY, digest TEXT NOT NULL)")
         db.execSQL("PRAGMA journal_mode = WAL")
         db.execSQL("PRAGMA busy_timeout = 5000")
@@ -506,7 +516,8 @@ internal fun SQLiteStatement.bindAll(vararg values: Any?) {
     }
 }
 
-private fun StateStore.enqueueNew(db: SQLiteConnection, command: SyncCommand): EnqueueOutcome {
+internal fun StateStore.enqueueNew(db: SQLiteConnection, command: SyncCommand): EnqueueOutcome {
+    db.recordUndo(command, overlay(db) ?: conflict(), clock.instant())
     wakeup.value++
     tryMutateUndeliveredPending(db, command)?.let { return it }
     InboxQueries.insertCommand(db, command, status = StateStore.STATUS_QUEUED, message = null, processedAt = null)
@@ -558,7 +569,7 @@ private fun StateStore.tryMutateUndeliveredPending(
     return null
 }
 
-private fun <T> inTransaction(
+internal fun <T> inTransaction(
     db: SQLiteConnection,
     block: () -> T,
 ): T {
@@ -581,7 +592,7 @@ private fun <T> inTransaction(
     }
 }
 
-private fun StateStore.overlay(db: SQLiteConnection): SyncOverlayState? {
+internal fun StateStore.overlay(db: SQLiteConnection): SyncOverlayState? {
     val current = snapshot(db) ?: return null
     val pending = InboxQueries.pendingCommands(db)
     cachedOverlay?.let { (commands, state) -> if (commands == pending) return state }

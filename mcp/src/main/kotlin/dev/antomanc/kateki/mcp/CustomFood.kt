@@ -1,6 +1,9 @@
 package dev.antomanc.kateki.mcp
 
 import androidx.sqlite.SQLiteConnection
+import dev.antomanc.kateki.core.model.Nutrient
+import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.core.sync.LABEL_NUTRIENTS
 import dev.antomanc.kateki.core.sync.SyncJson
 import dev.antomanc.kateki.core.sync.SyncMealItem
 import dev.antomanc.kateki.core.sync.SyncSnapshotV1
@@ -10,6 +13,8 @@ import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.bool
 import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.str
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import java.util.UUID
 
 /** Caller attribution stays on the server. Phone rows carry an opaque key and unverified macros only. */
@@ -85,7 +90,9 @@ internal fun attributedItem(
     obj: JsonObject,
     item: SyncMealItem,
     foods: MutableList<CustomFood>,
+    snapshot: SyncSnapshotV1,
 ): SyncMealItem? {
+    val labeled = labelItem(obj, item, snapshot)
     if ("save_to_pantry" in obj && obj.bool("save_to_pantry") == null) return null
     if ("source" !in obj && obj.bool("save_to_pantry") != true) return item
     if ((obj.str("ref") ?: "ai") != "ai") return null
@@ -93,7 +100,47 @@ internal fun attributedItem(
     if (source.str("type") !in setOf("label", "estimate", "web", "off")) return null
     if (source.keys.any { it !in setOf("type", "barcode", "note", "url") || source.str(it).isNullOrBlank() }) return null
     if (source.toString().length > MAX_SOURCE_LENGTH || source.str("barcode")?.all(Char::isDigit) == false) return null
-    val attributed = item.copy(foodKey = "custom:${UUID.randomUUID()}")
+    val attributed = labeled.copy(foodKey = "custom:${UUID.randomUUID()}")
     foods += CustomFood(attributed, source, obj.bool("save_to_pantry") == true)
     return attributed
+}
+
+private fun labelItem(obj: JsonObject, item: SyncMealItem, snapshot: SyncSnapshotV1): SyncMealItem {
+    val raw = obj["label_nutrients_per_100g"] ?: return item
+    if (LABEL_NUTRIENTS !in snapshot.capabilities) throw WriteConflict("UNSUPPORTED", "Update and sync the phone to use label nutrients.")
+    if (raw !is JsonObject || raw.isEmpty() || (obj["source"] as? JsonObject)?.str(
+            "type",
+        ) != "label"
+    ) {
+        invalid("Provide explicit label data.")
+    }
+    val values =
+        raw.mapValues { (id, value) ->
+            if (Nutrient.fromKey(id) == null) invalid("Unknown nutrient ID.")
+            (value as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it >= 0 } ?: invalid("Invalid nutrient amount.")
+        }
+    return item.copy(source = NutritionSource.USER_LABEL, nutrientsPer100g = values)
+}
+
+internal fun SQLiteConnection.savedProducts(epoch: String): Map<String, String> =
+    prepare("SELECT ref,food_json FROM custom_foods WHERE epoch=? AND saved=1").use { st ->
+        st.bindAll(epoch)
+        buildMap { while (st.step()) put(st.getText(0), st.getText(1)) }
+    }
+
+internal fun SQLiteConnection.restoreProducts(snapshot: SyncSnapshotV1) {
+    for ((ref, json) in snapshot.agentMemory.filterKeys { it.startsWith("custom:") }) {
+        if (!validSavedProduct(ref, json)) continue
+        prepare("INSERT OR REPLACE INTO custom_foods(ref,epoch,saved,food_json) VALUES(?,?,1,?)").use {
+            it.bindAll(ref, snapshot.syncEpoch, json)
+            it.step()
+        }
+    }
+}
+
+private fun validSavedProduct(ref: String, json: String): Boolean {
+    val food = runCatching { SyncJson.decodeFromString(CustomFood.serializer(), json) }.getOrNull() ?: return false
+    val custom = food.item.source in setOf(NutritionSource.USER_LABEL, NutritionSource.AI_ESTIMATE)
+    if (!food.saved || food.item.foodKey != ref || !custom) return false
+    return SyncValidation.validateItem(food.item) == SyncValidationResult.Valid(food.item)
 }

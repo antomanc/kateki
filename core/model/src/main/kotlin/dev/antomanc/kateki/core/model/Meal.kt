@@ -6,7 +6,7 @@ import java.time.LocalTime
 enum class WeightState { RAW, COOKED, AS_SERVED }
 
 /** Where an item's per-100 g values come from. */
-enum class NutritionSource { PRESET, CREA, USDA, CURATED, OFF, AI_ESTIMATE }
+enum class NutritionSource { PRESET, CREA, USDA, CURATED, OFF, AI_ESTIMATE, USER_LABEL }
 
 /**
  * One ingredient of a meal. Its contribution is always `grams / 100 * per100g`, and the same for

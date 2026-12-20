@@ -84,5 +84,6 @@ data class UserSettings(
     val diaryDisplay: DiaryDisplayPreferences = DiaryDisplayPreferences(),
     /** Local, explicitly selected defaults by lookup term. */
     val preferredFoods: Map<String, String> = emptyMap(),
+    val agentMemory: Map<String, String> = emptyMap(),
     val healthSteps: Boolean = false,
 )

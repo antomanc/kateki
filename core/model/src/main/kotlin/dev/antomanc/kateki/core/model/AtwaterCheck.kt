@@ -50,7 +50,7 @@ object AtwaterCheck {
                 if (deviation > MAX_KCAL_DEVIATION) per100g.copy(kcal = expected) else per100g
             }
 
-            NutritionSource.OFF -> {
+            NutritionSource.OFF, NutritionSource.USER_LABEL -> {
                 per100g.copy(kcal = labelKcal(per100g, expected, micronutrients))
             }
 

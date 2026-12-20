@@ -32,6 +32,7 @@ internal suspend fun StateStore.context(args: JsonObject, clock: Clock, readOnly
             put("readOnly", readOnly)
             put("dietProfile", snapshot.settings.dietProfile.name)
             put("dietNotes", snapshot.settings.dietNotes)
+            put("preferences", SyncJson.encodeToJsonElement(snapshot.records().filter { it.section == "preference" }))
             put("pendingCommands", pending)
             put("recentConflicts", SyncJson.encodeToJsonElement(recent.filter { it.status == "CONFLICT" }.map { it.commandId }))
             put("tools", SyncJson.encodeToJsonElement(McpToolSchemas.allTools(readOnly).map { (it as JsonObject)["name"] }))

@@ -48,12 +48,18 @@ class McpToolExecutor(
     private val resolver: FoodResolver,
     private val clock: Clock = Clock.systemUTC(),
 ) {
+    private val diagnostics = if (System.getenv("KATEKI_MCP_DIAGNOSTICS") == "true") Diagnostics(clock) else null
     private val writer = McpWriteTools(store, resolver, clock)
 
     private val handlers: Map<String, suspend (JsonObject) -> ToolCallResult> =
         mapOf(
             "get_day" to ::handleGetDay,
             "get_report" to store::report,
+            "plan_days" to AgentPlanner(store, resolver)::plan,
+            "find_substitutions" to AgentPlanner(store, resolver)::substitute,
+            "get_shopping_list" to store::shopping,
+            "manage_memory" to store::manageMemory,
+            "undo" to store::undo,
             "get_coach_context" to ::handleGetCoachContext,
             "get_pantry_and_presets" to { handleGetPantryAndPresets() },
             "search_foods" to FoodQueries(store, resolver)::execute,
@@ -79,8 +85,32 @@ class McpToolExecutor(
         }
         val preview = arguments.bool("preview")
         if ("preview" in arguments && preview == null) return errorResult("preview must be boolean.")
+        val started = System.nanoTime()
+        val result = dispatch(name, arguments, readOnly, preview)
+        if (name in handlers || name == "get_context") {
+            diagnostics?.record(
+                name,
+                java.time.Duration
+                    .ofNanos(System.nanoTime() - started)
+                    .toMillis(),
+                result,
+            )
+        }
+        return result
+    }
+
+    private suspend fun dispatch(name: String, arguments: JsonObject, readOnly: Boolean, preview: Boolean?): ToolCallResult {
         return try {
             when {
+                name == "get_sync_status" && arguments.bool("diagnostics") == true && !readOnly -> {
+                    ToolCallResult(
+                        buildJsonObject {
+                            put("enabled", diagnostics != null)
+                            put("recent", diagnostics?.recent() ?: JsonArray(emptyList()))
+                        },
+                    )
+                }
+
                 name == "get_context" -> {
                     store.context(arguments, clock, readOnly)
                 }
@@ -165,7 +195,7 @@ class McpToolExecutor(
     }
 
     private suspend fun handleGetPantryAndPresets(): ToolCallResult {
-        val snapshot = store.currentSnapshot() ?: return noSnapshotError()
+        val snapshot = store.currentOverlay()?.snapshot ?: return noSnapshotError()
         val saved = store.savedFoods(snapshot.syncEpoch).map { it.hit() }
         return ToolCallResult(McpJsonFormatters.pantryAndPresets(snapshot, store.simulationMode, saved))
     }
@@ -408,6 +438,8 @@ internal object McpJsonFormatters {
             put("snapshotCapturedAt", snapshot.capturedAt)
             put("simulationMode", simulationMode)
             put("isInventory", false)
+            put("memory", SyncJson.encodeToJsonElement(snapshot.records()))
+            put("observedHabits", SyncJson.encodeToJsonElement(snapshot.habits()))
             put("customFoods", SyncJson.encodeToJsonElement(saved))
             putJsonArray("presets") {
                 snapshot.presets.forEach { preset ->

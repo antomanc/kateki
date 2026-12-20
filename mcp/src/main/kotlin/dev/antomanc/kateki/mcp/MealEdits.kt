@@ -180,7 +180,7 @@ private fun dev.antomanc.kateki.core.sync.OverlayMeal.matches(obj: JsonObject): 
         else -> false
     }
 
-private fun dev.antomanc.kateki.core.sync.OverlayMeal.isTarget(target: SyncMealTarget?): Boolean =
+internal fun dev.antomanc.kateki.core.sync.OverlayMeal.isTarget(target: SyncMealTarget?): Boolean =
     when (target) {
         is SyncMealTarget.SyncedMeal -> mealId == target.mealId
         is SyncMealTarget.PendingCommand -> commandId == target.commandId

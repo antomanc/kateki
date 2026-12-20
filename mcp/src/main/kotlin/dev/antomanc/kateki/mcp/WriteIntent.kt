@@ -48,6 +48,15 @@ internal fun SQLiteConnection.retry(key: String?, digest: String, epoch: String)
 }
 
 internal fun SyncOverlayState.checkTarget(command: SyncCommand) {
+    if (command is SyncCommand.Memory) {
+        if (dev.antomanc.kateki.core.sync.AGENT_MEMORY !in
+            snapshot.capabilities
+        ) {
+            throw WriteConflict("UNSUPPORTED", "Update and sync the phone.")
+        }
+        if (snapshot.agentMemory[command.key] != command.expected) conflict()
+        return
+    }
     if (command is SyncCommand.MealBatch) {
         if (dev.antomanc.kateki.core.sync.MEAL_BATCH !in snapshot.capabilities) {
             throw WriteConflict("UNSUPPORTED", "Update and sync the Android app to enable atomic meal batches.")
@@ -56,6 +65,10 @@ internal fun SyncOverlayState.checkTarget(command: SyncCommand) {
         return
     }
     val target = command.targetOrNull() ?: return
+    checkMealTarget(target)
+}
+
+private fun SyncOverlayState.checkMealTarget(target: SyncMealTarget) {
     val entry =
         meals.singleOrNull {
             when (target) {

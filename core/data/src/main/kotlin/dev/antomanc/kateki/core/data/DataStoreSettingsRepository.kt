@@ -65,6 +65,7 @@ class DataStoreSettingsRepository(
                     .takeIf { it.isNotEmpty() }
                     ?.let(::encodeStringMap),
             )
+            prefs.putOrRemove(AGENT_MEMORY, next.agentMemory.takeIf { it.isNotEmpty() }?.let(::encodeStringMap))
             prefs.putOrRemove(PREFERRED_FOODS, next.preferredFoods.takeIf { it.isNotEmpty() }?.let(::encodeStringMap))
             prefs[DIET] = next.diet.profile.name
             prefs[NOTES] = next.diet.notes
@@ -96,6 +97,7 @@ class DataStoreSettingsRepository(
 
     private fun Preferences.toSettings() =
         UserSettings(
+            agentMemory = decodeStringMap(this[AGENT_MEMORY]),
             preferredFoods = decodeStringMap(this[PREFERRED_FOODS]),
             theme = enumOr(this[THEME], defaults.theme),
             units =
@@ -264,6 +266,7 @@ class DataStoreSettingsRepository(
         private val FOOD_ICON_STYLE = stringPreferencesKey("food_icon_style")
         private val SHOW_ROW_MACROS = booleanPreferencesKey("show_row_macros")
         private val SHOW_ROW_QUANTITY = booleanPreferencesKey("show_row_quantity")
+        private val AGENT_MEMORY = stringPreferencesKey("agent_memory")
         private val PREFERRED_FOODS = stringPreferencesKey("preferred_foods")
         private val FOOD_ICON_OVERRIDES = stringPreferencesKey("food_icon_overrides")
         private val THEME = stringPreferencesKey("theme")

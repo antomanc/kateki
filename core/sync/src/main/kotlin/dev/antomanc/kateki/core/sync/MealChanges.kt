@@ -27,9 +27,10 @@ fun SyncMealDraft.mergeIndependent(original: SyncMealDraft, proposed: SyncMealDr
         original.items.mapIndexed { i, item ->
             mergeField(item, items[i], proposed.items[i]) ?: return null
         }
-    val (newDate,newTime,newTitle)=listOf(SyncMealDraft::date,SyncMealDraft::time,SyncMealDraft::title).map { field ->
-        mergeField(field(original),field(this),field(proposed)) ?: return null
-    }
+    val (newDate, newTime, newTitle) =
+        listOf(SyncMealDraft::date, SyncMealDraft::time, SyncMealDraft::title).map { field ->
+            mergeField(field(original), field(this), field(proposed)) ?: return null
+        }
     return copy(
         date = newDate,
         time = newTime,

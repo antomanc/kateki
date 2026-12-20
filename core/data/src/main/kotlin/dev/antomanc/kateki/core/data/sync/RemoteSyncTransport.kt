@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -27,6 +28,8 @@ class SyncTransportException(
 
 /** Network boundary for Kateki's Snapshot + Inbox sync protocol. */
 interface RemoteSyncTransport {
+    suspend fun undo(baseUrl: String, token: String, id: String): Boolean = false
+
     suspend fun awaitChanges(baseUrl: String, token: String): Boolean? = null
 
     /** Returns pending commands, or null when the server has no snapshot yet (404). */
@@ -46,6 +49,16 @@ interface RemoteSyncTransport {
 class KtorRemoteSyncTransport(
     private val http: HttpClient,
 ) : RemoteSyncTransport {
+    override suspend fun undo(baseUrl: String, token: String, id: String): Boolean =
+        runRequest {
+            val clean = baseUrl.trim().trimEnd('/')
+            http
+                .post("$clean/sync/undo") {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    setBody(id)
+                }.status == HttpStatusCode.NoContent
+        }
+
     override suspend fun awaitChanges(baseUrl: String, token: String): Boolean? =
         runRequest {
             val clean = baseUrl.trim().trimEnd('/')

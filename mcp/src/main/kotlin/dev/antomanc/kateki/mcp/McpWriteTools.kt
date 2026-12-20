@@ -246,7 +246,7 @@ internal class McpWriteTools(
                 }
 
                 is SyncValidationResult.Valid -> {
-                    resolvedItems += attributedItem(itemObj, res.value, foods)
+                    resolvedItems += attributedItem(itemObj, res.value, foods, snapshot)
                         ?: return SyncValidationResult.Invalid("Invalid source at index $index. Attribute only custom ai items.")
                 }
             }

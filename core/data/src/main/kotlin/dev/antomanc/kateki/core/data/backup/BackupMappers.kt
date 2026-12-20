@@ -24,6 +24,7 @@ import java.time.ZoneId
 internal fun UserSettings.toBackup() =
     SettingsBackup(
         theme = theme,
+        agentMemory = agentMemory,
         diet = DietBackup(diet.profile, diet.notes),
         ai = ai?.let { AiBackup(it.provider, it.model, it.baseUrl, it.fastModel) },
         knowsItemGestures = knowsItemGestures,

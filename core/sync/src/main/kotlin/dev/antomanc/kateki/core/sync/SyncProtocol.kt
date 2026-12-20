@@ -58,6 +58,7 @@ data class SyncSnapshotV1(
     val dayKinds: List<SyncDayKind> = emptyList(),
     val phases: List<SyncPhase> = emptyList(),
     val checkInLogs: List<SyncCheckInLog> = emptyList(),
+    val agentMemory: Map<String, String> = emptyMap(),
     val capabilities: Set<String> = emptySet(),
 )
 
@@ -279,6 +280,18 @@ sealed interface SyncCommand {
     val idempotencyKey: String?
 
     @Serializable
+    @SerialName("memory")
+    data class Memory(
+        override val commandId: String,
+        override val syncEpoch: String,
+        override val createdAt: String,
+        override val idempotencyKey: String? = null,
+        val key: String,
+        val expected: String?,
+        val value: String?,
+    ) : SyncCommand
+
+    @Serializable
     @SerialName("queue_meal")
     data class QueueMeal(
         override val commandId: String,
@@ -374,6 +387,19 @@ data class SyncSnapshotAckResponse(
     val acceptedRevision: Long,
     val syncEpoch: String,
     val pendingCommands: Int,
+    val activity: List<AgentActivity> = emptyList(),
+    val savedProducts: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class AgentActivity(
+    val id: String,
+    val createdAt: String,
+    val status: String,
+    val title: String,
+    val canUndo: Boolean,
+    val phone: String? = null,
+    val proposal: String? = null,
 )
 
 /** Server response returned by `GET /sync/inbox`. */

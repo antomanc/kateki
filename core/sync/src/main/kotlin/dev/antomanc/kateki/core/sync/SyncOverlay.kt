@@ -125,12 +125,17 @@ object SyncOverlay {
                         .associateBy { it.date }
                         .toMutableMap(),
             )
+        val memory = snapshot.agentMemory.toMutableMap()
         for (command in pendingCommands) {
+            if (command is SyncCommand.Memory && command.syncEpoch == snapshot.syncEpoch && memory[command.key] == command.expected) {
+                val value = command.value
+                if (value == null) memory.remove(command.key) else memory[command.key] = value
+            }
             if (command.syncEpoch == snapshot.syncEpoch) applyCommand(state, command)
         }
         val budgets = snapshot.planBudgets.map { it.toDomain() }.sortedBy { it.effectiveFrom }
         return SyncOverlayState(
-            snapshot = snapshot,
+            snapshot = snapshot.copy(agentMemory = memory),
             meals = state.meals,
             dayKinds = state.dayKinds,
             weights = state.weights.values.sortedBy { it.date },
@@ -156,6 +161,10 @@ object SyncOverlay {
         command: SyncCommand,
     ) {
         when (command) {
+            is SyncCommand.Memory -> {
+                return
+            }
+
             is SyncCommand.MealBatch -> {
                 applyBatch(state, command)
             }
