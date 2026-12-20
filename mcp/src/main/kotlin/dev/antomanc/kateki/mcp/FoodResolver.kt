@@ -53,7 +53,9 @@ data class SearchFoodHit(
     val provenance: JsonObject? = null,
     val confidence: String? = null,
     val matchedAlias: String? = null,
+    val requestedGrams: Double? = null,
     val nameTranslated: Boolean? = null,
+    val nutrientsPer100g: Map<String, Double> = emptyMap(),
 )
 
 /**
@@ -66,6 +68,11 @@ class FoodResolver(
     private val barcodeLookup: BarcodeLookup,
     private val brandedSearch: BrandedFoodSearch,
 ) {
+    internal suspend fun byId(id: String, diet: DietaryProfile): SearchFoodHit? =
+        foodSearch.find(id)?.let {
+            it.toSearchHit("db:$id").copy(confidence = "high", dietConflict = hasDietConflict(it, diet))
+        }
+
     internal suspend fun search(
         queries: List<String>,
         snapshot: SyncSnapshotV1?,
@@ -313,12 +320,6 @@ class FoodResolver(
         )
     }
 
-    /** Reports whether a candidate violates [diet], useful when `find(id)` bypasses FTS ranking. */
-    fun hasDietConflict(
-        food: FoodCandidate,
-        diet: DietaryProfile,
-    ): Boolean = !diet.allows(food.dietClass)
-
     companion object {
         private const val MAX_PERSONAL_HITS = 4
         private const val MAX_PRESET_HITS = 3
@@ -343,6 +344,7 @@ private fun FoodCandidate.toSearchHit(
     yieldFactor = yieldFactor,
     dietConflict = dietConflict,
     typicalGrams = servingGrams,
+    nutrientsPer100g = micronutrientsPer100g.amounts.mapKeys { it.key.key },
 )
 
 private fun SyncFoodMemory.toSearchHit() =
@@ -357,6 +359,7 @@ private fun SyncFoodMemory.toSearchHit() =
         carbsPer100g = carbsPer100g,
         fatPer100g = fatPer100g,
         typicalGrams = typicalGrams,
+        nutrientsPer100g = nutrientsPer100g,
     )
 
 private fun SyncPreset.toSearchHit(): SearchFoodHit {
@@ -372,6 +375,7 @@ private fun SyncPreset.toSearchHit(): SearchFoodHit {
         carbsPer100g = item.carbsPer100g,
         fatPer100g = item.fatPer100g,
         typicalGrams = item.grams,
+        nutrientsPer100g = item.nutrientsPer100g,
     )
 }
 
@@ -398,3 +402,9 @@ internal fun SearchFoodHit.scored(tokens: List<String>): SearchFoodHit {
         }
     return copy(confidence = if (matches) "high" else "low")
 }
+
+/** Reports whether a candidate violates [diet], useful when `find(id)` bypasses FTS ranking. */
+private fun hasDietConflict(
+    food: FoodCandidate,
+    diet: DietaryProfile,
+): Boolean = !diet.allows(food.dietClass)

@@ -35,6 +35,7 @@ internal data class CustomFood(val item: SyncMealItem, val provenance: JsonObjec
             fatPer100g = item.fatPer100g,
             typicalGrams = item.grams,
             provenance = provenance,
+            nutrientsPer100g = item.nutrientsPer100g,
         )
 }
 

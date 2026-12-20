@@ -4,6 +4,7 @@ import dev.antomanc.kateki.core.model.CoachInput
 import dev.antomanc.kateki.core.model.CoachSummary
 import dev.antomanc.kateki.core.model.MealPlanNumbers
 import dev.antomanc.kateki.core.model.MealPlanProposal
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.NutritionCalculator
 import dev.antomanc.kateki.core.model.PlannedIngredient
 import dev.antomanc.kateki.core.model.RoundedNutrients
@@ -52,12 +53,14 @@ class McpToolExecutor(
     private val handlers: Map<String, suspend (JsonObject) -> ToolCallResult> =
         mapOf(
             "get_day" to ::handleGetDay,
+            "get_report" to store::report,
             "get_coach_context" to ::handleGetCoachContext,
             "get_pantry_and_presets" to { handleGetPantryAndPresets() },
             "search_foods" to FoodQueries(store, resolver)::execute,
             "lookup_off" to ::handleLookupOff,
             "fit_portions" to ::handleFitPortions,
             "get_sync_status" to ::handleGetSyncStatus,
+            "edit_meal" to MealEdits(store, writer, clock)::execute,
             "queue_meal" to writer::queueMeal,
             "add_meal_items" to { MealAdjustment(store, clock).append(it, writer) },
             "adjust_meal" to MealAdjustment(store, clock)::execute,
@@ -74,27 +77,49 @@ class McpToolExecutor(
         if (readOnly && name in McpToolSchemas.WRITE_TOOL_NAMES) {
             return errorResult("Write tool '$name' is not permitted with a read-only MCP token.")
         }
-        val handler = handlers[name] ?: return errorResult("Unknown tool: $name")
         val preview = arguments.bool("preview")
         if ("preview" in arguments && preview == null) return errorResult("preview must be boolean.")
         return try {
-            val result = handler(arguments)
-            if (result.isError || name !in McpToolSchemas.WRITE_TOOL_NAMES) return result
-            val data = result.payload as JsonObject
-            if (preview == true) {
-                return ToolCallResult(buildJsonObject {
-                    (data - listOf("commandId","status","deduplicated")).forEach { (k,v) -> put(k,v) }
-                    put("preview",true)
-                })
+            when {
+                name == "get_context" -> {
+                    store.context(arguments, clock, readOnly)
+                }
+
+                preview != true && name in setOf("edit_meal", "delete_or_replace_meal") -> {
+                    decorate(name, store.replay(name, arguments) ?: handlers.getValue(name)(arguments), false)
+                }
+
+                name !in handlers -> {
+                    errorResult("Unknown tool: $name")
+                }
+
+                else -> {
+                    decorate(name, handlers.getValue(name)(arguments), preview == true)
+                }
             }
-            val status = data.str("commandId")?.let { store.commandStatus(it) }
-            ToolCallResult(buildJsonObject {
-                data.forEach { (k,v) -> put(k,v) }
-                if (status != null && data.str("status") != "APPLIED_IN_INBOX") put("status", status.status)
-            })
         } catch (e: WriteConflict) {
             errorResult(e.message.orEmpty(), e.code)
         }
+    }
+
+    private suspend fun decorate(name: String, result: ToolCallResult, preview: Boolean): ToolCallResult {
+        if (result.isError || name !in McpToolSchemas.WRITE_TOOL_NAMES) return result
+        val data = result.payload as JsonObject
+        if (preview) {
+            return ToolCallResult(
+                buildJsonObject {
+                    (data - listOf("commandId", "status", "deduplicated")).forEach { (k, v) -> put(k, v) }
+                    put("preview", true)
+                },
+            )
+        }
+        val status = data.str("commandId")?.let { store.commandStatus(it) }
+        return ToolCallResult(
+            buildJsonObject {
+                data.forEach { (k, v) -> put(k, v) }
+                if (status != null && data.str("status") != "APPLIED_IN_INBOX") put("status", status.status)
+            },
+        )
     }
 
     private suspend fun handleGetDay(args: JsonObject): ToolCallResult {
@@ -116,6 +141,7 @@ class McpToolExecutor(
                 now,
                 summaryOnly,
                 store.customFoods(overlay.snapshot.syncEpoch, keys),
+                args.nutrientSelection(),
             ),
         )
     }
@@ -186,7 +212,7 @@ class McpToolExecutor(
         if (target.isEmpty) return errorResult("Provide at least one target (target_kcal/protein/carbs/fat).")
         val proposal = MealPlanProposal(title = "Fit", note = "", items = planned)
         val fitted = proposal.fitPortions(target)
-        return ToolCallResult(McpJsonFormatters.fitResult(proposal, fitted, target, refs))
+        return ToolCallResult(McpJsonFormatters.fitResult(proposal, fitted, target, refs, args.nutrientSelection()))
     }
 
     private suspend fun handleGetSyncStatus(args: JsonObject): ToolCallResult {
@@ -226,10 +252,33 @@ class McpToolExecutor(
                 put("fat", fat)
             }
 
-        internal fun errorResult(message: String, code: String = if (message.startsWith("CONFLICT")) "CONFLICT" else "INVALID_REQUEST"): ToolCallResult =
-            ToolCallResult(buildJsonObject { put("error", message)
-                put("code",code)
-                put("suggestedAction",when(code) { "CONFLICT" -> "get_day"; "IDEMPOTENCY_CONFLICT" -> "get_sync_status"; else -> "check_arguments" }) }, isError = true)
+        internal fun errorResult(
+            message: String,
+            code: String =
+                if (message.startsWith(
+                        "CONFLICT",
+                    )
+                ) {
+                    "CONFLICT"
+                } else {
+                    "INVALID_REQUEST"
+                },
+        ): ToolCallResult =
+            ToolCallResult(
+                buildJsonObject {
+                    put("error", message)
+                    put("code", code)
+                    put(
+                        "suggestedAction",
+                        when (code) {
+                            "CONFLICT" -> "get_day"
+                            "IDEMPOTENCY_CONFLICT" -> "get_sync_status"
+                            else -> "check_arguments"
+                        },
+                    )
+                },
+                isError = true,
+            )
 
         internal fun noSnapshotError(): ToolCallResult =
             errorResult("No Kateki snapshot loaded yet. Pair your Kateki Android app or start the server with --backup=...")
@@ -278,6 +327,7 @@ internal object McpJsonFormatters {
         now: LocalDateTime,
         summaryOnly: Boolean,
         foods: Map<String, CustomFood>,
+        selected: List<Nutrient>,
     ): JsonObject =
         buildJsonObject {
             put("date", view.date.toString())
@@ -295,6 +345,26 @@ internal object McpJsonFormatters {
             put("planned", McpToolExecutor.macroJson(NutritionCalculator.consumed(planned.map { it.meal })))
             val pending = view.meals.filter { it.pendingSync }.map { it.meal }
             put("pendingSync", McpToolExecutor.macroJson(NutritionCalculator.consumed(pending)))
+            put("timingSource", "clock")
+            if (selected.isNotEmpty()) {
+                putJsonObject("nutrients") {
+                    put("eaten", nutrientDetails(eaten.flatMap { it.meal.items }, selected))
+                    put("planned", nutrientDetails(planned.flatMap { it.meal.items }, selected))
+                    put("pendingSync", nutrientDetails(pending.flatMap { it.items }, selected))
+                    put("total", nutrientDetails(view.meals.flatMap { it.meal.items }, selected))
+                }
+            }
+            putJsonArray("hours") {
+                view.meals.withIndex().groupBy { it.value.meal.time.hour }.forEach { (hour, entries) ->
+                    add(
+                        buildJsonObject {
+                            put("hour", hour)
+                            put("totals", McpToolExecutor.macroJson(NutritionCalculator.consumed(entries.map { it.value.meal })))
+                            put("mealIndices", SyncJson.encodeToJsonElement(entries.map { it.index }))
+                        },
+                    )
+                }
+            }
             put("remaining", McpToolExecutor.macroJson(soFar.remaining))
             put("remainingAfterPlanned", McpToolExecutor.macroJson(view.summary.remaining))
             if (!summaryOnly) {
@@ -303,7 +373,7 @@ internal object McpJsonFormatters {
                 put("consumedIncludesPlanned", view.isFuture)
             }
             putJsonArray("meals") {
-                view.meals.forEach { add(overlayMeal(it, it.date.atTime(it.meal.time) > now, summaryOnly, foods)) }
+                view.meals.forEach { add(overlayMeal(it, it.date.atTime(it.meal.time) > now, summaryOnly, foods, selected)) }
             }
         }
 
@@ -365,6 +435,7 @@ internal object McpJsonFormatters {
                             put("proteinPer100g", mem.proteinPer100g)
                             put("carbsPer100g", mem.carbsPer100g)
                             put("fatPer100g", mem.fatPer100g)
+                            put("nutrientsPer100g", SyncJson.encodeToJsonElement(mem.nutrientsPer100g))
                         },
                     )
                 }
@@ -376,10 +447,12 @@ internal object McpJsonFormatters {
         fitted: MealPlanProposal?,
         target: MealPlanNumbers,
         refs: List<String?>,
+        selected: List<Nutrient>,
     ): JsonObject {
         val active = fitted ?: proposal
         return buildJsonObject {
             put("improved", fitted != null)
+            put("nutrients", nutrientDetails(active.items.map { it.item }, selected))
             put("withinTolerance", target.isMetBy(active.totals))
             put("originalTotals", McpToolExecutor.macroJson(proposal.totals))
             put("fittedTotals", McpToolExecutor.macroJson(active.totals))
@@ -392,6 +465,7 @@ internal object McpJsonFormatters {
                             refs[i]?.let { put("ref", it) }
                             put("name", entry.item.name)
                             put("pinned", entry.pinned)
+                            put("nutrients", nutrientDetails(listOf(entry.item), selected))
                             put("originalGrams", proposal.items[i].item.grams)
                             put("fittedGrams", entry.item.grams)
                             put("weightState", entry.item.weightState.name)
@@ -428,7 +502,13 @@ internal object McpJsonFormatters {
             }
         }
 
-    private fun overlayMeal(entry: OverlayMeal, planned: Boolean, summaryOnly: Boolean, foods: Map<String, CustomFood>): JsonObject =
+    private fun overlayMeal(
+        entry: OverlayMeal,
+        planned: Boolean,
+        summaryOnly: Boolean,
+        foods: Map<String, CustomFood>,
+        selected: List<Nutrient>,
+    ): JsonObject =
         buildJsonObject {
             entry.mealId?.let { put("mealId", it) }
             entry.commandId?.let { put("commandId", it) }
@@ -440,6 +520,7 @@ internal object McpJsonFormatters {
             put("timing", if (planned) "planned" else "eaten")
             entry.meal.groupId?.let { put("groupId", it) }
             put("totals", McpToolExecutor.macroJson(entry.meal.totals))
+            if (selected.isNotEmpty()) put("nutrients", nutrientDetails(entry.meal.items, selected))
             if (summaryOnly) return@buildJsonObject
             put("fingerprint", entry.fingerprint)
             putJsonArray("items") {
@@ -447,6 +528,7 @@ internal object McpJsonFormatters {
                     add(
                         buildJsonObject {
                             put("index", index)
+                            if (selected.isNotEmpty()) put("nutrients", nutrientDetails(listOf(item), selected))
                             put("foodKey", item.foodKey)
                             put("name", item.name)
                             put("grams", item.grams)

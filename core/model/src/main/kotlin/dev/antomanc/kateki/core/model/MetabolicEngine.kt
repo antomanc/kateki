@@ -240,6 +240,15 @@ object MetabolicEngine {
         return if (reliable) TdeeConfidence.CONFIDENT else TdeeConfidence.PRELIMINARY
     }
 
+    fun completeDay(kcal: Int, target: Int, decision: IntakeReview?): Boolean {
+        val review = decision?.takeIf { (it == IntakeReview.FAST) == (kcal == 0) }
+        return when (review) {
+            IntakeReview.FAST, IntakeReview.COMPLETE, IntakeReview.ESTIMATED -> true
+            IntakeReview.INCOMPLETE -> false
+            null -> kcal >= max(INCOMPLETE_DAY_FLOOR_KCAL, (target * INCOMPLETE_DAY_RATIO).roundToInt())
+        }
+    }
+
     private fun intakeHistory(
         today: LocalDate,
         intakes: Map<LocalDate, RoundedNutrients>,
@@ -251,12 +260,7 @@ object MetabolicEngine {
             val nutrients = intakes[date] ?: RoundedNutrients.ZERO
             val target = targetKcalOn(date)
             val review = reviews[date.toString()]?.takeIf { (it == IntakeReview.FAST) == (nutrients.kcal == 0) }
-            val complete =
-                when (review) {
-                    IntakeReview.FAST, IntakeReview.COMPLETE, IntakeReview.ESTIMATED -> true
-                    IntakeReview.INCOMPLETE -> false
-                    null -> nutrients.kcal >= max(INCOMPLETE_DAY_FLOOR_KCAL, (target * INCOMPLETE_DAY_RATIO).roundToInt())
-                }
+            val complete = completeDay(nutrients.kcal, target, review)
             DayIntake(date, nutrients, target, complete, review)
         }
 

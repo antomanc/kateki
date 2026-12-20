@@ -20,9 +20,12 @@ import dev.antomanc.kateki.core.sync.SyncSnapshotUpload
 import dev.antomanc.kateki.core.sync.SyncSnapshotV1
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.Instant
 
@@ -72,6 +75,14 @@ class StateStore(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : AutoCloseable {
     private val mutex = Mutex()
+    internal val wakeup = MutableStateFlow(0L)
+
+    internal suspend fun awaitPending(): Boolean {
+        val version = wakeup.value
+        if (pendingCommands().isNotEmpty()) return true
+        return withTimeoutOrNull(SIGNAL_WAIT_MS) { wakeup.first { it != version } } != null
+    }
+
     private var connection: SQLiteConnection? = null
 
     // Accessed under mutex. Discard both caches on snapshot replacement.
@@ -154,7 +165,12 @@ class StateStore(
         }
     }
 
-    internal suspend fun enqueue(command: SyncCommand, digest: String, preview: Boolean, foods: List<CustomFood> = emptyList()): EnqueueOutcome =
+    internal suspend fun enqueue(
+        command: SyncCommand,
+        digest: String,
+        preview: Boolean,
+        foods: List<CustomFood> = emptyList(),
+    ): EnqueueOutcome =
         withDb { db ->
             inTransaction(db) {
                 val current = overlay(db) ?: conflict()
@@ -195,6 +211,7 @@ class StateStore(
     companion object {
         const val STATUS_QUEUED = "QUEUED"
         const val STATUS_CANCELLED = "CANCELLED"
+        private const val SIGNAL_WAIT_MS = 15000L
         private const val DEFAULT_RECENT_LIMIT = 20
     }
 }
@@ -490,6 +507,7 @@ internal fun SQLiteStatement.bindAll(vararg values: Any?) {
 }
 
 private fun StateStore.enqueueNew(db: SQLiteConnection, command: SyncCommand): EnqueueOutcome {
+    wakeup.value++
     tryMutateUndeliveredPending(db, command)?.let { return it }
     InboxQueries.insertCommand(db, command, status = StateStore.STATUS_QUEUED, message = null, processedAt = null)
     return EnqueueOutcome(command, deduplicated = false)
@@ -508,8 +526,10 @@ internal suspend fun StateStore.adjust(
             if (previous != null) {
                 return@inTransaction adjustmentRetry(previous, current.snapshot.syncEpoch)
             }
-            build(current) { db.remember(it,digest)
-                enqueueNew(db, it) }
+            build(current) {
+                db.remember(it, digest)
+                enqueueNew(db, it)
+            }
         }
     }
 

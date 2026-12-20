@@ -17,6 +17,7 @@ import dev.antomanc.kateki.core.sync.SyncMealItem
 import dev.antomanc.kateki.core.sync.SyncMealTarget
 import dev.antomanc.kateki.core.sync.SyncValidation
 import dev.antomanc.kateki.core.sync.SyncValidationResult
+import dev.antomanc.kateki.core.sync.asDraft
 import dev.antomanc.kateki.core.sync.toDomain
 import dev.antomanc.kateki.core.sync.toSyncItem
 import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.bool
@@ -58,7 +59,7 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
         val mealId = args.str("meal_id")
         val commandId = args.str("command_id")
         if ((mealId == null) == (commandId == null)) return errorResult("Provide exactly one meal_id or command_id.")
-        if ("preview" in args && args.bool("preview") == null) return errorResult("preview must be boolean.")
+        val selected = args.nutrientSelection()
         val preview = args.bool("preview") == true
         val key = args.str("idempotency_key")?.takeUnless { preview || it.isBlank() }
         return store.adjust(key, intent(if (additions.isEmpty()) "adjust_meal" else "add_meal_items", args)) { overlay, enqueue ->
@@ -87,9 +88,10 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
                     key,
                     target,
                     draft,
+                    original = entry.meal.asDraft(entry.date),
                 )
             val outcome = if (preview) null else enqueue(command)
-            response(day, entry, draft, outcome)
+            response(day, entry, draft, outcome, selected)
         }
     }
 
@@ -155,7 +157,13 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
         return proposal.fitPortions(target)?.takeIf { target.isMetBy(it.totals) }?.asMealItems()
     }
 
-    private fun response(day: OverlayDayView, entry: OverlayMeal, draft: SyncMealDraft, outcome: EnqueueOutcome?): ToolCallResult {
+    private fun response(
+        day: OverlayDayView,
+        entry: OverlayMeal,
+        draft: SyncMealDraft,
+        outcome: EnqueueOutcome?,
+        selected: List<dev.antomanc.kateki.core.model.Nutrient>,
+    ): ToolCallResult {
         val updated = draft.toDomain(entry.meal.id)
         val summary = NutritionCalculator.summary(day.meals.map { if (it === entry) updated else it.meal }, day.targets.targets)
         return ToolCallResult(
@@ -168,6 +176,7 @@ internal class MealAdjustment(private val store: StateStore, private val clock: 
                     put("fingerprint", SyncFingerprint.of(draft))
                 }
                 put("totals", macroJson(updated.totals))
+                put("nutrients", nutrientDetails(updated.items, selected))
                 put("dayTotals", macroJson(summary.consumed))
                 put("remainingAfterPlanned", macroJson(summary.remaining))
                 putJsonArray("changes") {

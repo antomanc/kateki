@@ -91,7 +91,10 @@ class McpProtocolHandler(
                 }
                 put(
                     "instructions",
-                    "Kateki nutrition notebook MCP server. Always ground foods via search_foods or lookup_off, " +
+                    "Start with get_context. Prefer personal refs from search_foods, then lookup_off. Ask about ambiguous matches. " +
+                        "Edit existing meals using fresh get_day fingerprints. Retry identical writes with the same key. " +
+                        "QUEUED and DELIVERED await phone confirmation via get_sync_status. On conflict reread the day. " +
+                        "Missing nutrients are unknown. Check coverage, " +
                         "use fit_portions for target dosing, and never invent micronutrients or calculate totals manually.",
                 )
             }

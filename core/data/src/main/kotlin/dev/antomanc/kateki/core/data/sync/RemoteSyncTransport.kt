@@ -27,6 +27,8 @@ class SyncTransportException(
 
 /** Network boundary for Kateki's Snapshot + Inbox sync protocol. */
 interface RemoteSyncTransport {
+    suspend fun awaitChanges(baseUrl: String, token: String): Boolean? = null
+
     /** Returns pending commands, or null when the server has no snapshot yet (404). */
     suspend fun fetchInbox(
         baseUrl: String,
@@ -44,6 +46,29 @@ interface RemoteSyncTransport {
 class KtorRemoteSyncTransport(
     private val http: HttpClient,
 ) : RemoteSyncTransport {
+    override suspend fun awaitChanges(baseUrl: String, token: String): Boolean? =
+        runRequest {
+            val clean = baseUrl.trim().trimEnd('/')
+            val response = http.get("$clean/sync/signal") { header(HttpHeaders.Authorization, "Bearer $token") }
+            when (response.status) {
+                HttpStatusCode.NotFound -> {
+                    null
+                }
+
+                HttpStatusCode.OK -> {
+                    when (response.bodyAsText()) {
+                        "pending" -> true
+                        "idle" -> false
+                        else -> null
+                    }
+                }
+
+                else -> {
+                    throw SyncTransportException(response.status.value, "Cannot read change signal")
+                }
+            }
+        }
+
     override suspend fun fetchInbox(
         baseUrl: String,
         token: String,

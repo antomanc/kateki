@@ -17,6 +17,8 @@ import dev.antomanc.kateki.core.data.plan.toModel
 import dev.antomanc.kateki.core.model.IdSource
 import dev.antomanc.kateki.core.model.MealStatus
 import dev.antomanc.kateki.core.model.UserSettings
+import dev.antomanc.kateki.core.sync.MAX_BATCH_CHANGES
+import dev.antomanc.kateki.core.sync.MEAL_BATCH
 import dev.antomanc.kateki.core.sync.SyncCommand
 import dev.antomanc.kateki.core.sync.SyncDayKind
 import dev.antomanc.kateki.core.sync.SyncFingerprint
@@ -29,6 +31,8 @@ import dev.antomanc.kateki.core.sync.SyncSnapshotUpload
 import dev.antomanc.kateki.core.sync.SyncSnapshotV1
 import dev.antomanc.kateki.core.sync.SyncValidation
 import dev.antomanc.kateki.core.sync.SyncValidationResult
+import dev.antomanc.kateki.core.sync.asDraft
+import dev.antomanc.kateki.core.sync.mergeIndependent
 import dev.antomanc.kateki.core.sync.toDomain
 import dev.antomanc.kateki.core.sync.toSyncBudget
 import dev.antomanc.kateki.core.sync.toSyncCheckIn
@@ -40,12 +44,18 @@ import dev.antomanc.kateki.core.sync.toSyncPreset
 import dev.antomanc.kateki.core.sync.toSyncSupplement
 import dev.antomanc.kateki.core.sync.toSyncWeight
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+
+private const val RECONNECT_MS = 30000L
 
 /** Outcome of one [RemoteSyncEngine.syncNow] run. */
 sealed interface RemoteSyncResult {
@@ -85,6 +95,30 @@ class RemoteSyncEngine(
 ) {
     private val mutex = Mutex()
     private val applier = InboxCommandApplier(database, ids, clock)
+
+    suspend fun whileResumed() {
+        syncConfig.config.map { it.serverUrl.takeIf { _ -> it.isReady } }.distinctUntilChanged().collectLatest { url ->
+            if (url != null) {
+                syncNow()
+                watch(url)
+            }
+        }
+    }
+
+    private suspend fun watch(url: String) {
+        while (true) {
+            val token = tokenStore.read()?.takeIf { it.isNotBlank() } ?: return
+            try {
+                when (transport.awaitChanges(url, token)) {
+                    null -> return
+                    true -> if (syncNow() is RemoteSyncResult.Failed) delay(RECONNECT_MS)
+                    false -> Unit
+                }
+            } catch (_: SyncTransportException) {
+                delay(RECONNECT_MS)
+            }
+        }
+    }
 
     suspend fun syncNow(): RemoteSyncResult =
         mutex.withLock {
@@ -222,6 +256,7 @@ class RemoteSyncEngine(
                         dayKinds = dayKinds,
                         phases = phases,
                         checkInLogs = checkIns,
+                        capabilities = setOf(MEAL_BATCH),
                     )
                 snapshot to receipts
             }
@@ -249,6 +284,7 @@ internal class InboxCommandApplier(
                     return@immediateTransaction ApplyOutcome(applied = false, touchedHealth = false)
                 }
                 when (command) {
+                    is SyncCommand.MealBatch -> applyBatch(command, userSettings.healthConnect)
                     is SyncCommand.QueueMeal -> applyQueueMeal(command, userSettings.healthConnect)
                     is SyncCommand.ReplaceMeal -> applyReplaceMeal(command, userSettings.healthConnect)
                     is SyncCommand.DeleteMeal -> applyDeleteMeal(command, userSettings.healthConnect)
@@ -257,6 +293,26 @@ internal class InboxCommandApplier(
                 }
             }
         }
+
+    private suspend fun applyBatch(batch: SyncCommand.MealBatch, health: Boolean): ApplyOutcome {
+        val valid = validBatch(batch, LocalDate.now(clock)) { resolveTargetMeal(it)?.meal?.id }
+        if (!valid) {
+            recordReceipt(batch.commandId, SyncReceiptStatus.CONFLICT, message = "Batch rejected. Refresh all targets.")
+            return ApplyOutcome(false, false)
+        }
+        for (change in batch.changes) {
+            val result =
+                when (change) {
+                    is SyncCommand.QueueMeal -> applyQueueMeal(change, health)
+                    is SyncCommand.ReplaceMeal -> applyReplaceMeal(change, health)
+                    is SyncCommand.DeleteMeal -> applyDeleteMeal(change, health)
+                    else -> error("Invalid batch")
+                }
+            check(result.applied)
+        }
+        recordReceipt(batch.commandId, SyncReceiptStatus.APPLIED)
+        return ApplyOutcome(true, health)
+    }
 
     private suspend fun applyQueueMeal(
         command: SyncCommand.QueueMeal,
@@ -298,6 +354,9 @@ internal class InboxCommandApplier(
                 }
             }
         val existing = resolveTargetMeal(command.target)
+        if (existing == null && command.original != null) {
+            mergeReplacement(command, draft)?.let { return applyReplaceMeal(it, healthMeals) }
+        }
         if (existing == null) {
             recordReceipt(command.commandId, SyncReceiptStatus.CONFLICT, message = "Target meal changed or was deleted on phone.")
             return ApplyOutcome(applied = false, touchedHealth = false)
@@ -307,6 +366,27 @@ internal class InboxCommandApplier(
         recordReceipt(command.commandId, SyncReceiptStatus.APPLIED, resolvedMealId = mealId.toString())
         if (healthMeals) database.healthPending().insert(HealthRecordKind.MEAL, mealId.toString())
         return ApplyOutcome(applied = true, touchedHealth = healthMeals)
+    }
+
+    private suspend fun mergeReplacement(command: SyncCommand.ReplaceMeal, draft: SyncMealDraft): SyncCommand.ReplaceMeal? {
+        val original = command.original ?: return null
+        val target = command.target as? SyncMealTarget.SyncedMeal ?: return null
+        if (SyncFingerprint.of(original) != target.expectedFingerprint) return null
+        val row =
+            target.mealId
+                .toLongOrNull()
+                ?.let {
+                    database.meals().find(
+                        it,
+                    )
+                }?.takeIf { it.meal.status == MealStatus.READY } ?: return null
+        val current = row.toModel(clock.zone).asDraft(LocalDate.parse(row.meal.dateKey))
+        val merged = current.mergeIndependent(original, draft) ?: return null
+        return command.copy(
+            target = target.copy(expectedDate = current.date, expectedFingerprint = SyncFingerprint.of(current)),
+            replacement = merged,
+            original = null,
+        )
     }
 
     private suspend fun applyDeleteMeal(
@@ -448,3 +528,29 @@ private fun SyncReceiptEntity.toProtocol() =
         message = message,
         processedAt = processedAt,
     )
+
+private suspend fun validBatch(batch: SyncCommand.MealBatch, today: LocalDate, resolveId: suspend (SyncMealTarget) -> Long?): Boolean {
+    val unique = mutableSetOf<Long>()
+    return batch.changes.size in 1..MAX_BATCH_CHANGES &&
+        batch.changes.all { change ->
+            change.syncEpoch == batch.syncEpoch &&
+                when (change) {
+                    is SyncCommand.QueueMeal -> {
+                        SyncValidation.validateDraft(change.meal, today) is SyncValidationResult.Valid
+                    }
+
+                    is SyncCommand.ReplaceMeal -> {
+                        SyncValidation.validateDraft(change.replacement, today) is SyncValidationResult.Valid &&
+                            resolveId(change.target)?.let { unique.add(it) } == true
+                    }
+
+                    is SyncCommand.DeleteMeal -> {
+                        resolveId(change.target)?.let { unique.add(it) } == true
+                    }
+
+                    else -> {
+                        false
+                    }
+                }
+        }
+}

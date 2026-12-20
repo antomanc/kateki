@@ -85,34 +85,115 @@ class AgentWorkflowTest {
     }
 
     @Test
-    fun `a delete key cannot acknowledge a replacement and stale meals cannot be queued`() = runBlocking {
-        val fp = sampleSnapshot().meals.single().fingerprint
-        val target = """"meal_id":"5001","expected_date":"2026-12-15","expected_fingerprint":"$fp""""
-        val delete = """{"operation":"delete",$target,"idempotency_key":"same"}"""
-        val replace = """{"operation":"replace",$target,"replacement":$dinner,"idempotency_key":"same"}"""
-        call("delete_or_replace_meal", delete.replaceFirst("{", """{"preview":true,"""))
-        assertThat(store.pendingCommands()).isEmpty()
-        val accepted = call("delete_or_replace_meal", delete)
-        store.close()
-        assertThat(call("delete_or_replace_meal", replace, error=true).str("code")).isEqualTo("IDEMPOTENCY_CONFLICT")
-        assertThat(call("delete_or_replace_meal", replace.replace("same","other"), error=true).str("code")).isEqualTo("CONFLICT")
-        assertThat(store.deliverPendingInbox()!!.commands).hasSize(1)
-        assertThat(call("delete_or_replace_meal", delete).str("status")).isEqualTo("DELIVERED")
-        store.applySnapshotUpload(SyncSnapshotUpload(sampleSnapshot().copy(syncEpoch="restored")))
-        assertThat(call("delete_or_replace_meal", replace)["commandId"]).isNotEqualTo(accepted["commandId"])
-        assertThat(call("get_day").kcal("planned")).isEqualTo(290)
-    }
+    fun `Italian and English portions resolve only on the correct products`() =
+        runBlocking {
+            val batch = call("search_foods", """{"queries":["2 uova","80 g cocomero","two tablespoons of oil"],"limit":1}""")
+            val results =
+                batch.getValue("queries").jsonArray.map {
+                    it.jsonObject
+                        .getValue("results")
+                        .jsonArray
+                        .first()
+                        .jsonObject
+                }
+            assertThat(results.first().str("requestedGrams")).isEqualTo("100.0")
+            assertThat(results[1].str("requestedGrams")).isEqualTo("80.0")
+            assertThat(results[2].str("requestedGrams").toDouble()).isWithin(0.01).of(27.6)
+        }
 
     @Test
-    fun `a changed portion cannot reuse an adjustment key`() = runBlocking {
-        val q = call("queue_meal", dinner)
-        val args = """{"command_id":${q["commandId"]},"expected_fingerprint":${q["fingerprint"]},
+    fun `batch preview projects totals and old phones never receive a partial batch`() =
+        runBlocking {
+            val snap = sampleSnapshot()
+            val fp = snap.meals.single().fingerprint
+            val edit = """{"operation":"edit","meal_id":"5001","expected_fingerprint":"$fp","set_grams":{"0":40}}"""
+            val add = dinner.replaceFirst("{", """{"operation":"add",""")
+            val args = """{"changes":[$edit,$add],"idempotency_key":"batch"}"""
+            assertThat(call("edit_meal", args, error = true).str("code")).isEqualTo("UNSUPPORTED")
+            assertThat(store.pendingCommands()).isEmpty()
+            store.applySnapshotUpload(SyncSnapshotUpload(snap.copy(capabilities = setOf("meal_batch_v1"))))
+            val preview = call("edit_meal", args.replaceFirst("{", """{"preview":true,"""))
+            assertThat(
+                preview
+                    .getValue("days")
+                    .jsonObject
+                    .getValue("2026-12-15")
+                    .jsonObject
+                    .kcal("after"),
+            ).isEqualTo(446)
+            assertThat(store.pendingCommands()).isEmpty()
+            val written = call("edit_meal", args)
+            assertThat(call("edit_meal", args)["commandId"]).isEqualTo(written["commandId"])
+            assertThat(store.pendingCommands().single()).isInstanceOf(SyncCommand.MealBatch::class.java)
+            assertThat(call("get_day").kcal("planned")).isEqualTo(290)
+        }
+
+    @Test
+    fun `nutrient coverage distinguishes unknown and measured zero across overlapping timing groups`() =
+        runBlocking {
+            val snapshot = sampleSnapshot()
+            val oats = snapshot.meals.single()
+            val item = oats.items.single().copy(nutrientsPer100g = mapOf("fiber" to 10.0, "sodium" to 0.0))
+            store.applySnapshotUpload(SyncSnapshotUpload(snapshot.copy(meals = listOf(oats.copy(items = listOf(item), fingerprint = "")))))
+            call("queue_meal", dinner)
+            call("queue_meal", dinner.replace("20:00", "20:49"))
+            val day = call("get_day", """{"nutrients":["all"]}""")
+            val nutrients = day.getValue("nutrients").jsonObject
+            val total = nutrients.getValue("total").jsonObject
+            assertThat(total.getValue("fiber").jsonObject.str("amount")).isEqualTo("8.0")
+            assertThat(total.getValue("sodium").jsonObject.str("amount")).isEqualTo("0.0")
+            assertThat(total.getValue("fiber").jsonObject.str("knownItems")).isEqualTo("1")
+            assertThat(total.getValue("fiber").jsonObject.str("totalItems")).isEqualTo("5")
+            assertThat(total.getValue("fiber").jsonObject.str("complete")).isEqualTo("false")
+            assertThat(nutrients.getValue("planned")).isEqualTo(nutrients.getValue("pendingSync"))
+            assertThat(
+                nutrients
+                    .getValue("planned")
+                    .jsonObject
+                    .getValue("fiber")
+                    .jsonObject
+                    .str("amount"),
+            ).isEqualTo("null")
+            assertThat(day.getValue("hours").jsonArray).hasSize(2)
+            val context = call("get_context", """{"nutrient_catalog":true}""", readOnly = true)
+            assertThat(context.getValue("nutrientCatalog").jsonObject.keys).isEqualTo(total.keys)
+            assertThat(context.getValue("tools").toString()).doesNotContain("queue_meal")
+            assertThat(context.kcal("planned")).isEqualTo(580)
+            call("queue_meal", dinner.replaceFirst("{", """{"nutrients":["bogus"],"""), error = true)
+            assertThat(store.pendingCommands()).hasSize(2)
+        }
+
+    @Test
+    fun `a delete key cannot acknowledge a replacement and stale meals cannot be queued`() =
+        runBlocking {
+            val fp = sampleSnapshot().meals.single().fingerprint
+            val target = """"meal_id":"5001","expected_date":"2026-12-15","expected_fingerprint":"$fp""""
+            val delete = """{"operation":"delete",$target,"idempotency_key":"same"}"""
+            val replace = """{"operation":"replace",$target,"replacement":$dinner,"idempotency_key":"same"}"""
+            call("delete_or_replace_meal", delete.replaceFirst("{", """{"preview":true,"""))
+            assertThat(store.pendingCommands()).isEmpty()
+            val accepted = call("delete_or_replace_meal", delete)
+            store.close()
+            assertThat(call("delete_or_replace_meal", replace, error = true).str("code")).isEqualTo("IDEMPOTENCY_CONFLICT")
+            assertThat(call("delete_or_replace_meal", replace.replace("same", "other"), error = true).str("code")).isEqualTo("CONFLICT")
+            assertThat(store.deliverPendingInbox()!!.commands).hasSize(1)
+            assertThat(call("delete_or_replace_meal", delete).str("status")).isEqualTo("DELIVERED")
+            store.applySnapshotUpload(SyncSnapshotUpload(sampleSnapshot().copy(syncEpoch = "restored")))
+            assertThat(call("delete_or_replace_meal", replace)["commandId"]).isNotEqualTo(accepted["commandId"])
+            assertThat(call("get_day").kcal("planned")).isEqualTo(290)
+        }
+
+    @Test
+    fun `a changed portion cannot reuse an adjustment key`() =
+        runBlocking {
+            val q = call("queue_meal", dinner)
+            val args = """{"command_id":${q["commandId"]},"expected_fingerprint":${q["fingerprint"]},
             "set_grams":{"0":50},"idempotency_key":"portion"}"""
-        call("adjust_meal", args)
-        val error = call("adjust_meal",args.replace(":50}",":60}"),error=true)
-        assertThat(error.str("code")).isEqualTo("IDEMPOTENCY_CONFLICT")
-        assertThat(call("get_day").kcal("planned")).isEqualTo(190)
-    }
+            call("adjust_meal", args)
+            val error = call("adjust_meal", args.replace(":50}", ":60}"), error = true)
+            assertThat(error.str("code")).isEqualTo("IDEMPOTENCY_CONFLICT")
+            assertThat(call("get_day").kcal("planned")).isEqualTo(190)
+        }
 
     @Test
     fun `Italian synonym keeps the canonical label and translated hits include the source name`() =

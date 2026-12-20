@@ -58,6 +58,7 @@ data class SyncSnapshotV1(
     val dayKinds: List<SyncDayKind> = emptyList(),
     val phases: List<SyncPhase> = emptyList(),
     val checkInLogs: List<SyncCheckInLog> = emptyList(),
+    val capabilities: Set<String> = emptySet(),
 )
 
 @Serializable
@@ -296,6 +297,17 @@ sealed interface SyncCommand {
         override val idempotencyKey: String? = null,
         val target: SyncMealTarget,
         val replacement: SyncMealDraft,
+        val original: SyncMealDraft? = null,
+    ) : SyncCommand
+
+    @Serializable
+    @SerialName("meal_batch")
+    data class MealBatch(
+        override val commandId: String,
+        override val syncEpoch: String,
+        override val createdAt: String,
+        override val idempotencyKey: String? = null,
+        val changes: List<SyncCommand>,
     ) : SyncCommand
 
     @Serializable

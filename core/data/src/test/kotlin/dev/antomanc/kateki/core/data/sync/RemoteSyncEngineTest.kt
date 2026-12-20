@@ -132,6 +132,43 @@ class RemoteSyncEngineTest {
         )
 
     @Test
+    fun `atomic batch with stale second target leaves no partial meals receipts or health records`() =
+        runTest {
+            val h = harness()
+            try {
+                val draft = SyncMealDraft(today.toString(), "14:00", "Lunch", items = listOf(tofuItem()))
+                val add = SyncCommand.QueueMeal("add", "epoch-1", clock.instant().toString(), meal = draft)
+                val delete =
+                    SyncCommand.DeleteMeal(
+                        "delete",
+                        "epoch-1",
+                        clock.instant().toString(),
+                        target = SyncMealTarget.SyncedMeal("1", today.toString(), "stale"),
+                    )
+                val batch = SyncCommand.MealBatch("batch", "epoch-1", clock.instant().toString(), changes = listOf(add, delete))
+                h.transport.nextInbox = SyncInboxResponse("epoch-1", listOf(batch))
+                h.engine.syncNow()
+                assertThat(h.db.backup().meals()).isEmpty()
+                assertThat(h.db.healthPending().keys(HealthRecordKind.MEAL)).isEmpty()
+                assertThat(
+                    h.transport.uploads
+                        .last()
+                        .receipts
+                        .single()
+                        .status,
+                ).isEqualTo(SyncReceiptStatus.CONFLICT)
+                val valid = batch.copy(commandId = "valid", changes = listOf(add, add.copy(commandId = "second")))
+                h.transport.nextInbox = SyncInboxResponse("epoch-1", listOf(valid))
+                h.engine.syncNow()
+                h.engine.syncNow()
+                assertThat(h.db.backup().meals()).hasSize(2)
+                assertThat(h.healthTriggers()).isEqualTo(1)
+            } finally {
+                h.db.close()
+            }
+        }
+
+    @Test
     fun `queues meal idempotently and marks health_pending`() =
         runTest {
             val h = harness()

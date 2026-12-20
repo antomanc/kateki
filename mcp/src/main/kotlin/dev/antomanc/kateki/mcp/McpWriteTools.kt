@@ -54,6 +54,7 @@ internal class McpWriteTools(
                 idempotencyKey = args.str("idempotency_key"),
                 meal = draft,
             )
+        val selected = args.nutrientSelection()
         val outcome = store.enqueue(command, intent("queue_meal", args), args.bool("preview") == true, foods)
         val queued = (outcome.command as? SyncCommand.QueueMeal)?.meal ?: return errorResult("Idempotency key already used.")
         val totals = NutritionCalculator.mealTotals(queued.items.mapIndexed { i, item -> item.toDomain(i.toLong() + 1L) })
@@ -69,6 +70,7 @@ internal class McpWriteTools(
                 put("fingerprint", SyncFingerprint.of(queued))
                 put("totals", macroJson(totals))
                 put("itemCount", queued.items.size)
+                put("nutrients", nutrientDetails(queued.toDomain(0).items, selected))
             },
         )
     }
@@ -110,11 +112,17 @@ internal class McpWriteTools(
                     replacement = draft,
                 )
             }
+        val selected = args.nutrientSelection()
         val outcome = store.enqueue(command, intent("delete_or_replace_meal", args), args.bool("preview") == true, foods)
         return ToolCallResult(
             buildJsonObject {
                 put("commandId", outcome.command.commandId)
                 put("operation", op)
+                (outcome.command as? SyncCommand.ReplaceMeal)?.replacement?.let {
+                    put("totals", macroJson(it.toDomain(0).totals))
+                    put("nutrients", nutrientDetails(it.toDomain(0).items, selected))
+                    put("fingerprint", SyncFingerprint.of(it))
+                }
                 put("deduplicated", outcome.deduplicated)
                 put("simulationMode", store.simulationMode)
                 put("status", if (outcome.cancelledPendingCommandId != null) "APPLIED_IN_INBOX" else StateStore.STATUS_QUEUED)
@@ -195,7 +203,7 @@ internal class McpWriteTools(
         )
     }
 
-    private suspend fun resolveDraft(
+    suspend fun resolveDraft(
         obj: JsonObject,
         snapshot: SyncSnapshotV1,
         foods: MutableList<CustomFood>,
@@ -249,7 +257,7 @@ internal class McpWriteTools(
     private suspend fun resolveTarget(args: JsonObject): SyncValidationResult<SyncMealTarget> {
         val commandId = args.str("command_id")?.trim()?.takeIf { it.isNotEmpty() }
         if (commandId != null) {
-            if ("meal_id" in args) return SyncValidationResult.Invalid("Choose one target.")
+            if ("meal_id" in args) throw WriteConflict("INVALID_REQUEST", "Choose one target.")
             args.str("expected_fingerprint")?.let { return SyncValidationResult.Valid(SyncMealTarget.PendingCommand(commandId, it)) }
             return resolvePendingTarget(commandId)
         }

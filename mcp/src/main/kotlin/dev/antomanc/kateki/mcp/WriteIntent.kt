@@ -15,11 +15,12 @@ internal class WriteConflict(val code: String, message: String) : IllegalStateEx
 
 internal fun conflict(): Nothing = throw WriteConflict("CONFLICT", "Refresh get_day and check the current meal before retrying.")
 
-private fun canonical(value: JsonElement): JsonElement = when (value) {
-    is JsonObject -> JsonObject(value.toSortedMap().mapValues { canonical(it.value) })
-    is JsonArray -> JsonArray(value.map(::canonical))
-    is JsonPrimitive -> value
-}
+private fun canonical(value: JsonElement): JsonElement =
+    when (value) {
+        is JsonObject -> JsonObject(value.toSortedMap().mapValues { canonical(it.value) })
+        is JsonArray -> JsonArray(value.map(::canonical))
+        is JsonPrimitive -> value
+    }
 
 internal fun intent(tool: String, args: JsonObject): String {
     val normalized = canonical(JsonObject(args - "preview" - "idempotency_key"))
@@ -47,16 +48,53 @@ internal fun SQLiteConnection.retry(key: String?, digest: String, epoch: String)
 }
 
 internal fun SyncOverlayState.checkTarget(command: SyncCommand) {
-    val target = when (command) {
-        is SyncCommand.ReplaceMeal -> command.target
-        is SyncCommand.DeleteMeal -> command.target
-        else -> return
-    }
-    val entry = meals.singleOrNull {
-        when (target) {
-            is SyncMealTarget.SyncedMeal -> it.mealId == target.mealId && it.date.toString() == target.expectedDate
-            is SyncMealTarget.PendingCommand -> it.commandId == target.commandId
+    if (command is SyncCommand.MealBatch) {
+        if (dev.antomanc.kateki.core.sync.MEAL_BATCH !in snapshot.capabilities) {
+            throw WriteConflict("UNSUPPORTED", "Update and sync the Android app to enable atomic meal batches.")
         }
+        command.changes.forEach { checkTarget(it) }
+        return
     }
-    if (entry == null || entry.meal.status != MealStatus.READY || entry.fingerprint != when(target){is SyncMealTarget.PendingCommand -> target.expectedFingerprint; is SyncMealTarget.SyncedMeal -> target.expectedFingerprint}) conflict()
+    val target = command.targetOrNull() ?: return
+    val entry =
+        meals.singleOrNull {
+            when (target) {
+                is SyncMealTarget.SyncedMeal -> it.mealId == target.mealId && it.date.toString() == target.expectedDate
+                is SyncMealTarget.PendingCommand -> it.commandId == target.commandId
+            }
+        }
+    if (entry == null || entry.meal.status != MealStatus.READY ||
+        entry.fingerprint !=
+        when (target) {
+            is SyncMealTarget.PendingCommand -> target.expectedFingerprint
+            is SyncMealTarget.SyncedMeal -> target.expectedFingerprint
+        }
+    ) {
+        conflict()
+    }
+}
+
+internal suspend fun StateStore.replay(tool: String, args: JsonObject): ToolCallResult? {
+    val key = (args["idempotency_key"] as? JsonPrimitive)?.content ?: return null
+    val previous =
+        withDb { db ->
+            val epoch = SnapshotQueries.currentMeta(db)?.syncEpoch ?: return@withDb null
+            db.retry(key, intent(tool, args), epoch)
+        } ?: return null
+    return ToolCallResult(
+        kotlinx.serialization.json.buildJsonObject {
+            put("commandId", JsonPrimitive(previous.commandId))
+            put("deduplicated", JsonPrimitive(true))
+            put("simulationMode", JsonPrimitive(simulationMode))
+            previous.newDraft()?.let {
+                put(
+                    "fingerprint",
+                    JsonPrimitive(
+                        dev.antomanc.kateki.core.sync.SyncFingerprint
+                            .of(it),
+                    ),
+                )
+            }
+        },
+    )
 }

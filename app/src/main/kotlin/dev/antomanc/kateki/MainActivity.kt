@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
                 val graph = (application as KatekiApplication).graph
                 launch { graph.syncHealthConnect() }
                 launch { graph.steps.whileResumed(graph.settings) }
-                launch { graph.syncRemote() }
+                launch { graph.remoteSync.whileResumed() }
             }
         }
     }

@@ -89,6 +89,13 @@ private fun Route.registerSyncRoutes(
         }
     }
 
+    get("/sync/signal") {
+        if (!call.hasSyncAuth(config.syncToken)) {
+            call.respondJsonError(HttpStatusCode.Unauthorized, "Unauthorized sync token.")
+            return@get
+        }
+        call.respondText(if (store.awaitPending()) "pending" else "idle")
+    }
     get("/sync/inbox") {
         if (!call.hasSyncAuth(config.syncToken)) {
             call.respondJsonError(HttpStatusCode.Unauthorized, "Unauthorized sync token.")

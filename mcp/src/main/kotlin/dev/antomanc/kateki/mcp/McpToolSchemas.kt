@@ -13,6 +13,7 @@ import kotlinx.serialization.json.putJsonObject
 object McpToolSchemas {
     val WRITE_TOOL_NAMES: Set<String> =
         setOf(
+            "edit_meal",
             "queue_meal",
             "add_meal_items",
             "adjust_meal",
@@ -23,7 +24,17 @@ object McpToolSchemas {
 
     fun allTools(readOnly: Boolean): JsonArray =
         buildJsonArray {
+            add(
+                tool(
+                    "get_context",
+                    "Start here for local time, targets, planned and eaten intake, preferences, sync and available tools.",
+                    buildJsonObject {
+                        putJsonObject("nutrient_catalog") { put("type", "boolean") }
+                    },
+                ),
+            )
             add(getDayTool())
+            add(reportSchema())
             add(getCoachContextTool())
             add(getPantryAndPresetsTool())
             add(searchFoodsTool())
@@ -47,8 +58,27 @@ object McpToolSchemas {
             putJsonObject("inputSchema") {
                 put("type", "object")
                 putJsonObject("properties") {
-                    properties.forEach { (key,value) -> put(key,value) }
-                    if (name in WRITE_TOOL_NAMES) putJsonObject("preview") { put("type","boolean") }
+                    properties.forEach { (key, value) -> put(key, value) }
+                    if (name in
+                        setOf(
+                            "get_context",
+                            "get_day",
+                            "queue_meal",
+                            "fit_portions",
+                            "adjust_meal",
+                            "add_meal_items",
+                            "delete_or_replace_meal",
+                            "edit_meal",
+                            "get_report",
+                        )
+                    ) {
+                        putJsonObject("nutrients") {
+                            put("type", "array")
+                            putJsonObject("items") { put("type", "string") }
+                            put("description", "Stable nutrient IDs. Defaults to fiber. Use [all] for full detail or [] to omit.")
+                        }
+                    }
+                    if (name in WRITE_TOOL_NAMES) putJsonObject("preview") { put("type", "boolean") }
                 }
                 if (required.isNotEmpty()) {
                     putJsonArray("required") { required.forEach { add(JsonPrimitive(it)) } }
@@ -245,6 +275,7 @@ internal object McpWriteToolSchemas {
     fun all(): List<JsonObject> =
         listOf(
             queueMealTool(),
+            editSchema(),
             McpToolSchemas.tool(
                 name = "add_meal_items",
                 description =

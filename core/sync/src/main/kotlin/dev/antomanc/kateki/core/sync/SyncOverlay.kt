@@ -138,11 +138,28 @@ object SyncOverlay {
         )
     }
 
+    private fun applyBatch(state: MutableOverlay, command: SyncCommand.MealBatch) {
+        val trial =
+            MutableOverlay(state.resolvedMealId, state.meals.toMutableList(), state.dayKinds, state.weights, state.nextSyntheticId)
+        for (change in command.changes) {
+            if (change is SyncCommand.ReplaceMeal && trial.findTargetIndex(change.target) < 0) return
+            if (change is SyncCommand.DeleteMeal && trial.findTargetIndex(change.target) < 0) return
+            applyCommand(trial, change)
+        }
+        state.meals.clear()
+        state.meals.addAll(trial.meals)
+        state.nextSyntheticId = trial.nextSyntheticId
+    }
+
     private fun applyCommand(
         state: MutableOverlay,
         command: SyncCommand,
     ) {
         when (command) {
+            is SyncCommand.MealBatch -> {
+                applyBatch(state, command)
+            }
+
             is SyncCommand.QueueMeal -> {
                 val draft = command.meal
                 state.meals +=

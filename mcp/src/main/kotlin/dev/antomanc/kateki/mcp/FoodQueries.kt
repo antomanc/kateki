@@ -1,6 +1,8 @@
 package dev.antomanc.kateki.mcp
 
+import dev.antomanc.kateki.core.model.CountedFood
 import dev.antomanc.kateki.core.model.DietaryProfile
+import dev.antomanc.kateki.core.model.LocalFoodQuery
 import dev.antomanc.kateki.core.model.WeightState
 import dev.antomanc.kateki.core.sync.SyncJson
 import dev.antomanc.kateki.core.sync.SyncSnapshotV1
@@ -26,7 +28,8 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
         val limit = (args.int("limit") ?: if (batch) BATCH_LIMIT else SINGLE_LIMIT).coerceIn(1, MAX_LIMIT)
         val snapshot = store.currentSnapshot()
         val saved = snapshot?.let { store.savedFoods(it.syncEpoch) }.orEmpty()
-        val local = resolver.search(queries.distinct(), snapshot, saved, state, limit)
+        val parsed = queries.associateWith { LocalFoodQuery.parse(it) }
+        val local = lookup(parsed, snapshot, saved, state, limit)
         val weak = local.filterValues { hits -> hits.none { it.confidence == "high" } }
         val fallback = if (args.bool("off_fallback") == true) fallback(weak.keys.take(MAX_REMOTE), snapshot) else emptyMap()
         val results =
@@ -37,7 +40,16 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
                     put("confidence", hits.firstOrNull()?.confidence ?: "none")
                     if (query in fallback) put("offAttempted", true)
                     if (hits.none { it.confidence == "high" }) put("hint", "No close name match. Try a barcode or a simpler food name.")
-                    put("results", SyncJson.encodeToJsonElement(hits))
+                    val dose = parsed[query]
+                    if (hits.count { it.confidence == "high" } > 1 || hits.isEmpty()) put("suggestedAction", "ask_user")
+                    put(
+                        "results",
+                        SyncJson.encodeToJsonElement(
+                            hits.map {
+                                it.copy(requestedGrams = dose?.doseFor(it.ref.removePrefix("db:")))
+                            },
+                        ),
+                    )
                 }
             }
         return ToolCallResult(
@@ -46,6 +58,22 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
                 if (batch) put("queries", JsonArray(results)) else results.single().forEach { (key, value) -> put(key, value) }
             },
         )
+    }
+
+    private suspend fun lookup(
+        parsed: Map<String, LocalFoodQuery?>,
+        snapshot: SyncSnapshotV1?,
+        saved: List<CustomFood>,
+        state: WeightState?,
+        limit: Int,
+    ): Map<String, List<SearchFoodHit>> {
+        val names = parsed.keys.associateWith { parsed[it]?.name ?: it }
+        val matches = resolver.search(names.values.distinct(), snapshot, saved, state, limit)
+        return names.mapValues { (query, name) ->
+            val count = CountedFood.portion(query)
+            val exact = count?.let { resolver.byId(it.first, snapshot?.settings?.dietProfile ?: DietaryProfile.OMNIVORE) }
+            (listOfNotNull(exact) + matches.getValue(name)).distinctBy { it.ref }
+        }
     }
 
     private fun parseQueries(args: JsonObject): List<String>? {
