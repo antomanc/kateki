@@ -2,11 +2,13 @@
 
 Kateki stays **local-first, offline-capable, and zero-account**. On top of that, power users can optionally run a self-hosted **Kateki MCP server** (`:mcp` module) on their own machine (e.g. a home server over Tailscale) so external personal AI agents (Claude Code, voice/chat assistants, custom coaching agents) can read Kateki's full nutrition context, search grounded food tables, fit portions deterministically, and queue diary updates back to the phone.
 
+> This guide tracks `main`. Use matching builds of the server and Android app for meal batches, label nutrients, shared memory and activity. Check `phoneCapabilities` in `get_context` before using new features on an existing installation.
+
 ## Example conversation
 
 > “Check my remaining calories and protein for tomorrow. Leave my planned dinner alone. Fit a lunch with 150 g tofu, rice and olive oil. Show me the gram amounts before saving.”
 
-1. The assistant checks `get_sync_status` for freshness, then reads `get_day` and `get_coach_context`. The latter reports the server’s adaptive expenditure estimate, diary coverage and phase.
+1. The assistant starts with `get_context`, then reads `get_day` for tomorrow and `get_coach_context` when needed. The latter reports the server’s adaptive expenditure estimate, diary coverage and phase.
 2. It looks up foods with `search_foods`, pins the tofu and uses `fit_portions` to adjust the rice and oil.
 3. After your requested approval, an assistant with write access can call `queue_meal`. The phone validates the command when it syncs. Ask the assistant to check `get_sync_status` for an applied receipt.
 
@@ -109,6 +111,13 @@ Every write command has a server-assigned `commandId` (UUID), an optional caller
 4. `SetDayKind`: sets `date` to `TRAINING` or `REST`.
 5. `QueueWeight`: logs a weigh-in for `date` with explicit `measuredAt` epoch milliseconds (preserving chronological ordering with Health Connect `WeightSync`).
 
+6. `MealBatch` applies a group in one Room transaction. The server requires `meal_batch_v1` in the phone snapshot. A stale target rejects the entire group. Never emulate this with delete followed by queue.
+7. `Memory` updates one explicit alias, preference or pantry item after checking its previous value. Requires `agent_memory_v1`.
+
+Keep the same key and arguments when retrying a timed-out request. The server compares the tool name and recursively sorted JSON arguments within the active pairing. A different request with the same key returns `IDEMPOTENCY_CONFLICT`. Read the receipt before choosing a new key. Keys from older builds without an intent digest are conservatively rejected.
+
+The foreground app waits on authenticated `GET /sync/signal` and fetches the inbox on a change. The signal carries no diary data. Closing the app ends the wait. Periodic WorkManager sync and manual sync remain available. On a server without this route, sync runs on resume and through those fallback paths.
+
 ### Virtual Overlay on Reads
 
 When an agent queues a meal and immediately asks *"what macros are left for dinner?"* before the phone has pulled the inbox, the server applies unacknowledged pending commands on top of the latest `SyncSnapshotV1` using the shared pure `SyncOverlay.apply(...)` function and recomputes totals via `NutritionCalculator`. Overlaid meals are tagged `pendingSync: true` so the agent knows what is confirmed on-device vs awaiting phone sync.
@@ -117,9 +126,17 @@ When an agent queues a meal and immediately asks *"what macros are left for dinn
 
 | Tool | Kind | Description |
 | --- | --- | --- |
+| `get_context` | Read | Start here for local time, targets, phase, preferences, conflicts, available tools and phone capabilities. |
+| `get_report` | Read | Summarize up to 366 finished days. Set `compare` for the preceding period. |
+| `plan_days` | Preview | Rank up to three recent or supplied meal alternatives per day within a 28-day horizon. |
+| `find_substitutions` | Preview | Compare recent or supplied candidates against a grounded `original` ingredient. |
+| `get_shopping_list` | Read | Aggregate upcoming diary meals by food and weight state. Deduct explicitly recorded, unexpired quantities. |
+| `manage_memory` | Write | Save or forget a named alias, preference or pantry item. |
+| `edit_meal` | Write | Simulate or submit one or more meal changes. |
+| `undo` | Write | Reverse a confirmed meal operation or batch within 30 days when the resulting meals are unchanged. |
 | `get_day` | Read | Targets (including training/rest split), logged & overlaid meals (with `mealId`, `fingerprint`, `pendingSync`), and remaining kcal/macros for a date (`YYYY-MM-DD`, up to `today + 7`). |
 | `get_coach_context` | Read | Structured 7-day diary (override with `days`, 1–28) & adaptive metabolic context (active phase, EWMA weight, adaptive TDEE, adherence, biofeedback, guardrails, weekly micronutrients, supplements, diet profile/notes) with Markdown only when `include_markdown: true`. |
-| `get_pantry_and_presets` | Read | Usual portions, presets, scanned products and saved custom foods. These are habits, never a stock count. |
+| `get_pantry_and_presets` | Read | Usual portions, presets, scanned products and saved custom foods. Explicit records are under `memory`. Derived suggestions are separate under `observedHabits`. |
 | `search_foods` | Grounding | Search local foods, presets and saved products by name or barcode. Pass `query` or up to 12 `queries` at once. |
 | `lookup_off` | Grounding | Open Food Facts lookup by barcode or search query. |
 | `fit_portions` | Math | Deterministic portion solver (`PortionFit`) that adjusts unpinned grams to hit target kcal/macros, returning original vs fitted grams and tolerance hit count. |
@@ -129,7 +146,47 @@ When an agent queues a meal and immediately asks *"what macros are left for dinn
 | `delete_or_replace_meal` | Write | Deletes or replaces a pending inbox command (`command_id`) or a synced `READY` meal (`meal_id` + `expected_date` + `expected_fingerprint`). |
 | `set_day_kind` | Write | Sets a date to `TRAINING` or `REST`. |
 | `queue_weight` | Write | Queues a weigh-in with explicit `measured_at` timestamp. |
-| `get_sync_status` | Read | Reports snapshot freshness (`capturedAt`, `simulationMode`), pending inbox count, and command receipt status (`QUEUED`, `APPLIED`, `REJECTED`, `CONFLICT`, `resolvedMealId`). |
+| `get_sync_status` | Read | Reports snapshot freshness (`capturedAt`, `simulationMode`), pending inbox count, and command receipt status (`QUEUED`, `DELIVERED`, `APPLIED`, `REJECTED`, `CONFLICT`, `CANCELLED`, `resolvedMealId`). |
+
+### Editing and simulation
+
+Read `get_day` for the current IDs and fingerprints. The `hours` array groups indices into the chronological `meals` list. Two meals in the same hour keep separate identities. Use the indices of the specific meal’s `items` array for ingredient edits.
+
+```json
+{
+  "preview": true,
+  "idempotency_key": "breakfast-2026-12-20-1",
+  "changes": [{
+    "operation": "edit",
+    "meal_id": "5001",
+    "expected_fingerprint": "copy from get_day",
+    "set_grams": {"0": 80},
+    "remove_indices": [1],
+    "items": [{"ref": "db:usda_167765", "grams": 100}]
+  }]
+}
+```
+
+Indices refer to the original rows. Appends happen last. Supply `time`, `date` or `title` to change them. Use `operation: "add"` with date, time, title and items for a new meal. A delete needs an ID and current fingerprint. Check the projected day totals, then omit `preview` to submit. All write tools accept previews with a write-enabled token. Pending server edits can return `APPLIED_IN_INBOX`. Check the underlying pending command for phone acceptance. On conflict, refresh the diary and reassess the request.
+
+Use `undo` with `command_id` for one confirmed meal operation, or `last_ten_minutes: true` for a recent group. This spans all clients sharing the token. Check the scope before submitting. Overlapping edits, unsupported actions and missing receipts can prevent a group undo. Restoring deleted foods creates a new meal ID without a photo. History is scoped to the current pairing. In Settings, expand Activity under Agent sync to review the last 20 commands. For a conflicting meal edit, compare the phone entry with the agent proposal. The phone keeps its version. Ask the assistant to read the latest fingerprint and preview a corrected edit before trying again.
+
+### Nutrients and plans
+
+Request `{"nutrient_catalog":true}` from `get_context` to discover units. For day totals, request `{"nutrients":["fiber","iron"]}`, `["all"]` for full coverage or `[]` to omit the breakdown. Fiber is the default. Each amount includes only known rows. Check `knownItems`, `totalItems`, `complete` and `energyCoverage` (0–1) before interpreting a partial sum. Unknown amounts are null. Search hits carry per-100 g values. A report excludes incomplete days using Kateki’s intake review rules and requires three complete days. Its food totals exclude supplements. Paired weight and energy correlations describe observations only.
+
+For `plan_days` and `find_substitutions`, omit `alternatives` to reuse recent catalog meals or individual ingredients. Suggestions use local catalog references and skip meals with unresolved ingredients. To specify candidates for `plan_days`, start with candidates from `search_foods`, check dietary notes and pass the alternatives as ingredient lists.
+
+```json
+{
+  "days": 2,
+  "reserve_kcal": 300,
+  "target_kcal": 60,
+  "alternatives": [[{"ref":"db:usda_167765","grams":150,"min_grams":100,"max_grams":250,"step_grams":25}]]
+}
+```
+
+Each day is evaluated independently against existing entries. The solver searches a bounded set of portions. Inspect `unmet` and `withinTolerance` before using a result. A miss does not prove that no solution exists. Use `edit_meal` to schedule selected portions through day +7. Shopping lists draw from logged plans. Pass `date` and `days` to `get_shopping_list` to select an upcoming window, defaulting to the rest of today. For example, `manage_memory` with `{"section":"pantry","name":"Rice","value":"foodKey from get_day","grams":500,"package_grams":250,"expires":"2027-01-15"}` records stock. Only explicit updates change stock. Aliases use a search term as their value and can supply default grams. A typed weight takes precedence.
 
 ### Short agent workflows
 
@@ -147,7 +204,7 @@ When an agent queues a meal and immediately asks *"what macros are left for dinn
 }
 ```
 
-The solver changes only that meal, counting all other ready meals including plans. Use `target_kcal` instead for a meal target, or `"set_grams":{"0":125}` without pins to set one or more exact quantities. Indices start at zero and distinguish duplicate foods. Use `delete_or_replace_meal` to add or remove ingredients. With `preview:true` nothing is queued. A stale fingerprint or infeasible fit fails without writing. Each new edit needs a fresh idempotency key. A retry reuses the original command. Check `get_sync_status` for final phone acceptance. If a pending meal was edited in place, `pendingCommandId` identifies the entry to edit next.
+The solver changes only that meal, counting all other ready meals including plans. Use `target_kcal` instead for a meal target, or `"set_grams":{"0":125}` without pins to set one or more exact quantities. Indices start at zero and distinguish duplicate foods. Use `add_meal_items` to append or `edit_meal` to change several ingredients. With `preview:true` nothing is queued. A stale fingerprint or infeasible fit fails without writing. Each new edit needs a fresh idempotency key. A retry reuses the original command. Check `get_sync_status` for final phone acceptance. If a pending meal was edited in place, `pendingCommandId` identifies the entry to edit next.
 
 ### Food search and attribution
 
@@ -164,7 +221,7 @@ To reuse user-supplied macros, pass an item like this to `queue_meal` or a repla
 }
 ```
 
-`source.type` may be `label`, `web`, `off` or `estimate`. Optional fields are `barcode`, `note` and `url`. This attribution appears as `provenance` in detailed reads. The server never fetches the URL. Saving adds a reusable `custom:` ref to search and `get_pantry_and_presets.customFoods`. Attribution and saved foods live in the MCP state database within the current sync epoch. The phone receives only the opaque food key and unverified macro row, with no invented micronutrients. These entries stay separate from Android's scanned product memory and attribution is outside phone backups.
+`source.type` may be `label`, `web`, `off` or `estimate`. Optional fields are `barcode`, `note` and `url`. This attribution appears as `provenance` in detailed reads. The server never fetches the URL. Saving adds a reusable `custom:` ref to search and `get_pantry_and_presets.customFoods`. For a user-transcribed label, supply `label_nutrients_per_100g` with stable IDs and `source.type=label` on a phone advertising `label_nutrients_v1`. Never infer these numbers. Transcriptions use `USER_LABEL`. Unverified AI macros remain `AI_ESTIMATE`. Android backup v10 includes explicit memory and saved custom products received at sync. Unsaved attribution remains on the server. Keep server and phone current before recording transcriptions.
 
 ## Running the Server
 
@@ -180,6 +237,7 @@ To reuse user-supplied macros, pass an item like this to `queue_meal` or a repla
 | `KATEKI_BIND_HOST` | No | Bind host (default `127.0.0.1`). |
 | `KATEKI_PORT` | No | Listen port (default `8787`). |
 | `KATEKI_ALLOWED_ORIGINS` | No | Comma-separated allowed `Origin` headers for browser-based MCP clients (non-browser clients without `Origin` are allowed; unrecognized `Origin` headers are rejected with `403`). |
+| `KATEKI_MCP_DIAGNOSTICS` | No | Set to `true` for up to 100 in-memory events over one hour. Query `get_sync_status` with `diagnostics:true` using a write token. Includes tool, duration, bytes, retry flag, code and command ID. |
 | `KATEKI_BACKUP_FILE` | No | Optional `kateki-backup.zip` or `kateki-backup.json` path to run in isolated **simulation mode**. |
 
 ### Local Run (Simulation or Live)

@@ -135,8 +135,8 @@
       <article id="mcp">
         <p class="eyebrow">02 · Self-hosted MCP</p>
         <h2>“Plan tomorrow<br><em>around dinner.”</em></h2>
-        <p>Connect an AI assistant to your own Kateki server. It can check your remaining targets, look up foods and fit lunch portions while keeping your dinner plans intact.</p>
-        <p>Grant read-only access for advice or allow diary edits. Your phone validates queued changes at sync. Ask the assistant to check the receipt before it calls a meal saved.</p>
+        <p>Connect an AI assistant to your own Kateki server. Compare lunch portions, check how much of your fiber total comes from known labels and build a shopping list from planned meals.</p>
+        <p>Give your assistant read-only access or let it edit meals. Preview changes together, check when your phone accepts them and undo eligible edits for 30 days.</p>
         <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md#quick-start">Set up MCP with Docker ↗</a>
       </article>
     </section>
@@ -153,7 +153,7 @@
         <h2 id="app-title">Fast to log.<br><em>Built to trust.</em></h2>
         <details name="screen" data-tab="Log" data-image="log" data-alt="Typing a meal into Kateki's quick-log dock with inline one-tap clarification" open>
           <summary>Log in three seconds</summary>
-          <p>Type <em>“chickpea curry with rice, one bowl”</em>, dictate, photograph a plate, or scan a barcode (with label-photo fallback). Or type <em>“125 g tofu”</em> to log straight from the on-device database with 0 tokens. Inline one-tap clarifications appear only when an ambiguity meaningfully moves your day.</p>
+          <p>Type <em>“chickpea curry with rice, one bowl”</em>, dictate, photograph a plate, or scan a barcode (with label-photo fallback). Or type <em>“125 g tofu”</em> to log straight from the on-device database with 0 tokens. After a scan or search, choose the portion on a full screen. A weight already in your query skips that step.</p>
         </details>
         <details name="screen" data-tab="Verify" data-image="meal" data-alt="An opened pasta meal with USDA and CREA source badges, micronutrients, and an inline gram ruler">
           <summary>Inspect &amp; fix to the gram</summary>
@@ -185,7 +185,7 @@
           <li>
             <span class="step-tag">01 · 0 tokens</span>
             <h3>On-device fast paths</h3>
-            <p>Barcodes resolve via Open Food Facts (cached 30 days). Typing a weight and a food (<em>“125 g tofu”</em>) or saved scanned labels logs straight from SQLite in under 20 ms.</p>
+            <p>Barcodes resolve via Open Food Facts (cached 30 days). One total groups each hour. Tap foods to select them, then tap an hour arrow to move them together. Use the pencil to edit a portion.</p>
           </li>
           <li>
             <span class="step-tag">02 · Call 1: Read</span>
@@ -302,7 +302,7 @@
         </article>
         <article>
           <h3>Self-hosted MCP for your AI agents</h3>
-          <p>Run the bundled <code>:mcp</code> server (Docker + Tailscale) so Claude Code or your voice/chat agent reads your synced expenditure estimate and saved foods, fits portions with <code>PortionFit</code>, and pre-logs tomorrow straight into Kateki’s Weigh mode. <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md">Setup guide ↗</a></p>
+          <p>Run the bundled <code>:mcp</code> server (Docker + Tailscale) to share saved portions and pantry quantities across compatible assistants. Compare substitutions and preview tomorrow’s meals before adding them to the diary. <a class="under" href="https://github.com/antomanc/kateki/blob/main/docs/mcp-sync.md">Setup guide ↗</a></p>
         </article>
         <article>
           <h3>Health Connect &amp; Android 16 AppFunctions</h3>
@@ -338,6 +338,7 @@
             <a class="cta secondary-cta" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/antomanc/kateki">Add to Obtainium <span aria-hidden="true">↗</span></a>
           </div>
           <p class="fine" id="download-status" role="status">Signed APK · Android 14+ · GitHub Releases (SHA-256 verified)</p>
+          <p class="install-help">The new diary controls, agent activity and shopping lists are in the <a href="https://github.com/antomanc/kateki/tree/main">development build</a>. The download above is the latest signed release.</p>
           <p class="install-help">Open the downloaded APK and confirm in Android. From v1.5.0, GitHub builds also include optional signed in-app update checks under <strong>Settings → About &amp; updates</strong>.</p>
           <a class="under" href="https://github.com/antomanc/kateki/releases/latest">Release notes &amp; SHA256SUMS ↗</a>
           <div class="scan">

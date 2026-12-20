@@ -35,12 +35,17 @@
 
 ## Your assistant in Kateki
 
+> This README tracks `main`. The updated diary, agent activity, shared memory and shopping lists require development builds until the next signed release.
+
 > “Check my targets for tomorrow. Plan a lunch around 150 g of tofu. Adjust the rice and oil to fit, show me the portions, then wait for my approval.”
 
 Connect a compatible AI assistant through **Model Context Protocol (MCP)**. The optional self-hosted server gives it access to the latest synced diary, phase, estimated expenditure, nutrients and saved foods. Kateki’s portion solver handles the arithmetic. An assistant with write access can queue meals up to seven days ahead, adjust portions, replace or delete meals, record weight and set training or rest days.
 
 | Ask your assistant | What happens |
 | --- | --- |
+| “How much fiber is in breakfast?” | `get_day` reports known amounts and the share of calories covered by those labels. |
+| “Add a banana to breakfast and move lunch to one.” | `edit_meal` previews both changes and submits them together on compatible phones. |
+| “What groceries do I need for the next five days?” | `get_shopping_list` combines planned ingredients and subtracts recorded stock. |
 | “How reliable is my estimate this week?” | `get_coach_context` returns the estimate when available, confidence, coverage and phase. |
 | “Keep the tofu fixed and fit the rest of lunch.” | `search_foods` and `fit_portions` turn food references and targets into gram quantities. |
 | “Save lunch for tomorrow. Did my phone accept it?” | `queue_meal` submits a command. `get_sync_status` distinguishes pending, applied, rejected and conflicting changes. |
@@ -81,6 +86,8 @@ Almost no calorie tracker publishes reproducible accuracy benchmarks. Kateki shi
 > Run the estimator eval against any provider or local model yourself: see [`eval/README.md`](eval/README.md) and [`docs/estimation-pipeline.md`](docs/estimation-pipeline.md).
 
 ## How an estimate works
+
+A scan or search result opens the full portion editor unless the query already specifies a convertible quantity. Tap a diary row to select it, then use an hour arrow to move the selection. The pencil opens the editor. Each hour shows one combined total and preserves individual meal times.
 
 **Zero-token fast paths:** typing a weight and one food (for example *125 g tofu*) shows matches from the on-device database. Add a result to your plate, check the portion and log it without calling a model. Scanned products and single verified usuals also resolve locally when typed with weights (e.g. *125 g Tofu Verde + Oats 42.5 g*, marked **On device · no AI**), and the same syntax edits named ingredients in an open meal. Barcodes go straight to Open Food Facts (cached 30 days).
 
