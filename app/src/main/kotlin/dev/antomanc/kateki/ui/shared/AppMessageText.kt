@@ -52,6 +52,14 @@ fun AppMessage.text(): String =
             stringResource(R.string.toast_moved_time, rememberFormats().time(time))
         }
 
+        AppMessage.AgentConflict -> {
+            stringResource(R.string.agent_conflict)
+        }
+
+        AppMessage.AgentUpdated -> {
+            stringResource(R.string.agent_updated)
+        }
+
         AppMessage.DayCopied -> {
             stringResource(R.string.toast_day_copied)
         }

@@ -831,6 +831,7 @@ private fun editorSourceLabel(source: NutritionSource): String =
         NutritionSource.USDA -> stringResource(R.string.source_usda)
         NutritionSource.CURATED -> stringResource(R.string.source_curated)
         NutritionSource.OFF -> stringResource(R.string.source_off)
+        NutritionSource.USER_LABEL -> stringResource(R.string.source_user_label)
         NutritionSource.PRESET -> stringResource(R.string.source_preset)
         NutritionSource.AI_ESTIMATE -> stringResource(R.string.source_estimate)
     }

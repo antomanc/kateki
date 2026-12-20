@@ -1018,4 +1018,25 @@
     <string name="quick_add_forget">Remove preference</string>
     <string name="quick_add_queue">Estimate when online</string>
     <string name="quick_add_replace">Replace with…</string>
+    <string name="agent_history">Activity</string>
+    <string name="agent_aliases">Food aliases</string>
+    <string name="agent_preferences">Preferences</string>
+    <string name="agent_stock">Pantry</string>
+    <string name="agent_none">No recent activity</string>
+    <string name="agent_name">Name</string>
+    <string name="agent_product">Diary food key</string>
+    <string name="agent_value">Description or search term</string>
+    <string name="agent_grams">Grams (optional)</string>
+    <string name="agent_expiry">Expiry (YYYY-MM-DD)</string>
+    <string name="source_user_label">Transcribed label</string>
+    <string name="agent_updated">Diary updated by agent</string>
+    <string name="agent_conflict">Check agent sync activity</string>
+    <string name="agent_queued_label">Queued</string>
+    <string name="agent_delivered_label">Delivered</string>
+    <string name="agent_applied_label">Applied</string>
+    <string name="agent_cancelled_label">Cancelled</string>
+    <string name="agent_conflict_label">Conflict</string>
+    <string name="agent_rejected_label">Rejected</string>
+    <string name="agent_phone_label">On your phone</string>
+    <string name="agent_proposal_label">Agent proposal</string>
 </resources>

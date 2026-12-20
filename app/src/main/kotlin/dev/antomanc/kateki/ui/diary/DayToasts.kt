@@ -19,6 +19,25 @@ internal class DayToasts(
     private val ids: IdSource,
     private val scope: CoroutineScope,
 ) : Toaster {
+    private var sync: dev.antomanc.kateki.core.data.sync.RemoteSyncEngine? = null
+
+    fun observeSync(engine: dev.antomanc.kateki.core.data.sync.RemoteSyncEngine) {
+        sync = engine
+        scope.launch {
+            engine.changes.collect { event ->
+                val message = if (event.conflict) AppMessage.AgentConflict else AppMessage.AgentUpdated
+                val action =
+                    when {
+                        event.conflict -> ToastAction.OPEN_SETTINGS
+                        event.undoId != null -> ToastAction.UNDO
+                        else -> null
+                    }
+                val next = ActiveToast(Toast(ids.next(), message, action), notice = event)
+                transient.update { if (it.toast?.undoable == null) it.copy(toast = next) else it }
+            }
+        }
+    }
+
     /** Shows [message], replacing any earlier toast. */
     override fun show(
         message: AppMessage,
@@ -43,6 +62,7 @@ internal class DayToasts(
                         if (ui.overlay is DayOverlay.MealDetail) ui.copy(overlay = DayOverlay.None()) else ui
                     }
                 }
+                active.notice?.undoId?.let { id -> scope.launch { sync?.undo(id) } }
                 active.undoable?.let { scope.launch { undo.undo(it) } }
             }
 

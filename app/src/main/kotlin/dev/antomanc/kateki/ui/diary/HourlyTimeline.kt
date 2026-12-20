@@ -526,8 +526,13 @@ private fun TimelineFoodRow(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isSelected) colors.accent.copy(alpha = 0.13f) else Color.Transparent)
-            .combinedClickable(onClick = openEditor, onLongClick = onLongClick)
+            .background(
+                when {
+                    isSelected -> colors.accent.copy(alpha = 0.13f)
+                    mealId in state.updatedMeals -> colors.protein.copy(alpha = 0.12f)
+                    else -> Color.Transparent
+                },
+            ).combinedClickable(onClick = openEditor, onLongClick = onLongClick)
             .padding(start = 6.dp, top = 6.dp, bottom = 6.dp)
             .testTag("diary_ingredient_${mealId}_${item.id}"),
         verticalAlignment = Alignment.CenterVertically,

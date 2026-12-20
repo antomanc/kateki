@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                             engine = graph.engine,
                             estimator = graph.estimator,
                             dictation = SpeechDictation(applicationContext),
+                            remoteSync = graph.remoteSync,
                             barcodes = graph.barcodes,
                             labels = graph.labels,
                             productCache = graph.barcodes,
@@ -165,7 +166,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val graph = (application as KatekiApplication).graph
-                RemoteSyncViewModel(graph.remoteSyncConfig, graph.syncTokens, graph.remoteSync)
+                RemoteSyncViewModel(graph.remoteSyncConfig, graph.syncTokens, graph.remoteSync, graph.settings)
             }
         }
     }

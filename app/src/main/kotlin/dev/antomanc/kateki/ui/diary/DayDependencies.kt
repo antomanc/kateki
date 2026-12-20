@@ -57,4 +57,5 @@ class DayServices(
     val sharedPhotos: SharedPhotoImport = SharedPhotoImport { throw IOException("Nothing can be shared here") },
     /** Plans a meal before it is eaten; the offline fake by default. */
     val planner: MealPlannerEngine = FakeMealPlannerEngine(Language.IT, TimeSeededIds(Clock.systemUTC())),
+    val remoteSync: dev.antomanc.kateki.core.data.sync.RemoteSyncEngine? = null,
 )

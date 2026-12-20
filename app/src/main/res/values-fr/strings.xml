@@ -1022,4 +1022,25 @@
     <string name="quick_add_forget">Retirer la préférence</string>
     <string name="quick_add_queue">Estimer au retour du réseau</string>
     <string name="quick_add_replace">Remplacer par…</string>
+    <string name="agent_history">Activité</string>
+    <string name="agent_aliases">Alias alimentaires</string>
+    <string name="agent_preferences">Préférences</string>
+    <string name="agent_stock">Réserves</string>
+    <string name="agent_none">Aucune activité récente</string>
+    <string name="agent_name">Nom</string>
+    <string name="agent_product">Code aliment du journal</string>
+    <string name="agent_value">Description ou recherche</string>
+    <string name="agent_grams">Grammes (facultatif)</string>
+    <string name="agent_expiry">Expiration (AAAA-MM-JJ)</string>
+    <string name="source_user_label">Étiquette transcrite</string>
+    <string name="agent_updated">Journal mis à jour par l’agent</string>
+    <string name="agent_conflict">Vérifiez la synchronisation</string>
+    <string name="agent_queued_label">En attente</string>
+    <string name="agent_delivered_label">Transmise</string>
+    <string name="agent_applied_label">Appliquée</string>
+    <string name="agent_cancelled_label">Annulée</string>
+    <string name="agent_conflict_label">Conflit</string>
+    <string name="agent_rejected_label">Refusée</string>
+    <string name="agent_phone_label">Sur le téléphone</string>
+    <string name="agent_proposal_label">Proposition de l’agent</string>
 </resources>

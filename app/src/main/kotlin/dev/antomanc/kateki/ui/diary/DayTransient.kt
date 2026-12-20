@@ -73,6 +73,7 @@ internal data class Transient(
 internal data class ActiveToast(
     val toast: Toast,
     val undoable: Undoable? = null,
+    val notice: dev.antomanc.kateki.core.data.sync.AgentNotice? = null,
 )
 
 /** The meals with the editor's unsaved grams in place, so totals follow the editor live. */
@@ -171,6 +172,12 @@ internal fun DaySnapshot.present(
         composer = ui.composer,
         overlay = ui.overlay.withTargetSittings(transferTargetSittings),
         toast = ui.toast?.toast,
+        updatedMeals =
+            ui.toast
+                ?.notice
+                ?.changed
+                .orEmpty()
+                .toImmutableSet(),
         quickLog = ui.quickLog,
         plannerEntry = PlannerEntry.of(planDraft),
         dockTargetSitting = target(rows),

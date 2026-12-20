@@ -117,6 +117,7 @@ fun RemoteSyncSection(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SyncStatusLine(state.status)
+                AgentNotebook(state, actions)
             }
         }
     }

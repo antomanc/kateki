@@ -1014,4 +1014,25 @@
     <string name="quick_add_forget">Remover preferência</string>
     <string name="quick_add_queue">Estimar quando houver conexão</string>
     <string name="quick_add_replace">Substituir por…</string>
+    <string name="agent_history">Atividade</string>
+    <string name="agent_aliases">Apelidos de alimentos</string>
+    <string name="agent_preferences">Preferências</string>
+    <string name="agent_stock">Despensa</string>
+    <string name="agent_none">Nenhuma atividade recente</string>
+    <string name="agent_name">Nome</string>
+    <string name="agent_product">Código do alimento no diário</string>
+    <string name="agent_value">Descrição ou busca</string>
+    <string name="agent_grams">Gramas (opcional)</string>
+    <string name="agent_expiry">Validade (AAAA-MM-DD)</string>
+    <string name="source_user_label">Rótulo transcrito</string>
+    <string name="agent_updated">Diário atualizado pelo agente</string>
+    <string name="agent_conflict">Confira a sincronização</string>
+    <string name="agent_queued_label">Na fila</string>
+    <string name="agent_delivered_label">Entregue</string>
+    <string name="agent_applied_label">Aplicada</string>
+    <string name="agent_cancelled_label">Cancelada</string>
+    <string name="agent_conflict_label">Conflito</string>
+    <string name="agent_rejected_label">Rejeitada</string>
+    <string name="agent_phone_label">No telefone</string>
+    <string name="agent_proposal_label">Proposta do agente</string>
 </resources>

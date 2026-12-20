@@ -1014,4 +1014,25 @@
     <string name="quick_add_forget">Bevorzugung aufheben</string>
     <string name="quick_add_queue">Bei Verbindung schätzen</string>
     <string name="quick_add_replace">Ersetzen durch…</string>
+    <string name="agent_history">Aktivität</string>
+    <string name="agent_aliases">Lebensmittelalias</string>
+    <string name="agent_preferences">Vorlieben</string>
+    <string name="agent_stock">Vorräte</string>
+    <string name="agent_none">Keine aktuelle Aktivität</string>
+    <string name="agent_name">Name</string>
+    <string name="agent_product">Lebensmittelcode im Tagebuch</string>
+    <string name="agent_value">Beschreibung oder Suchbegriff</string>
+    <string name="agent_grams">Gramm (optional)</string>
+    <string name="agent_expiry">Ablaufdatum (JJJJ-MM-TT)</string>
+    <string name="source_user_label">Übertragenes Etikett</string>
+    <string name="agent_updated">Tagebuch vom Agenten aktualisiert</string>
+    <string name="agent_conflict">Synchronisierung prüfen</string>
+    <string name="agent_queued_label">In Warteschlange</string>
+    <string name="agent_delivered_label">Zugestellt</string>
+    <string name="agent_applied_label">Übernommen</string>
+    <string name="agent_cancelled_label">Abgebrochen</string>
+    <string name="agent_conflict_label">Konflikt</string>
+    <string name="agent_rejected_label">Abgelehnt</string>
+    <string name="agent_phone_label">Auf dem Gerät</string>
+    <string name="agent_proposal_label">Vorschlag des Agenten</string>
 </resources>

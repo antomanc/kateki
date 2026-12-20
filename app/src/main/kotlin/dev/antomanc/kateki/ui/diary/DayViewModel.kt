@@ -141,6 +141,7 @@ class DayViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DayUiState.empty(today.value, initialSettings))
 
     init {
+        services.remoteSync?.let(toaster::observeSync)
         // While the closer is open, it follows the day's numbers: a meal landing or a new budget re-ranks it.
         viewModelScope.launch {
             transient

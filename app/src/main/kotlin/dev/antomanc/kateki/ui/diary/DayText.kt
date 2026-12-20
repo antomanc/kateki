@@ -68,6 +68,7 @@ fun NutritionSource.badge(): String =
             NutritionSource.USDA -> R.string.source_usda
             NutritionSource.CURATED -> R.string.source_curated
             NutritionSource.OFF -> R.string.source_off
+            NutritionSource.USER_LABEL -> R.string.source_user_label
             NutritionSource.AI_ESTIMATE -> R.string.source_estimate
         },
     )

@@ -53,6 +53,10 @@ sealed interface AppMessage {
         val time: LocalTime,
     ) : AppMessage
 
+    data object AgentConflict : AppMessage
+
+    data object AgentUpdated : AppMessage
+
     data object DayCopied : AppMessage
 
     data class TimeUpdated(

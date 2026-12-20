@@ -3,11 +3,15 @@ package dev.antomanc.kateki.ui.settings
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.antomanc.kateki.core.data.SettingsRepository
 import dev.antomanc.kateki.core.data.sync.RemoteSyncConfig
 import dev.antomanc.kateki.core.data.sync.RemoteSyncConfigRepository
 import dev.antomanc.kateki.core.data.sync.RemoteSyncEngine
 import dev.antomanc.kateki.core.data.sync.SyncTokenStore
 import dev.antomanc.kateki.core.data.sync.isValidSyncUrl
+import dev.antomanc.kateki.core.sync.AgentActivity
+import dev.antomanc.kateki.core.sync.AgentRecord
+import dev.antomanc.kateki.core.sync.applyRecord
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +37,8 @@ sealed interface RemoteSyncUiStatus {
 
 @Immutable
 data class RemoteSyncUiState(
+    val records: List<AgentRecord> = emptyList(),
+    val activity: List<AgentActivity> = emptyList(),
     val enabled: Boolean = false,
     val savedServerUrl: String = "",
     val serverUrlDraft: String = "",
@@ -58,6 +64,10 @@ interface RemoteSyncActions {
 
     fun onTokenClear()
 
+    fun onRecord(record: AgentRecord, delete: Boolean)
+
+    fun onUndo(id: String)
+
     fun onSyncNow()
 }
 
@@ -65,6 +75,7 @@ class RemoteSyncViewModel(
     private val configRepo: RemoteSyncConfigRepository,
     private val tokenStore: SyncTokenStore,
     private val engine: RemoteSyncEngine,
+    private val settings: SettingsRepository,
 ) : ViewModel(),
     RemoteSyncActions {
     private val syncing = MutableStateFlow(false)
@@ -79,7 +90,27 @@ class RemoteSyncViewModel(
                 hasToken = hasToken,
                 status = statusOf(cfg, busy),
             )
+        }.combine(settings.settings) { state, user ->
+            state.copy(records = user.agentMemory.values.mapNotNull(AgentRecord::decode))
+        }.combine(
+            engine.activity,
+        ) { state, activity ->
+            state.copy(
+                activity = activity,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RemoteSyncUiState())
+
+    override fun onRecord(record: AgentRecord, delete: Boolean) {
+        if (!record.valid()) return
+        viewModelScope.launch {
+            settings.update { it.copy(agentMemory = it.agentMemory.applyRecord(record.key, record.encode().takeUnless { delete })) }
+            engine.syncNow()
+        }
+    }
+
+    override fun onUndo(id: String) {
+        viewModelScope.launch { engine.undo(id) }
+    }
 
     override fun onEnabledChange(enabled: Boolean) {
         viewModelScope.launch {

@@ -288,6 +288,7 @@ data class DayUiState(
     val composer: ComposerState = ComposerState.Idle,
     val overlay: DayOverlay = DayOverlay.None(),
     val toast: Toast? = null,
+    val updatedMeals: ImmutableSet<Long> = persistentSetOf(),
     /** A shortcut asked to start logging; the dock acts on it once and reports back. */
     val quickLog: QuickLog? = null,
     /** What the planner's entry on today says: a new plan, or today's draft. */
