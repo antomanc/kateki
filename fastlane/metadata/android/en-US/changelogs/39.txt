@@ -1,0 +1,1 @@
+The food editor now releases text selection and dismisses the keyboard as it closes. Diary entries no longer stay highlighted in groups after adding or editing food. New searches start at the first result, even after scrolling. Smoother transitions for sheets, food selection and the Quick Add plate respect reduced motion.
