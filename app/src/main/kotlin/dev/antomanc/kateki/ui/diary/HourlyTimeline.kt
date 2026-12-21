@@ -7,6 +7,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -378,17 +380,8 @@ private fun LedgerMealRow(
     val display = state.settings.diaryDisplay
     val pending = meal.state is MealState.Pending
     val ready = meal.state is MealState.Ready
-    val isSelected =
-        (!ready && meal.id in state.selectedMealIds) ||
-            meal.id == state.selectedMealId ||
-            (state.selectedSittingKey != null && state.sittingForMeal(meal.id)?.key == state.selectedSittingKey)
     val bg by animateColorAsState(
-        targetValue =
-            when {
-                !ready && meal.id in state.selectedMealIds -> colors.accent.copy(alpha = 0.13f)
-                isSelected -> colors.selectedRow
-                else -> Color.Transparent
-            },
+        targetValue = if (!ready && meal.id in state.selectedMealIds) colors.accent.copy(alpha = 0.13f) else Color.Transparent,
         animationSpec = if (reduced) snap() else Motion.settle(),
         label = "ledgerMealBg",
     )
@@ -419,7 +412,7 @@ private fun LedgerMealRow(
                         revealInset = 4.dp,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)),
                     ) {
-                        Box(Modifier.fillMaxWidth().background(bg)) {
+                        Box(Modifier.fillMaxWidth()) {
                             TimelineFoodRow(
                                 mealId = meal.id,
                                 item = item,
@@ -643,15 +636,25 @@ private fun TimelineFoodRow(
 @Composable
 private fun SelectionCircle(selected: Boolean) {
     val colors = KatekiTheme.colors
+    val still = LocalReducedMotion.current
+    val fill by animateColorAsState(
+        if (selected) colors.accent else Color.Transparent,
+        if (still) snap() else Motion.ease(150),
+        label = "selectionFill",
+    )
     Box(
         Modifier
             .size(20.dp)
             .clip(CircleShape)
-            .background(if (selected) colors.accent else Color.Transparent)
+            .background(fill)
             .border(1.5.dp, if (selected) colors.accent else colors.rule, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) {
+        AnimatedVisibility(
+            visible = selected,
+            enter = if (still) EnterTransition.None else fadeIn(Motion.ease(140)) + scaleIn(Motion.ease(180), initialScale = 0.6f),
+            exit = if (still) ExitTransition.None else fadeOut(Motion.ease(100)) + scaleOut(Motion.ease(100), targetScale = 0.6f),
+        ) {
             Icon(InkIcons.Check, contentDescription = null, tint = colors.canvas, modifier = Modifier.size(12.dp))
         }
     }

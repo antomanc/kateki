@@ -5,6 +5,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +78,7 @@ import dev.antomanc.kateki.ui.components.MealPhoto
 import dev.antomanc.kateki.ui.components.Segment
 import dev.antomanc.kateki.ui.components.SegmentedSwitch
 import dev.antomanc.kateki.ui.components.StarFilled
+import dev.antomanc.kateki.ui.components.liftInk
 import dev.antomanc.kateki.ui.components.pressScale
 import dev.antomanc.kateki.ui.components.rememberSyncedTextFieldState
 import dev.antomanc.kateki.ui.format.rememberFormats
@@ -172,6 +176,12 @@ internal fun QuickAddScreen(
         if (!pending) previous = if (hasQuery) results else emptyList()
     }
     val shown = if (pending) previous else results
+    val resultsList = rememberLazyListState()
+    // A keyed food can move down when a new search ranks it differently. Reset the
+    // anchor when the query changes and again when the pending results are replaced.
+    LaunchedEffect(state.draft, quickAdd.stateFilter, pending, preferred) {
+        resultsList.requestScrollToItem(0)
+    }
     Box(modifier.fillMaxSize().background(colors.canvas).testTag("quick_add_screen")) {
         Column(Modifier.fillMaxSize()) {
             QuickAddTopBar(
@@ -214,7 +224,12 @@ internal fun QuickAddScreen(
                 })
             }
             LazyColumn(
-                Modifier.fillMaxWidth().weight(1f).imePadding(),
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .imePadding()
+                    .testTag("quick_add_results"),
+                state = resultsList,
                 contentPadding = PaddingValues(start = QaGutter, end = QaGutter, top = 8.dp, bottom = 120.dp),
             ) {
                 if (quickAdd.estimateRequest != null) {
@@ -415,15 +430,16 @@ internal fun QuickAddScreen(
             }
         }
 
+        val shownPlate = rememberLastShown(quickAdd.plate.takeIf { it.isNotEmpty() })
         AnimatedVisibility(
             visible = quickAdd.plate.isNotEmpty(),
-            enter = if (still) EnterTransition.None else fadeIn(Motion.settle()),
-            exit = if (still) ExitTransition.None else fadeOut(Motion.settle()),
+            enter = if (still) EnterTransition.None else fadeIn(Motion.ease(180)) + slideInVertically(Motion.ease(220)) { it / 3 },
+            exit = if (still) ExitTransition.None else fadeOut(Motion.ease(150)) + slideOutVertically(Motion.ease(150)) { it / 3 },
             modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         ) {
             PlateStagingBar(
-                entries = quickAdd.plate,
-                enabled = quickAdd.estimateRequest == null,
+                entries = shownPlate ?: return@AnimatedVisibility,
+                enabled = quickAdd.plate.isNotEmpty() && quickAdd.estimateRequest == null,
                 onReview = { plateReviewOpen = true },
                 onCommit = actions.timeline::onQuickAddCommitPlate,
             )
@@ -955,7 +971,11 @@ internal fun PlateStagingBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(
-                Modifier.weight(1f).pressScale(enabled = enabled, onClick = onReview).heightIn(min = 48.dp),
+                Modifier
+                    .weight(1f)
+                    .pressScale(enabled = enabled, onClick = onReview)
+                    .heightIn(min = 48.dp)
+                    .liftInk(entries.size),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(

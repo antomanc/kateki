@@ -3,6 +3,8 @@ package dev.antomanc.kateki.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -15,6 +17,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
@@ -47,6 +51,27 @@ import org.robolectric.annotation.GraphicsMode
 class InkContinuityTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `closing an editor releases focus while its exit is still on screen`() {
+        var open by mutableStateOf(true)
+        compose.setContent {
+            KatekiTheme(dark = true) {
+                InkFullScreen(open, { open = false }) {
+                    BasicTextField(rememberTextFieldState("150"), Modifier.testTag("quantity"))
+                }
+            }
+        }
+        val quantity = compose.onNodeWithTag("quantity")
+        quantity.performClick().assertIsFocused()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { open = false }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
+        quantity.assertIsDisplayed().assertIsNotFocused()
+        compose.mainClock.advanceTimeBy(250)
+        quantity.assertDoesNotExist()
+    }
 
     @Test
     fun `an edit and an overage move the ink and its touch boundaries together`() {

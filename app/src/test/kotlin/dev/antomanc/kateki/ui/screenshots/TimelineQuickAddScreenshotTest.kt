@@ -2,9 +2,11 @@ package dev.antomanc.kateki.ui.screenshots
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import com.google.common.truth.Truth.assertThat
 import dev.antomanc.kateki.core.model.Meal
 import dev.antomanc.kateki.core.model.MealItem
@@ -194,6 +196,24 @@ class TimelineQuickAddScreenshotTest : ScreenshotHarness() {
         compose.onNodeWithTag("ledger_add_10").performClick()
         compose.onNodeWithTag("free_hour_9").performScrollTo().performClick()
         compose.runOnIdle { assertThat(requests).containsExactly(LocalTime.of(8, 38) to 10L, LocalTime.of(9, 0) to null).inOrder() }
+    }
+
+    @Test
+    @Config(qualifiers = COMPACT)
+    fun newSearchShowsFirstResultEvenWhenPreviousAnchorIsStillPresent() {
+        val food = quickAddLegumes.localResults.first()
+        val foods = List(24) { food.copy(foodKey = "food_$it") }.toImmutableList()
+        val current = androidx.compose.runtime.mutableStateOf(quickAddLegumes.copy(draft = "leg", localResults = foods))
+        compose.setContent {
+            KatekiTheme(dark = false) { DayScreen(current.value, NoActions, DayLinks(openSettings = {}), camera = {}) }
+        }
+        val first = compose.onNodeWithTag("local_match_0")
+        val top = first.getBoundsInRoot().top
+        compose.onNodeWithTag("quick_add_results").performScrollToIndex(12)
+        first.assertDoesNotExist()
+        compose.runOnIdle { current.value = current.value.copy(draft = "legumi", searchingFoods = true) }
+        compose.runOnIdle { current.value = current.value.copy(searchingFoods = false, localResults = foods.reversed().toImmutableList()) }
+        assertThat(first.assertIsDisplayed().getBoundsInRoot().top).isEqualTo(top)
     }
 
     @Test

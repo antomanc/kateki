@@ -35,7 +35,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val PredictiveBackSlide = 56.dp
-private const val ENTER_SLIDE_DIVISOR = 12
+private const val ENTER_SLIDE_DIVISOR = 16
+private const val EXIT_DURATION_MS = 200
 
 /**
  * Full-screen paper surface for focused flows (Quick-Add, Onboarding, Phase flows).
@@ -85,9 +86,9 @@ fun InkFullScreen(
             if (still) {
                 ExitTransition.None
             } else {
-                fadeOut(Motion.settle()) + slideOutVertically(Motion.settle()) { it / ENTER_SLIDE_DIVISOR }
+                fadeOut(Motion.ease(EXIT_DURATION_MS)) + slideOutVertically(Motion.ease(EXIT_DURATION_MS)) { it / ENTER_SLIDE_DIVISOR }
             },
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().releaseFocusOnExit(visible),
     ) {
         Box(
             Modifier

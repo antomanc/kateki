@@ -223,6 +223,11 @@ class DayScreenshotTest : ScreenshotHarness() {
 
     @Test
     @Config(qualifiers = COMPACT)
+    fun afterAddingToGroup360Sumi() =
+        capture("day_grouped_added_360", dark = true, groupedState(DayOverlay.None(selectedMealId = 910)), timelineKey = "free_12")
+
+    @Test
+    @Config(qualifiers = COMPACT)
     fun dayGrouped360Sumi() = capture("day_grouped_360", dark = true, groupedState(), timelineKey = "free_12")
 
     @Test

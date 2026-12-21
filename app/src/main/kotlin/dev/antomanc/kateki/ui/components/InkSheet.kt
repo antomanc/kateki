@@ -137,8 +137,8 @@ fun InkSheet(
         AnimatedVisibility(
             visible,
             enter = if (still) EnterTransition.None else slideInVertically(Motion.settle()) { it },
-            exit = if (still) ExitTransition.None else slideOutVertically(Motion.settle()) { it },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            exit = if (still) ExitTransition.None else slideOutVertically(Motion.ease(SHEET_EXIT_MS)) { it },
+            modifier = Modifier.align(Alignment.BottomCenter).releaseFocusOnExit(visible),
         ) {
             val drag = remember { Animatable(0f) }
             val dismissPx = with(density) { DismissDistance.toPx() }

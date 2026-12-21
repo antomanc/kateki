@@ -50,7 +50,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +65,7 @@ import dev.antomanc.kateki.core.model.MealItem
 import dev.antomanc.kateki.core.model.NutrientIntake
 import dev.antomanc.kateki.core.model.Nutrients
 import dev.antomanc.kateki.core.model.NutritionSource
+import dev.antomanc.kateki.ui.components.ClearFocusOnKeyboardDismiss
 import dev.antomanc.kateki.ui.components.FoodIconPickerContent
 import dev.antomanc.kateki.ui.components.FoodIconView
 import dev.antomanc.kateki.ui.components.InkButton
@@ -150,9 +150,9 @@ internal fun FoodEditorScreen(
     var draftGrams by remember(item.id, item.foodKey, item.grams) { mutableDoubleStateOf(item.grams) }
     val qtyState = rememberTextFieldState(formatUnitValue(draftGrams, activeUnit, pieceGrams))
     val qtyFocusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     var qtyFocused by remember { mutableStateOf(false) }
 
+    ClearFocusOnKeyboardDismiss(qtyFocused)
     LaunchedEffect(item.id, item.foodKey, item.grams, activeUnit) {
         val formatted = formatUnitValue(draftGrams, activeUnit, pieceGrams)
         if (qtyFocused || resolved.focusQuantity) {
@@ -166,7 +166,6 @@ internal fun FoodEditorScreen(
             qtyState.edit { selectAll() }
             try {
                 qtyFocusRequester.requestFocus()
-                keyboard?.show()
             } catch (_: IllegalStateException) {
                 // Focus node may detach during rapid overlay dismissal.
             }

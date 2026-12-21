@@ -1200,7 +1200,7 @@ private sealed interface MealSheetLayer {
 }
 
 @Composable
-private fun <T : Any> rememberLastShown(open: T?): T? {
+internal fun <T : Any> rememberLastShown(open: T?): T? {
     val holder = remember { LastShown<T>() }
     if (open != null) holder.value = open
     return holder.value

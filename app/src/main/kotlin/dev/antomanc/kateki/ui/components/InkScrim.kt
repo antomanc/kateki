@@ -16,6 +16,7 @@ import dev.antomanc.kateki.ui.theme.KatekiTheme
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
 import dev.antomanc.kateki.ui.theme.Motion
 
+internal const val SHEET_EXIT_MS = 260
 private const val SCRIM_TOP_ALPHA = 0.15f
 
 /**
@@ -35,7 +36,7 @@ fun InkScrim(
     AnimatedVisibility(
         visible,
         enter = if (still) EnterTransition.None else fadeIn(Motion.settle()),
-        exit = if (still) ExitTransition.None else fadeOut(Motion.settle()),
+        exit = if (still) ExitTransition.None else fadeOut(Motion.ease(SHEET_EXIT_MS)),
         modifier = modifier,
     ) {
         Box(

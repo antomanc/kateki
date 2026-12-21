@@ -336,7 +336,7 @@ data class DayUiState(
     val isLookingUpProduct: Boolean
         get() = (overlay as? DayOverlay.Camera)?.scanState is BarcodeScanState.LookingUp
 
-    /** The meal highlighted in the hero and the list: the open one, or the one last closed. */
+    /** The meal highlighted in the hero: the open one, or the one last closed. */
     val selectedMealId: Long?
         get() =
             when (overlay) {
@@ -366,7 +366,7 @@ data class DayUiState(
                 }
             }
 
-    /** The sitting highlighted in the hero bar and the diary list. */
+    /** The sitting highlighted in the hero bar. */
     val selectedSittingKey: String?
         get() =
             when (overlay) {
