@@ -94,8 +94,8 @@ internal fun LazyListScope.mealLedger(
 ) {
     val byHour = state.sittings.groupBy { it.startTime.hour }
     val selectedHours = state.selectedHours()
-    val start = if (state.isSelecting) 0 else byHour.keys.minOrNull() ?: if (state.isToday) minOf(state.now.hour, 7) else 7
-    if (!state.isSelecting && start > 0) {
+    val start = byHour.keys.minOrNull() ?: if (state.isToday) minOf(state.now.hour, 7) else 7
+    if (start > 0) {
         item(key = "earlier_hours") {
             var expanded by rememberSaveable(state.date) { mutableStateOf(false) }
             val formats = rememberFormats()
@@ -126,7 +126,7 @@ internal fun LazyListScope.mealLedger(
                 )
             }
             if (expanded) {
-                for (hour in 0 until start) FreeHour(hour, actions, gutter, false)
+                for (hour in 0 until start) FreeHour(hour, actions, gutter, state.isSelecting)
             }
         }
     }
@@ -280,7 +280,7 @@ private fun SittingLedgerEntry(
                 if (showMoveTarget) {
                     MoveHere(sitting.startTime, actions)
                 } else {
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.size(48.dp))
                 }
             } else {
                 Box(
@@ -565,15 +565,15 @@ private fun TimelineFoodRow(
                     else -> Color.Transparent
                 },
             ).combinedClickable(onClick = openEditor, onLongClick = onLongClick)
-            .padding(start = 6.dp, end = if (state.isSelecting) 10.dp else 0.dp, top = 6.dp, bottom = 6.dp)
+            .padding(start = 6.dp, end = 0.dp, top = 6.dp, bottom = 6.dp)
             .testTag("diary_ingredient_${mealId}_${item.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (state.isSelecting) {
-            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { SelectionCircle(isSelected) }
-        } else {
-            if (photo != null) {
+        Box(Modifier.size(if (photo != null) 30.dp else 28.dp), contentAlignment = Alignment.Center) {
+            if (state.isSelecting) {
+                SelectionCircle(isSelected)
+            } else if (photo != null) {
                 MealPhoto(photo, size = 30.dp)
             } else {
                 FoodIconView(item = item, display = display, size = 28.dp)
@@ -623,7 +623,9 @@ private fun TimelineFoodRow(
             modifier = Modifier.widthIn(min = 32.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.End,
         )
-        if (!state.isSelecting) {
+        if (state.isSelecting) {
+            Spacer(Modifier.size(36.dp))
+        } else {
             Box(
                 Modifier
                     .size(36.dp)
@@ -665,12 +667,12 @@ internal fun SelectionTopBar(
 ) {
     val colors = KatekiTheme.colors
     val type = KatekiTheme.type
-    Column(modifier.fillMaxWidth().background(colors.canvas)) {
+    Box(modifier.fillMaxWidth().background(colors.canvas)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(start = 10.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
+                .align(Alignment.Center)
+                .padding(start = 10.dp, end = 16.dp)
                 .testTag("selection_top_bar"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -701,7 +703,13 @@ internal fun SelectionTopBar(
                 Text(stringResource(R.string.timeline_select_all), style = type.labelMedium, color = colors.accent)
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .align(Alignment.BottomCenter)
+                .background(colors.hairline),
+        )
     }
 }
 

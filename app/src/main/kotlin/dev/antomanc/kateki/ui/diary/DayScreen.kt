@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,7 +46,6 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
@@ -149,31 +148,6 @@ fun DayScreen(
     }
 }
 
-/** Keep a visible meal in place when selection expands the collapsed early hours above it. */
-@Composable
-private fun rememberLedgerState(state: DayUiState, prefix: Int): LazyListState {
-    val selecting = state.isSelecting
-    val firstHour =
-        state.sittings
-            .firstOrNull()
-            ?.startTime
-            ?.hour ?: 0
-    val list = rememberLazyListState(if (selecting) prefix + firstHour else 0)
-    val previous = remember(state.date) { mutableStateOf(selecting) }
-    SideEffect {
-        if (selecting && !previous.value) {
-            val visible = list.layoutInfo.visibleItemsInfo
-            val anchor = visible.firstOrNull { row -> state.sittings.any { it.key == row.key } }
-            val sitting = state.sittings.firstOrNull { it.key == anchor?.key }
-            if (anchor != null && sitting != null) {
-                list.requestScrollToItem(prefix + sitting.startTime.hour, -anchor.offset)
-            }
-        }
-        previous.value = selecting
-    }
-    return list
-}
-
 @Composable
 private fun CompactDay(
     state: DayUiState,
@@ -182,7 +156,7 @@ private fun CompactDay(
     camera: @Composable () -> Unit,
     renderSheets: Boolean = true,
 ) {
-    val listState = rememberLedgerState(state, if (state.isToday && links.onOpenCheckIn == null) 2 else 1)
+    val listState = rememberLazyListState()
     val showStickyBudget by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
     Box(
@@ -191,23 +165,25 @@ private fun CompactDay(
             .dayHorizontalSwipe(state.canGoForward && !state.isSelecting, actions::onPreviousDay, actions::onNextDay),
     ) {
         Column(Modifier.fillMaxSize()) {
-            if (state.isSelecting) {
-                SelectionTopBar(
-                    selectedCount = state.selectedRows.size,
-                    onClear = actions.timeline::onClearSelection,
-                    onSelectAll = actions.timeline::onToggleSelectAll,
-                    modifier = Modifier.statusBarsPadding(),
-                )
-            } else {
+            Box(Modifier.fillMaxWidth()) {
                 DayHeader(state, actions, links, CompactGutter, Modifier.statusBarsPadding())
+                if (state.isSelecting) {
+                    SelectionTopBar(
+                        selectedCount = state.selectedRows.size,
+                        onClear = actions.timeline::onClearSelection,
+                        onSelectAll = actions.timeline::onToggleSelectAll,
+                        modifier = Modifier.matchParentSize().statusBarsPadding(),
+                    )
+                }
             }
-            if (!state.isSelecting) {
+            Box(Modifier.fillMaxWidth()) {
                 WeekStrip(
                     selectedDate = state.date,
                     today = state.today,
                     loggedDates = state.loggedDates,
                     gutter = CompactGutter,
-                    onSelectDate = actions::onOpenDiaryDate,
+                    onSelectDate = { if (!state.isSelecting) actions.onOpenDiaryDate(it) },
+                    modifier = if (state.isSelecting) Modifier.alpha(DISABLED_ALPHA) else Modifier,
                 )
             }
             // StickyBudgetBar overlays the list top edge so scrolling never shifts LazyColumn.
@@ -343,21 +319,23 @@ private fun WideDay(
         Box(Modifier.width(1.dp).fillMaxHeight().background(KatekiTheme.colors.hairline))
         Box(Modifier.weight(RIGHT_PANE_WEIGHT).fillMaxHeight()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                if (state.isSelecting) {
-                    SelectionTopBar(
-                        selectedCount = state.selectedRows.size,
-                        onClear = actions.timeline::onClearSelection,
-                        onSelectAll = actions.timeline::onToggleSelectAll,
-                    )
-                } else {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                     DiaryTitle(
                         state.sittings.size,
                         Modifier.padding(start = CompactGutter, end = CompactGutter, top = 16.dp, bottom = 6.dp),
                     )
+                    if (state.isSelecting) {
+                        SelectionTopBar(
+                            selectedCount = state.selectedRows.size,
+                            onClear = actions.timeline::onClearSelection,
+                            onSelectAll = actions.timeline::onToggleSelectAll,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
                 }
                 LazyColumn(
                     Modifier.weight(1f).imePadding().testTag("diary_hours"),
-                    state = rememberLedgerState(state, 0),
+                    state = rememberLazyListState(),
                     contentPadding = PaddingValues(bottom = DockClearance),
                 ) {
                     if (state.meals.isEmpty()) {
