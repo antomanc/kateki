@@ -16,6 +16,7 @@ object McpToolSchemas {
             "undo",
             "manage_memory",
             "edit_meal",
+            "optimize_day",
             "queue_meal",
             "add_meal_items",
             "adjust_meal",
@@ -29,27 +30,41 @@ object McpToolSchemas {
             add(
                 tool(
                     "get_context",
-                    "Start here for local time, targets, planned and eaten intake, preferences, sync and available tools.",
+                    "[READ] Start here for local time, targets, planned and eaten intake, preferences, sync and available tools. " +
+                        "Pass include_coach=true for adaptive TDEE, weight trend, guardrails, watch nutrients and recent daily logs.",
                     buildJsonObject {
                         putJsonObject("nutrient_catalog") { put("type", "boolean") }
+                        putJsonObject("include_coach") {
+                            put("type", "boolean")
+                            put(
+                                "description",
+                                "Include adaptive metabolic/coaching context (TDEE, EWMA weight, guardrails, watch nutrients, daily logs).",
+                            )
+                        }
+                        putJsonObject("coach_days") {
+                            put("type", "integer")
+                            put("description", "Daily log window when include_coach=true (default 7, range 1..28).")
+                        }
+                        putJsonObject("include_markdown") {
+                            put("type", "boolean")
+                            put("description", "Include compact CoachSummary Markdown inside coach when include_coach=true.")
+                        }
                     },
                 ),
             )
             add(getDayTool())
             add(reportSchema())
-            add(plannerSchema(false))
-            add(plannerSchema(true))
+            add(solveAlternativesSchema())
             add(
                 tool(
                     "get_shopping_list",
-                    "Upcoming meals from date (default today) for days (default 1), minus unexpired stock.",
+                    "[READ] Upcoming meals from date (default today) for days (default 1), minus unexpired stock.",
                     buildJsonObject {
                         putJsonObject("date") { put("type", "string") }
                         putJsonObject("days") { put("type", "integer") }
                     },
                 ),
             )
-            add(getCoachContextTool())
             add(getPantryAndPresetsTool())
             add(searchFoodsTool())
             add(lookupOffTool())
@@ -80,10 +95,12 @@ object McpToolSchemas {
                             "queue_meal",
                             "fit_portions",
                             "adjust_meal",
+                            "optimize_day",
                             "add_meal_items",
                             "delete_or_replace_meal",
                             "edit_meal",
                             "get_report",
+                            "solve_alternatives",
                             "plan_days",
                             "find_substitutions",
                         )
@@ -163,7 +180,7 @@ object McpToolSchemas {
         tool(
             name = "get_day",
             description =
-                "Use eaten and remaining for intake so far, planned and remainingAfterPlanned for later meals (phone time). " +
+                "[READ] Use eaten and remaining for intake so far, planned and remainingAfterPlanned for later meals (phone time). " +
                     "pendingSync overlaps both. Ignore legacy consumed for future dates. Use summary_only for quick checks.",
             properties =
                 buildJsonObject {
@@ -175,30 +192,10 @@ object McpToolSchemas {
                 },
         )
 
-    private fun getCoachContextTool() =
-        tool(
-            name = "get_coach_context",
-            description =
-                "Read phase, weight trend, Kalman TDEE, model uncertainty, diary coverage, " +
-                    "weekly adherence, biofeedback, guardrails, micronutrients, supplements, diet profile/notes, " +
-                    "and recent daily logs (plus optional Markdown summary).",
-            properties =
-                buildJsonObject {
-                    putJsonObject("days") {
-                        put("type", "integer")
-                        put("description", "Daily log window ending today (default 7, range 1..28).")
-                    }
-                    putJsonObject("include_markdown") {
-                        put("type", "boolean")
-                        put("description", "Include Kateki's compact CoachSummary Markdown alongside structured JSON (default false).")
-                    }
-                },
-        )
-
     private fun getPantryAndPresetsTool() =
         tool(
             name = "get_pantry_and_presets",
-            description = "Usual foods and portions, saved presets and products. Does not indicate current stock.",
+            description = "[READ] Usual foods and portions, saved presets and products. Does not indicate current stock.",
             properties = buildJsonObject {},
         )
 
@@ -206,7 +203,7 @@ object McpToolSchemas {
         tool(
             name = "search_foods",
             description =
-                "Diet-aware FTS5 search over Kateki's verified nutrition_core.db (USDA/CREA/curated staples), " +
+                "[READ] Diet-aware FTS5 search over Kateki's verified nutrition_core.db (USDA/CREA/curated staples), " +
                     "plus saved products and presets. Use query or queries. Check low confidence matches before logging.",
             properties =
                 buildJsonObject {
@@ -241,7 +238,7 @@ object McpToolSchemas {
     private fun lookupOffTool() =
         tool(
             name = "lookup_off",
-            description = "Look up packaged products in Open Food Facts by barcode or search query (checks personal pantry first).",
+            description = "[READ] Look up packaged products in Open Food Facts by barcode or search query (checks personal pantry first).",
             properties =
                 buildJsonObject {
                     putJsonObject("barcode") {
@@ -259,7 +256,7 @@ object McpToolSchemas {
         tool(
             name = "fit_portions",
             description =
-                "Deterministic portion solver (Kateki PortionFit): adjusts unpinned ingredient grams to hit target " +
+                "[PREVIEW — no writes] Deterministic portion solver (Kateki PortionFit): adjusts unpinned ingredient grams to hit target " +
                     "kcal and/or macros without LLM arithmetic. Returns original vs fitted grams and tolerance hit status.",
             properties =
                 buildJsonObject {
@@ -276,7 +273,7 @@ object McpToolSchemas {
         tool(
             name = "get_sync_status",
             description =
-                "Check snapshot freshness, simulation mode flag, pending inbox count, and command receipts " +
+                "[READ] Check snapshot freshness, simulation mode flag, pending inbox count, and command receipts " +
                     "(QUEUED, APPLIED, REJECTED, CONFLICT, CANCELLED).",
             properties =
                 buildJsonObject {
@@ -292,6 +289,7 @@ object McpToolSchemas {
 internal object McpWriteToolSchemas {
     fun all(): List<JsonObject> =
         listOf(
+            optimizeDaySchema(),
             queueMealTool(),
             editSchema(),
             memorySchema(),
@@ -299,7 +297,7 @@ internal object McpWriteToolSchemas {
             McpToolSchemas.tool(
                 name = "add_meal_items",
                 description =
-                    "Append foods to a READY meal by meal_id or pending command_id from get_day. " +
+                    "[WRITE — supports preview=true] Append foods to a READY meal by meal_id or pending command_id from get_day. " +
                         "Keeps time and title. Omit source.",
                 properties =
                     buildJsonObject {
@@ -322,9 +320,11 @@ internal object McpWriteToolSchemas {
         McpToolSchemas.tool(
             name = "adjust_meal",
             description =
-                "Edit a READY meal by meal_id or pending command_id and fingerprint. Choose target_kcal (meal), " +
-                    "target_day_kcal (including plans), or set_grams (map from zero-based item index to grams). " +
-                    "Pin indices when fitting. Returns changes and projected totals. preview=true skips the write.",
+                "[WRITE — supports preview=true] Edit a single READY meal by meal_id or pending command_id and fingerprint. " +
+                    "Use set_grams (map from zero-based index to grams) OR fit to target_kcal/target_day_kcal, " +
+                    "target_protein/target_day_protein, target_carbs/fat, min_kcal/max_kcal, min_protein, max_carbs/fat, " +
+                    "min_fiber/max_fiber with optional pinned_indices and realistic default portion bounds. " +
+                    "Returns diff, clamped flags and projected totals.",
             properties =
                 buildJsonObject {
                     putJsonObject("meal_id") { put("type", "string") }
@@ -332,6 +332,17 @@ internal object McpWriteToolSchemas {
                     putJsonObject("expected_fingerprint") { put("type", "string") }
                     putJsonObject("target_kcal") { put("type", "integer") }
                     putJsonObject("target_day_kcal") { put("type", "integer") }
+                    putJsonObject("target_protein") { put("type", "integer") }
+                    putJsonObject("target_day_protein") { put("type", "integer") }
+                    putJsonObject("target_carbs") { put("type", "integer") }
+                    putJsonObject("target_fat") { put("type", "integer") }
+                    putJsonObject("min_kcal") { put("type", "integer") }
+                    putJsonObject("max_kcal") { put("type", "integer") }
+                    putJsonObject("min_protein") { put("type", "integer") }
+                    putJsonObject("max_carbs") { put("type", "integer") }
+                    putJsonObject("max_fat") { put("type", "integer") }
+                    putJsonObject("min_fiber") { put("type", "number") }
+                    putJsonObject("max_fiber") { put("type", "number") }
                     putJsonObject("pinned_indices") {
                         put("type", "array")
                         putJsonObject("items") { put("type", "integer") }
@@ -350,7 +361,7 @@ internal object McpWriteToolSchemas {
         McpToolSchemas.tool(
             name = "queue_meal",
             description =
-                "Validate and queue a READY meal on today or a future pre-log day (up to today + 7). " +
+                "[WRITE — supports preview=true] Validate and queue a READY meal on today or a future pre-log day (up to today + 7). " +
                     "Pass grounded refs (`db:`, `mem:`, `preset:`, `off:`) so the server resolves exact values, " +
                     "micronutrients, and yield conversions; use `ref: 'ai'` for label values or estimates (Atwater checked).",
             properties =
@@ -378,8 +389,9 @@ internal object McpWriteToolSchemas {
         McpToolSchemas.tool(
             name = "delete_or_replace_meal",
             description =
-                "Delete or atomically replace either a pending inbox meal (`command_id`) or a synced READY meal " +
-                    "(`meal_id` + `expected_date` + `expected_fingerprint`). Returns CONFLICT if the phone modified it.",
+                "[WRITE — supports preview=true] Delete or atomically replace either a pending inbox meal (`command_id`) " +
+                    "or a synced READY meal (`meal_id` + `expected_date` + `expected_fingerprint`). " +
+                    "Returns CONFLICT if the phone modified it.",
             properties =
                 buildJsonObject {
                     putJsonObject("operation") {
@@ -430,7 +442,9 @@ internal object McpWriteToolSchemas {
     private fun setDayKindTool() =
         McpToolSchemas.tool(
             name = "set_day_kind",
-            description = "Set a calendar date (up to today + 7) to TRAINING or REST for the active training split.",
+            description =
+                "[WRITE — supports preview=true] Set a calendar date (up to today + 7) " +
+                    "to TRAINING or REST for the active training split.",
             properties =
                 buildJsonObject {
                     putJsonObject("date") { put("type", "string") }
@@ -449,7 +463,9 @@ internal object McpWriteToolSchemas {
     private fun queueWeightTool() =
         McpToolSchemas.tool(
             name = "queue_weight",
-            description = "Queue a body-weight weigh-in (kg) for today or a past date with an explicit measured_at timestamp.",
+            description =
+                "[WRITE — supports preview=true] Queue a body-weight weigh-in (kg) for today or a past date " +
+                    "with an explicit measured_at timestamp.",
             properties =
                 buildJsonObject {
                     putJsonObject("date") { put("type", "string") }

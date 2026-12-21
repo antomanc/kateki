@@ -2,12 +2,16 @@ package dev.antomanc.kateki.mcp
 
 import dev.antomanc.kateki.core.sync.SyncJson
 import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.bool
+import dev.antomanc.kateki.mcp.McpToolExecutor.Companion.int
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
 import java.time.Clock
 import java.time.LocalDateTime
+
+private const val DEFAULT_COACH_DAYS = 7
+private const val MAX_COACH_DAYS = 28
 
 internal suspend fun StateStore.context(args: JsonObject, clock: Clock, readOnly: Boolean): ToolCallResult {
     val overlay = currentOverlay() ?: return McpToolExecutor.noSnapshotError()
@@ -26,6 +30,7 @@ internal suspend fun StateStore.context(args: JsonObject, clock: Clock, readOnly
         )
     val recent = recentStatuses()
     val pending = pendingCommands().size
+    val includeCoach = args.bool("include_coach") == true
     return ToolCallResult(
         buildJsonObject {
             day.forEach { (key, value) -> if (key !in setOf("meals", "hours")) put(key, value) }
@@ -40,6 +45,21 @@ internal suspend fun StateStore.context(args: JsonObject, clock: Clock, readOnly
             put("phoneCapabilities", SyncJson.encodeToJsonElement(snapshot.capabilities))
             if (args.bool("nutrient_catalog") == true) put("nutrientCatalog", nutrientCatalog())
             snapshot.phases.firstOrNull { it.endDate == null }?.let { put("activePhase", SyncJson.encodeToJsonElement(it)) }
+            if (includeCoach) {
+                val days = (args.int("coach_days") ?: DEFAULT_COACH_DAYS).coerceIn(1, MAX_COACH_DAYS)
+                val includeMarkdown = args.bool("include_markdown") == true
+                val coachInput = overlay.coachInput(today = today, daysWindow = days, throughTime = now.toLocalTime())
+                put(
+                    "coach",
+                    McpJsonFormatters.coachContext(
+                        input = coachInput,
+                        today = today,
+                        capturedAt = snapshot.capturedAt,
+                        simulationMode = simulationMode,
+                        includeMarkdown = includeMarkdown,
+                    ),
+                )
+            }
         },
     )
 }

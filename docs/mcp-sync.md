@@ -126,27 +126,28 @@ When an agent queues a meal and immediately asks *"what macros are left for dinn
 
 | Tool | Kind | Description |
 | --- | --- | --- |
-| `get_context` | Read | Start here for local time, targets, phase, preferences, conflicts, available tools and phone capabilities. |
-| `get_report` | Read | Summarize up to 366 finished days. Set `compare` for the preceding period. |
-| `plan_days` | Preview | Rank up to three recent or supplied meal alternatives per day within a 28-day horizon. |
-| `find_substitutions` | Preview | Compare recent or supplied candidates against a grounded `original` ingredient. |
-| `get_shopping_list` | Read | Aggregate upcoming diary meals by food and weight state. Deduct explicitly recorded, unexpired quantities. |
-| `manage_memory` | Write | Save or forget a named alias, preference or pantry item. |
-| `edit_meal` | Write | Simulate or submit one or more meal changes. |
-| `undo` | Write | Reverse a confirmed meal operation or batch within 30 days when the resulting meals are unchanged. |
+| `get_context` | Read | Start here for local time, targets, phase, preferences, conflicts, available tools and phone capabilities. Pass `include_coach: true` (and optional `coach_days`, `include_markdown`) for adaptive TDEE, EWMA weight, guardrails, watch nutrients and recent daily logs. |
 | `get_day` | Read | Targets (including training/rest split), logged & overlaid meals (with `mealId`, `fingerprint`, `pendingSync`), and remaining kcal/macros for a date (`YYYY-MM-DD`, up to `today + 7`). |
-| `get_coach_context` | Read | Structured 7-day diary (override with `days`, 1–28) & adaptive metabolic context (active phase, EWMA weight, adaptive TDEE, adherence, biofeedback, guardrails, weekly micronutrients, supplements, diet profile/notes) with Markdown only when `include_markdown: true`. |
+| `get_report` | Read | Summarize up to 366 finished days. Set `compare` for the preceding period. |
+| `solve_alternatives` | Preview | Deterministic portion solver with realistic default portion bounds (explicit bounds override; clamped items are flagged). Pass `original` to compare ingredient substitutions, or omit `original` to fit additions against remaining day budgets (up to 28 days). No writes. |
+| `get_shopping_list` | Read | Aggregate upcoming diary meals by food and weight state. Deduct explicitly recorded, unexpired quantities. |
 | `get_pantry_and_presets` | Read | Usual portions, presets, scanned products and saved custom foods. Explicit records are under `memory`. Derived suggestions are separate under `observedHabits`. |
 | `search_foods` | Grounding | Search local foods, presets and saved products by name or barcode. Pass `query` or up to 12 `queries` at once. |
 | `lookup_off` | Grounding | Open Food Facts lookup by barcode or search query. |
-| `fit_portions` | Math | Deterministic portion solver (`PortionFit`) that adjusts unpinned grams to hit target kcal/macros, returning original vs fitted grams and tolerance hit count. |
-| `queue_meal` | Write | Validates and queues a meal (today or pre-logged up to `+7` days). Grounded refs (`db:`, `preset:`, `mem:`, `off:`) resolve server-side with micronutrients and `WeightConversion`; `AI_ESTIMATE` items pass `AtwaterCheck` and never carry micronutrients. |
-| `add_meal_items` | Write | Append one or more `items` to a READY meal using `meal_id` or pending `command_id` and `expected_fingerprint` from `get_day`. Accepts `preview` and `idempotency_key`. Use food references or AI items without a new source attribution. Keeps the date, time, title and group. |
-| `adjust_meal` | Write | Change quantities by index or fit a meal to a meal/day kcal target with optional pins. Returns a diff and projected totals. |
-| `delete_or_replace_meal` | Write | Deletes or replaces a pending inbox command (`command_id`) or a synced `READY` meal (`meal_id` + `expected_date` + `expected_fingerprint`). |
-| `set_day_kind` | Write | Sets a date to `TRAINING` or `REST`. |
-| `queue_weight` | Write | Queues a weigh-in with explicit `measured_at` timestamp. |
+| `fit_portions` | Preview | Deterministic portion solver (`PortionFit`) that adjusts unpinned grams to hit target kcal/macros, returning original vs fitted grams and tolerance hit count. No writes. |
 | `get_sync_status` | Read | Reports snapshot freshness (`capturedAt`, `simulationMode`), pending inbox count, and command receipt status (`QUEUED`, `DELIVERED`, `APPLIED`, `REJECTED`, `CONFLICT`, `CANCELLED`, `resolvedMealId`). |
+| `optimize_day` | Write (previewable) | Jointly adjust portions across a day's planned (or all) READY meals to meet kcal range, minimum/target protein, macro caps, and fiber bounds with minimal portion changes and realistic default bounds. `preview: true` returns per-meal diffs and before/after day totals; omitting `preview` applies atomically (reversible with `undo`). |
+| `adjust_meal` | Write (previewable) | Change quantities by index (`set_grams`) or fit a single READY meal to meal/day kcal, protein, macro, and fiber targets/constraints with optional pins and realistic default bounds. Returns diff, clamped flags, and projected totals. |
+| `edit_meal` | Write (previewable) | Simulate or submit one or more meal additions, edits, or deletions atomically. |
+| `queue_meal` | Write (previewable) | Validates and queues a meal (today or pre-logged up to `+7` days). Grounded refs (`db:`, `preset:`, `mem:`, `off:`) resolve server-side with micronutrients and `WeightConversion`; `AI_ESTIMATE` items pass `AtwaterCheck` and never carry micronutrients. |
+| `add_meal_items` | Write (previewable) | Append one or more `items` to a READY meal using `meal_id` or pending `command_id` and `expected_fingerprint` from `get_day`. Accepts `preview` and `idempotency_key`. Keeps the date, time, title and group. |
+| `delete_or_replace_meal` | Write (previewable) | Deletes or replaces a pending inbox command (`command_id`) or a synced `READY` meal (`meal_id` + `expected_date` + `expected_fingerprint`). |
+| `manage_memory` | Write (previewable) | Save or forget a named alias, preference or pantry item. |
+| `undo` | Write (previewable) | Reverse a confirmed meal operation or batch within 30 days when the resulting meals are unchanged. |
+| `set_day_kind` | Write (previewable) | Sets a date to `TRAINING` or `REST`. |
+| `queue_weight` | Write (previewable) | Queues a weigh-in with explicit `measured_at` timestamp. |
+
+> Backward-compatible aliases `plan_days`, `find_substitutions`, and `get_coach_context` remain accepted by the server dispatcher even though `tools/list` exposes the streamlined surface above. Every tool description is prefixed with `[READ]`, `[PREVIEW — no writes]`, or `[WRITE — supports preview=true]`.
 
 ### Editing and simulation
 

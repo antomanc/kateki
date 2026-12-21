@@ -31,11 +31,13 @@ private const val OPTIONS = 3
 private const val MAX_CHOICES = 12
 private const val MAX_INGREDIENTS = 16
 private const val HORIZON = 28L
-private const val MAX_PORTION = 3000.0
 
 private data class Choice(val raw: List<JsonObject>, val portions: List<PortionRange>)
 
 internal class AgentPlanner(private val store: StateStore, private val resolver: FoodResolver) {
+    suspend fun solve(args: JsonObject): ToolCallResult =
+        if ("original" in args) substitute(args) else plan(args)
+
     suspend fun plan(args: JsonObject): ToolCallResult {
         val state = store.currentOverlay() ?: return McpToolExecutor.noSnapshotError()
         val today = LocalDate.now(store.clock.withZone(state.zoneId))
@@ -52,6 +54,7 @@ internal class AgentPlanner(private val store: StateStore, private val resolver:
         return ToolCallResult(
             buildJsonObject {
                 put("preview", true)
+                put("mode", "day_budget")
                 putJsonArray("days") {
                     repeat(days) { index ->
                         val day = state.dayView(date.plusDays(index.toLong()), today)
@@ -85,6 +88,8 @@ internal class AgentPlanner(private val store: StateStore, private val resolver:
         val choices = choices(args, snapshot).filter { choice -> choice.portions.none { it.food.foodKey == source.foodKey } }
         return ToolCallResult(
             buildJsonObject {
+                put("preview", true)
+                put("mode", "substitution")
                 put("original", macroJson(amounts))
                 put("choices", rank(choices, args.goal(target, null), args))
             },
@@ -92,8 +97,9 @@ internal class AgentPlanner(private val store: StateStore, private val resolver:
     }
 
     private suspend fun choices(args: JsonObject, snapshot: SyncSnapshotV1): List<Choice> {
+        val typical = typicalGramsMap(snapshot)
         if ("alternatives" !in args) {
-            return resolver.recentChoices(snapshot, "original" in args).ifEmpty { invalid("Supply grounded alternatives.") }
+            return resolver.recentChoices(snapshot, "original" in args, typical).ifEmpty { invalid("Supply grounded alternatives.") }
         }
         val raw = args["alternatives"] as? JsonArray ?: invalid("Provide grounded alternatives from search_foods.")
         if (raw.size !in 1..MAX_CHOICES) invalid("Provide 1 to 12 alternative ingredient lists.")
@@ -101,7 +107,13 @@ internal class AgentPlanner(private val store: StateStore, private val resolver:
             val list = entry as? JsonArray ?: invalid("Each alternative is an array.")
             if (list.size !in 1..MAX_INGREDIENTS) invalid("Choose 1 to 16 foods per alternative.")
             val objects = list.map { it as? JsonObject ?: invalid("Invalid ingredient.") }
-            Choice(objects, objects.map { bounds(it, resolve(it, snapshot)) })
+            Choice(
+                objects,
+                objects.map { obj ->
+                    val item = resolve(obj, snapshot)
+                    bounds(obj, item, typical[item.foodKey])
+                },
+            )
         }
     }
 
@@ -119,25 +131,21 @@ internal class AgentPlanner(private val store: StateStore, private val resolver:
     }
 }
 
-private fun bounds(obj: JsonObject, item: MealItem): PortionRange {
-    if (obj.bool("pinned") == true) return PortionRange(item, item.grams, item.grams, 1.0)
-    val min = obj.dbl("min_grams") ?: item.grams / 2
-    val max = obj.dbl("max_grams") ?: minOf(MAX_PORTION, item.grams * 2)
-    return try {
-        PortionRange(item, min, max, obj.dbl("step_grams") ?: 1.0)
-    } catch (_: IllegalArgumentException) {
-        invalid("No permitted portion between the supplied bounds.")
-    }
+private fun bounds(obj: JsonObject, item: MealItem, typicalGrams: Double?): PortionRange {
+    if (obj.bool("pinned") == true) return PortionRange(item, item.grams, item.grams, 1.0, explicit = true)
+    return rangeWithOverrides(item, typicalGrams, obj.dbl("min_grams"), obj.dbl("max_grams"), obj.dbl("step_grams"))
 }
 
 private fun JsonObject.goal(target: MealPlanNumbers, ceiling: Int?) =
     PortionGoal(
-        target,
-        dbl("min_fiber"),
-        listOfNotNull(ceiling, int("max_kcal")).minOrNull(),
-        int("min_protein"),
-        int("max_carbs"),
-        int("max_fat"),
+        target = target,
+        minFiber = dbl("min_fiber"),
+        maxKcal = listOfNotNull(ceiling, int("max_kcal")).minOrNull(),
+        minProtein = int("min_protein"),
+        maxCarbs = int("max_carbs"),
+        maxFat = int("max_fat"),
+        minKcal = int("min_kcal"),
+        maxFiber = dbl("max_fiber"),
     )
 
 private fun rank(choices: List<Choice>, goal: PortionGoal, args: JsonObject): JsonArray {
@@ -153,6 +161,7 @@ private fun rank(choices: List<Choice>, goal: PortionGoal, args: JsonObject): Js
                 put("meetsConstraints", option.unmet.isEmpty())
                 put("unmet", SyncJson.encodeToJsonElement(option.unmet))
                 put("withinTolerance", option.drift <= 1.0)
+                put("clamped", option.clamped.isNotEmpty())
                 put("totals", macroJson(NutritionCalculator.mealTotals(option.foods)))
                 put("nutrients", nutrientDetails(option.foods, selected))
                 putJsonArray("items") {
@@ -163,6 +172,10 @@ private fun rank(choices: List<Choice>, goal: PortionGoal, args: JsonObject): Js
                                 put("name", item.name)
                                 put("grams", item.grams)
                                 put("weight_state", item.weightState.name)
+                                option.clamped[index]?.let { bound ->
+                                    put("clamped", bound)
+                                    put("bounds", boundsJson(choice.portions[index]))
+                                }
                             },
                         )
                     }
@@ -172,18 +185,22 @@ private fun rank(choices: List<Choice>, goal: PortionGoal, args: JsonObject): Js
     )
 }
 
-internal fun plannerSchema(substitute: Boolean): JsonObject {
-    val description =
-        if (substitute) {
-            "Compare substitutions to original energy and macros."
-        } else {
-            "Fit a proposed addition per day against remaining kcal after plans and reserve. Up to 28 days, no writes."
-        }
-    return McpToolSchemas.tool(
-        if (substitute) "find_substitutions" else "plan_days",
-        description + " Omit alternatives for recent catalog foods or supply 1–12 ingredient arrays.",
+internal fun solveAlternativesSchema(): JsonObject =
+    McpToolSchemas.tool(
+        "solve_alternatives",
+        "[PREVIEW — no writes] Deterministic portion solver over meal or ingredient alternatives with realistic default portion bounds " +
+            "(pass explicit min_grams/max_grams/step_grams to override; clamped items are flagged). " +
+            "Pass 'original' to compare substitutions against an ingredient, or omit 'original' to fit additions against remaining " +
+            "day budgets (up to 28 days). Omit 'alternatives' to reuse recent catalog foods, or supply 1–12 ingredient arrays.",
         buildJsonObject {
-            if (substitute) putJsonObject("original") { put("type", "object") } else putJsonObject("date") { put("type", "string") }
+            putJsonObject("original") {
+                put("type", "object")
+                put("description", "Substitution mode: grounded {ref, grams, weight_state?} to replace.")
+            }
+            putJsonObject("date") {
+                put("type", "string")
+                put("description", "Day-budget mode: start ISO date YYYY-MM-DD (defaults to today).")
+            }
             putJsonObject("alternatives") {
                 put("type", "array")
                 putJsonObject("items") {
@@ -198,22 +215,26 @@ internal fun plannerSchema(substitute: Boolean): JsonObject {
                 "days",
                 "reserve_kcal",
                 "target_kcal",
-                "target_protein",
-                "target_carbs",
-                "target_fat",
+                "min_kcal",
                 "max_kcal",
+                "target_protein",
                 "min_protein",
+                "target_carbs",
                 "max_carbs",
+                "target_fat",
                 "max_fat",
             ).forEach { putJsonObject(it) { put("type", "integer") } }
             putJsonObject("min_fiber") { put("type", "number") }
+            putJsonObject("max_fiber") { put("type", "number") }
         },
-        if (substitute) listOf("original") else emptyList(),
     )
-}
 
 /** Recent catalog meals are suggestions only. Never reuse an earlier AI estimate as a verified food. */
-private suspend fun FoodResolver.recentChoices(snapshot: SyncSnapshotV1, singles: Boolean): List<Choice> {
+private suspend fun FoodResolver.recentChoices(
+    snapshot: SyncSnapshotV1,
+    singles: Boolean,
+    typical: Map<String, Double>,
+): List<Choice> {
     val profile = snapshot.settings.dietProfile
     val records = snapshot.records()
     val today = snapshot.capturedAt.substringBefore("T")
@@ -241,7 +262,7 @@ private suspend fun FoodResolver.recentChoices(snapshot: SyncSnapshotV1, singles
                     }
                 val input = parseMealItemInput(obj) ?: return@mapNotNull null
                 val food = (resolveItem(input, snapshot) as? SyncValidationResult.Valid)?.value?.toDomain() ?: return@mapNotNull null
-                obj to bounds(obj, food)
+                obj to bounds(obj, food, typical[food.foodKey])
             }
         if (hits.size == rows.size) result += Choice(hits.map { it.first }, hits.map { it.second })
     }

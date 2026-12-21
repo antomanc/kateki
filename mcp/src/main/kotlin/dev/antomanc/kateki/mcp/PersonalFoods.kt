@@ -140,7 +140,8 @@ internal suspend fun StateStore.shopping(args: JsonObject): ToolCallResult {
 internal fun memorySchema() =
     McpToolSchemas.tool(
         "manage_memory",
-        "Save alias (search term), preference (text) or pantry (diary foodKey). Forget by section and name.",
+        "[WRITE — supports preview=true] Save alias (search term), preference (text) " +
+            "or pantry (diary foodKey). Forget by section and name.",
         buildJsonObject {
             listOf(
                 "section",

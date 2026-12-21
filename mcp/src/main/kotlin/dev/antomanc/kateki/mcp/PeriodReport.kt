@@ -122,7 +122,7 @@ private fun correlation(pairs: List<Pair<Double, Double>>): Double? {
 internal fun reportSchema() =
     McpToolSchemas.tool(
         "get_report",
-        "Finished days only. Compare against previous period, check coverage and food sources. Correlations are descriptive only.",
+        "[READ] Finished days only. Compare against previous period, check coverage and food sources. Correlations are descriptive only.",
         buildJsonObject {
             putJsonObject("days") {
                 put("type", "integer")

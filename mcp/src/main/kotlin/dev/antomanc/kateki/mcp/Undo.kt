@@ -135,7 +135,8 @@ private fun SQLiteConnection.inverse(id: String, epoch: String, now: Instant): L
 internal fun undoSchema() =
     McpToolSchemas.tool(
         "undo",
-        "Reverse confirmed meal operations within 30 days. Use command_id or last_ten_minutes. Deleted rows get new IDs without photos.",
+        "[WRITE — supports preview=true] Reverse confirmed meal operations within 30 days. " +
+            "Use command_id or last_ten_minutes. Deleted rows get new IDs without photos.",
         buildJsonObject {
             putJsonObject("command_id") { put("type", "string") }
             putJsonObject("last_ten_minutes") { put("type", "boolean") }

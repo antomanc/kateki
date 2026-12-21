@@ -55,6 +55,7 @@ class McpToolExecutor(
         mapOf(
             "get_day" to ::handleGetDay,
             "get_report" to store::report,
+            "solve_alternatives" to AgentPlanner(store, resolver)::solve,
             "plan_days" to AgentPlanner(store, resolver)::plan,
             "find_substitutions" to AgentPlanner(store, resolver)::substitute,
             "get_shopping_list" to store::shopping,
@@ -66,6 +67,7 @@ class McpToolExecutor(
             "lookup_off" to ::handleLookupOff,
             "fit_portions" to ::handleFitPortions,
             "get_sync_status" to ::handleGetSyncStatus,
+            "optimize_day" to DayOptimizer(store, clock)::execute,
             "edit_meal" to MealEdits(store, writer, clock)::execute,
             "queue_meal" to writer::queueMeal,
             "add_meal_items" to { MealAdjustment(store, clock).append(it, writer) },
@@ -116,7 +118,7 @@ class McpToolExecutor(
                     store.context(arguments, clock, readOnly)
                 }
 
-                preview != true && name in setOf("edit_meal", "delete_or_replace_meal") -> {
+                preview != true && name in setOf("edit_meal", "delete_or_replace_meal", "optimize_day") -> {
                     decorate(name, store.replay(name, arguments) ?: handlers.getValue(name)(arguments), false)
                 }
 

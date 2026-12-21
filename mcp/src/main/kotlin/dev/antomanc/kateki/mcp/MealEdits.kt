@@ -223,7 +223,8 @@ private fun SyncMealDraft.editItems(obj: JsonObject): List<dev.antomanc.kateki.c
 internal fun editSchema() =
     McpToolSchemas.tool(
         "edit_meal",
-        "Atomically add, edit or delete meals. For edit/delete use current ID and expected_fingerprint. Edit appends items last.",
+        "[WRITE — supports preview=true] Atomically add, edit or delete meals. " +
+            "For edit/delete use current ID and expected_fingerprint. Edit appends items last.",
         buildJsonObject {
             putJsonObject("idempotency_key") { put("type", "string") }
             putJsonObject("changes") {
