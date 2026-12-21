@@ -1,0 +1,1 @@
+Selecting foods on the Diary no longer shifts the header, week strip, hero, or row alignment. MCP adds optimize_day for minimal atomic day-wide portion tuning with undo, protein/fiber constraints in adjust_meal, realistic default portion bounds with clamped flags, unified solve_alternatives, coach context inside get_context, and explicit read/preview/write tool descriptions.
