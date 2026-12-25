@@ -236,6 +236,8 @@ internal class McpWriteTools(
         if (rawItems.size > SyncValidation.MAX_ITEMS_PER_MEAL) return SyncValidationResult.Invalid("Too many items.")
         if (rawItems.isEmpty()) return SyncValidationResult.Invalid("'items' must be a non-empty array.")
         val resolvedItems = mutableListOf<SyncMealItem>()
+        val needsSavedLookup = rawItems.any { it is JsonObject && ("source" in it || it.bool("save_to_pantry") == true) }
+        val existingSaved = if (needsSavedLookup) store.savedFoods(snapshot.syncEpoch).toMutableList() else mutableListOf()
         for ((index, itemObj) in rawItems.withIndex()) {
             val input =
                 (itemObj as? JsonObject)?.let { parseMealItemInput(it) }
@@ -246,7 +248,7 @@ internal class McpWriteTools(
                 }
 
                 is SyncValidationResult.Valid -> {
-                    resolvedItems += attributedItem(itemObj, res.value, foods, snapshot)
+                    resolvedItems += attributedItem(itemObj, res.value, foods, snapshot, existingSaved)
                         ?: return SyncValidationResult.Invalid("Invalid source at index $index. Attribute only custom ai items.")
                 }
             }

@@ -117,4 +117,15 @@ class OpenFoodFactsTest {
             assertThat(requests.single().url.parameters["sort_by"]).isEqualTo("-unique_scans_n")
             assertThat(off("{}", HttpStatusCode.TooManyRequests).search("nutella")).isEmpty()
         }
+
+    @Test
+    fun `physically impossible nutrition rows from OFF are rejected`() =
+        runTest {
+            val bogus =
+                """
+                {"status":1,"product":{"code":"80177173","product_name":"Corrupted",
+                "nutriments":{"energy-kcal_100g":1200,"proteins_100g":40,"carbohydrates_100g":50,"fat_100g":40}}}
+                """.trimIndent()
+            assertThat(off(bogus).product("80177173")).isEqualTo(ProductLookup.NotFound)
+        }
 }

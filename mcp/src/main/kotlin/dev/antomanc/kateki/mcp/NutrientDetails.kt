@@ -40,8 +40,12 @@ private fun compactPrimitive(primitive: JsonPrimitive): JsonPrimitive {
     return JsonPrimitive(if (rounded == 0.0) 0.0 else rounded)
 }
 
-internal fun JsonObject.nutrientSelection(): List<Nutrient> {
-    val raw = this["nutrients"] ?: return listOf(Nutrient.FIBER)
+internal fun JsonObject.nutrientSelection(): List<Nutrient> = parseNutrientSelection(default = listOf(Nutrient.FIBER))
+
+internal fun JsonObject.nutrientSelectionOrEmpty(): List<Nutrient> = parseNutrientSelection(default = emptyList())
+
+private fun JsonObject.parseNutrientSelection(default: List<Nutrient>): List<Nutrient> {
+    val raw = this["nutrients"] ?: return default
     if (raw !is JsonArray) throw WriteConflict("INVALID_REQUEST", "Use a list of nutrient IDs or [\"all\"].")
     if (raw == JsonArray(listOf(JsonPrimitive("all")))) return Nutrient.entries
     return raw

@@ -129,12 +129,14 @@ internal class MealEdits(private val store: StateStore, private val writer: McpW
         if (op != "edit") invalid("Choose add, edit or delete.")
         val original = entry.meal.asDraft(entry.date)
         val additions = if ("items" in obj) writer.resolveItems(obj, state.snapshot, foods).checked() else emptyList()
+        val combined = original.editItems(obj) + additions
+        val reordered = applyReorder(combined, obj["reorder"])
         val updated =
             original.copy(
                 date = obj.str("date") ?: original.date,
                 title = obj.str("title") ?: original.title,
                 time = obj.str("time") ?: original.time,
-                items = original.editItems(obj) + additions,
+                items = reordered,
             )
         val draft = SyncValidation.validateDraft(updated, LocalDate.now(clock.withZone(state.zoneId))).checked()
         if (draft == original) invalid("No change to the meal.")
@@ -220,11 +222,25 @@ private fun SyncMealDraft.editItems(obj: JsonObject): List<dev.antomanc.kateki.c
     }
 }
 
+private fun applyReorder(
+    items: List<dev.antomanc.kateki.core.sync.SyncMealItem>,
+    raw: kotlinx.serialization.json.JsonElement?,
+): List<dev.antomanc.kateki.core.sync.SyncMealItem> {
+    if (raw == null) return items
+    if (raw !is JsonArray) invalid("reorder must be an array of indices.")
+    val order = raw.map { (it as? JsonPrimitive)?.intOrNull ?: invalid("Invalid reorder index.") }
+    if (order.size != items.size || order.toSet() != items.indices.toSet()) {
+        invalid("reorder must be a permutation of 0..${items.lastIndex}.")
+    }
+    return order.map { items[it] }
+}
+
 internal fun editSchema() =
     McpToolSchemas.tool(
         "edit_meal",
-        "[WRITE — supports preview=true] Atomically add, edit or delete meals. " +
-            "For edit/delete use current ID and expected_fingerprint. Edit appends items last.",
+        "[WRITE — supports preview=true] Use when changing meal title/time/date, removing or reordering items, " +
+            "or batching multiple meal add/edit/delete operations atomically. " +
+            "Edit applies remove_indices/set_grams, appends items, then applies optional reorder.",
         buildJsonObject {
             putJsonObject("idempotency_key") { put("type", "string") }
             putJsonObject("changes") {
@@ -232,7 +248,11 @@ internal fun editSchema() =
                 putJsonObject("items") {
                     put("type", "object")
                     putJsonObject("properties") {
-                        listOf("operation", "date", "time", "title", "meal_id", "command_id", "expected_fingerprint").forEach {
+                        putJsonObject("operation") {
+                            put("type", "string")
+                            put("description", "'add', 'edit', or 'delete'.")
+                        }
+                        listOf("date", "time", "title", "meal_id", "command_id", "expected_fingerprint").forEach {
                             putJsonObject(it) { put("type", "string") }
                         }
                         put("items", McpToolSchemas.mealItemsArraySchema())
@@ -243,6 +263,11 @@ internal fun editSchema() =
                         putJsonObject("set_grams") {
                             put("type", "object")
                             putJsonObject("additionalProperties") { put("type", "number") }
+                        }
+                        putJsonObject("reorder") {
+                            put("type", "array")
+                            put("description", "Permutation of 0..N-1 over post-edit items.")
+                            putJsonObject("items") { put("type", "integer") }
                         }
                     }
                 }

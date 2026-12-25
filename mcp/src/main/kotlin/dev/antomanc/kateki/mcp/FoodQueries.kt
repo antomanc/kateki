@@ -26,6 +26,7 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
         val batch = "queries" in args
         val state = WeightState.entries.find { it.name == args.str("weight_state") }
         val limit = (args.int("limit") ?: if (batch) BATCH_LIMIT else SINGLE_LIMIT).coerceIn(1, MAX_LIMIT)
+        val selectedNutrients = args.nutrientSelectionOrEmpty()
         val snapshot = store.currentOverlay()?.snapshot
         val saved = snapshot?.let { store.savedFoods(it.syncEpoch) }.orEmpty()
         val aliases =
@@ -37,26 +38,17 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
         val parsed = queries.associateWith { parseAlias(it, aliases) }
         val local = lookup(parsed, snapshot, saved, state, limit)
         val weak = local.filterValues { hits -> hits.none { it.confidence == "high" } }
-        val fallback = if (args.bool("off_fallback") == true) fallback(weak.keys.take(MAX_REMOTE), snapshot) else emptyMap()
+        val fallback = if (args.bool("off_fallback") == true) fallback(weak.keys.take(MAX_REMOTE), snapshot, saved) else emptyMap()
         val results =
             queries.map { query ->
-                val hits = (fallback[query].orEmpty() + local.getValue(query)).sortedBy { it.confidence == "low" }.take(limit)
-                buildJsonObject {
-                    put("query", query)
-                    put("confidence", hits.firstOrNull()?.confidence ?: "none")
-                    if (query in fallback) put("offAttempted", true)
-                    if (hits.none { it.confidence == "high" }) put("hint", "No close name match. Try a barcode or a simpler food name.")
-                    val dose = parsed[query]
-                    if (hits.count { it.confidence == "high" } > 1 || hits.isEmpty()) put("suggestedAction", "ask_user")
-                    put(
-                        "results",
-                        SyncJson.encodeToJsonElement(
-                            hits.map {
-                                it.copy(requestedGrams = dose?.doseFor(it.ref.removePrefix("db:")))
-                            },
-                        ),
-                    )
-                }
+                formatQueryResult(
+                    query = query,
+                    localHits = local.getValue(query),
+                    offHits = fallback[query],
+                    dose = parsed[query],
+                    limit = limit,
+                    selectedNutrients = selectedNutrients,
+                )
             }
         return ToolCallResult(
             buildJsonObject {
@@ -64,6 +56,50 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
                 if (batch) put("queries", JsonArray(results)) else results.single().forEach { (key, value) -> put(key, value) }
             },
         )
+    }
+
+    private fun formatQueryResult(
+        query: String,
+        localHits: List<SearchFoodHit>,
+        offHits: List<SearchFoodHit>?,
+        dose: LocalFoodQuery?,
+        limit: Int,
+        selectedNutrients: List<dev.antomanc.kateki.core.model.Nutrient>,
+    ): JsonObject {
+        val hits =
+            (offHits.orEmpty() + localHits)
+                .distinctBy { it.ref }
+                .sortedBy { it.confidence == "low" }
+                .take(limit)
+        return buildJsonObject {
+            put("query", query)
+            put("confidence", hits.firstOrNull()?.confidence ?: "none")
+            if (offHits != null) {
+                put("offAttempted", true)
+                put("offResultCount", offHits.size)
+            }
+            if (hits.none { it.confidence == "high" }) {
+                put(
+                    "hint",
+                    if (offHits != null && offHits.isEmpty()) {
+                        "No exact local or Open Food Facts match. Try a shorter query, ask for the barcode, or use source.type='label'."
+                    } else {
+                        "No close name match. Try a barcode or a simpler food name."
+                    },
+                )
+            }
+            if (hits.count { it.confidence == "high" } > 1 || hits.isEmpty()) put("suggestedAction", "ask_user")
+            put(
+                "results",
+                SyncJson.encodeToJsonElement(
+                    hits.map {
+                        it
+                            .copy(requestedGrams = dose?.doseFor(it.ref.removePrefix("db:")))
+                            .withNutrients(selectedNutrients)
+                    },
+                ),
+            )
+        }
     }
 
     private suspend fun lookup(
@@ -95,13 +131,13 @@ internal class FoodQueries(private val store: StateStore, private val resolver: 
         }
     }
 
-    private suspend fun fallback(queries: List<String>, snapshot: SyncSnapshotV1?) =
+    private suspend fun fallback(queries: List<String>, snapshot: SyncSnapshotV1?, saved: List<CustomFood>) =
         coroutineScope {
             queries
                 .associateWith { query ->
                     async {
                         val barcode = query.takeIf { it.all(Char::isDigit) }
-                        val hits = withTimeoutOrNull(REMOTE_TIMEOUT_MS) { resolver.lookupOff(barcode, query, snapshot) }.orEmpty()
+                        val hits = withTimeoutOrNull(REMOTE_TIMEOUT_MS) { resolver.lookupOff(barcode, query, snapshot, saved) }.orEmpty()
                         hits.map { if (barcode == null) it.scored(searchTokens(query)) else it.copy(confidence = "high") }
                     }
                 }.mapValues { it.value.await() }

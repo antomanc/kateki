@@ -250,7 +250,7 @@ private fun CompactDay(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         } else {
-            DayBottomBar(state, actions, showUsuals = true)
+            DayBottomBar(state, actions)
         }
         if (renderSheets) DaySheets(state, actions, links, camera)
         if (renderSheets || state.overlay is DayOverlay.None) {
@@ -362,7 +362,7 @@ private fun WideDay(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             } else {
-                DayBottomBar(state, actions, showUsuals = false)
+                DayBottomBar(state, actions)
             }
             DaySheets(state, actions, links, camera)
             DayToast(state, actions, links, Modifier.align(Alignment.BottomCenter))
@@ -691,7 +691,6 @@ private fun HeaderButton(
 private fun BoxScope.DayBottomBar(
     state: DayUiState,
     actions: DayActions,
-    showUsuals: Boolean,
 ) {
     val edit = state.inlineGramEdit
     if (edit != null) {
@@ -770,7 +769,7 @@ private fun BoxScope.DayBottomBar(
     val hasDraft = state.draft.isNotEmpty() || state.draftPhoto != null || state.isDictating
     val inlineDockActive = hasDraft && state.overlay is DayOverlay.None && state.resumablePlate.isEmpty()
     if (inlineDockActive) {
-        InlineLegacyDock(state, actions, showUsuals, dictate, openCamera)
+        InlineLegacyDock(state, actions, dictate, openCamera)
     } else {
         FloatingQuickAddPill(
             resumablePlate = state.resumablePlate,
@@ -894,7 +893,6 @@ private fun FloatingQuickAddPill(
 private fun BoxScope.InlineLegacyDock(
     state: DayUiState,
     actions: DayActions,
-    showUsuals: Boolean,
     dictate: () -> Unit,
     openCamera: () -> Unit,
 ) {
@@ -902,11 +900,6 @@ private fun BoxScope.InlineLegacyDock(
     val focusManager = LocalFocusManager.current
     val formats = rememberFormats()
     val fieldFocus = remember { FocusRequester() }
-    val reading = rememberReading(state)
-    val filteredPresets =
-        remember(state.presets, state.draft, showUsuals, reading) {
-            if (reading == null && showUsuals) filterPresets(state.presets, state.draft) else null
-        }
     val placeholder =
         when {
             state.isToday -> stringResource(R.string.dock_placeholder)
@@ -940,31 +933,6 @@ private fun BoxScope.InlineLegacyDock(
         modifier = Modifier.align(Alignment.BottomCenter).imePadding().navigationBarsPadding(),
         onOpenChange = { composing = it },
         fieldFocus = fieldFocus,
-        suggestions =
-            if (reading is LocalDraft.Exact) {
-                { LocalReading(reading.totals, remaining = state.summary.remainingKcal - reading.totals.kcal) }
-            } else if (reading is LocalDraft.Choices) {
-                { LocalChoices(reading, actions::onDraftChange) }
-            } else if (state.localResults.isNotEmpty()) {
-                {
-                    ScaleResults(state.localResults, onLog = {
-                        actions.onLogLocal(state.draft, it)
-                        focusManager.clearFocus()
-                    })
-                }
-            } else if (filteredPresets != null && filteredPresets.isNotEmpty()) {
-                {
-                    UsualChips(
-                        filteredPresets,
-                        onQuickAdd = { presetId ->
-                            actions.onQuickAdd(presetId)
-                            focusManager.clearFocus()
-                        },
-                    )
-                }
-            } else {
-                null
-            },
     )
 }
 

@@ -4,6 +4,7 @@ import dev.antomanc.kateki.core.model.BrandedFoodSearch
 import dev.antomanc.kateki.core.model.DietaryProfile
 import dev.antomanc.kateki.core.model.FoodCandidate
 import dev.antomanc.kateki.core.model.FoodSearch
+import dev.antomanc.kateki.core.model.Nutrient
 import dev.antomanc.kateki.core.model.NutritionSource
 import dev.antomanc.kateki.core.model.WeightConversion
 import dev.antomanc.kateki.core.model.WeightState
@@ -55,8 +56,15 @@ data class SearchFoodHit(
     val matchedAlias: String? = null,
     val requestedGrams: Double? = null,
     val nameTranslated: Boolean? = null,
-    val nutrientsPer100g: Map<String, Double> = emptyMap(),
+    val nutrientsPer100g: Map<String, Double>? = null,
 )
+
+internal fun SearchFoodHit.withNutrients(selected: List<Nutrient>): SearchFoodHit {
+    if (selected.isEmpty()) return copy(nutrientsPer100g = null)
+    val allowed = selected.mapTo(mutableSetOf()) { it.key }
+    val filtered = nutrientsPer100g.orEmpty().filterKeys { it in allowed }
+    return copy(nutrientsPer100g = filtered.takeIf { it.isNotEmpty() })
+}
 
 /**
  * Grounds MCP food queries and meal item inputs against Kateki's real `nutrition_core.db`,
@@ -84,6 +92,7 @@ class FoodResolver(
         val rows = foodSearch.search(queries, diet = diet, weightStateHint = weightStateHint, limit = limit)
         return queries.associateWith { query ->
             val tokens = searchTokens(query)
+            val savedBarcodes = saved.mapNotNullTo(mutableSetOf()) { it.provenance["barcode"]?.jsonPrimitive?.content }
             val personal =
                 saved
                     .asSequence()
@@ -96,8 +105,11 @@ class FoodResolver(
                     ?.foodMemory
                     .orEmpty()
                     .asSequence()
-                    .filter { it.canonicalKey == "off_$query" || matchesTokens(it.preferredName, tokens) }
-                    .take(MAX_PERSONAL_HITS)
+                    .filter { mem ->
+                        val memBarcode = mem.canonicalKey.removePrefix("off_").takeIf { mem.canonicalKey.startsWith("off_") }
+                        (memBarcode == null || memBarcode !in savedBarcodes) &&
+                            (mem.canonicalKey == "off_$query" || matchesTokens(mem.preferredName, tokens))
+                    }.take(MAX_PERSONAL_HITS)
                     .map { it.toSearchHit() }
             val presets =
                 snapshot
@@ -118,24 +130,37 @@ class FoodResolver(
         }
     }
 
-    suspend fun lookupOff(
+    internal suspend fun lookupOff(
         barcode: String?,
         query: String?,
         snapshot: SyncSnapshotV1?,
+        saved: List<CustomFood> = emptyList(),
     ): List<SearchFoodHit> {
         val code = barcode?.filter(Char::isDigit)?.takeIf { it.isNotEmpty() }
         val cleanQuery = query?.trim()?.takeIf { it.isNotEmpty() }
+        val savedByBarcode =
+            saved
+                .mapNotNull { food ->
+                    food.provenance["barcode"]
+                        ?.jsonPrimitive
+                        ?.content
+                        ?.let { it to food }
+                }.toMap()
         return when {
             code != null -> {
-                lookupOffByBarcode(code, snapshot)
+                lookupOffByBarcode(code, snapshot, savedByBarcode)
             }
 
             cleanQuery != null -> {
-                brandedSearch.search(cleanQuery).map { food ->
-                    val ref = if (food.id.startsWith("off_")) "off:${food.id.removePrefix("off_")}" else "off:${food.id}"
-                    val diet = snapshot?.settings?.dietProfile ?: DietaryProfile.OMNIVORE
-                    food.toSearchHit(ref = ref).copy(dietConflict = hasDietConflict(food, diet))
-                }
+                brandedSearch
+                    .search(cleanQuery)
+                    .map { food ->
+                        val offCode = food.id.removePrefix("off_")
+                        savedByBarcode[offCode]?.let { return@map it.hit().copy(confidence = "high") }
+                        val ref = if (food.id.startsWith("off_")) "off:$offCode" else "off:${food.id}"
+                        val diet = snapshot?.settings?.dietProfile ?: DietaryProfile.OMNIVORE
+                        food.toSearchHit(ref = ref).copy(dietConflict = hasDietConflict(food, diet))
+                    }.distinctBy { it.ref }
             }
 
             else -> {
@@ -147,12 +172,23 @@ class FoodResolver(
     private suspend fun lookupOffByBarcode(
         code: String,
         snapshot: SyncSnapshotV1?,
+        savedByBarcode: Map<String, CustomFood>,
     ): List<SearchFoodHit> {
+        savedByBarcode[code]?.let { return listOf(it.hit().copy(confidence = "high")) }
         val privateMem = snapshot?.foodMemory?.firstOrNull { it.canonicalKey == "off_$code" }
-        if (privateMem != null) return listOf(privateMem.toSearchHit())
+        if (privateMem != null) return listOf(privateMem.toSearchHit().copy(confidence = "high"))
         return when (val result = barcodeLookup.product(code)) {
-            is ProductLookup.Found -> listOf(result.product.food.toSearchHit(ref = "off:$code", servingGrams = result.product.servingGrams))
-            else -> emptyList()
+            is ProductLookup.Found -> {
+                listOf(
+                    result.product.food
+                        .toSearchHit(ref = "off:$code", servingGrams = result.product.servingGrams)
+                        .copy(confidence = "high"),
+                )
+            }
+
+            else -> {
+                emptyList()
+            }
         }
     }
 

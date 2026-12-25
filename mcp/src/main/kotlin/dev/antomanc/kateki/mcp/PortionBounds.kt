@@ -130,10 +130,9 @@ internal fun optimizeDaySchema(): JsonObject =
     McpToolSchemas.tool(
         name = "optimize_day",
         description =
-            "[WRITE — supports preview=true] Jointly adjust portions across a day's planned (or all) READY meals " +
-                "to meet kcal/protein/macro/fiber constraints with minimal portion changes and realistic default bounds. " +
-                "Pass preview=true to inspect per-meal diffs and before/after day totals; omit preview to apply atomically " +
-                "(reversible with undo).",
+            "[WRITE — supports preview=true] Use when jointly adjusting portions across multiple READY meals on a day " +
+                "(planned or all) to hit day kcal/protein/macro/fiber targets with minimal changes. " +
+                "For a single meal use adjust_meal; for comparing alternatives without writing use solve_alternatives.",
         properties = optimizeDayProperties(),
     )
 

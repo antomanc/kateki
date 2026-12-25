@@ -118,6 +118,7 @@ DAIRY_CATEGORIES = {"Dairy and Egg Products"}
 PLANT_CATEGORIES = {"Spices and Herbs", "Fruits and Fruit Juices", "Vegetables and Vegetable Products",
                     "Nut and Seed Products", "Legumes and Legume Products", "Cereal Grains and Pasta",
                     "Breakfast Cereals", "Beverages", "Alcoholic Beverages", "Fats and Oils"}
+PLANT_OVERRIDE = re.compile(r"^Cocoa,\s*dry powder,\s*unsweetened\b", re.I)
 
 NOT_ANIMAL = re.compile(
     r"meatless|vegetarian|vegan|imitation|peanut butter|almond butter|cashew butter|sesame butter|"
@@ -290,7 +291,7 @@ def diet_class(name: str, category: str) -> str:
         return "PESCATARIAN"
     if category in DAIRY_CATEGORIES or DAIRY_EGG_HONEY.search(plain):
         return "VEGETARIAN"
-    return "PLANT" if category in PLANT_CATEGORIES else "VEGETARIAN"
+    return "PLANT" if (category in PLANT_CATEGORIES or PLANT_OVERRIDE.search(plain)) else "VEGETARIAN"
 
 
 def yield_factors(pairs: dict[str, dict[str, Food]]) -> None:

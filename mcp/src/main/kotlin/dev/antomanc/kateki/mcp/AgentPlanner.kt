@@ -188,10 +188,9 @@ private fun rank(choices: List<Choice>, goal: PortionGoal, args: JsonObject): Js
 internal fun solveAlternativesSchema(): JsonObject =
     McpToolSchemas.tool(
         "solve_alternatives",
-        "[PREVIEW — no writes] Deterministic portion solver over meal or ingredient alternatives with realistic default portion bounds " +
-            "(pass explicit min_grams/max_grams/step_grams to override; clamped items are flagged). " +
-            "Pass 'original' to compare substitutions against an ingredient, or omit 'original' to fit additions against remaining " +
-            "day budgets (up to 28 days). Omit 'alternatives' to reuse recent catalog foods, or supply 1–12 ingredient arrays.",
+        "[PREVIEW — no writes] Use when comparing ingredient substitutions (pass 'original') or fitting candidate meal additions " +
+            "against remaining day budgets (omit 'original', up to 28 days) with realistic portion bounds. " +
+            "For dosing one specific meal list use fit_portions; to mutate logged meals use adjust_meal or optimize_day.",
         buildJsonObject {
             putJsonObject("original") {
                 put("type", "object")

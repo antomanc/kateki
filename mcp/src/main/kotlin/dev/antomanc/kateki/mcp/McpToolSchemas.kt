@@ -75,6 +75,18 @@ object McpToolSchemas {
             }
         }
 
+    private val DESTRUCTIVE_TOOL_NAMES: Set<String> =
+        setOf("delete_or_replace_meal", "edit_meal", "undo", "manage_memory")
+
+    private val IDEMPOTENT_WRITE_TOOL_NAMES: Set<String> =
+        setOf("set_day_kind")
+
+    private val OPEN_WORLD_TOOL_NAMES: Set<String> =
+        setOf("lookup_off", "search_foods")
+
+    private val SEARCH_NUTRIENT_TOOL_NAMES: Set<String> =
+        setOf("search_foods", "lookup_off", "get_pantry_and_presets")
+
     internal fun tool(
         name: String,
         description: String,
@@ -84,6 +96,13 @@ object McpToolSchemas {
         buildJsonObject {
             put("name", name)
             put("description", description)
+            putJsonObject("annotations") {
+                val isWrite = name in WRITE_TOOL_NAMES
+                put("readOnlyHint", !isWrite)
+                put("destructiveHint", name in DESTRUCTIVE_TOOL_NAMES)
+                put("idempotentHint", !isWrite || name in IDEMPOTENT_WRITE_TOOL_NAMES)
+                put("openWorldHint", name in OPEN_WORLD_TOOL_NAMES)
+            }
             putJsonObject("inputSchema") {
                 put("type", "object")
                 putJsonObject("properties") {
@@ -110,6 +129,12 @@ object McpToolSchemas {
                             putJsonObject("items") { put("type", "string") }
                             put("description", "Stable nutrient IDs. Defaults to fiber. Use [all] for full detail or [] to omit.")
                         }
+                    } else if (name in SEARCH_NUTRIENT_TOOL_NAMES) {
+                        putJsonObject("nutrients") {
+                            put("type", "array")
+                            putJsonObject("items") { put("type", "string") }
+                            put("description", "Optional nutrient IDs to include per 100 g (default [] omitted; use [all] for full panel).")
+                        }
                     }
                     if (name in WRITE_TOOL_NAMES) putJsonObject("preview") { put("type", "boolean") }
                 }
@@ -132,7 +157,7 @@ object McpToolSchemas {
                     if (!includePinned) {
                         putJsonObject("source") {
                             put("type", "object")
-                            put("description", "Attribution for ai macros only. Never grants verified status.")
+                            put("description", "Attribution for ai macros. type='label' records USER_LABEL (deduplicated by barcode/name).")
                             putJsonObject("properties") {
                                 putJsonObject("type") {
                                     put("type", "string")
@@ -147,7 +172,7 @@ object McpToolSchemas {
                         put("label_nutrients_per_100g", labelNutrientsSchema())
                         putJsonObject("save_to_pantry") {
                             put("type", "boolean")
-                            put("description", "Save attributed custom macros for reuse by name/barcode on this MCP server.")
+                            put("description", "Save custom food for reuse by barcode/name (reuses existing ref if already saved).")
                         }
                     }
                     putJsonObject("name") { put("type", "string") }
@@ -180,11 +205,15 @@ object McpToolSchemas {
         tool(
             name = "get_day",
             description =
-                "[READ] Use eaten and remaining for intake so far, planned and remainingAfterPlanned for later meals (phone time). " +
-                    "pendingSync overlaps both. Ignore legacy consumed for future dates. Use summary_only for quick checks.",
+                "[READ] Read day totals and meals (eaten/remaining so far, planned/remainingAfterPlanned for later). " +
+                    "Use summary_only=true (and include_meals=false for totals-only) on quick checks; omit for fingerprints/items.",
             properties =
                 buildJsonObject {
                     putJsonObject("summary_only") { put("type", "boolean") }
+                    putJsonObject("include_meals") {
+                        put("type", "boolean")
+                        put("description", "Default true. Set false with summary_only=true for a minimal budget-only response.")
+                    }
                     putJsonObject("date") {
                         put("type", "string")
                         put("description", "ISO date YYYY-MM-DD. Defaults to today in the phone's timezone.")
@@ -195,7 +224,7 @@ object McpToolSchemas {
     private fun getPantryAndPresetsTool() =
         tool(
             name = "get_pantry_and_presets",
-            description = "[READ] Usual foods and portions, saved presets and products. Does not indicate current stock.",
+            description = "[READ] Usual foods, presets, scanned products and saved custom foods. Does not indicate stock.",
             properties = buildJsonObject {},
         )
 
@@ -203,8 +232,8 @@ object McpToolSchemas {
         tool(
             name = "search_foods",
             description =
-                "[READ] Diet-aware FTS5 search over Kateki's verified nutrition_core.db (USDA/CREA/curated staples), " +
-                    "plus saved products and presets. Use query or queries. Check low confidence matches before logging.",
+                "[READ] Use for whole foods, staples, presets and saved custom foods (diet-aware FTS5). " +
+                    "For packaged/branded products prefer lookup_off with barcode. Pass query or up to 12 queries.",
             properties =
                 buildJsonObject {
                     putJsonObject("queries") {
@@ -238,16 +267,18 @@ object McpToolSchemas {
     private fun lookupOffTool() =
         tool(
             name = "lookup_off",
-            description = "[READ] Look up packaged products in Open Food Facts by barcode or search query (checks personal pantry first).",
+            description =
+                "[READ] Use first for packaged/branded products: checks saved custom labels and pantry by barcode, " +
+                    "then Open Food Facts. Returns found=false and suggestedAction when missing.",
             properties =
                 buildJsonObject {
                     putJsonObject("barcode") {
                         put("type", "string")
-                        put("description", "EAN/UPC barcode digits.")
+                        put("description", "EAN/UPC barcode digits (preferred).")
                     }
                     putJsonObject("query") {
                         put("type", "string")
-                        put("description", "Brand or product name query when barcode is unknown.")
+                        put("description", "Short brand or product name when barcode is unknown.")
                     }
                 },
         )
@@ -256,8 +287,8 @@ object McpToolSchemas {
         tool(
             name = "fit_portions",
             description =
-                "[PREVIEW — no writes] Deterministic portion solver (Kateki PortionFit): adjusts unpinned ingredient grams to hit target " +
-                    "kcal and/or macros without LLM arithmetic. Returns original vs fitted grams and tolerance hit status.",
+                "[PREVIEW — no writes] Use when dosing a new/hypothetical ingredient list to hit target kcal/macros " +
+                    "before queue_meal. To adjust an existing meal use adjust_meal; to compare options use solve_alternatives.",
             properties =
                 buildJsonObject {
                     put("items", mealItemsArraySchema(includePinned = true))
@@ -273,14 +304,18 @@ object McpToolSchemas {
         tool(
             name = "get_sync_status",
             description =
-                "[READ] Check snapshot freshness, simulation mode flag, pending inbox count, and command receipts " +
-                    "(QUEUED, APPLIED, REJECTED, CONFLICT, CANCELLED).",
+                "[READ] Check snapshot freshness, pending inbox count, and command receipts. " +
+                    "Pass command_id for one command or recent_limit (default 5, 0..20) for compact status checks.",
             properties =
                 buildJsonObject {
                     putJsonObject("diagnostics") { put("type", "boolean") }
                     putJsonObject("command_id") {
                         put("type", "string")
                         put("description", "Optional specific command_id to inspect.")
+                    }
+                    putJsonObject("recent_limit") {
+                        put("type", "integer")
+                        put("description", "Recent commands to include when command_id is omitted (default 5, 0..20).")
                     }
                 },
         )
@@ -297,8 +332,8 @@ internal object McpWriteToolSchemas {
             McpToolSchemas.tool(
                 name = "add_meal_items",
                 description =
-                    "[WRITE — supports preview=true] Append foods to a READY meal by meal_id or pending command_id from get_day. " +
-                        "Keeps time and title. Omit source.",
+                    "[WRITE — supports preview=true] Use ONLY to append grounded items to an existing READY meal without " +
+                        "changing title/time/order. To also rename, remove, or reorder use edit_meal.",
                 properties =
                     buildJsonObject {
                         putJsonObject("meal_id") { put("type", "string") }
@@ -320,11 +355,9 @@ internal object McpWriteToolSchemas {
         McpToolSchemas.tool(
             name = "adjust_meal",
             description =
-                "[WRITE — supports preview=true] Edit a single READY meal by meal_id or pending command_id and fingerprint. " +
-                    "Use set_grams (map from zero-based index to grams) OR fit to target_kcal/target_day_kcal, " +
-                    "target_protein/target_day_protein, target_carbs/fat, min_kcal/max_kcal, min_protein, max_carbs/fat, " +
-                    "min_fiber/max_fiber with optional pinned_indices and realistic default portion bounds. " +
-                    "Returns diff, clamped flags and projected totals.",
+                "[WRITE — supports preview=true] Use when changing grams (set_grams) or fitting a SINGLE existing READY meal " +
+                    "to meal/day kcal, protein, macro or fiber targets/bounds with optional pinned_indices. " +
+                    "For multiple meals at once use optimize_day; to rename/remove/reorder use edit_meal.",
             properties =
                 buildJsonObject {
                     putJsonObject("meal_id") { put("type", "string") }
@@ -361,9 +394,8 @@ internal object McpWriteToolSchemas {
         McpToolSchemas.tool(
             name = "queue_meal",
             description =
-                "[WRITE — supports preview=true] Validate and queue a READY meal on today or a future pre-log day (up to today + 7). " +
-                    "Pass grounded refs (`db:`, `mem:`, `preset:`, `off:`) so the server resolves exact values, " +
-                    "micronutrients, and yield conversions; use `ref: 'ai'` for label values or estimates (Atwater checked).",
+                "[WRITE — supports preview=true] Use when logging a NEW READY meal (today or up to +7 days). " +
+                    "Pass grounded refs (db:, mem:, preset:, off:, custom:) or ref='ai' with source.type='label'/'estimate'.",
             properties =
                 buildJsonObject {
                     putJsonObject("date") { put("type", "string") }
@@ -389,9 +421,8 @@ internal object McpWriteToolSchemas {
         McpToolSchemas.tool(
             name = "delete_or_replace_meal",
             description =
-                "[WRITE — supports preview=true] Delete or atomically replace either a pending inbox meal (`command_id`) " +
-                    "or a synced READY meal (`meal_id` + `expected_date` + `expected_fingerprint`). " +
-                    "Returns CONFLICT if the phone modified it.",
+                "[WRITE — supports preview=true] Use to delete a READY meal or replace its entire item list at once. " +
+                    "For incremental edits (rename, remove, reorder, batch) prefer edit_meal.",
             properties =
                 buildJsonObject {
                     putJsonObject("operation") {

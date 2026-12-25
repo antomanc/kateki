@@ -16,12 +16,16 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.util.UUID
+import kotlin.math.abs
+
+private const val MIN_TYPICAL_GRAMS = 1.0
+private const val MACRO_MATCH_EPSILON = 0.1
 
 /** Caller attribution stays on the server. Phone rows carry an opaque key and unverified macros only. */
 @Serializable
 internal data class CustomFood(val item: SyncMealItem, val provenance: JsonObject, val saved: Boolean) {
     fun insert(db: SQLiteConnection, epoch: String) {
-        db.prepare("INSERT INTO custom_foods(ref, epoch, saved, food_json) VALUES (?, ?, ?, ?)").use {
+        db.prepare("INSERT OR REPLACE INTO custom_foods(ref, epoch, saved, food_json) VALUES (?, ?, ?, ?)").use {
             it.bindAll(item.foodKey, epoch, saved, SyncJson.encodeToString(serializer(), this))
             it.step()
         }
@@ -38,7 +42,7 @@ internal data class CustomFood(val item: SyncMealItem, val provenance: JsonObjec
             proteinPer100g = item.proteinPer100g,
             carbsPer100g = item.carbsPer100g,
             fatPer100g = item.fatPer100g,
-            typicalGrams = item.grams,
+            typicalGrams = item.grams.takeIf { it > MIN_TYPICAL_GRAMS },
             provenance = provenance,
             nutrientsPer100g = item.nutrientsPer100g,
         )
@@ -91,27 +95,77 @@ internal fun attributedItem(
     item: SyncMealItem,
     foods: MutableList<CustomFood>,
     snapshot: SyncSnapshotV1,
+    existingSaved: MutableList<CustomFood> = mutableListOf(),
 ): SyncMealItem? {
     val labeled = labelItem(obj, item, snapshot)
     if ("save_to_pantry" in obj && obj.bool("save_to_pantry") == null) return null
     if ("source" !in obj && obj.bool("save_to_pantry") != true) return item
-    if ((obj.str("ref") ?: "ai") != "ai") return null
-    val source = obj["source"] as? JsonObject ?: return null
-    if (source.str("type") !in setOf("label", "estimate", "web", "off")) return null
-    if (source.keys.any { it !in setOf("type", "barcode", "note", "url") || source.str(it).isNullOrBlank() }) return null
-    if (source.toString().length > MAX_SOURCE_LENGTH || source.str("barcode")?.all(Char::isDigit) == false) return null
-    val attributed = labeled.copy(foodKey = "custom:${UUID.randomUUID()}")
-    foods += CustomFood(attributed, source, obj.bool("save_to_pantry") == true)
+    val source = validAttributionSource(obj) ?: return null
+    val existing = findMatchingSaved(existingSaved, labeled, source)
+    val foodKey = existing?.item?.foodKey ?: "custom:${UUID.randomUUID()}"
+    val attributed = labeled.copy(foodKey = foodKey)
+    val shouldSave = existing != null || obj.bool("save_to_pantry") == true
+    val storedGrams =
+        if (attributed.grams <= MIN_TYPICAL_GRAMS && existing != null && existing.item.grams > MIN_TYPICAL_GRAMS) {
+            existing.item.grams
+        } else {
+            attributed.grams
+        }
+    val stored = CustomFood(attributed.copy(grams = storedGrams), source, shouldSave)
+    foods += stored
+    if (shouldSave) {
+        existingSaved.removeAll { it.item.foodKey == foodKey }
+        existingSaved += stored
+    }
     return attributed
 }
 
+private fun validAttributionSource(obj: JsonObject): JsonObject? {
+    if ((obj.str("ref") ?: "ai") != "ai") return null
+    val source = obj["source"] as? JsonObject ?: return null
+    val validType = source.str("type") in setOf("label", "estimate", "web", "off")
+    val validKeys = source.keys.all { it in setOf("type", "barcode", "note", "url") && !source.str(it).isNullOrBlank() }
+    val validBarcode = source.str("barcode")?.all(Char::isDigit) != false
+    return source.takeIf { validType && validKeys && validBarcode && source.toString().length <= MAX_SOURCE_LENGTH }
+}
+
+private fun findMatchingSaved(
+    saved: List<CustomFood>,
+    item: SyncMealItem,
+    source: JsonObject,
+): CustomFood? {
+    val barcode = source.str("barcode")
+    if (!barcode.isNullOrBlank()) {
+        saved
+            .firstOrNull {
+                it.provenance.str("barcode") == barcode && it.item.weightState == item.weightState
+            }?.let { return it }
+    }
+    val normalizedName = item.name.trim().lowercase()
+    return saved.firstOrNull {
+        it.item.name
+            .trim()
+            .lowercase() == normalizedName &&
+            it.item.weightState == item.weightState &&
+            abs(it.item.kcalPer100g - item.kcalPer100g) <= MACRO_MATCH_EPSILON &&
+            abs(it.item.proteinPer100g - item.proteinPer100g) <= MACRO_MATCH_EPSILON &&
+            abs(it.item.carbsPer100g - item.carbsPer100g) <= MACRO_MATCH_EPSILON &&
+            abs(it.item.fatPer100g - item.fatPer100g) <= MACRO_MATCH_EPSILON
+    }
+}
+
 private fun labelItem(obj: JsonObject, item: SyncMealItem, snapshot: SyncSnapshotV1): SyncMealItem {
-    val raw = obj["label_nutrients_per_100g"] ?: return item
+    val sourceType = (obj["source"] as? JsonObject)?.str("type")
+    val raw = obj["label_nutrients_per_100g"]
+    if (raw == null) {
+        return if (sourceType == "label" && LABEL_NUTRIENTS in snapshot.capabilities) {
+            item.copy(source = NutritionSource.USER_LABEL)
+        } else {
+            item
+        }
+    }
     if (LABEL_NUTRIENTS !in snapshot.capabilities) throw WriteConflict("UNSUPPORTED", "Update and sync the phone to use label nutrients.")
-    if (raw !is JsonObject || raw.isEmpty() || (obj["source"] as? JsonObject)?.str(
-            "type",
-        ) != "label"
-    ) {
+    if (raw !is JsonObject || raw.isEmpty() || sourceType != "label") {
         invalid("Provide explicit label data.")
     }
     val values =

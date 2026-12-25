@@ -91,11 +91,14 @@ class McpProtocolHandler(
                 }
                 put(
                     "instructions",
-                    "Start with get_context. Prefer personal refs from search_foods, then lookup_off. Ask about ambiguous matches. " +
-                        "Edit existing meals using fresh get_day fingerprints. Retry identical writes with the same key. " +
-                        "QUEUED and DELIVERED await phone confirmation via get_sync_status. On conflict reread the day. " +
-                        "Missing nutrients are unknown. Check coverage, " +
-                        "use fit_portions for target dosing, and never invent micronutrients or calculate totals manually.",
+                    "Start with get_context. Grounding: search_foods for whole foods/pantry; lookup_off (barcode first) " +
+                        "for packaged foods; source.type='label' for package transcriptions (deduplicated by barcode). " +
+                        "Tool routing: fit_portions = preview dosing for a new meal; adjust_meal = edit/fit 1 existing meal; " +
+                        "optimize_day = jointly fit multiple meals; solve_alternatives = compare meal/ingredient options; " +
+                        "queue_meal = log new meal; add_meal_items = append only; edit_meal = title/time/remove/reorder/batch; " +
+                        "delete_or_replace_meal = delete or full replacement. " +
+                        "Use fresh get_day fingerprints, reuse idempotency_key on retry, check get_sync_status for confirmation. " +
+                        "Missing nutrients are unknown; never invent micronutrients or do macro arithmetic.",
                 )
             }
         return McpRpcResponse(rpcResult(id, result), sessionId = sessionId)

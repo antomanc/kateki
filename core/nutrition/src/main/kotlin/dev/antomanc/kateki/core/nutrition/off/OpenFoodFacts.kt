@@ -130,6 +130,7 @@ class OpenFoodFacts(
         val protein = nutriments.double("proteins_100g") ?: return null
         val carbs = nutriments.double("carbohydrates_100g") ?: return null
         val fat = nutriments.double("fat_100g") ?: return null
+        if (!plausiblePer100g(kcal, protein, carbs, fat)) return null
         val name = json.string("product_name_en") ?: json.string("product_name") ?: return null
         val brand = brandOf(json["brands"])
         val categoryTags =
@@ -153,6 +154,17 @@ class OpenFoodFacts(
                 ),
             servingGrams = json.double("serving_quantity")?.takeIf { it > 0 && json.string("serving_quantity_unit") in GRAM_UNITS },
         )
+    }
+
+    private fun plausiblePer100g(
+        kcal: Double,
+        protein: Double,
+        carbs: Double,
+        fat: Double,
+    ): Boolean {
+        val values = doubleArrayOf(kcal, protein, carbs, fat)
+        if (values.any { !it.isFinite() || it < 0.0 }) return false
+        return kcal <= MAX_KCAL_PER_100G && (protein + carbs + fat) <= MAX_MACRO_SUM_PER_100G
     }
 
     private fun withBrand(
@@ -198,6 +210,8 @@ class OpenFoodFacts(
             "code,product_name,product_name_it,product_name_en,brands,nutriments,serving_quantity,serving_quantity_unit,ingredients_analysis_tags,categories_tags"
         private const val SEARCH_PAGE = 10
         private const val SEARCH_RESULTS = 5
+        private const val MAX_KCAL_PER_100G = 950.0
+        private const val MAX_MACRO_SUM_PER_100G = 105.0
         private const val CONNECT_MS = 8_000L
         private const val REQUEST_MS = 15_000L
         private val BARCODE_LENGTHS = setOf(8, 12, 13, 14)

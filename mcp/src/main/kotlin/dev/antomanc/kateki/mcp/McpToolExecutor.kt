@@ -62,7 +62,7 @@ class McpToolExecutor(
             "manage_memory" to store::manageMemory,
             "undo" to store::undo,
             "get_coach_context" to ::handleGetCoachContext,
-            "get_pantry_and_presets" to { handleGetPantryAndPresets() },
+            "get_pantry_and_presets" to ::handleGetPantryAndPresets,
             "search_foods" to FoodQueries(store, resolver)::execute,
             "lookup_off" to ::handleLookupOff,
             "fit_portions" to ::handleFitPortions,
@@ -165,6 +165,7 @@ class McpToolExecutor(
             } ?: today
         val view = overlay.dayView(date, today)
         val summaryOnly = args.bool("summary_only") == true
+        val includeMeals = args.bool("include_meals") ?: true
         val keys = if (summaryOnly) emptyList() else view.meals.flatMap { it.meal.items }.map { it.foodKey }
         return ToolCallResult(
             McpJsonFormatters.dayView(
@@ -175,6 +176,7 @@ class McpToolExecutor(
                 summaryOnly,
                 store.customFoods(overlay.snapshot.syncEpoch, keys),
                 args.nutrientSelection(),
+                includeMeals = includeMeals,
             ),
         )
     }
@@ -197,10 +199,11 @@ class McpToolExecutor(
         )
     }
 
-    private suspend fun handleGetPantryAndPresets(): ToolCallResult {
+    private suspend fun handleGetPantryAndPresets(args: JsonObject): ToolCallResult {
         val snapshot = store.currentOverlay()?.snapshot ?: return noSnapshotError()
-        val saved = store.savedFoods(snapshot.syncEpoch).map { it.hit() }
-        return ToolCallResult(McpJsonFormatters.pantryAndPresets(snapshot, store.simulationMode, saved))
+        val selected = args.nutrientSelectionOrEmpty()
+        val saved = store.savedFoods(snapshot.syncEpoch).map { it.hit().withNutrients(selected) }
+        return ToolCallResult(McpJsonFormatters.pantryAndPresets(snapshot, store.simulationMode, saved, selected))
     }
 
     private suspend fun handleLookupOff(args: JsonObject): ToolCallResult {
@@ -209,11 +212,26 @@ class McpToolExecutor(
         if (barcode.isNullOrBlank() && query.isNullOrBlank()) {
             return errorResult("Provide either 'barcode' or 'query'.")
         }
-        val hits = resolver.lookupOff(barcode, query, store.currentSnapshot())
+        val selected = args.nutrientSelectionOrEmpty()
+        val snapshot = store.currentSnapshot()
+        val saved = snapshot?.let { store.savedFoods(it.syncEpoch) }.orEmpty()
+        val hits = resolver.lookupOff(barcode, query, snapshot, saved).map { it.withNutrients(selected) }
         return ToolCallResult(
             buildJsonObject {
                 barcode?.let { put("barcode", it) }
                 query?.let { put("query", it) }
+                put("found", hits.isNotEmpty())
+                if (hits.isEmpty()) {
+                    put("suggestedAction", if (!barcode.isNullOrBlank()) "use_label" else "ask_barcode_or_label")
+                    put(
+                        "hint",
+                        if (!barcode.isNullOrBlank()) {
+                            "Barcode not found in pantry or Open Food Facts. Transcribe package label with source.type='label'."
+                        } else {
+                            "No Open Food Facts match. Try a shorter query, ask for the barcode, or transcribe the package label."
+                        },
+                    )
+                }
                 put("results", SyncJson.encodeToJsonElement(hits))
             },
         )
@@ -252,8 +270,9 @@ class McpToolExecutor(
         val snapshot = store.currentSnapshot()
         val pending = store.pendingCommands()
         val commandId = args.str("command_id")?.trim()?.takeIf { it.isNotEmpty() }
+        val recentLimit = (args.int("recent_limit") ?: DEFAULT_SYNC_RECENT_LIMIT).coerceIn(0, MAX_SYNC_RECENT_LIMIT)
         val specific = commandId?.let { store.commandStatus(it) }
-        val recent = if (commandId == null) store.recentStatuses() else emptyList()
+        val recent = if (commandId == null && recentLimit > 0) store.recentStatuses(recentLimit) else emptyList()
         return ToolCallResult(
             McpJsonFormatters.syncStatus(
                 simulationMode = store.simulationMode,
@@ -262,6 +281,7 @@ class McpToolExecutor(
                 commandId = commandId,
                 specific = specific,
                 recent = recent,
+                includeRecent = commandId == null && recentLimit > 0,
             ),
         )
     }
@@ -269,6 +289,8 @@ class McpToolExecutor(
     companion object {
         private const val DEFAULT_COACH_DAYS = 7
         private const val MAX_COACH_DAYS = 28
+        private const val DEFAULT_SYNC_RECENT_LIMIT = 5
+        private const val MAX_SYNC_RECENT_LIMIT = 20
 
         internal fun macroJson(n: RoundedNutrients): JsonObject = macroJson(n.kcal, n.protein, n.carbs, n.fat)
 
@@ -361,6 +383,7 @@ internal object McpJsonFormatters {
         summaryOnly: Boolean,
         foods: Map<String, CustomFood>,
         selected: List<Nutrient>,
+        includeMeals: Boolean = true,
     ): JsonObject =
         buildJsonObject {
             put("date", view.date.toString())
@@ -387,15 +410,17 @@ internal object McpJsonFormatters {
                     put("total", nutrientDetails(view.meals.flatMap { it.meal.items }, selected))
                 }
             }
-            putJsonArray("hours") {
-                view.meals.withIndex().groupBy { it.value.meal.time.hour }.forEach { (hour, entries) ->
-                    add(
-                        buildJsonObject {
-                            put("hour", hour)
-                            put("totals", McpToolExecutor.macroJson(NutritionCalculator.consumed(entries.map { it.value.meal })))
-                            put("mealIndices", SyncJson.encodeToJsonElement(entries.map { it.index }))
-                        },
-                    )
+            if (!summaryOnly) {
+                putJsonArray("hours") {
+                    view.meals.withIndex().groupBy { it.value.meal.time.hour }.forEach { (hour, entries) ->
+                        add(
+                            buildJsonObject {
+                                put("hour", hour)
+                                put("totals", McpToolExecutor.macroJson(NutritionCalculator.consumed(entries.map { it.value.meal })))
+                                put("mealIndices", SyncJson.encodeToJsonElement(entries.map { it.index }))
+                            },
+                        )
+                    }
                 }
             }
             put("remaining", McpToolExecutor.macroJson(soFar.remaining))
@@ -405,8 +430,10 @@ internal object McpJsonFormatters {
                 put("consumed", McpToolExecutor.macroJson(if (view.isFuture) view.summary.consumed else soFar.consumed))
                 put("consumedIncludesPlanned", view.isFuture)
             }
-            putJsonArray("meals") {
-                view.meals.forEach { add(overlayMeal(it, it.date.atTime(it.meal.time) > now, summaryOnly, foods, selected)) }
+            if (includeMeals) {
+                putJsonArray("meals") {
+                    view.meals.forEach { add(overlayMeal(it, it.date.atTime(it.meal.time) > now, summaryOnly, foods, selected)) }
+                }
             }
         }
 
@@ -436,8 +463,10 @@ internal object McpJsonFormatters {
         snapshot: SyncSnapshotV1,
         simulationMode: Boolean,
         saved: List<SearchFoodHit>,
-    ): JsonObject =
-        buildJsonObject {
+        selected: List<Nutrient> = emptyList(),
+    ): JsonObject {
+        val allowed = selected.mapTo(mutableSetOf()) { it.key }
+        return buildJsonObject {
             put("snapshotCapturedAt", snapshot.capturedAt)
             put("simulationMode", simulationMode)
             put("isInventory", false)
@@ -452,7 +481,18 @@ internal object McpJsonFormatters {
                             put("id", preset.id)
                             put("name", preset.name)
                             put("itemCount", preset.items.size)
-                            put("items", SyncJson.encodeToJsonElement(preset.items))
+                            put(
+                                "items",
+                                SyncJson.encodeToJsonElement(
+                                    preset.items.map { item ->
+                                        if (allowed.isEmpty()) {
+                                            item.copy(nutrientsPer100g = emptyMap())
+                                        } else {
+                                            item.copy(nutrientsPer100g = item.nutrientsPer100g.filterKeys { it in allowed })
+                                        }
+                                    },
+                                ),
+                            )
                         },
                     )
                 }
@@ -470,12 +510,16 @@ internal object McpJsonFormatters {
                             put("proteinPer100g", mem.proteinPer100g)
                             put("carbsPer100g", mem.carbsPer100g)
                             put("fatPer100g", mem.fatPer100g)
-                            put("nutrientsPer100g", SyncJson.encodeToJsonElement(mem.nutrientsPer100g))
+                            if (allowed.isNotEmpty()) {
+                                val filtered = mem.nutrientsPer100g.filterKeys { it in allowed }
+                                if (filtered.isNotEmpty()) put("nutrientsPer100g", SyncJson.encodeToJsonElement(filtered))
+                            }
                         },
                     )
                 }
             }
         }
+    }
 
     fun fitResult(
         proposal: MealPlanProposal,
@@ -518,6 +562,7 @@ internal object McpJsonFormatters {
         commandId: String?,
         specific: StoredCommandStatus?,
         recent: List<StoredCommandStatus>,
+        includeRecent: Boolean = true,
     ): JsonObject =
         buildJsonObject {
             put("simulationMode", simulationMode)
@@ -532,7 +577,7 @@ internal object McpJsonFormatters {
             put("pendingInboxCount", pendingCount)
             if (commandId != null) {
                 put("command", specific?.let(::statusJson) ?: JsonPrimitive("NOT_FOUND"))
-            } else {
+            } else if (includeRecent) {
                 putJsonArray("recentCommands") { recent.forEach { add(statusJson(it)) } }
             }
         }
@@ -555,8 +600,8 @@ internal object McpJsonFormatters {
             put("timing", if (planned) "planned" else "eaten")
             entry.meal.groupId?.let { put("groupId", it) }
             put("totals", McpToolExecutor.macroJson(entry.meal.totals))
-            if (selected.isNotEmpty()) put("nutrients", nutrientDetails(entry.meal.items, selected))
             if (summaryOnly) return@buildJsonObject
+            if (selected.isNotEmpty()) put("nutrients", nutrientDetails(entry.meal.items, selected))
             put("fingerprint", entry.fingerprint)
             putJsonArray("items") {
                 entry.meal.items.forEachIndexed { index, item ->
