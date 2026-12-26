@@ -86,6 +86,8 @@ import kotlin.math.roundToInt
 private val LedgerGutter = 22.dp
 
 private const val HALF_TURN = 180f
+private const val ITEM_FADE_IN_MS = 180
+private const val ITEM_FADE_OUT_MS = 150
 private val TimeWidth = 56.dp
 
 /** One add or move destination per local clock hour. */
@@ -99,161 +101,156 @@ internal fun LazyListScope.mealLedger(
     val start = byHour.keys.minOrNull() ?: if (state.isToday) minOf(state.now.hour, 7) else 7
     if (start > 0) {
         item(key = "earlier_hours") {
-            var expanded by rememberSaveable(state.date) { mutableStateOf(false) }
-            val formats = rememberFormats()
             val still = dev.antomanc.kateki.ui.theme.LocalReducedMotion.current
-            val chevronAngle by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (expanded) HALF_TURN else 0f,
-                animationSpec =
-                    if (still) {
-                        androidx.compose.animation.core
-                            .snap()
-                    } else {
-                        dev.antomanc.kateki.ui.theme.Motion
-                            .settle()
-                    },
-                label = "earlier_hours_chevron",
+            EarlierHoursRow(
+                date = state.date,
+                startHour = start,
+                actions = actions,
+                gutter = gutter,
+                selecting = state.isSelecting,
+                modifier =
+                    Modifier.animateItem(
+                        fadeInSpec = null,
+                        placementSpec =
+                            if (still) {
+                                null
+                            } else {
+                                dev.antomanc.kateki.ui.theme.Motion
+                                    .settle()
+                            },
+                        fadeOutSpec = null,
+                    ),
             )
-            Column(
-                Modifier.animateItem(
-                    fadeInSpec = null,
-                    placementSpec =
-                        if (still) {
-                            null
-                        } else {
-                            dev.antomanc.kateki.ui.theme.Motion
-                                .settle()
-                        },
-                    fadeOutSpec = null,
-                ),
-            ) {
-                Row(
-                    Modifier
-                        .timeAxis(gutter)
-                        .heightIn(min = 48.dp)
-                        .pressScale { expanded = !expanded }
-                        .testTag("earlier_hours"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.width(TimeWidth), contentAlignment = Alignment.Center) {
-                        Icon(
-                            InkIcons.ChevronDown,
-                            null,
-                            Modifier
-                                .background(KatekiTheme.colors.canvas)
-                                .size(18.dp)
-                                .rotate(chevronAngle),
-                            tint = KatekiTheme.colors.inkSecondary,
-                        )
-                    }
-                    val action = stringResource(if (expanded) R.string.timeline_collapse_range else R.string.timeline_expand_range)
-                    Text(
-                        "$action · ${formats.time(LocalTime.MIDNIGHT)} – ${formats.time(LocalTime.of(start - 1, 0))}",
-                        style = KatekiTheme.type.label,
-                        color = KatekiTheme.colors.inkSecondary,
-                    )
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = expanded,
-                    enter =
-                        if (still) {
-                            androidx.compose.animation.EnterTransition.None
-                        } else {
-                            androidx.compose.animation.fadeIn(
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .settle(),
-                            ) +
-                                androidx.compose.animation.expandVertically(
-                                    dev.antomanc.kateki.ui.theme.Motion
-                                        .settle(),
-                                )
-                        },
-                    exit =
-                        if (still) {
-                            androidx.compose.animation.ExitTransition.None
-                        } else {
-                            androidx.compose.animation.fadeOut(
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .ease(150),
-                            ) +
-                                androidx.compose.animation.shrinkVertically(
-                                    dev.antomanc.kateki.ui.theme.Motion
-                                        .ease(150),
-                                )
-                        },
-                ) {
-                    Column {
-                        for (hour in 0 until start) FreeHour(hour, actions, gutter, state.isSelecting)
-                    }
-                }
-            }
         }
     }
     for (hour in start..LocalTime.MAX.hour) {
         val sittings = byHour[hour].orEmpty()
         if (sittings.isEmpty()) {
             item(key = "free_$hour") {
-                val still = dev.antomanc.kateki.ui.theme.LocalReducedMotion.current
-                Box(
-                    Modifier.animateItem(
-                        fadeInSpec =
-                            if (still) {
-                                null
-                            } else {
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .ease(180)
-                            },
-                        placementSpec =
-                            if (still) {
-                                null
-                            } else {
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .settle()
-                            },
-                        fadeOutSpec =
-                            if (still) {
-                                null
-                            } else {
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .ease(150)
-                            },
-                    ),
-                ) {
-                    FreeHour(hour, actions, gutter, state.isSelecting)
-                }
+                Box(modifier = ledgerItemMotion()) { FreeHour(hour, actions, gutter, state.isSelecting) }
             }
         }
         sittings.forEach { sitting ->
             val currentOnly = selectedHours.size == 1 && hour in selectedHours
             item(key = sitting.key) {
-                val still = dev.antomanc.kateki.ui.theme.LocalReducedMotion.current
-                Box(
-                    Modifier.animateItem(
-                        fadeInSpec =
-                            if (still) {
-                                null
-                            } else {
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .ease(180)
-                            },
-                        placementSpec =
-                            if (still) {
-                                null
-                            } else {
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .settle()
-                            },
-                        fadeOutSpec =
-                            if (still) {
-                                null
-                            } else {
-                                dev.antomanc.kateki.ui.theme.Motion
-                                    .ease(150)
-                            },
-                    ),
-                ) {
+                Box(modifier = ledgerItemMotion()) {
                     SittingLedgerEntry(sitting, state, actions, gutter, showMoveTarget = !currentOnly)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.lazy.LazyItemScope.ledgerItemMotion(): Modifier {
+    val still = dev.antomanc.kateki.ui.theme.LocalReducedMotion.current
+    return Modifier.animateItem(
+        fadeInSpec =
+            if (still) {
+                null
+            } else {
+                dev.antomanc.kateki.ui.theme.Motion
+                    .ease(ITEM_FADE_IN_MS)
+            },
+        placementSpec =
+            if (still) {
+                null
+            } else {
+                dev.antomanc.kateki.ui.theme.Motion
+                    .settle()
+            },
+        fadeOutSpec =
+            if (still) {
+                null
+            } else {
+                dev.antomanc.kateki.ui.theme.Motion
+                    .ease(ITEM_FADE_OUT_MS)
+            },
+    )
+}
+
+@Composable
+private fun EarlierHoursRow(
+    date: java.time.LocalDate,
+    startHour: Int,
+    actions: DayActions,
+    gutter: Dp,
+    selecting: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by rememberSaveable(date) { mutableStateOf(false) }
+    val formats = rememberFormats()
+    val still = dev.antomanc.kateki.ui.theme.LocalReducedMotion.current
+    val chevronAngle by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (expanded) HALF_TURN else 0f,
+        animationSpec =
+            if (still) {
+                androidx.compose.animation.core
+                    .snap()
+            } else {
+                dev.antomanc.kateki.ui.theme.Motion
+                    .settle()
+            },
+        label = "earlier_hours_chevron",
+    )
+    Column(modifier) {
+        Row(
+            Modifier
+                .timeAxis(gutter)
+                .heightIn(min = 48.dp)
+                .pressScale { expanded = !expanded }
+                .testTag("earlier_hours"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(TimeWidth), contentAlignment = Alignment.Center) {
+                Icon(
+                    InkIcons.ChevronDown,
+                    null,
+                    Modifier
+                        .background(KatekiTheme.colors.canvas)
+                        .size(18.dp)
+                        .rotate(chevronAngle),
+                    tint = KatekiTheme.colors.inkSecondary,
+                )
+            }
+            val action = stringResource(if (expanded) R.string.timeline_collapse_range else R.string.timeline_expand_range)
+            Text(
+                "$action · ${formats.time(LocalTime.MIDNIGHT)} – ${formats.time(LocalTime.of(startHour - 1, 0))}",
+                style = KatekiTheme.type.label,
+                color = KatekiTheme.colors.inkSecondary,
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter =
+                if (still) {
+                    androidx.compose.animation.EnterTransition.None
+                } else {
+                    androidx.compose.animation.fadeIn(
+                        dev.antomanc.kateki.ui.theme.Motion
+                            .settle(),
+                    ) +
+                        androidx.compose.animation.expandVertically(
+                            dev.antomanc.kateki.ui.theme.Motion
+                                .settle(),
+                        )
+                },
+            exit =
+                if (still) {
+                    androidx.compose.animation.ExitTransition.None
+                } else {
+                    androidx.compose.animation.fadeOut(
+                        dev.antomanc.kateki.ui.theme.Motion
+                            .ease(ITEM_FADE_OUT_MS),
+                    ) +
+                        androidx.compose.animation.shrinkVertically(
+                            dev.antomanc.kateki.ui.theme.Motion
+                                .ease(ITEM_FADE_OUT_MS),
+                        )
+                },
+        ) {
+            Column {
+                for (hour in 0 until startHour) FreeHour(hour, actions, gutter, selecting)
             }
         }
     }

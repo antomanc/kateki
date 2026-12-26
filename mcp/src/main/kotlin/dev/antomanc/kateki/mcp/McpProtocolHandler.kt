@@ -45,47 +45,27 @@ class McpProtocolHandler(
             return McpRpcResponse(body = null, statusCode = HTTP_ACCEPTED, sessionId = incomingSessionId)
         }
         val responseId = id ?: JsonNull
-        return when (method) {
-            "initialize" -> {
-                handleInitialize(responseId, params)
-            }
-
-            "ping" -> {
-                McpRpcResponse(rpcResult(responseId, buildJsonObject {}), sessionId = incomingSessionId)
-            }
-
-            "tools/list" -> {
-                handleToolsList(responseId, readOnly, incomingSessionId)
-            }
-
-            "tools/call" -> {
-                handleToolsCall(responseId, params, readOnly, incomingSessionId)
-            }
-
-            "resources/list" -> {
-                handleResourcesList(responseId, incomingSessionId)
-            }
-
-            "resources/read" -> {
-                handleResourcesRead(responseId, params, readOnly, incomingSessionId)
-            }
-
-            "prompts/list" -> {
-                handlePromptsList(responseId, incomingSessionId)
-            }
-
-            "prompts/get" -> {
-                handlePromptsGet(responseId, params, incomingSessionId)
-            }
-
-            else -> {
-                McpRpcResponse(
-                    rpcError(responseId, CODE_METHOD_NOT_FOUND, "Unsupported method: $method"),
-                    sessionId = incomingSessionId,
-                )
-            }
-        }
+        return dispatch(method, responseId, params, readOnly, incomingSessionId)
     }
+
+    private suspend fun dispatch(
+        method: String,
+        id: JsonElement,
+        params: JsonObject,
+        readOnly: Boolean,
+        sessionId: String?,
+    ): McpRpcResponse =
+        when (method) {
+            "initialize" -> handleInitialize(id, params)
+            "ping" -> McpRpcResponse(rpcResult(id, buildJsonObject {}), sessionId = sessionId)
+            "tools/list" -> handleToolsList(id, readOnly, sessionId)
+            "tools/call" -> handleToolsCall(id, params, readOnly, sessionId)
+            "resources/list" -> McpRpcResponse(rpcResult(id, resourcesListPayload()), sessionId = sessionId)
+            "resources/read" -> handleResourcesRead(id, params, readOnly, sessionId)
+            "prompts/list" -> McpRpcResponse(rpcResult(id, promptsListPayload()), sessionId = sessionId)
+            "prompts/get" -> handlePromptsGet(id, params, sessionId)
+            else -> McpRpcResponse(rpcError(id, CODE_METHOD_NOT_FOUND, "Unsupported method: $method"), sessionId = sessionId)
+        }
 
     private fun handleInitialize(
         id: JsonElement,
@@ -127,42 +107,6 @@ class McpProtocolHandler(
         return McpRpcResponse(rpcResult(id, result), sessionId = sessionId, protocolVersion = version)
     }
 
-    private fun handleResourcesList(
-        id: JsonElement,
-        sessionId: String?,
-    ): McpRpcResponse {
-        val result =
-            buildJsonObject {
-                put(
-                    "resources",
-                    buildJsonArray {
-                        add(
-                            resourceDef(
-                                uri = "kateki://context",
-                                name = "Nutrition Context",
-                                description = "Current local time, targets, phase, preferences, and phone capabilities.",
-                            ),
-                        )
-                        add(
-                            resourceDef(
-                                uri = "kateki://day/today",
-                                name = "Today's Diary",
-                                description = "Today's targets, logged and planned meals, and remaining calories/macros.",
-                            ),
-                        )
-                        add(
-                            resourceDef(
-                                uri = "kateki://pantry",
-                                name = "Pantry & Presets",
-                                description = "Saved usuals, custom foods, pantry inventory, and aliases.",
-                            ),
-                        )
-                    },
-                )
-            }
-        return McpRpcResponse(rpcResult(id, result), sessionId = sessionId)
-    }
-
     private suspend fun handleResourcesRead(
         id: JsonElement,
         params: JsonObject,
@@ -198,24 +142,6 @@ class McpProtocolHandler(
         return McpRpcResponse(rpcResult(id, result), sessionId = sessionId)
     }
 
-    private fun handlePromptsList(
-        id: JsonElement,
-        sessionId: String?,
-    ): McpRpcResponse {
-        val result =
-            buildJsonObject {
-                put(
-                    "prompts",
-                    buildJsonArray {
-                        add(promptDef("daily-checkin", "Review today's intake, remaining macros, and weight trend."))
-                        add(promptDef("plan-remaining-macros", "Plan remaining meals for today to hit calorie and protein targets."))
-                        add(promptDef("weekly-review", "Summarize the last 7 days of intake, adaptive TDEE, and adherence."))
-                    },
-                )
-            }
-        return McpRpcResponse(rpcResult(id, result), sessionId = sessionId)
-    }
-
     private fun handlePromptsGet(
         id: JsonElement,
         params: JsonObject,
@@ -224,61 +150,11 @@ class McpProtocolHandler(
         val name =
             params["name"]?.jsonPrimitive?.takeIf { it.isString }?.content
                 ?: return McpRpcResponse(rpcError(id, CODE_INVALID_PARAMS, "Missing prompt name."), sessionId = sessionId)
-        val instruction =
-            when (name) {
-                "daily-checkin" -> {
-                    "Call get_context(include_coach=true) and get_day(summary_only=true). Summarize eaten vs planned calories " +
-                        "and macros, remaining budget for today, active phase/guardrails, and EWMA weight trend."
-                }
-
-                "plan-remaining-macros" -> {
-                    "Call get_context, get_day, and get_pantry_and_presets. Propose concrete meals using grounded foods " +
-                        "(search_foods + fit_portions) to hit today's remaining calories and protein, showing exact gram amounts before logging."
-                }
-
-                "weekly-review" -> {
-                    "Call get_context(include_coach=true) and get_report(days=7, compare=true). Summarize 7-day average intake, " +
-                        "protein/fiber adherence, adaptive TDEE trend, and practical adjustments for next week."
-                }
-
-                else -> {
-                    return McpRpcResponse(rpcError(id, CODE_INVALID_PARAMS, "Unknown prompt: $name"), sessionId = sessionId)
-                }
-            }
-        val result =
-            buildJsonObject {
-                put("description", name)
-                put(
-                    "messages",
-                    buildJsonArray {
-                        add(
-                            buildJsonObject {
-                                put("role", "user")
-                                putJsonObject("content") {
-                                    put("type", "text")
-                                    put("text", instruction)
-                                }
-                            },
-                        )
-                    },
-                )
-            }
-        return McpRpcResponse(rpcResult(id, result), sessionId = sessionId)
+        val payload =
+            promptPayload(name)
+                ?: return McpRpcResponse(rpcError(id, CODE_INVALID_PARAMS, "Unknown prompt: $name"), sessionId = sessionId)
+        return McpRpcResponse(rpcResult(id, payload), sessionId = sessionId)
     }
-
-    private fun resourceDef(uri: String, name: String, description: String): JsonObject =
-        buildJsonObject {
-            put("uri", uri)
-            put("name", name)
-            put("description", description)
-            put("mimeType", "application/json")
-        }
-
-    private fun promptDef(name: String, description: String): JsonObject =
-        buildJsonObject {
-            put("name", name)
-            put("description", description)
-        }
 
     private fun handleToolsList(
         id: JsonElement,
@@ -357,3 +233,100 @@ class McpProtocolHandler(
         private const val CODE_INVALID_PARAMS = -32602
     }
 }
+
+private fun resourcesListPayload(): JsonObject =
+    buildJsonObject {
+        put(
+            "resources",
+            buildJsonArray {
+                add(
+                    resourceDef(
+                        uri = "kateki://context",
+                        name = "Nutrition Context",
+                        description = "Current local time, targets, phase, preferences, and phone capabilities.",
+                    ),
+                )
+                add(
+                    resourceDef(
+                        uri = "kateki://day/today",
+                        name = "Today's Diary",
+                        description = "Today's targets, logged and planned meals, and remaining calories/macros.",
+                    ),
+                )
+                add(
+                    resourceDef(
+                        uri = "kateki://pantry",
+                        name = "Pantry & Presets",
+                        description = "Saved usuals, custom foods, pantry inventory, and aliases.",
+                    ),
+                )
+            },
+        )
+    }
+
+private fun promptsListPayload(): JsonObject =
+    buildJsonObject {
+        put(
+            "prompts",
+            buildJsonArray {
+                add(promptDef("daily-checkin", "Review today's intake, remaining macros, and weight trend."))
+                add(promptDef("plan-remaining-macros", "Plan remaining meals for today to hit calorie and protein targets."))
+                add(promptDef("weekly-review", "Summarize the last 7 days of intake, adaptive TDEE, and adherence."))
+            },
+        )
+    }
+
+private fun promptPayload(name: String): JsonObject? {
+    val instruction =
+        when (name) {
+            "daily-checkin" -> {
+                "Call get_context(include_coach=true) and get_day(summary_only=true). Summarize eaten vs planned calories " +
+                    "and macros, remaining budget for today, active phase/guardrails, and EWMA weight trend."
+            }
+
+            "plan-remaining-macros" -> {
+                "Call get_context, get_day, and get_pantry_and_presets. Propose concrete meals using grounded foods " +
+                    "(search_foods + fit_portions) to hit today's remaining calories and protein, showing exact gram amounts before logging."
+            }
+
+            "weekly-review" -> {
+                "Call get_context(include_coach=true) and get_report(days=7, compare=true). Summarize 7-day average intake, " +
+                    "protein/fiber adherence, adaptive TDEE trend, and practical adjustments for next week."
+            }
+
+            else -> {
+                return null
+            }
+        }
+    return buildJsonObject {
+        put("description", name)
+        put(
+            "messages",
+            buildJsonArray {
+                add(
+                    buildJsonObject {
+                        put("role", "user")
+                        putJsonObject("content") {
+                            put("type", "text")
+                            put("text", instruction)
+                        }
+                    },
+                )
+            },
+        )
+    }
+}
+
+private fun resourceDef(uri: String, name: String, description: String): JsonObject =
+    buildJsonObject {
+        put("uri", uri)
+        put("name", name)
+        put("description", description)
+        put("mimeType", "application/json")
+    }
+
+private fun promptDef(name: String, description: String): JsonObject =
+    buildJsonObject {
+        put("name", name)
+        put("description", description)
+    }

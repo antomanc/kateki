@@ -16,11 +16,12 @@ import dev.antomanc.kateki.core.model.Phase
 import dev.antomanc.kateki.core.model.PhaseGraceAnchor
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.WeeklyCheckInLog
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /** How far back the trend and the expenditure estimate look. */
 private const val WINDOW_DAYS = CoachContextBuilder.METABOLIC_WINDOW_DAYS
@@ -38,6 +39,7 @@ fun metabolicSnapshots(
     plan: PlanRepository,
     settings: SettingsRepository,
     steps: Flow<Map<LocalDate, Long>> = kotlinx.coroutines.flow.flowOf(emptyMap()),
+    background: CoroutineContext = EmptyCoroutineContext,
 ): Flow<MetabolicSnapshot> {
     val from = day.minusDays(WINDOW_DAYS)
     val anchor = combine(plan.observeActivePhase(), plan.observeCheckInLogs()) { phase, logs -> phase?.let { graceAnchor(it, logs, day) } }
@@ -63,7 +65,7 @@ fun metabolicSnapshots(
             current.plan.intakeReviews,
             signals,
         )
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(background)
 }
 
 /** The latest change of intake inside the active phase, and the expenditure known before it. */
@@ -84,6 +86,7 @@ fun withNutrients(
     snapshots: Flow<MetabolicSnapshot>,
     diary: DiaryRepository,
     settings: SettingsRepository,
+    background: CoroutineContext = EmptyCoroutineContext,
 ): Flow<Pair<MetabolicSnapshot, NutrientReport>> =
     // The week may end yesterday or today: read a day more, so its first day has its meals.
     combine(snapshots, diary.mealsInRange(day.minusDays(WEEK_DAYS), day), settings.settings) { snapshot, meals, current ->
@@ -98,6 +101,6 @@ fun withNutrients(
                 weightKg = snapshot.latestEwmaKg,
             )
         snapshot to report
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(background)
 
 private const val WEEK_DAYS = 7L

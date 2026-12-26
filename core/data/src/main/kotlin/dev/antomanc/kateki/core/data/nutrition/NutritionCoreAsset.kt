@@ -20,7 +20,7 @@ object NutritionCoreAsset {
         val target = File(dir, ASSET)
         val pkgStamp = File(dir, "$ASSET.pkg")
         val pkgKey = packageFingerprint(context)
-        if (pkgKey != null && target.isFile && target.length() > 0L && pkgStamp.isFile && pkgStamp.readText() == pkgKey) {
+        if (isInstalledForPackage(target, pkgStamp, pkgKey)) {
             return target.absolutePath
         }
         val installed = install(dir) { context.assets.open(ASSET) }
@@ -32,6 +32,15 @@ object NutritionCoreAsset {
             }
         }
         return installed.absolutePath
+    }
+
+    private fun isInstalledForPackage(
+        target: File,
+        pkgStamp: File,
+        pkgKey: String?,
+    ): Boolean {
+        if (pkgKey == null || !target.isFile || target.length() <= 0L) return false
+        return pkgStamp.isFile && pkgStamp.readText() == pkgKey
     }
 
     private fun packageFingerprint(context: Context): String? =

@@ -95,6 +95,7 @@ class TrendViewModel(
     private val ids: IdSource,
     private val clock: Clock,
     private val syncWeights: suspend () -> Unit = {},
+    private val background: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
     private val copyText: (String) -> Unit = {},
 ) : ViewModel(),
     TrendActions {
@@ -124,13 +125,13 @@ class TrendViewModel(
                         .map { KcalTargetStep(it.effectiveFrom, it.average.kcal) }
                         .toImmutableList()
                 ChartHistory(trend, phases.toImmutableList(), intakes, steps)
-            }.flowOn(Dispatchers.Default)
+            }.flowOn(background)
         }
 
     private val week =
         today.flatMapLatest { day ->
-            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps)
-            combine(withNutrients(day, snapshots, repos.diary, repos.settings), history) { (snapshot, nutrients), chart ->
+            val snapshots = metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps, background)
+            combine(withNutrients(day, snapshots, repos.diary, repos.settings, background), history) { (snapshot, nutrients), chart ->
                 TrendUiState(
                     today = day,
                     snapshot = snapshot,

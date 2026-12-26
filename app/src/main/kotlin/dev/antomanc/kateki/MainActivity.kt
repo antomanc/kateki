@@ -104,7 +104,13 @@ class MainActivity : ComponentActivity() {
                 val graph = (application as KatekiApplication).graph
                 val app = applicationContext
                 val clipboard = app.getSystemService(ClipboardManager::class.java)
-                TrendViewModel(planRepositories(graph), graph.ids, graph.clock, graph.weights::sync) { text ->
+                TrendViewModel(
+                    planRepositories(graph),
+                    graph.ids,
+                    graph.clock,
+                    graph.weights::sync,
+                    kotlinx.coroutines.Dispatchers.Default,
+                ) { text ->
                     // Health data: Android confirms the copy but hides the preview.
                     val clip = ClipData.newPlainText(app.getString(R.string.trend_coach_clip_label), text)
                     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
@@ -118,7 +124,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val graph = (application as KatekiApplication).graph
-                PlanViewModel(planRepositories(graph), graph.ids, graph.clock)
+                PlanViewModel(planRepositories(graph), graph.ids, graph.clock, kotlinx.coroutines.Dispatchers.Default)
             }
         }
     }
@@ -171,6 +177,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Composable
+    private fun activeTrendState(): dev.antomanc.kateki.ui.trend.TrendUiState =
+        if (tab == KatekiTab.TREND) {
+            trend.state.collectAsStateWithLifecycle().value
+        } else {
+            dev.antomanc.kateki.ui.trend.TrendUiState(
+                java.time.LocalDate.now((application as KatekiApplication).graph.clock),
+            )
+        }
+
+    @Composable
+    private fun activeSettingsState(
+        current: dev.antomanc.kateki.core.model.UserSettings,
+    ): dev.antomanc.kateki.ui.settings.SettingsUiState =
+        if (tab == KatekiTab.SETTINGS) {
+            settings.state.collectAsStateWithLifecycle().value
+        } else {
+            dev.antomanc.kateki.ui.settings
+                .SettingsUiState(settings = current)
+        }
+
     /** Health Connect refuses reads from the background, so weigh-ins and optional MCP sync run on resume. */
     private fun syncWeightsOnResume() {
         lifecycleScope.launch {
@@ -204,21 +231,8 @@ class MainActivity : ComponentActivity() {
             val updates = (application as KatekiApplication).graph.updates
             val updateState by updates.state.collectAsStateWithLifecycle()
             val planState by plan.state.collectAsStateWithLifecycle()
-            val trendState =
-                if (tab == KatekiTab.TREND) {
-                    trend.state.collectAsStateWithLifecycle().value
-                } else {
-                    dev.antomanc.kateki.ui.trend.TrendUiState(
-                        java.time.LocalDate.now((application as KatekiApplication).graph.clock),
-                    )
-                }
-            val settingsState =
-                if (tab == KatekiTab.SETTINGS) {
-                    settings.state.collectAsStateWithLifecycle().value
-                } else {
-                    dev.antomanc.kateki.ui.settings
-                        .SettingsUiState(settings = state.settings)
-                }
+            val trendState = activeTrendState()
+            val settingsState = activeSettingsState(state.settings)
             KatekiTheme(dark = dark) {
                 KatekiApp(
                     tab = tab,

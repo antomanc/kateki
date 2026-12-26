@@ -44,6 +44,7 @@ class PlanViewModel(
     repos: PlanRepositories,
     ids: IdSource,
     clock: Clock,
+    background: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext,
 ) : ViewModel(),
     PlanActions {
     private val today = MutableStateFlow(LocalDate.now(clock))
@@ -55,7 +56,9 @@ class PlanViewModel(
     override val phases: PhaseFlowActions get() = phaseFlows
 
     private val snapshot =
-        today.flatMapLatest { day -> metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps) }
+        today.flatMapLatest { day ->
+            metabolicSnapshots(day, repos.weights, repos.diary, repos.plan, repos.settings, repos.steps, background)
+        }
 
     private val dayTargets =
         today.flatMapLatest { day ->

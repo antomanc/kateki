@@ -65,7 +65,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val RECONNECT_MS = 30000L
 private const val SELF_WRITE_GRACE_MS = 1_500L
-private val SYNCED_TABLES =
+private val SyncedTables =
     arrayOf(
         "meals",
         "meal_items",
@@ -144,7 +144,7 @@ class RemoteSyncEngine(
     fun observeLocalMutations(): Flow<Unit> {
         val roomChanges =
             database.invalidationTracker
-                .createFlow(*SYNCED_TABLES, emitInitialState = false)
+                .createFlow(*SyncedTables, emitInitialState = false)
                 .map { }
         val settingsChanges =
             settings.settings

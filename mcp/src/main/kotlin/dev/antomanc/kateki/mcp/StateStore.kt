@@ -272,18 +272,9 @@ internal object SnapshotQueries {
                 "ref TEXT PRIMARY KEY, epoch TEXT NOT NULL, saved INTEGER NOT NULL, food_json TEXT NOT NULL)",
         )
         db.execSQL(
-            """
-            CREATE TABLE IF NOT EXISTS batch_children (
-                child_id TEXT PRIMARY KEY,
-                parent_id TEXT NOT NULL,
-                sync_epoch TEXT NOT NULL,
-                status TEXT NOT NULL,
-                resolved_meal_id TEXT,
-                message TEXT,
-                created_at TEXT NOT NULL,
-                processed_at TEXT
-            )
-            """.trimIndent(),
+            "CREATE TABLE IF NOT EXISTS batch_children (" +
+                "child_id TEXT PRIMARY KEY, parent_id TEXT NOT NULL, sync_epoch TEXT NOT NULL, " +
+                "status TEXT NOT NULL, resolved_meal_id TEXT, message TEXT, created_at TEXT NOT NULL, processed_at TEXT)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS saved_foods ON custom_foods(epoch, saved)")
         db.execSQL("CREATE INDEX IF NOT EXISTS inbox_pending ON inbox_commands(sync_epoch, status, seq)")
@@ -427,23 +418,6 @@ internal object InboxQueries {
                 )
                 st.step()
             }
-    }
-
-    fun insertBatchChildren(
-        db: SQLiteConnection,
-        batch: SyncCommand.MealBatch,
-    ) {
-        batch.changes.forEach { child ->
-            db
-                .prepare(
-                    "INSERT OR REPLACE INTO batch_children " +
-                        "(child_id, parent_id, sync_epoch, status, resolved_meal_id, message, created_at, processed_at) " +
-                        "VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL)",
-                ).use { st ->
-                    st.bindAll(child.commandId, batch.commandId, batch.syncEpoch, StateStore.STATUS_QUEUED, batch.createdAt)
-                    st.step()
-                }
-        }
     }
 
     fun rejectEpochCommands(
@@ -593,9 +567,22 @@ internal fun StateStore.enqueueNew(db: SQLiteConnection, command: SyncCommand): 
     tryMutateUndeliveredPending(db, command)?.let { return it }
     InboxQueries.insertCommand(db, command, status = StateStore.STATUS_QUEUED, message = null, processedAt = null)
     if (command is SyncCommand.MealBatch) {
-        InboxQueries.insertBatchChildren(db, command)
+        db.insertBatchChildren(command)
     }
     return EnqueueOutcome(command, deduplicated = false)
+}
+
+private fun SQLiteConnection.insertBatchChildren(batch: SyncCommand.MealBatch) {
+    batch.changes.forEach { child ->
+        prepare(
+            "INSERT OR REPLACE INTO batch_children " +
+                "(child_id, parent_id, sync_epoch, status, resolved_meal_id, message, created_at, processed_at) " +
+                "VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL)",
+        ).use { st ->
+            st.bindAll(child.commandId, batch.commandId, batch.syncEpoch, StateStore.STATUS_QUEUED, batch.createdAt)
+            st.step()
+        }
+    }
 }
 
 /** Fit against exactly the same inbox and snapshot that receive the replacement. No network under lock. */
