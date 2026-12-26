@@ -49,6 +49,10 @@ interface RemoteSyncTransport {
 class KtorRemoteSyncTransport(
     private val http: HttpClient,
 ) : RemoteSyncTransport {
+    private val plainFallbackUrls =
+        java.util.concurrent.ConcurrentHashMap
+            .newKeySet<String>()
+
     override suspend fun undo(baseUrl: String, token: String, id: String): Boolean =
         runRequest {
             val clean = baseUrl.trim().trimEnd('/')
@@ -107,25 +111,44 @@ class KtorRemoteSyncTransport(
         runRequest {
             val clean = baseUrl.trim().trimEnd('/')
             val rawJson = SyncJson.encodeToString(SyncSnapshotUpload.serializer(), upload)
-            val compressed =
-                java.io.ByteArrayOutputStream().use { out ->
-                    java.util.zip
-                        .GZIPOutputStream(out)
-                        .use { gz -> gz.write(rawJson.toByteArray(Charsets.UTF_8)) }
-                    out.toByteArray()
+            val useGzip = clean !in plainFallbackUrls
+            var response =
+                if (useGzip) {
+                    val compressed =
+                        java.io.ByteArrayOutputStream().use { out ->
+                            java.util.zip
+                                .GZIPOutputStream(out)
+                                .use { gz -> gz.write(rawJson.toByteArray(Charsets.UTF_8)) }
+                            out.toByteArray()
+                        }
+                    http.put("$clean/sync/snapshot") {
+                        header(HttpHeaders.Authorization, "Bearer $token")
+                        header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                        header(HttpHeaders.ContentEncoding, "gzip")
+                        setBody(compressed)
+                    }
+                } else {
+                    putPlainSnapshot(clean, token, rawJson)
                 }
-            val response =
-                http.put("$clean/sync/snapshot") {
-                    header(HttpHeaders.Authorization, "Bearer $token")
-                    header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                    header(HttpHeaders.ContentEncoding, "gzip")
-                    setBody(compressed)
-                }
+            if (useGzip && (response.status == HttpStatusCode.BadRequest || response.status == HttpStatusCode.UnsupportedMediaType)) {
+                plainFallbackUrls += clean
+                response = putPlainSnapshot(clean, token, rawJson)
+            }
             if (!response.status.isSuccess()) {
                 throw SyncTransportException(response.status.value, "HTTP ${response.status.value} uploading snapshot")
             }
             SyncJson.decodeFromString(SyncSnapshotAckResponse.serializer(), response.bodyAsText())
         }
+
+    private suspend fun putPlainSnapshot(
+        cleanBaseUrl: String,
+        token: String,
+        rawJson: String,
+    ) = http.put("$cleanBaseUrl/sync/snapshot") {
+        header(HttpHeaders.Authorization, "Bearer $token")
+        header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+        setBody(rawJson)
+    }
 
     private suspend fun <T> runRequest(block: suspend () -> T): T =
         try {

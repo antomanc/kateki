@@ -153,7 +153,7 @@ class RemoteSyncEngine(
                 .drop(1)
                 .map { }
         return merge(roomChanges, settingsChanges)
-            .filter { !mutex.isLocked && clock.millis() >= suppressAutoSyncUntilMs.get() }
+            .filter { clock.millis() >= suppressAutoSyncUntilMs.get() }
     }
 
     suspend fun whileResumed() {

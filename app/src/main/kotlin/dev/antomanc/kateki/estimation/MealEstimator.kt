@@ -82,8 +82,9 @@ class MealEstimator(
         pending: Meal,
     ): EstimateOutcome =
         claim(pending.id) {
-            diary.upsert(day, pending)
-            fillOrRequeueOnCancel(day, pending)
+            fillOrRequeueOnCancel(day, pending) {
+                diary.upsert(day, pending)
+            }
         }
 
     /**
@@ -104,21 +105,24 @@ class MealEstimator(
                 EstimateOutcome.Failed(error)
             } else {
                 val pending = saved.markPending(input)
-                diary.updateMeal(day, saved.id) { it.markPending(input) }
-                fillOrRequeueOnCancel(day, pending)
+                fillOrRequeueOnCancel(day, pending) {
+                    diary.updateMeal(day, saved.id) { it.markPending(input) }
+                }
             }
         }
 
     /**
-     * Runs [fill] and, if the caller's scope cancels mid-flight (e.g. Activity finish while the
-     * process stays warm), restores the row to [MealStatus.QUEUED] and schedules the background
-     * worker so the meal is never left stuck in [MealStatus.PENDING].
+     * Persists the pending transition via [writePending] and runs [fill]; if the caller's scope
+     * cancels mid-flight (including right after [writePending] commits), restores the row to
+     * [MealStatus.QUEUED] and schedules the background worker so the meal is never stranded.
      */
     private suspend fun fillOrRequeueOnCancel(
         day: LocalDate,
         pending: Meal,
+        writePending: suspend () -> Unit,
     ): EstimateOutcome =
         try {
+            writePending()
             fill(day, pending, scheduleWhenOffline = true)
         } catch (e: CancellationException) {
             val input = pending.input

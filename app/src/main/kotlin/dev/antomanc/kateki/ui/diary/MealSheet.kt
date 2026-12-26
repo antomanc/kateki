@@ -477,16 +477,23 @@ private fun SittingEntrySubheader(
     val actionsDesc = stringResource(R.string.sheet_entry_actions, title)
 
     Row(
-        modifier.fillMaxWidth().padding(start = Gutter, end = Gutter - 12.dp),
+        modifier
+            .fillMaxWidth()
+            .padding(start = if (meal.photo != null) Gutter - 10.dp else Gutter, end = Gutter - 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         var viewingPhoto by remember(meal.id, meal.photo) { mutableStateOf(false) }
+        val photoLabel = stringResource(R.string.meal_photo_title)
         meal.photo?.let { photoUri ->
-            MealPhoto(
-                photoUri,
-                size = 28.dp,
-                modifier = Modifier.pressScale { viewingPhoto = true },
-            )
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .pressScale(onClickLabel = photoLabel) { viewingPhoto = true }
+                    .semantics { contentDescription = photoLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                MealPhoto(photoUri, size = 28.dp)
+            }
             if (viewingPhoto) {
                 dev.antomanc.kateki.ui.components.MealPhotoViewer(
                     photo = photoUri,
@@ -494,7 +501,6 @@ private fun SittingEntrySubheader(
                     onDismiss = { viewingPhoto = false },
                 )
             }
-            Spacer(Modifier.width(8.dp))
         }
         Text(
             label,

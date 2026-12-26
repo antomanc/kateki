@@ -28,24 +28,41 @@ data class McpRpcResponse(
 class McpProtocolHandler(
     private val executor: McpToolExecutor,
 ) {
+    private val sessionVersions = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     suspend fun handle(
         rawBody: String,
         readOnly: Boolean,
         incomingSessionId: String?,
     ): McpRpcResponse {
+        val sessionVersion = incomingSessionId?.let { sessionVersions[it] } ?: LATEST_PROTOCOL_VERSION
         val request =
             runCatching { SyncJson.parseToJsonElement(rawBody).jsonObject }.getOrNull()
-                ?: return McpRpcResponse(rpcError(JsonNull, CODE_PARSE_ERROR, "Invalid JSON-RPC payload."), HTTP_BAD_REQUEST)
+                ?: return McpRpcResponse(
+                    rpcError(JsonNull, CODE_PARSE_ERROR, "Invalid JSON-RPC payload."),
+                    HTTP_BAD_REQUEST,
+                    protocolVersion = sessionVersion,
+                )
         val id = request["id"]
         val method =
-            request["method"]?.jsonPrimitive?.takeIf { it.isString }?.content
-                ?: return McpRpcResponse(rpcError(id ?: JsonNull, CODE_INVALID_REQUEST, "Missing JSON-RPC method."), HTTP_BAD_REQUEST)
+            request.stringParam("method")
+                ?: return McpRpcResponse(
+                    rpcError(id ?: JsonNull, CODE_INVALID_REQUEST, "Missing JSON-RPC method."),
+                    HTTP_BAD_REQUEST,
+                    protocolVersion = sessionVersion,
+                )
         val params = (request["params"] as? JsonObject) ?: JsonObject(emptyMap())
         if (method.startsWith("notifications/")) {
-            return McpRpcResponse(body = null, statusCode = HTTP_ACCEPTED, sessionId = incomingSessionId)
+            return McpRpcResponse(
+                body = null,
+                statusCode = HTTP_ACCEPTED,
+                sessionId = incomingSessionId,
+                protocolVersion = sessionVersion,
+            )
         }
         val responseId = id ?: JsonNull
-        return dispatch(method, responseId, params, readOnly, incomingSessionId)
+        val response = dispatch(method, responseId, params, readOnly, incomingSessionId)
+        return if (method == "initialize") response else response.copy(protocolVersion = sessionVersion)
     }
 
     private suspend fun dispatch(
@@ -71,9 +88,10 @@ class McpProtocolHandler(
         id: JsonElement,
         params: JsonObject,
     ): McpRpcResponse {
-        val requestedVersion = params["protocolVersion"]?.jsonPrimitive?.takeIf { it.isString }?.content
+        val requestedVersion = params.stringParam("protocolVersion")
         val version = if (requestedVersion in SUPPORTED_VERSIONS) requestedVersion!! else LATEST_PROTOCOL_VERSION
         val sessionId = UUID.randomUUID().toString()
+        sessionVersions[sessionId] = version
         val result =
             buildJsonObject {
                 put("protocolVersion", version)
@@ -114,7 +132,7 @@ class McpProtocolHandler(
         sessionId: String?,
     ): McpRpcResponse {
         val uri =
-            params["uri"]?.jsonPrimitive?.takeIf { it.isString }?.content
+            params.stringParam("uri")
                 ?: return McpRpcResponse(rpcError(id, CODE_INVALID_PARAMS, "Missing resource uri."), sessionId = sessionId)
         val toolResult =
             when (uri) {
@@ -123,6 +141,10 @@ class McpProtocolHandler(
                 "kateki://pantry" -> executor.execute("get_pantry_and_presets", JsonObject(emptyMap()), readOnly)
                 else -> return McpRpcResponse(rpcError(id, CODE_INVALID_PARAMS, "Unknown resource uri: $uri"), sessionId = sessionId)
             }
+        if (toolResult.isError) {
+            val message = (toolResult.payload as? JsonObject)?.stringParam("error") ?: "Resource unavailable: $uri"
+            return McpRpcResponse(rpcError(id, CODE_INVALID_PARAMS, message), sessionId = sessionId)
+        }
         val serialized = SyncJson.encodeToString(JsonElement.serializer(), toolResult.payload)
         val result =
             buildJsonObject {
@@ -148,7 +170,7 @@ class McpProtocolHandler(
         sessionId: String?,
     ): McpRpcResponse {
         val name =
-            params["name"]?.jsonPrimitive?.takeIf { it.isString }?.content
+            params.stringParam("name")
                 ?: return McpRpcResponse(rpcError(id, CODE_INVALID_PARAMS, "Missing prompt name."), sessionId = sessionId)
         val payload =
             promptPayload(name)
@@ -233,6 +255,9 @@ class McpProtocolHandler(
         private const val CODE_INVALID_PARAMS = -32602
     }
 }
+
+private fun JsonObject.stringParam(key: String): String? =
+    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private fun resourcesListPayload(): JsonObject =
     buildJsonObject {

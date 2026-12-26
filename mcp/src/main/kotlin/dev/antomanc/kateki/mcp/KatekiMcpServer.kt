@@ -9,7 +9,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.header
-import io.ktor.server.request.receive
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -60,15 +59,10 @@ private fun Route.registerSyncRoutes(
         }
         val rawBody =
             try {
-                if (call.request.header(HttpHeaders.ContentEncoding).equals("gzip", ignoreCase = true)) {
-                    val compressed = call.receive<ByteArray>()
-                    java.util.zip
-                        .GZIPInputStream(compressed.inputStream())
-                        .bufferedReader(Charsets.UTF_8)
-                        .use { it.readText() }
-                } else {
-                    call.receiveText()
-                }
+                readSnapshotBody(call)
+            } catch (_: PayloadTooLargeException) {
+                call.respondJsonError(HttpStatusCode.PayloadTooLarge, "Snapshot payload exceeds size limit.")
+                return@put
             } catch (_: java.io.IOException) {
                 call.respondJsonError(HttpStatusCode.BadRequest, "Invalid gzip payload.")
                 return@put

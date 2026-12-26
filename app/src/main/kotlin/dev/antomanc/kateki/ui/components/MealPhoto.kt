@@ -68,6 +68,7 @@ fun MealPhoto(
     val cacheKey = "$photo@$edge"
     val cached = if (resource == null) thumbnailCache.get(cacheKey) else null
     val bitmap by produceState(cached, photo, edge) {
+        value = cached
         if (resource == null && value == null) {
             val decoded = withContext(Dispatchers.IO) { thumbnail(context, photo, edge) }
             if (decoded != null) thumbnailCache.put(cacheKey, decoded)

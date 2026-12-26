@@ -418,6 +418,22 @@ internal object InboxQueries {
                 )
                 st.step()
             }
+        if (receipt.status == SyncReceiptStatus.REJECTED || receipt.status == SyncReceiptStatus.CONFLICT) {
+            db
+                .prepare(
+                    "UPDATE batch_children SET status = ?, message = ?, processed_at = ? " +
+                        "WHERE parent_id = ? AND status = ?",
+                ).use { st ->
+                    st.bindAll(
+                        receipt.status.name,
+                        receipt.message,
+                        receipt.processedAt,
+                        receipt.commandId,
+                        StateStore.STATUS_QUEUED,
+                    )
+                    st.step()
+                }
+        }
     }
 
     fun rejectEpochCommands(
