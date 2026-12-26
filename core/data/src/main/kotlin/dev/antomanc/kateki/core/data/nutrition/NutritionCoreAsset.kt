@@ -15,7 +15,30 @@ object NutritionCoreAsset {
     private const val ASSET = "nutrition_core.db"
     private const val BUFFER_BYTES = 16 * 1024
 
-    fun path(context: Context): String = install(context.noBackupFilesDir) { context.assets.open(ASSET) }.absolutePath
+    fun path(context: Context): String {
+        val dir = context.noBackupFilesDir
+        val target = File(dir, ASSET)
+        val pkgStamp = File(dir, "$ASSET.pkg")
+        val pkgKey = packageFingerprint(context)
+        if (pkgKey != null && target.isFile && target.length() > 0L && pkgStamp.isFile && pkgStamp.readText() == pkgKey) {
+            return target.absolutePath
+        }
+        val installed = install(dir) { context.assets.open(ASSET) }
+        if (pkgKey != null) {
+            try {
+                pkgStamp.writeText(pkgKey)
+            } catch (_: java.io.IOException) {
+                // Best-effort fast-path stamp; CRC fallback still works on next start.
+            }
+        }
+        return installed.absolutePath
+    }
+
+    private fun packageFingerprint(context: Context): String? =
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            "${info.longVersionCode}:${info.lastUpdateTime}"
+        }.getOrNull()
 
     /** The installed copy in [directory], copied from [open] when missing or different. */
     internal fun install(

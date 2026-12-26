@@ -13,6 +13,7 @@ import dev.antomanc.kateki.core.model.WeightState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonArray
@@ -80,7 +81,11 @@ internal class FoodLookup(
     private suspend fun brandedFoods(item: DraftItem): List<JsonObject> {
         val search = branded ?: return emptyList()
         if (item.brand.isBlank()) return emptyList()
-        return search.search("${item.brand} ${item.name}".trim()).take(BRANDED_RESULTS).map { candidate(it, Refs.BRANDED) }
+        val hits =
+            withTimeoutOrNull(BRANDED_TIMEOUT_MS) {
+                search.search("${item.brand} ${item.name}".trim())
+            }.orEmpty()
+        return hits.take(BRANDED_RESULTS).map { candidate(it, Refs.BRANDED) }
     }
 
     /** This person's foods and saved-meal items whose names share a word with the item's. */
@@ -158,6 +163,7 @@ internal class FoodLookup(
         private const val MAX_ENERGY_RATIO = 1.25
         private const val NAME_RESULTS = 2
         private const val BRANDED_RESULTS = 3
+        private const val BRANDED_TIMEOUT_MS = 3_000L
         private const val MINE_RESULTS = 3
         private const val MEMORY_SCAN = 200
         private const val MIN_TERM = 3

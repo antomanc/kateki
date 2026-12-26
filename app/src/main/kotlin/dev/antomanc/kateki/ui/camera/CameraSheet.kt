@@ -142,7 +142,10 @@ fun CameraSheetContent(
     onPhotoError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val readsBarcodes = scanState !is BarcodeScanState.ScanningLabel && scanState !is BarcodeScanState.ExtractingLabel
+    val readsBarcodes =
+        scanState !is BarcodeScanState.ScanningLabel &&
+            scanState !is BarcodeScanState.ExtractingLabel &&
+            scanState !is BarcodeScanState.LookingUp
     val context = LocalContext.current
     var cameraAllowed by remember { mutableStateOf(context.cameraAllowed()) }
     LifecycleResumeEffect(Unit) {

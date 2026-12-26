@@ -201,11 +201,24 @@ class MainActivity : ComponentActivity() {
                     ThemePreference.SUMI -> true
                 }
             EdgeToEdgeBars(dark)
-            val trendState by trend.state.collectAsStateWithLifecycle()
-            val settingsState by settings.state.collectAsStateWithLifecycle()
             val updates = (application as KatekiApplication).graph.updates
             val updateState by updates.state.collectAsStateWithLifecycle()
             val planState by plan.state.collectAsStateWithLifecycle()
+            val trendState =
+                if (tab == KatekiTab.TREND) {
+                    trend.state.collectAsStateWithLifecycle().value
+                } else {
+                    dev.antomanc.kateki.ui.trend.TrendUiState(
+                        java.time.LocalDate.now((application as KatekiApplication).graph.clock),
+                    )
+                }
+            val settingsState =
+                if (tab == KatekiTab.SETTINGS) {
+                    settings.state.collectAsStateWithLifecycle().value
+                } else {
+                    dev.antomanc.kateki.ui.settings
+                        .SettingsUiState(settings = state.settings)
+                }
             KatekiTheme(dark = dark) {
                 KatekiApp(
                     tab = tab,

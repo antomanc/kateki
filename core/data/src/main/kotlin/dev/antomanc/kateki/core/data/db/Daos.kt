@@ -54,7 +54,8 @@ interface MealDao {
                FROM meals m JOIN meal_items r ON r.meal_id = m.id
                WHERE m.status = 'READY' AND m.date_key <= :through
            ) h ON h.id = i.id WHERE h.row_num = 1
-           ORDER BY h.date_key DESC, h.timestamp_ms DESC, i.meal_id DESC, i.position""",
+           ORDER BY h.date_key DESC, h.timestamp_ms DESC, i.meal_id DESC, i.position
+           LIMIT 300""",
     )
     fun observeFoodHistory(through: String): Flow<List<MealItemEntity>>
 

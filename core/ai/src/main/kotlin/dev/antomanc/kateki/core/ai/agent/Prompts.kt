@@ -95,8 +95,12 @@ internal object Prompts {
         return placeholder.replace(template) { match -> lookup[match.groupValues[1]] ?: match.value }.trimEnd()
     }
 
+    private val promptCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun load(name: String): String =
-        checkNotNull(Prompts::class.java.getResource("/prompts/$name.md")) { "Missing prompt $name" }.readText()
+        promptCache.computeIfAbsent(name) { key ->
+            checkNotNull(Prompts::class.java.getResource("/prompts/$key.md")) { "Missing prompt $key" }.readText()
+        }
 }
 
 /** The planner request's sections, already written: JSON for data, "None." for an empty section. */

@@ -3,6 +3,9 @@ package dev.antomanc.kateki.ui.components
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.util.LruCache
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -24,11 +28,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.R
 import dev.antomanc.kateki.ui.theme.KatekiTheme
+import dev.antomanc.kateki.ui.theme.LocalReducedMotion
+import dev.antomanc.kateki.ui.theme.Motion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+private const val THUMBNAIL_CACHE_ENTRIES = 64
+private const val PHOTO_FADE_MS = 180
+private val thumbnailCache = LruCache<String, ImageBitmap>(THUMBNAIL_CACHE_ENTRIES)
 
 /** The bundled crops of the demo day; every other reference is a photo URI. */
 private fun demoResource(photo: String): Int? =
@@ -40,7 +50,7 @@ private fun demoResource(photo: String): Int? =
 
 /**
  * A square crop with 6 dp corners and a 1 dp inner edge. Photos are decoded off the main thread
- * at the size shown; until then, and if the file is gone, the square stays a quiet fill.
+ * at the size shown and cached in memory; until then, and if the file is gone, the square stays a quiet fill.
  */
 @Composable
 fun MealPhoto(
@@ -52,19 +62,41 @@ fun MealPhoto(
     val resource = demoResource(photo)
     val context = LocalContext.current
     val edge = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap by produceState<ImageBitmap?>(null, photo, edge) {
-        if (resource == null) value = withContext(Dispatchers.IO) { thumbnail(context, photo, edge) }
+    val cacheKey = "$photo@$edge"
+    val cached = if (resource == null) thumbnailCache.get(cacheKey) else null
+    val bitmap by produceState(cached, photo, edge) {
+        if (resource == null && value == null) {
+            val decoded = withContext(Dispatchers.IO) { thumbnail(context, photo, edge) }
+            if (decoded != null) thumbnailCache.put(cacheKey, decoded)
+            value = decoded
+        }
     }
+    val still = LocalReducedMotion.current
+    val image = bitmap
+    val imageAlpha by animateFloatAsState(
+        targetValue = if (image != null) 1f else 0f,
+        animationSpec = if (still) snap() else Motion.ease(PHOTO_FADE_MS),
+        label = "meal_photo_alpha",
+    )
     Box(
         modifier
             .size(size)
             .clip(shape)
             .background(KatekiTheme.colors.fill),
     ) {
-        val image = bitmap
         when {
-            resource != null -> Image(painterResource(resource), null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
-            image != null -> Image(image, null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
+            resource != null -> {
+                Image(painterResource(resource), null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
+            }
+
+            image != null -> {
+                Image(
+                    image,
+                    null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(size).alpha(imageAlpha),
+                )
+            }
         }
         // The edge is drawn over the photo, so light crops still read as a square on paper.
         Box(Modifier.matchParentSize().border(1.dp, KatekiTheme.colors.photoEdge, shape))

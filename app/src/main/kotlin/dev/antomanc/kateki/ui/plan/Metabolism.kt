@@ -16,8 +16,10 @@ import dev.antomanc.kateki.core.model.Phase
 import dev.antomanc.kateki.core.model.PhaseGraceAnchor
 import dev.antomanc.kateki.core.model.PlanBudget
 import dev.antomanc.kateki.core.model.WeeklyCheckInLog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import java.time.LocalDate
 
 /** How far back the trend and the expenditure estimate look. */
@@ -61,7 +63,7 @@ fun metabolicSnapshots(
             current.plan.intakeReviews,
             signals,
         )
-    }
+    }.flowOn(Dispatchers.Default)
 }
 
 /** The latest change of intake inside the active phase, and the expenditure known before it. */
@@ -96,6 +98,6 @@ fun withNutrients(
                 weightKg = snapshot.latestEwmaKg,
             )
         snapshot to report
-    }
+    }.flowOn(Dispatchers.Default)
 
 private const val WEEK_DAYS = 7L

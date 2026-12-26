@@ -186,9 +186,27 @@ class AppGraph(
 
     /** Nutrients for rows from before they existed; Health Connect gets the meals that gained some. */
     private val nutrientBackfill = NutrientBackfill(database, nutrition)
+    private val nutrientBackfillStamp = File(context.noBackupFilesDir, "nutrient_backfill.stamp")
 
     private suspend fun backfillNutrients() {
+        val key = versionCode(context).toString()
+        val stamped =
+            if (nutrientBackfillStamp.isFile) {
+                try {
+                    nutrientBackfillStamp.readText()
+                } catch (_: java.io.IOException) {
+                    null
+                }
+            } else {
+                null
+            }
+        if (stamped == key) return
         mirroredDiary.rewrite(nutrientBackfill.run())
+        try {
+            nutrientBackfillStamp.writeText(key)
+        } catch (_: java.io.IOException) {
+            // Best-effort stamp; backfill is idempotent if re-run.
+        }
     }
 
     private val personal =
