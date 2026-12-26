@@ -271,8 +271,23 @@ internal object SnapshotQueries {
             "CREATE TABLE IF NOT EXISTS custom_foods (" +
                 "ref TEXT PRIMARY KEY, epoch TEXT NOT NULL, saved INTEGER NOT NULL, food_json TEXT NOT NULL)",
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS batch_children (
+                child_id TEXT PRIMARY KEY,
+                parent_id TEXT NOT NULL,
+                sync_epoch TEXT NOT NULL,
+                status TEXT NOT NULL,
+                resolved_meal_id TEXT,
+                message TEXT,
+                created_at TEXT NOT NULL,
+                processed_at TEXT
+            )
+            """.trimIndent(),
+        )
         db.execSQL("CREATE INDEX IF NOT EXISTS saved_foods ON custom_foods(epoch, saved)")
         db.execSQL("CREATE INDEX IF NOT EXISTS inbox_pending ON inbox_commands(sync_epoch, status, seq)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS batch_children_parent ON batch_children(parent_id)")
         return db
     }
 
@@ -397,6 +412,38 @@ internal object InboxQueries {
                 )
                 st.step()
             }
+        db
+            .prepare(
+                "UPDATE batch_children SET status = ?, resolved_meal_id = ?, message = ?, processed_at = ? " +
+                    "WHERE child_id = ? AND status = ?",
+            ).use { st ->
+                st.bindAll(
+                    receipt.status.name,
+                    receipt.resolvedMealId,
+                    receipt.message,
+                    receipt.processedAt,
+                    receipt.commandId,
+                    StateStore.STATUS_QUEUED,
+                )
+                st.step()
+            }
+    }
+
+    fun insertBatchChildren(
+        db: SQLiteConnection,
+        batch: SyncCommand.MealBatch,
+    ) {
+        batch.changes.forEach { child ->
+            db
+                .prepare(
+                    "INSERT OR REPLACE INTO batch_children " +
+                        "(child_id, parent_id, sync_epoch, status, resolved_meal_id, message, created_at, processed_at) " +
+                        "VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL)",
+                ).use { st ->
+                    st.bindAll(child.commandId, batch.commandId, batch.syncEpoch, StateStore.STATUS_QUEUED, batch.createdAt)
+                    st.step()
+                }
+        }
     }
 
     fun rejectEpochCommands(
@@ -407,6 +454,18 @@ internal object InboxQueries {
     ) {
         db
             .prepare("UPDATE inbox_commands SET status = ?, message = ?, processed_at = ? WHERE sync_epoch = ? AND status = ?")
+            .use { st ->
+                st.bindAll(
+                    SyncReceiptStatus.REJECTED.name,
+                    "Superseded by new syncEpoch $newEpoch",
+                    nowIso,
+                    oldEpoch,
+                    StateStore.STATUS_QUEUED,
+                )
+                st.step()
+            }
+        db
+            .prepare("UPDATE batch_children SET status = ?, message = ?, processed_at = ? WHERE sync_epoch = ? AND status = ?")
             .use { st ->
                 st.bindAll(
                     SyncReceiptStatus.REJECTED.name,
@@ -464,7 +523,7 @@ internal object InboxQueries {
     fun commandStatus(
         db: SQLiteConnection,
         commandId: String,
-    ): StoredCommandStatus? =
+    ): StoredCommandStatus? {
         db
             .prepare(
                 "SELECT command_id, sync_epoch, CASE WHEN status='QUEUED' AND delivered_at IS NOT NULL THEN 'DELIVERED' " +
@@ -472,8 +531,20 @@ internal object InboxQueries {
                     "FROM inbox_commands WHERE command_id = ?",
             ).use { st ->
                 st.bindAll(commandId)
+                if (st.step()) return readStatus(st)
+            }
+        return db
+            .prepare(
+                "SELECT c.child_id, c.sync_epoch, " +
+                    "CASE WHEN c.status='QUEUED' AND p.delivered_at IS NOT NULL THEN 'DELIVERED' ELSE c.status END, " +
+                    "c.resolved_meal_id, c.message, c.created_at, c.processed_at " +
+                    "FROM batch_children c LEFT JOIN inbox_commands p ON p.command_id = c.parent_id " +
+                    "WHERE c.child_id = ?",
+            ).use { st ->
+                st.bindAll(commandId)
                 if (st.step()) readStatus(st) else null
             }
+    }
 
     fun recentStatuses(
         db: SQLiteConnection,
@@ -521,6 +592,9 @@ internal fun StateStore.enqueueNew(db: SQLiteConnection, command: SyncCommand): 
     wakeup.value++
     tryMutateUndeliveredPending(db, command)?.let { return it }
     InboxQueries.insertCommand(db, command, status = StateStore.STATUS_QUEUED, message = null, processedAt = null)
+    if (command is SyncCommand.MealBatch) {
+        InboxQueries.insertBatchChildren(db, command)
+    }
     return EnqueueOutcome(command, deduplicated = false)
 }
 

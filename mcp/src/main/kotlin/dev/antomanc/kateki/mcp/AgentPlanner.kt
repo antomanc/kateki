@@ -59,14 +59,15 @@ internal class AgentPlanner(private val store: StateStore, private val resolver:
                     repeat(days) { index ->
                         val day = state.dayView(date.plusDays(index.toLong()), today)
                         val available = day.summary.remaining
+                        val ceiling = (available.kcal - reserve).coerceAtLeast(1)
                         val target =
                             MealPlanNumbers(
-                                args.int("target_kcal") ?: (available.kcal - reserve).coerceAtLeast(1),
+                                args.int("target_kcal") ?: ceiling,
                                 args.int("target_protein"),
                                 args.int("target_carbs"),
                                 args.int("target_fat"),
                             )
-                        val goal = args.goal(target, available.kcal - reserve)
+                        val goal = args.goal(target, ceiling)
                         add(
                             buildJsonObject {
                                 put("date", day.date.toString())

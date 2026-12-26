@@ -88,7 +88,7 @@ private fun SyncOverlayState.checkMealTarget(target: SyncMealTarget) {
 }
 
 internal suspend fun StateStore.replay(tool: String, args: JsonObject): ToolCallResult? {
-    val key = (args["idempotency_key"] as? JsonPrimitive)?.content ?: return null
+    val key = (args["idempotency_key"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
     val previous =
         withDb { db ->
             val epoch = SnapshotQueries.currentMeta(db)?.syncEpoch ?: return@withDb null

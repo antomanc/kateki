@@ -106,11 +106,20 @@ class KtorRemoteSyncTransport(
     ): SyncSnapshotAckResponse =
         runRequest {
             val clean = baseUrl.trim().trimEnd('/')
+            val rawJson = SyncJson.encodeToString(SyncSnapshotUpload.serializer(), upload)
+            val compressed =
+                java.io.ByteArrayOutputStream().use { out ->
+                    java.util.zip
+                        .GZIPOutputStream(out)
+                        .use { gz -> gz.write(rawJson.toByteArray(Charsets.UTF_8)) }
+                    out.toByteArray()
+                }
             val response =
                 http.put("$clean/sync/snapshot") {
                     header(HttpHeaders.Authorization, "Bearer $token")
                     header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-                    setBody(SyncJson.encodeToString(SyncSnapshotUpload.serializer(), upload))
+                    header(HttpHeaders.ContentEncoding, "gzip")
+                    setBody(compressed)
                 }
             if (!response.status.isSuccess()) {
                 throw SyncTransportException(response.status.value, "HTTP ${response.status.value} uploading snapshot")

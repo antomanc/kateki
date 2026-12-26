@@ -9,6 +9,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.header
+import io.ktor.server.request.receive
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -57,9 +58,24 @@ private fun Route.registerSyncRoutes(
             call.respondJsonError(HttpStatusCode.Unauthorized, "Unauthorized sync token.")
             return@put
         }
+        val rawBody =
+            try {
+                if (call.request.header(HttpHeaders.ContentEncoding).equals("gzip", ignoreCase = true)) {
+                    val compressed = call.receive<ByteArray>()
+                    java.util.zip
+                        .GZIPInputStream(compressed.inputStream())
+                        .bufferedReader(Charsets.UTF_8)
+                        .use { it.readText() }
+                } else {
+                    call.receiveText()
+                }
+            } catch (_: java.io.IOException) {
+                call.respondJsonError(HttpStatusCode.BadRequest, "Invalid gzip payload.")
+                return@put
+            }
         val upload =
             try {
-                SyncJson.decodeFromString(SyncSnapshotUpload.serializer(), call.receiveText())
+                SyncJson.decodeFromString(SyncSnapshotUpload.serializer(), rawBody)
             } catch (_: SerializationException) {
                 call.respondJsonError(HttpStatusCode.BadRequest, "Malformed SyncSnapshotUpload JSON.")
                 return@put
@@ -108,7 +124,7 @@ private fun Route.registerMcpRoutes(
         val sessionId = call.request.header(HEADER_SESSION_ID)
         val rpc = protocol.handle(call.receiveText(), readOnly = scope == McpScope.READ_ONLY, incomingSessionId = sessionId)
         rpc.sessionId?.let { call.response.header(HEADER_SESSION_ID, it) }
-        call.response.header(HEADER_PROTOCOL_VERSION, McpProtocolHandler.LATEST_PROTOCOL_VERSION)
+        call.response.header(HEADER_PROTOCOL_VERSION, rpc.protocolVersion)
         if (rpc.body == null) {
             call.respond(HttpStatusCode.fromValue(rpc.statusCode))
         } else {

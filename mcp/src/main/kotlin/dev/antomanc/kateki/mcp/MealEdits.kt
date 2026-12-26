@@ -136,6 +136,7 @@ internal class MealEdits(private val store: StateStore, private val writer: McpW
                 date = obj.str("date") ?: original.date,
                 title = obj.str("title") ?: original.title,
                 time = obj.str("time") ?: original.time,
+                groupId = if ("group_id" in obj) obj.str("group_id") else original.groupId,
                 items = reordered,
             )
         val draft = SyncValidation.validateDraft(updated, LocalDate.now(clock.withZone(state.zoneId))).checked()
@@ -250,9 +251,14 @@ internal fun editSchema() =
                     putJsonObject("properties") {
                         putJsonObject("operation") {
                             put("type", "string")
+                            putJsonArray("enum") {
+                                add(kotlinx.serialization.json.JsonPrimitive("add"))
+                                add(kotlinx.serialization.json.JsonPrimitive("edit"))
+                                add(kotlinx.serialization.json.JsonPrimitive("delete"))
+                            }
                             put("description", "'add', 'edit', or 'delete'.")
                         }
-                        listOf("date", "time", "title", "meal_id", "command_id", "expected_fingerprint").forEach {
+                        listOf("date", "time", "title", "group_id", "meal_id", "command_id", "expected_fingerprint").forEach {
                             putJsonObject(it) { put("type", "string") }
                         }
                         put("items", McpToolSchemas.mealItemsArraySchema())

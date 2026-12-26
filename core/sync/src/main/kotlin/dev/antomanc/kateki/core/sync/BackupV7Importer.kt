@@ -89,7 +89,7 @@ object BackupV7Importer {
             zoneId = zoneId.id,
             settings = dto.settings.toSync(),
             agentMemory = dto.settings.agentMemory,
-            capabilities = setOf(AGENT_MEMORY, MEAL_BATCH),
+            capabilities = setOf(AGENT_MEMORY, MEAL_BATCH, LABEL_NUTRIENTS),
             meals = dto.meals.map { it.toSync() },
             presets = dto.presets.map { it.toSync() },
             foodMemory = dto.foodMemory.map { it.toSync() },
