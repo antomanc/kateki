@@ -34,8 +34,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -477,8 +480,20 @@ private fun SittingEntrySubheader(
         modifier.fillMaxWidth().padding(start = Gutter, end = Gutter - 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        meal.photo?.let {
-            MealPhoto(it, size = 28.dp)
+        var viewingPhoto by remember(meal.id, meal.photo) { mutableStateOf(false) }
+        meal.photo?.let { photoUri ->
+            MealPhoto(
+                photoUri,
+                size = 28.dp,
+                modifier = Modifier.pressScale { viewingPhoto = true },
+            )
+            if (viewingPhoto) {
+                dev.antomanc.kateki.ui.components.MealPhotoViewer(
+                    photo = photoUri,
+                    closeLabel = stringResource(R.string.sheet_close),
+                    onDismiss = { viewingPhoto = false },
+                )
+            }
             Spacer(Modifier.width(8.dp))
         }
         Text(

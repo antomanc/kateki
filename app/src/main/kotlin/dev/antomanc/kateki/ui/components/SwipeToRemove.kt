@@ -66,6 +66,7 @@ fun SwipeToRemove(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = KatekiTheme.colors
+    val still = dev.antomanc.kateki.ui.theme.LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val haptics = LocalInkHaptics.current
     val offset = remember { Animatable(0f) }
@@ -133,10 +134,10 @@ fun SwipeToRemove(
                         },
                     onDragStopped = { velocity ->
                         if (armed || velocity < -REMOVE_VELOCITY) {
-                            offset.animateTo(-width.toFloat(), Motion.settle())
+                            if (still) offset.snapTo(-width.toFloat()) else offset.animateTo(-width.toFloat(), Motion.settle())
                             onRemove()
                         } else {
-                            offset.animateTo(0f, Motion.settle())
+                            if (still) offset.snapTo(0f) else offset.animateTo(0f, Motion.settle())
                         }
                         armed = false
                     },

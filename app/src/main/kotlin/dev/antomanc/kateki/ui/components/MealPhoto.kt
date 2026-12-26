@@ -10,7 +10,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,6 +105,101 @@ fun MealPhoto(
         Box(Modifier.matchParentSize().border(1.dp, KatekiTheme.colors.photoEdge, shape))
     }
 }
+
+/** Full-screen modal viewer for inspecting an attached meal photo at full resolution. */
+@Composable
+fun MealPhotoViewer(
+    photo: String,
+    closeLabel: String,
+    onDismiss: () -> Unit,
+) {
+    val resource = demoResource(photo)
+    val context = LocalContext.current
+    val fullBitmap by produceState<ImageBitmap?>(null, photo) {
+        if (resource == null) value = withContext(Dispatchers.IO) { fullImage(context, photo) }
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties =
+            androidx.compose.ui.window
+                .DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Color.Black
+                        .copy(alpha = 0.92f),
+                ).pressScale(onClickLabel = closeLabel, onClick = onDismiss),
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
+            when {
+                resource != null -> {
+                    Image(
+                        painterResource(resource),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                    )
+                }
+
+                fullBitmap != null -> {
+                    Image(
+                        fullBitmap!!,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                    )
+                }
+            }
+            Box(
+                Modifier
+                    .align(androidx.compose.ui.Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(12.dp)
+                    .size(48.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(
+                        androidx.compose.ui.graphics.Color.Black
+                            .copy(alpha = 0.55f),
+                    ).pressScale(onClickLabel = closeLabel, onClick = onDismiss),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    InkIcons.Close,
+                    contentDescription = closeLabel,
+                    tint = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun fullImage(
+    context: Context,
+    photo: String,
+): ImageBitmap? =
+    try {
+        ImageDecoder
+            .decodeBitmap(ImageDecoder.createSource(context.contentResolver, Uri.parse(photo))) { decoder, info, _ ->
+                val maxEdge = 1600
+                val edge = kotlin.math.max(info.size.width, info.size.height)
+                if (edge > maxEdge) {
+                    val scale = maxEdge.toFloat() / edge
+                    decoder.setTargetSize(
+                        (info.size.width * scale).roundToInt().coerceAtLeast(1),
+                        (info.size.height * scale).roundToInt().coerceAtLeast(1),
+                    )
+                }
+            }.asImageBitmap()
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
 private fun thumbnail(
     context: Context,

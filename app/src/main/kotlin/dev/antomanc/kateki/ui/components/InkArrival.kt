@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.antomanc.kateki.ui.theme.LocalReducedMotion
@@ -46,12 +48,27 @@ internal fun Modifier.inkArrival(
 /** Thumb through a page without re-laying out text or mounting a second camera / scroll state. */
 @Composable
 internal fun Modifier.turnPage(index: Int): Modifier {
+    val reduced = LocalReducedMotion.current
     val prior = remember { mutableIntStateOf(index) }
     val direction = remember(index) { index.compareTo(prior.intValue) }
-    SideEffect { prior.intValue = index }
-    return inkArrival(index, 260) { remaining ->
-        val side = if (layoutDirection == LayoutDirection.Rtl) -direction else direction
-        translate(left = side * 18.dp.toPx() * remaining) { this@inkArrival.drawContent() }
+    val previous = remember { mutableIntStateOf(index) }
+    val settle = remember(index, reduced) { Animatable(if (!reduced && previous.intValue != index) 1f else 0f) }
+    SideEffect {
+        prior.intValue = index
+        previous.intValue = index
+    }
+    LaunchedEffect(settle) {
+        if (settle.value > 0f) settle.animateTo(0f, Motion.ease(260))
+    }
+    if (reduced) return this
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val side = if (rtl) -direction else direction
+    return graphicsLayer {
+        val remaining = settle.value
+        if (remaining > 0f) {
+            translationX = side * 18.dp.toPx() * remaining
+            alpha = 1f - 0.28f * remaining
+        }
     }
 }
 

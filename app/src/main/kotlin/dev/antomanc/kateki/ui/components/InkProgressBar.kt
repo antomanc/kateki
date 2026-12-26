@@ -87,7 +87,7 @@ private fun rememberShares(
             val value = segment.fraction.coerceAtLeast(0f)
             val fraction = remember { Animatable(if (segment.mealId in initial || reduced) value else 0f) }
             LaunchedEffect(value, reduced) {
-                if (reduced) fraction.snapTo(value) else fraction.animateTo(value, Motion.ease(420))
+                if (reduced) fraction.snapTo(value) else fraction.animateTo(value, Motion.ease(900))
             }
             val emphasis =
                 animateFloatAsState(

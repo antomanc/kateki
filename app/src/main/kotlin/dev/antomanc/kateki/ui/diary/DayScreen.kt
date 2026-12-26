@@ -987,23 +987,31 @@ internal fun DaySheets(
 
     // 1. Single full-screen Quick-Add workspace (0-token DB + live visual bars + Plate + AI).
     val quickAdd = state.overlay as? DayOverlay.QuickAdd
-    if (quickAdd?.reviewId != null) {
-        InkSheet(visible = true, onDismiss = actions::onDismissSheet, dismissLabel = stringResource(R.string.sheet_close)) {
+    val currentReview = quickAdd?.takeIf { it.reviewId != null }
+    val shownReview = rememberLastShown(currentReview)
+    InkSheet(
+        visible = currentReview != null,
+        onDismiss = actions::onDismissSheet,
+        dismissLabel = dismiss,
+    ) {
+        shownReview?.let { review ->
+            val reviewId = review.reviewId ?: return@let
             PlateReviewSheetContent(
-                entries = quickAdd.plate,
+                entries = review.plate,
                 timeline = actions.timeline,
                 onGrams = actions.timeline::onPlateGrams,
                 onRemove = { id ->
-                    if (quickAdd.plate.size == 1) actions.onDismissSheet() else actions.timeline.onQuickAddRemoveStaged(id)
+                    if (review.plate.size == 1) actions.onDismissSheet() else actions.timeline.onQuickAddRemoveStaged(id)
                 },
                 onClear = {
                     actions.onDismissSheet()
-                    actions.onDeleteMeal(quickAdd.reviewId)
+                    actions.onDeleteMeal(reviewId)
                 },
                 onCommit = actions.timeline::onQuickAddCommitPlate,
                 onClose = actions::onDismissSheet,
                 onRefine = actions::onRefinePlate,
-                refining = quickAdd.estimateRequest != null,
+                refining = review.estimateRequest != null,
+                onEditEntry = { entry -> actions.timeline.onOpenQuickAddFoodEditor(entry.item, entry.id) },
                 display = state.settings.diaryDisplay,
             )
         }

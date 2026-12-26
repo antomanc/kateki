@@ -2,6 +2,7 @@ package dev.antomanc.kateki.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -44,10 +45,12 @@ fun OdometerNumber(
     // with alignByBaseline() would jump. Publish the baseline of the digits ourselves.
     val measurer = rememberTextMeasurer()
     val baseline = remember(style, measurer) { measurer.measure("0", style).firstBaseline.roundToInt() }
+    val reduced = LocalReducedMotion.current
     Row(
         horizontalArrangement = Arrangement.Absolute.Left,
         modifier =
             modifier
+                .then(if (reduced) Modifier else Modifier.animateContentSize(Motion.settle()))
                 .clearAndSetSemantics { contentDescription = text }
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)

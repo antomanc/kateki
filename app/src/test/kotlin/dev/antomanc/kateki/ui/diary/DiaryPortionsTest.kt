@@ -86,7 +86,7 @@ class DiaryPortionsTest : ScreenshotHarness() {
     }
 
     @Test
-    fun tappingFoodRowSelectsAndPencilOpensEditorIncludingOnFutureDays() {
+    fun tappingFoodRowOpensEditorAndPencilFocusesQuantityIncludingOnFutureDays() {
         var selected: Pair<Long, Long>? = null
         var openedEditor: Triple<Long, Long, Boolean>? = null
         val actions =
@@ -110,16 +110,16 @@ class DiaryPortionsTest : ScreenshotHarness() {
         }
         val firstItem = pasta.items.first()
         compose.onNodeWithTag("diary_ingredient_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
-        assertThat(selected).isEqualTo(pasta.id to firstItem.id)
-        assertThat(openedEditor).isNull()
+        assertThat(openedEditor).isEqualTo(Triple(pasta.id, firstItem.id, false))
+        assertThat(selected).isNull()
 
         compose.onNodeWithTag("diary_pencil_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
         assertThat(openedEditor).isEqualTo(Triple(pasta.id, firstItem.id, true))
 
-        selected = null
+        openedEditor = null
         currentState = state(listOf(pasta)) { copy(date = today.plusDays(1)) }
         compose.onNodeWithTag("diary_ingredient_${pasta.id}_${firstItem.id}").assertIsDisplayed().performClick()
-        assertThat(selected).isEqualTo(pasta.id to firstItem.id)
+        assertThat(openedEditor).isEqualTo(Triple(pasta.id, firstItem.id, false))
     }
 
     @Test

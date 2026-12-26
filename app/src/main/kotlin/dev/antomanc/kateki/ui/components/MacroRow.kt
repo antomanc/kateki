@@ -96,7 +96,8 @@ private fun Macro(
         if (stacked) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(letter, style = type.smallMedium, color = tone, modifier = Modifier.weight(1f))
-                Text("$eaten / $target g", style = type.label, color = colors.ink)
+                OdometerNumber(eaten, type.label, colors.ink)
+                Text(" / $target g", style = type.label, color = colors.ink)
             }
         } else {
             Text(letter, style = type.smallMedium, color = tone)

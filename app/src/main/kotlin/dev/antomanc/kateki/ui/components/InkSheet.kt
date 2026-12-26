@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,6 +116,9 @@ fun InkSheet(
     val still = LocalReducedMotion.current
     val backTravelPx = if (still) 0f else with(density) { PredictiveBackTravel.toPx() }
     val backOffset = remember { Animatable(0f) }
+    LaunchedEffect(visible) {
+        if (visible && backOffset.value != 0f) backOffset.snapTo(0f)
+    }
 
     PredictiveBackHandler(enabled = visible) { progress ->
         try {
@@ -122,7 +126,6 @@ fun InkSheet(
                 backOffset.snapTo(event.progress * backTravelPx)
             }
             dismiss()
-            backOffset.snapTo(0f)
         } catch (e: CancellationException) {
             scope.launch { if (still) backOffset.snapTo(0f) else backOffset.animateTo(0f, Motion.settle()) }
             throw e

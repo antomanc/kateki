@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,6 +61,9 @@ fun InkFullScreen(
     val dismiss by rememberUpdatedState(onDismiss)
     val backTravelPx = if (still) 0f else with(density) { PredictiveBackSlide.toPx() }
     val backOffset = remember { Animatable(0f) }
+    LaunchedEffect(visible) {
+        if (visible && backOffset.value != 0f) backOffset.snapTo(0f)
+    }
 
     PredictiveBackHandler(enabled = visible && backEnabled) { progress ->
         try {
@@ -67,7 +71,6 @@ fun InkFullScreen(
                 backOffset.snapTo(event.progress * backTravelPx)
             }
             dismiss()
-            backOffset.snapTo(0f)
         } catch (e: CancellationException) {
             scope.launch { if (still) backOffset.snapTo(0f) else backOffset.animateTo(0f, Motion.settle()) }
             throw e

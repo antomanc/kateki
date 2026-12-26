@@ -322,7 +322,9 @@ internal fun QuickAddScreen(
                             },
                         )
                     }
-                    val showEmpty = hasQuery && !pending && visible.isEmpty()
+                    val matchingPresets =
+                        if (hasQuery) filterPresets(state.presets, state.draft) else emptyList()
+                    val showEmpty = hasQuery && !pending && visible.isEmpty() && matchingPresets.isEmpty()
                     if (showEmpty && state.draftPhoto == null) {
                         item("empty") {
                             if (quickAdd.stateFilter != null) {
@@ -340,6 +342,24 @@ internal fun QuickAddScreen(
                                     modifier = Modifier.padding(vertical = 16.dp),
                                 )
                             }
+                        }
+                    }
+                    if (hasQuery && matchingPresets.isNotEmpty()) {
+                        item(key = "usuals_match_hdr") {
+                            QuickAddSectionHeader(
+                                title = stringResource(R.string.settings_usuals),
+                                filterLabel = null,
+                                onFilterClick = null,
+                            )
+                        }
+                        items(matchingPresets, key = { "preset_match_${it.id}" }) { preset ->
+                            QuickAddPresetRow(
+                                preset = preset,
+                                onStage = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    actions.timeline.onQuickAddStageItems(preset.items)
+                                },
+                            )
                         }
                     }
                     if (!hasQuery) {
@@ -485,6 +505,10 @@ internal fun QuickAddScreen(
                     actions.timeline.onQuickAddCommitPlate()
                 },
                 onClose = { plateReviewOpen = false },
+                onEditEntry = { entry ->
+                    plateReviewOpen = false
+                    actions.timeline.onOpenQuickAddFoodEditor(entry.item, entry.id)
+                },
                 display = state.settings.diaryDisplay,
             )
         }
@@ -1015,6 +1039,7 @@ internal fun PlateReviewSheetContent(
     onClose: () -> Unit,
     onRefine: ((Long, String) -> Unit)? = null,
     refining: Boolean = false,
+    onEditEntry: ((PlateEntry) -> Unit)? = null,
     display: DiaryDisplayPreferences = DiaryDisplayPreferences(),
 ) {
     val colors = KatekiTheme.colors
@@ -1090,7 +1115,7 @@ internal fun PlateReviewSheetContent(
                         FoodIconView(item = entry.item, display = display, size = 26.dp)
                         Column(
                             Modifier.weight(1f).pressScale(onClickLabel = stringResource(R.string.item_grams_input, entry.item.name)) {
-                                editing = !editing
+                                if (onEditEntry != null && !editing) onEditEntry(entry) else editing = !editing
                             },
                         ) {
                             Text(entry.item.name, style = type.body, color = colors.ink)
