@@ -288,6 +288,7 @@ class AppGraph(
         appScope.launch { estimator.recoverInterrupted() }
         appScope.launch { backfillNutrients() }
         appScope.launch { photoSweeper.sweep() }
+        appScope.launch { barcodes.prune() }
         appScope.launch { widgetStates.drop(1).collectLatest { TodayWidget().updateAll(context) } }
         appScope.launch { publishWidgetPreview(context, versionCode(context)) }
         appScope.launch {
@@ -303,7 +304,7 @@ class AppGraph(
                 .collectLatest { ready -> RemoteSyncWorker.schedule(context, ready) }
         }
         appScope.launch {
-            widgetStates.drop(1).collectLatest {
+            remoteSync.observeLocalMutations().collectLatest {
                 delay(REMOTE_SYNC_DEBOUNCE_MS)
                 remoteSync.syncNow()
             }

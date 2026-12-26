@@ -48,17 +48,35 @@ import dev.antomanc.kateki.core.sync.toSyncSupplement
 import dev.antomanc.kateki.core.sync.toSyncWeight
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicLong
 
 private const val RECONNECT_MS = 30000L
+private const val SELF_WRITE_GRACE_MS = 1_500L
+private val SYNCED_TABLES =
+    arrayOf(
+        "meals",
+        "meal_items",
+        "food_presets",
+        "user_food_memory",
+        "weight_logs",
+        "plan_budgets",
+        "day_kinds",
+        "phases",
+        "check_in_logs",
+    )
 
 /** Outcome of one [RemoteSyncEngine.syncNow] run. */
 sealed interface RemoteSyncResult {
@@ -116,6 +134,27 @@ class RemoteSyncEngine(
 
     private val mutex = Mutex()
     private val applier = InboxCommandApplier(database, ids, clock, settings)
+    private val suppressAutoSyncUntilMs = AtomicLong(0L)
+
+    /**
+     * Emits whenever any synced Room table or synced settings slice changes locally, ignoring
+     * writes performed by [executeSync] itself so applying an inbox command never triggers a
+     * redundant follow-up upload.
+     */
+    fun observeLocalMutations(): Flow<Unit> {
+        val roomChanges =
+            database.invalidationTracker
+                .createFlow(*SYNCED_TABLES, emitInitialState = false)
+                .map { }
+        val settingsChanges =
+            settings.settings
+                .map { Triple(it.diet, it.plan, it.supplements) to it.agentMemory }
+                .distinctUntilChanged()
+                .drop(1)
+                .map { }
+        return merge(roomChanges, settingsChanges)
+            .filter { !mutex.isLocked && clock.millis() >= suppressAutoSyncUntilMs.get() }
+    }
 
     suspend fun whileResumed() {
         syncConfig.config.map { it.serverUrl.takeIf { _ -> it.isReady } }.distinctUntilChanged().collectLatest { url ->
@@ -214,6 +253,9 @@ class RemoteSyncEngine(
                 if (result.applied) appliedCount++
                 if (result.touchedHealth) healthTouched = true
             }
+            if (appliedCount > 0) {
+                suppressAutoSyncUntilMs.set(clock.millis() + SELF_WRITE_GRACE_MS)
+            }
         }
         if (healthTouched) onHealthChanged()
         val nextRevision = config.snapshotRevision + 1L
@@ -224,6 +266,7 @@ class RemoteSyncEngine(
         notifyDiary(ack.activity, upload.receipts)
         val products = ack.savedProducts.filterKeys { it.startsWith("custom:") }
         if (products.any { (key, value) -> snapshot.agentMemory[key] != value }) {
+            suppressAutoSyncUntilMs.set(clock.millis() + SELF_WRITE_GRACE_MS)
             settings.update { it.copy(agentMemory = it.agentMemory + products) }
         }
         if (pendingReceipts.isNotEmpty()) {

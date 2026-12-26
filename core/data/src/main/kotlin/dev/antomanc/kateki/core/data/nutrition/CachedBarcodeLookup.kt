@@ -55,6 +55,11 @@ class CachedBarcodeLookup(
         }
     }
 
+    /** Removes expired Open Food Facts cache rows while keeping user-extracted nutrition labels. */
+    suspend fun prune() {
+        dao.deleteOlderThan(clock.millis() - ttl.toMillis())
+    }
+
     /** Stores a scanned or label-extracted product locally so subsequent barcode scans are instant. */
     override suspend fun cacheProduct(
         barcode: String,

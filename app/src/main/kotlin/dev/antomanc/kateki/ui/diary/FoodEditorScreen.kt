@@ -149,12 +149,16 @@ internal fun FoodEditorScreen(
     var activeUnit by remember(item.id, item.foodKey) { mutableStateOf(preferredUnit) }
     var draftGrams by remember(item.id, item.foodKey, item.grams) { mutableDoubleStateOf(item.grams) }
     val qtyState = rememberTextFieldState(formatUnitValue(draftGrams, activeUnit, pieceGrams))
+    var lastFormattedQty by remember(item.id, item.foodKey, item.grams) {
+        mutableStateOf(formatUnitValue(draftGrams, activeUnit, pieceGrams))
+    }
     val qtyFocusRequester = remember { FocusRequester() }
     var qtyFocused by remember { mutableStateOf(false) }
 
     ClearFocusOnKeyboardDismiss(qtyFocused)
     LaunchedEffect(item.id, item.foodKey, item.grams, activeUnit) {
         val formatted = formatUnitValue(draftGrams, activeUnit, pieceGrams)
+        lastFormattedQty = formatted
         if (qtyFocused || resolved.focusQuantity) {
             qtyState.setTextAndSelectAll(formatted)
         } else {
@@ -173,6 +177,7 @@ internal fun FoodEditorScreen(
     }
     LaunchedEffect(qtyState, activeUnit, pieceGrams) {
         snapshotFlow { qtyState.text.toString() }.collect { raw ->
+            if (raw == lastFormattedQty) return@collect
             val parsed = raw.replace(',', '.').toDoubleOrNull()
             if (parsed != null && parsed > 0.0) {
                 draftGrams = unitToGrams(parsed, activeUnit, pieceGrams).coerceIn(1.0, MAX_EDITOR_GRAMS)

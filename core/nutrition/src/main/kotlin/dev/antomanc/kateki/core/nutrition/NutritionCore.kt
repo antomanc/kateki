@@ -187,9 +187,13 @@ class NutritionCore(
         }
 
     override fun close() {
-        connection?.close()
-        recent.clear()
-        connection = null
+        kotlinx.coroutines.runBlocking {
+            mutex.withLock {
+                connection?.close()
+                recent.clear()
+                connection = null
+            }
+        }
     }
 
     private fun SQLiteConnection.matches(query: String): Pair<List<FoodMatch>, List<String>> {

@@ -49,12 +49,17 @@ class MealPhotoStore(
     ): String =
         withContext(dispatcher) {
             val scale = (MAX_EDGE.toFloat() / max(frame.width, frame.height)).coerceAtMost(1f)
-            val matrix =
-                Matrix().apply {
-                    postScale(scale, scale)
-                    postRotate(rotationDegrees.toFloat())
+            val upright =
+                if (scale == 1f && rotationDegrees % 360 == 0) {
+                    frame
+                } else {
+                    val matrix =
+                        Matrix().apply {
+                            postScale(scale, scale)
+                            postRotate(rotationDegrees.toFloat())
+                        }
+                    Bitmap.createBitmap(frame, 0, 0, frame.width, frame.height, matrix, true)
                 }
-            val upright = Bitmap.createBitmap(frame, 0, 0, frame.width, frame.height, matrix, true)
             try {
                 directory.mkdirs()
                 val name = UUID.randomUUID().toString()

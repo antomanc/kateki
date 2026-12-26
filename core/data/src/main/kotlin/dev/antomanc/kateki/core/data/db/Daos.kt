@@ -223,7 +223,7 @@ interface OffCacheDao {
     @Upsert
     suspend fun upsert(entry: OffCacheEntity)
 
-    @Query("DELETE FROM off_cache WHERE cached_ms < :cutoffMs")
+    @Query("DELETE FROM off_cache WHERE cached_ms < :cutoffMs AND category != 'label'")
     suspend fun deleteOlderThan(cutoffMs: Long)
 }
 
